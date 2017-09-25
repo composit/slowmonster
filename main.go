@@ -14,7 +14,7 @@
 
 package main
 
-import "github.com/composit/slowmonster_new_cli/cmd"
+import "github.com/composit/slowmo/cmd"
 
 func main() {
 	        cmd.Execute()
