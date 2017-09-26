@@ -95,7 +95,7 @@
   branch = "master"
   name = "golang.org/x/crypto"
   packages = ["ssh/terminal"]
-  revision = "7d9177d70076375b9a59c8fde23d52d9c4a7ecd5"
+  revision = "847319b7fc94cab682988f93da778204da164588"
 
 [[projects]]
   branch = "master"
@@ -118,6 +118,6 @@
 [solve-meta]
   analyzer-name = "dep"
   analyzer-version = 1
-  inputs-digest = "be609facb4bf6356109fb4c3d3a00b257b82a02e54ca73df74638e7b00b106a4"
+  inputs-digest = "517a5e5c323f9f47fe9c3bed237ea65e83132a4c3c409a9ebf5f17ce6a3cd6d6"
   solver-name = "gps-cdcl"
   solver-version = 1
