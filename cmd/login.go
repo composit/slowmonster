@@ -19,6 +19,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
+const baseURL = "http://amplerecompense.com:3000"
+
 var username, password string
 
 // loginCmd represents the login command
@@ -29,7 +31,8 @@ var loginCmd = &cobra.Command{
 Your session token is saved in ~/.slowmo-token.
 Currently, logged in sessions persist indefinitely.`,
 	Run: func(cmd *cobra.Command, args []string) {
-		if err := slowmo.Do(username, password); err != nil {
+		sm := slowmo.NewSlowMo(baseURL)
+		if err := sm.Do(username, password); err != nil {
 			panic(err)
 		}
 	},

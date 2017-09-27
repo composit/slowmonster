@@ -17,10 +17,15 @@ import (
 )
 
 const (
-	url = "http://amplerecompense.com:3000/api/sessions"
+	apiPath   = "/api"
+	loginPath = "/sessions"
 )
 
-type user struct {
+type SlowMo struct {
+	BaseURL string
+}
+
+type User struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
 }
@@ -30,12 +35,16 @@ type loginResponse struct {
 	Errors string `json: "errors"`
 }
 
-func Do(name, pwd string) error {
+func NewSlowMo(baseURL string) *SlowMo {
+	return &SlowMo{baseURL}
+}
+
+func (s *SlowMo) Do(name, pwd string) (string, error) {
 	if name == "" {
 		var err error
 		name, err = getName()
 		if err != nil {
-			return err
+			return "", err
 		}
 	}
 
@@ -43,13 +52,13 @@ func Do(name, pwd string) error {
 		var err error
 		pwd, err = getPwd()
 		if err != nil {
-			return err
+			return "", err
 		}
 	}
 
-	resp, err := callLogin(name, pwd)
+	resp, err := s.callLogin(name, pwd)
 	if err != nil {
-		return err
+		return "", err
 	}
 
 	if resp.Errors != "" {
@@ -57,40 +66,14 @@ func Do(name, pwd string) error {
 		os.Exit(1)
 	}
 
-	fmt.Printf("Got the token! %s\n", resp.Token)
-	return nil
+	return resp.Token, nil
 }
 
-func getName() (string, error) {
-	reader := bufio.NewReader(os.Stdin)
-
-	fmt.Print("Username, please: ")
-
-	e, err := reader.ReadString('\n')
-	if err != nil {
-		return "", errors.Wrap(err, "Username broke a thing")
-	}
-
-	return strings.TrimSpace(e), nil
-}
-
-func getPwd() (string, error) {
-	fmt.Print("Password, please: ")
-
-	bytePassword, err := terminal.ReadPassword(int(syscall.Stdin))
-	fmt.Println("") // otherwise later prints start on this line
-	if err != nil {
-		return "", errors.Wrap(err, "Password broke a thing")
-	}
-
-	return strings.TrimSpace(string(bytePassword)), nil
-}
-
-func callLogin(name, pwd string) (*loginResponse, error) {
+func (s *SlowMo) callLogin(name, pwd string) (*loginResponse, error) {
 	body := struct {
-		User user `json:"user"`
+		User User `json:"user"`
 	}{
-		User: user{
+		User: User{
 			Username: name,
 			Password: pwd,
 		},
@@ -102,7 +85,7 @@ func callLogin(name, pwd string) (*loginResponse, error) {
 	}
 
 	// Build the request
-	req, err := http.NewRequest("POST", url, bytes.NewBuffer(b))
+	req, err := http.NewRequest("POST", s.loginURL(), bytes.NewBuffer(b))
 	if err != nil {
 		return &loginResponse{}, errors.Wrap(err, "failed to create the request")
 	}
@@ -138,4 +121,33 @@ func callLogin(name, pwd string) (*loginResponse, error) {
 	}
 
 	return r, nil
+}
+
+func (s *SlowMo) loginURL() string {
+	return fmt.Sprintf("%s%s%s", s.BaseURL, apiPath, loginPath)
+}
+
+func getName() (string, error) {
+	reader := bufio.NewReader(os.Stdin)
+
+	fmt.Print("Username, please: ")
+
+	e, err := reader.ReadString('\n')
+	if err != nil {
+		return "", errors.Wrap(err, "Username broke a thing")
+	}
+
+	return strings.TrimSpace(e), nil
+}
+
+func getPwd() (string, error) {
+	fmt.Print("Password, please: ")
+
+	bytePassword, err := terminal.ReadPassword(int(syscall.Stdin))
+	fmt.Println("") // otherwise later prints start on this line
+	if err != nil {
+		return "", errors.Wrap(err, "Password broke a thing")
+	}
+
+	return strings.TrimSpace(string(bytePassword)), nil
 }
