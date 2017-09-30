@@ -15,6 +15,8 @@
 package cmd
 
 import (
+	"fmt"
+
 	"github.com/composit/slowmo/slowmo"
 	"github.com/spf13/cobra"
 )
@@ -32,9 +34,13 @@ Your session token is saved in ~/.slowmo-token.
 Currently, logged in sessions persist indefinitely.`,
 	Run: func(cmd *cobra.Command, args []string) {
 		sm := slowmo.NewSlowMo(baseURL)
-		if err := sm.Do(username, password); err != nil {
+
+		token, err := sm.Do(username, password)
+		if err != nil {
 			panic(err)
 		}
+
+		fmt.Printf("Got the token! %s", token)
 	},
 }
 

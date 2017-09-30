@@ -45,7 +45,7 @@ func SMStub() *httptest.Server {
 
 				if u.User.Username == "this" && u.User.Password == "that" {
 					w.WriteHeader(http.StatusOK)
-					resp := `{"token":"some-old-token"}`
+					resp := `{"data":{"token":"some-old-token"}}`
 					w.Write([]byte(resp))
 				}
 				w.WriteHeader(http.StatusUnauthorized)

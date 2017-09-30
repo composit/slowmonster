@@ -115,12 +115,15 @@ func (s *SlowMo) callLogin(name, pwd string) (*loginResponse, error) {
 		return &loginResponse{}, errors.Wrap(err, "failed to read the response body")
 	}
 
-	var r *loginResponse
+	r := struct {
+		Data loginResponse `json:"data"`
+	}{}
+
 	if err := json.Unmarshal(rBody, &r); err != nil {
 		return &loginResponse{}, errors.Wrap(err, "failed to process the server response")
 	}
 
-	return r, nil
+	return &r.Data, nil
 }
 
 func (s *SlowMo) loginURL() string {
