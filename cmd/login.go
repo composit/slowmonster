@@ -16,6 +16,7 @@ package cmd
 
 import (
 	"fmt"
+	"os"
 
 	"github.com/composit/slowmo/slowmo"
 	"github.com/spf13/cobra"
@@ -37,10 +38,11 @@ Currently, logged in sessions persist indefinitely.`,
 
 		token, err := sm.Do(username, password)
 		if err != nil {
-			panic(err)
+			fmt.Println(err)
+			os.Exit(1)
 		}
 
-		fmt.Printf("Got the token! %s", token)
+		fmt.Printf("Got the token! %s\n", token)
 	},
 }
 

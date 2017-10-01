@@ -31,8 +31,18 @@ type User struct {
 }
 
 type loginResponse struct {
-	Token  string `json: "token"`
-	Errors string `json: "errors"`
+	Data struct {
+		Token string `json:"token"`
+	} `json:"data"`
+	Errors string `json:"errors"`
+}
+
+type AuthenticationError struct {
+	Message string
+}
+
+func (a *AuthenticationError) Error() string {
+	return a.Message
 }
 
 func NewSlowMo(baseURL string) *SlowMo {
@@ -62,11 +72,10 @@ func (s *SlowMo) Do(name, pwd string) (string, error) {
 	}
 
 	if resp.Errors != "" {
-		fmt.Println(resp.Errors)
-		os.Exit(1)
+		return "", &AuthenticationError{resp.Errors}
 	}
 
-	return resp.Token, nil
+	return resp.Data.Token, nil
 }
 
 func (s *SlowMo) callLogin(name, pwd string) (*loginResponse, error) {
@@ -115,15 +124,12 @@ func (s *SlowMo) callLogin(name, pwd string) (*loginResponse, error) {
 		return &loginResponse{}, errors.Wrap(err, "failed to read the response body")
 	}
 
-	r := struct {
-		Data loginResponse `json:"data"`
-	}{}
-
+	var r loginResponse
 	if err := json.Unmarshal(rBody, &r); err != nil {
 		return &loginResponse{}, errors.Wrap(err, "failed to process the server response")
 	}
 
-	return &r.Data, nil
+	return &r, nil
 }
 
 func (s *SlowMo) loginURL() string {

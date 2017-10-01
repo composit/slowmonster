@@ -23,6 +23,16 @@ func TestDoSuccessfully(t *testing.T) {
 	assert.Equal(t, "some-old-token", token)
 }
 
+func TestBadUsername(t *testing.T) {
+	api := SMStub()
+	sm := slowmo.NewSlowMo(api.URL)
+
+	_, err := sm.Do("incorrect", "one")
+	_, ok := err.(*slowmo.AuthenticationError)
+
+	assert.True(t, ok)
+}
+
 func SMStub() *httptest.Server {
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == "POST" {
@@ -43,13 +53,16 @@ func SMStub() *httptest.Server {
 					panic(err)
 				}
 
+				var resp string
 				if u.User.Username == "this" && u.User.Password == "that" {
 					w.WriteHeader(http.StatusOK)
-					resp := `{"data":{"token":"some-old-token"}}`
-					w.Write([]byte(resp))
+					resp = `{"data":{"token":"some-old-token"}}`
+				} else {
+					w.WriteHeader(http.StatusUnauthorized)
+					resp = `{"errors":"failed to authenticate"}`
 				}
-				w.WriteHeader(http.StatusUnauthorized)
-				w.Write([]byte(""))
+
+				w.Write([]byte(resp))
 			}
 
 		}
