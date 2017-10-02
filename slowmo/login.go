@@ -22,7 +22,8 @@ const (
 )
 
 type SlowMo struct {
-	BaseURL string
+	BaseURL   string
+	TokenFile string
 }
 
 type User struct {
@@ -45,8 +46,11 @@ func (a *AuthenticationError) Error() string {
 	return a.Message
 }
 
-func NewSlowMo(baseURL string) *SlowMo {
-	return &SlowMo{baseURL}
+func NewSlowMo(baseURL, tokenFile string) *SlowMo {
+	return &SlowMo{
+		BaseURL:   baseURL,
+		TokenFile: tokenFile,
+	}
 }
 
 func (s *SlowMo) Do(name, pwd string) (string, error) {
