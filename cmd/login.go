@@ -22,8 +22,6 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const baseURL = "http://amplerecompense.com:3000"
-
 var username, password string
 
 // loginCmd represents the login command
@@ -42,7 +40,12 @@ Currently, logged in sessions persist indefinitely.`,
 			os.Exit(1)
 		}
 
-		fmt.Printf("Got the token! %s\n", token)
+		if err := slowmo.WriteToken(tokenFile, token); err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+
+		fmt.Printf("Logged in as %s to %s\n", username, baseURL)
 	},
 }
 

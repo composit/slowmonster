@@ -23,7 +23,7 @@ import (
 	"github.com/spf13/viper"
 )
 
-var cfgFile string
+var baseURL, cfgFile, tokenFile string
 
 // RootCmd represents the base command when called without any subcommands
 var RootCmd = &cobra.Command{
@@ -74,6 +74,7 @@ func initConfig() {
 
 		// Search config in home directory with name ".slowmo" (without extension).
 		viper.AddConfigPath(home)
+		viper.AddConfigPath(".")
 		viper.SetConfigName(".slowmo")
 	}
 
@@ -82,5 +83,16 @@ func initConfig() {
 	// If a config file is found, read it in.
 	if err := viper.ReadInConfig(); err == nil {
 		fmt.Println("Using config file:", viper.ConfigFileUsed())
+	}
+
+	baseURL = viper.GetString("api.url")
+	if baseURL == "" {
+		fmt.Println("API URL is required")
+		os.Exit(1)
+	}
+	tokenFile = viper.GetString("api.tokenfile")
+	if tokenFile == "" {
+		fmt.Println("Token file is required")
+		os.Exit(1)
 	}
 }
