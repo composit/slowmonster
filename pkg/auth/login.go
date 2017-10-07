@@ -1,4 +1,4 @@
-package slowmo
+package auth
 
 import (
 	"bufio"
@@ -21,7 +21,7 @@ const (
 	loginPath = "/sessions"
 )
 
-type SlowMo struct {
+type Session struct {
 	BaseURL   string
 	TokenFile string
 }
@@ -46,14 +46,14 @@ func (a *AuthenticationError) Error() string {
 	return a.Message
 }
 
-func NewSlowMo(baseURL, tokenFile string) *SlowMo {
-	return &SlowMo{
+func NewSession(baseURL, tokenFile string) *Session {
+	return &Session{
 		BaseURL:   baseURL,
 		TokenFile: tokenFile,
 	}
 }
 
-func (s *SlowMo) Do(name, pwd string) (string, error) {
+func (s *Session) Do(name, pwd string) (string, error) {
 	if name == "" {
 		var err error
 		name, err = getName()
@@ -79,10 +79,12 @@ func (s *SlowMo) Do(name, pwd string) (string, error) {
 		return "", &AuthenticationError{resp.Errors}
 	}
 
+	fmt.Printf("Logged in as %s to %s\n", name, s.BaseURL)
+
 	return resp.Data.Token, nil
 }
 
-func (s *SlowMo) callLogin(name, pwd string) (*loginResponse, error) {
+func (s *Session) callLogin(name, pwd string) (*loginResponse, error) {
 	body := struct {
 		User User `json:"user"`
 	}{
@@ -136,7 +138,7 @@ func (s *SlowMo) callLogin(name, pwd string) (*loginResponse, error) {
 	return &r, nil
 }
 
-func (s *SlowMo) loginURL() string {
+func (s *Session) loginURL() string {
 	return fmt.Sprintf("%s%s%s", s.BaseURL, apiPath, loginPath)
 }
 

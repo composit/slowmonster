@@ -1,4 +1,4 @@
-package slowmo
+package auth
 
 import (
 	"fmt"
@@ -7,7 +7,7 @@ import (
 	"github.com/pkg/errors"
 )
 
-func (s *SlowMo) Test() error {
+func (s *Session) Test() error {
 	req, err := http.NewRequest("GET", s.loginURL(), nil)
 	if err != nil {
 		return errors.Wrap(err, "failed building request")
@@ -28,7 +28,7 @@ func (s *SlowMo) Test() error {
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		fmt.Println("Bad status: %s\n", resp.Status)
+		fmt.Println("Bad status: %a\n", resp.Status)
 		return fmt.Errorf("Failed Auth")
 	}
 

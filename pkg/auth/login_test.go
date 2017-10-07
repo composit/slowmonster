@@ -1,4 +1,4 @@
-package slowmo_test
+package auth_test
 
 import (
 	"encoding/json"
@@ -7,15 +7,15 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/composit/slowmo/slowmo"
+	"github.com/composit/slowmo/pkg/auth"
 	"github.com/stretchr/testify/assert"
 )
 
 func TestDoSuccessfully(t *testing.T) {
 	api := SMStub()
-	sm := slowmo.NewSlowMo(api.URL)
+	a := auth.NewSession(api.URL, "/dev/null")
 
-	token, err := sm.Do("this", "that")
+	token, err := a.Do("this", "that")
 	if err != nil {
 		t.Error(err)
 	}
@@ -25,10 +25,10 @@ func TestDoSuccessfully(t *testing.T) {
 
 func TestBadUsername(t *testing.T) {
 	api := SMStub()
-	sm := slowmo.NewSlowMo(api.URL)
+	a := auth.NewSession(api.URL, "/dev/null")
 
-	_, err := sm.Do("incorrect", "one")
-	_, ok := err.(*slowmo.AuthenticationError)
+	_, err := a.Do("incorrect", "one")
+	_, ok := err.(*auth.AuthenticationError)
 
 	assert.True(t, ok)
 }
@@ -46,7 +46,7 @@ func SMStub() *httptest.Server {
 				}
 
 				u := struct {
-					User slowmo.User `json:"user"`
+					User auth.User `json:"user"`
 				}{}
 
 				if err := json.Unmarshal(rBody, &u); err != nil {
