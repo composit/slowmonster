@@ -22,6 +22,7 @@ func NewSession(baseURL, tokenFile string) *Session {
 }
 
 func (s *Session) Do(req *http.Request) (*http.Response, error) {
+	req.Header.Set("Content-Type", "application/json")
 	s.setAuth(req)
 	client := &http.Client{}
 
