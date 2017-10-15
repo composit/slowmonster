@@ -11,23 +11,29 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestDoSuccessfully(t *testing.T) {
-	api := SMStub()
-	a := auth.NewSession(api.URL, "/dev/null")
+const testTokenFile = "/tmp/.test-slowmo-token"
 
-	token, err := a.Do("this", "that")
+func TestLoginSuccessfully(t *testing.T) {
+	api := SMStub()
+	s := auth.NewSession(api.URL, testTokenFile)
+
+	if err := s.Login("this", "that"); err != nil {
+		t.Error(err)
+	}
+
+	tb, err := ioutil.ReadFile(s.TokenFile)
 	if err != nil {
 		t.Error(err)
 	}
 
-	assert.Equal(t, "some-old-token", token)
+	assert.Equal(t, "some-old-token", string(tb))
 }
 
 func TestBadUsername(t *testing.T) {
 	api := SMStub()
-	a := auth.NewSession(api.URL, "/dev/null")
+	s := auth.NewSession(api.URL, "/dev/null")
 
-	_, err := a.Do("incorrect", "one")
+	err := s.Login("incorrect", "one")
 	_, ok := err.(*auth.AuthenticationError)
 
 	assert.True(t, ok)
@@ -38,7 +44,6 @@ func SMStub() *httptest.Server {
 		if r.Method == "POST" {
 			switch r.RequestURI {
 			case "/api/sessions":
-
 				defer r.Body.Close()
 				rBody, err := ioutil.ReadAll(r.Body)
 				if err != nil {

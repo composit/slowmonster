@@ -16,15 +16,7 @@ import (
 	"golang.org/x/crypto/ssh/terminal"
 )
 
-const (
-	apiPath   = "/api"
-	loginPath = "/sessions"
-)
-
-type Session struct {
-	BaseURL   string
-	TokenFile string
-}
+const loginPath = "sessions"
 
 type User struct {
 	Username string `json:"username"`
@@ -46,19 +38,12 @@ func (a *AuthenticationError) Error() string {
 	return a.Message
 }
 
-func NewSession(baseURL, tokenFile string) *Session {
-	return &Session{
-		BaseURL:   baseURL,
-		TokenFile: tokenFile,
-	}
-}
-
-func (s *Session) Do(name, pwd string) (string, error) {
+func (s *Session) Login(name, pwd string) error {
 	if name == "" {
 		var err error
 		name, err = getName()
 		if err != nil {
-			return "", err
+			return errors.Wrap(err, "failed to get username")
 		}
 	}
 
@@ -66,22 +51,26 @@ func (s *Session) Do(name, pwd string) (string, error) {
 		var err error
 		pwd, err = getPwd()
 		if err != nil {
-			return "", err
+			return errors.Wrap(err, "failed to get password")
 		}
 	}
 
 	resp, err := s.callLogin(name, pwd)
 	if err != nil {
-		return "", err
+		return errors.Wrap(err, "failed to authenticate with the API")
 	}
 
 	if resp.Errors != "" {
-		return "", &AuthenticationError{resp.Errors}
+		return &AuthenticationError{resp.Errors}
 	}
 
 	fmt.Printf("Logged in as %s to %s\n", name, s.BaseURL)
 
-	return resp.Data.Token, nil
+	if err := s.writeToken(resp.Data.Token); err != nil {
+		return errors.Wrap(err, "failed to write token")
+	}
+
+	return nil
 }
 
 func (s *Session) callLogin(name, pwd string) (*loginResponse, error) {
@@ -100,7 +89,7 @@ func (s *Session) callLogin(name, pwd string) (*loginResponse, error) {
 	}
 
 	// Build the request
-	req, err := http.NewRequest("POST", s.loginURL(), bytes.NewBuffer(b))
+	req, err := http.NewRequest("POST", s.URL(loginPath), bytes.NewBuffer(b))
 	if err != nil {
 		return &loginResponse{}, errors.Wrap(err, "failed to create the request")
 	}
@@ -136,10 +125,6 @@ func (s *Session) callLogin(name, pwd string) (*loginResponse, error) {
 	}
 
 	return &r, nil
-}
-
-func (s *Session) loginURL() string {
-	return fmt.Sprintf("%s%s%s", s.BaseURL, apiPath, loginPath)
 }
 
 func getName() (string, error) {
