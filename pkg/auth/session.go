@@ -3,6 +3,7 @@ package auth
 import (
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/pkg/errors"
 )
@@ -39,6 +40,7 @@ func (s *Session) setAuth(req *http.Request) error {
 	return nil
 }
 
-func (s *Session) URL(path string) string {
+func (s *Session) URL(paths ...string) string {
+	path := strings.Join(paths, "/")
 	return fmt.Sprintf("%s/%s/%s", s.BaseURL, apiPath, path)
 }

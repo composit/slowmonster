@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/composit/slowmo/pkg/auth"
@@ -14,6 +15,7 @@ import (
 const timePath = "times"
 
 type Time struct {
+	ID        int       `json:"id"`
 	TicketID  int       `json:"ticket_id"`
 	StartedAt time.Time `json:"started_at"`
 	BrokeAt   time.Time `json:"broke_at"`
@@ -50,6 +52,40 @@ func Start(s *auth.Session, ticketID int, t time.Time) error {
 	}
 
 	fmt.Printf("Ticket started at %s\n", t)
+
+	return nil
+}
+
+func Stop(s *auth.Session, timeID int, t time.Time) error {
+	body := struct {
+		Time Time `json:"time"`
+	}{
+		Time: Time{
+			ID:      timeID,
+			EndedAt: t,
+		},
+	}
+
+	b, err := json.Marshal(body)
+	if err != nil {
+		return errors.Wrap(err, "failed to build the request body")
+	}
+
+	req, err := http.NewRequest("PATCH", s.URL(timePath, strconv.Itoa(timeID)), bytes.NewBuffer(b))
+	if err != nil {
+		return errors.Wrap(err, "failed building request")
+	}
+
+	resp, err := s.Do(req)
+	if err != nil {
+		return errors.Wrap(err, "failed requesting")
+	}
+
+	if resp.StatusCode != 200 {
+		return fmt.Errorf("there was an error stopping the time: %s\n", resp.Status)
+	}
+
+	fmt.Printf("Time stopped at %s\n", t)
 
 	return nil
 }

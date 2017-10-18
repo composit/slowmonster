@@ -2,6 +2,7 @@ package tickets_test
 
 import (
 	"encoding/json"
+	"io"
 	"io/ioutil"
 	"net/http"
 	"net/http/httptest"
@@ -14,17 +15,11 @@ func SMStub() *httptest.Server {
 		if r.Method == "POST" {
 			switch r.RequestURI {
 			case "/api/tickets":
-				defer r.Body.Close()
-				rBody, err := ioutil.ReadAll(r.Body)
-				if err != nil {
-					panic(err)
-				}
-
 				t := struct {
 					Ticket tickets.Ticket `json:"ticket"`
 				}{}
 
-				if err := json.Unmarshal(rBody, &t); err != nil {
+				if err := unmarshalBody(r.Body, &t); err != nil {
 					panic(err)
 				}
 
@@ -34,19 +29,14 @@ func SMStub() *httptest.Server {
 				}
 
 				w.WriteHeader(201)
+				return
 
 			case "/api/times":
-				defer r.Body.Close()
-				rBody, err := ioutil.ReadAll(r.Body)
-				if err != nil {
-					panic(err)
-				}
-
 				t := struct {
 					Time tickets.Time `json:"time"`
 				}{}
 
-				if err := json.Unmarshal(rBody, &t); err != nil {
+				if err := unmarshalBody(r.Body, &t); err != nil {
 					panic(err)
 				}
 
@@ -56,7 +46,44 @@ func SMStub() *httptest.Server {
 				}
 
 				w.WriteHeader(400)
+				return
+			}
+		} else if r.Method == "PATCH" {
+			switch r.RequestURI {
+			case "/api/times/789":
+				t := struct {
+					Time tickets.Time `json:"time"`
+				}{}
+
+				if err := unmarshalBody(r.Body, &t); err != nil {
+					panic(err)
+				}
+
+				if !t.Time.EndedAt.IsZero() {
+					w.WriteHeader(200)
+					return
+				}
+
+				w.WriteHeader(400)
+				return
 			}
 		}
+
+		w.WriteHeader(400)
+		return
 	}))
+}
+
+func unmarshalBody(body io.ReadCloser, a interface{}) error {
+	defer body.Close()
+	rBody, err := ioutil.ReadAll(body)
+	if err != nil {
+		return err
+	}
+
+	if err := json.Unmarshal(rBody, &a); err != nil {
+		return err
+	}
+
+	return nil
 }

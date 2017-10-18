@@ -32,3 +32,12 @@ func TestStartBadTime(t *testing.T) {
 		t.Errorf("bad error message: %s", err)
 	}
 }
+
+func TestStopTime(t *testing.T) {
+	api := SMStub()
+	s := auth.NewSession(api.URL, "/dev/null")
+
+	if err := tickets.Stop(s, 789, time.Now()); err != nil {
+		t.Error(err)
+	}
+}
