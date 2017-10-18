@@ -54,5 +54,5 @@ func init() {
 	// is called directly, e.g.:
 	// startCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
 
-	createCmd.Flags().IntVar(&ticketID, "ticket_id", 0, "the ID of the ticket to start")
+	startCmd.Flags().IntVar(&ticketID, "ticket_id", 0, "the ID of the ticket to start")
 }
