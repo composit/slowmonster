@@ -44,9 +44,6 @@ func SMStub() *httptest.Server {
 					w.WriteHeader(201)
 					return
 				}
-
-				w.WriteHeader(400)
-				return
 			}
 		} else if r.Method == "PATCH" {
 			switch r.RequestURI {
@@ -63,9 +60,19 @@ func SMStub() *httptest.Server {
 					w.WriteHeader(200)
 					return
 				}
+			case "/api/times/234":
+				t := struct {
+					Time tickets.Time `json:"time"`
+				}{}
 
-				w.WriteHeader(400)
-				return
+				if err := unmarshalBody(r.Body, &t); err != nil {
+					panic(err)
+				}
+
+				if !t.Time.BrokeAt.IsZero() {
+					w.WriteHeader(200)
+					return
+				}
 			}
 		}
 

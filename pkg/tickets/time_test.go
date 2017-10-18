@@ -41,3 +41,12 @@ func TestStopTime(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestBreakTime(t *testing.T) {
+	api := SMStub()
+	s := auth.NewSession(api.URL, "/dev/null")
+
+	if err := tickets.Break(s, 234, time.Now()); err != nil {
+		t.Error(err)
+	}
+}

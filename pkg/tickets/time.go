@@ -57,13 +57,40 @@ func Start(s *auth.Session, ticketID int, t time.Time) error {
 }
 
 func Stop(s *auth.Session, timeID int, t time.Time) error {
+	tm := Time{
+		ID:      timeID,
+		EndedAt: t,
+	}
+
+	if err := update(s, tm); err != nil {
+		return errors.Wrap(err, "failed updating time")
+	}
+
+	fmt.Printf("Time stopped at %s\n", t)
+
+	return nil
+}
+
+func Break(s *auth.Session, timeID int, t time.Time) error {
+	tm := Time{
+		ID:      timeID,
+		BrokeAt: t,
+	}
+
+	if err := update(s, tm); err != nil {
+		return errors.Wrap(err, "failed updating time")
+	}
+
+	fmt.Printf("Time broke at %s\n", t)
+
+	return nil
+}
+
+func update(s *auth.Session, t Time) error {
 	body := struct {
 		Time Time `json:"time"`
 	}{
-		Time: Time{
-			ID:      timeID,
-			EndedAt: t,
-		},
+		Time: t,
 	}
 
 	b, err := json.Marshal(body)
@@ -71,7 +98,7 @@ func Stop(s *auth.Session, timeID int, t time.Time) error {
 		return errors.Wrap(err, "failed to build the request body")
 	}
 
-	req, err := http.NewRequest("PATCH", s.URL(timePath, strconv.Itoa(timeID)), bytes.NewBuffer(b))
+	req, err := http.NewRequest("PATCH", s.URL(timePath, strconv.Itoa(t.ID)), bytes.NewBuffer(b))
 	if err != nil {
 		return errors.Wrap(err, "failed building request")
 	}
@@ -82,10 +109,8 @@ func Stop(s *auth.Session, timeID int, t time.Time) error {
 	}
 
 	if resp.StatusCode != 200 {
-		return fmt.Errorf("there was an error stopping the time: %s\n", resp.Status)
+		return fmt.Errorf("there was an error updating the time: %s\n", resp.Status)
 	}
-
-	fmt.Printf("Time stopped at %s\n", t)
 
 	return nil
 }
