@@ -2,6 +2,7 @@ pipeline:
   build:
     image: golang:1.8.3
     commands:
+      - curl https://glide.sh/get | sh
       - glide install
       - go test ./cmd/... ./pkg/...
 
