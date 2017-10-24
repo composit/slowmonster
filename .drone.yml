@@ -3,7 +3,7 @@ pipeline:
     image: golang:1.8.3
     commands:
       - curl https://glide.sh/get | sh
-      - PWD
+      - pwd
       - ls
       - glide install
       - go test ./cmd/... ./pkg/...
