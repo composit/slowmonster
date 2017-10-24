@@ -1,0 +1,7 @@
+pipeline:
+  build:
+    image: golang:1.8.3
+    commands:
+      - glide install
+      - go test ./cmd/... ./pkg/...
+
