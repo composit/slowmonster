@@ -14,10 +14,10 @@ import (
 const ticketPath = "tickets"
 
 type Ticket struct {
-	Description string    `json:"description"`
-	ClosedAt    time.Time `json:"closed_at"`
-	DaysInWeek  int       `json:"days_in_week"`
-	Priority    int       `json:"priority"`
+	Description string     `json:"description"`
+	ClosedAt    *time.Time `json:"closed_at"`
+	DaysInWeek  int        `json:"days_in_week"`
+	Priority    int        `json:"priority"`
 }
 
 func Create(s *auth.Session, description string) error {

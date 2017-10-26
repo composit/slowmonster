@@ -1,6 +1,7 @@
 package tickets_test
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -48,5 +49,26 @@ func TestBreakTime(t *testing.T) {
 
 	if err := tickets.Break(s, 234, time.Now()); err != nil {
 		t.Error(err)
+	}
+}
+
+// make sure the json doesn't include time "zero values"
+func TestTimeValuesAreNullInJSON(t *testing.T) {
+	tm := tickets.Time{}
+	tj, err := json.Marshal(tm)
+	if err != nil {
+		t.Error(err)
+	}
+
+	if !strings.Contains(string(tj), `"started_at":null`) {
+		t.Errorf("started at is not null: %s", tj)
+	}
+
+	if !strings.Contains(string(tj), `"broke_at":null`) {
+		t.Errorf("broke at is not null: %s", tj)
+	}
+
+	if !strings.Contains(string(tj), `"ended_at":null`) {
+		t.Errorf("ended at is not null: %s", tj)
 	}
 }

@@ -1,6 +1,7 @@
 package tickets_test
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -28,5 +29,18 @@ func TestCreateBadTicket(t *testing.T) {
 
 	if !strings.Contains(err.Error(), "there was an error creating the ticket") {
 		t.Errorf("bad error message: %s", err)
+	}
+}
+
+// make sure the json doesn't include time "zero values"
+func TestTicketTimeValuesAreNullInJSON(t *testing.T) {
+	tk := tickets.Ticket{}
+	tj, err := json.Marshal(tk)
+	if err != nil {
+		t.Error(err)
+	}
+
+	if !strings.Contains(string(tj), `"closed_at":null`) {
+		t.Errorf("closed at is not null: %s", tj)
 	}
 }

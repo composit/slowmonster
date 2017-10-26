@@ -15,11 +15,11 @@ import (
 const timePath = "times"
 
 type Time struct {
-	ID        int       `json:"id"`
-	TicketID  int       `json:"ticket_id"`
-	StartedAt time.Time `json:"started_at"`
-	BrokeAt   time.Time `json:"broke_at"`
-	EndedAt   time.Time `json:"ended_at"`
+	ID        int        `json:"id"`
+	TicketID  int        `json:"ticket_id"`
+	StartedAt *time.Time `json:"started_at"`
+	BrokeAt   *time.Time `json:"broke_at"`
+	EndedAt   *time.Time `json:"ended_at"`
 }
 
 func Start(s *auth.Session, ticketID int, t time.Time) error {
@@ -28,7 +28,7 @@ func Start(s *auth.Session, ticketID int, t time.Time) error {
 	}{
 		Time: Time{
 			TicketID:  ticketID,
-			StartedAt: t,
+			StartedAt: &t,
 		},
 	}
 
@@ -59,7 +59,7 @@ func Start(s *auth.Session, ticketID int, t time.Time) error {
 func Stop(s *auth.Session, timeID int, t time.Time) error {
 	tm := Time{
 		ID:      timeID,
-		EndedAt: t,
+		EndedAt: &t,
 	}
 
 	if err := update(s, tm); err != nil {
@@ -74,7 +74,7 @@ func Stop(s *auth.Session, timeID int, t time.Time) error {
 func Break(s *auth.Session, timeID int, t time.Time) error {
 	tm := Time{
 		ID:      timeID,
-		BrokeAt: t,
+		BrokeAt: &t,
 	}
 
 	if err := update(s, tm); err != nil {
