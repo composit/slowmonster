@@ -117,7 +117,7 @@ func update(s *auth.Session, t Time) error {
 	return nil
 }
 
-func List(s *auth.Session) error {
+func ListTimes(s *auth.Session) error {
 	req, err := http.NewRequest("GET", s.URL(timePath), nil)
 	if err != nil {
 		return errors.Wrap(err, "failed building request")

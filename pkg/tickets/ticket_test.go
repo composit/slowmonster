@@ -44,3 +44,12 @@ func TestTicketTimeValuesAreNullInJSON(t *testing.T) {
 		t.Errorf("closed at is not null: %s", tj)
 	}
 }
+
+func TestListTickets(t *testing.T) {
+	api := SMStub()
+	s := auth.NewSession(api.URL, "/dev/null")
+
+	if err := tickets.ListTickets(s); err != nil {
+		t.Error(err)
+	}
+}

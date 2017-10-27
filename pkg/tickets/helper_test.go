@@ -15,6 +15,13 @@ func SMStub() *httptest.Server {
 		switch r.Method {
 		case "GET":
 			switch r.RequestURI {
+			case "/api/tickets":
+				w.Write([]byte(`{"data":
+					[{"id":123,
+					"description":"pretty good ticket",
+					"closed_at":"2017-01-01T00:01:02.000000Z",
+					"priority":456}]}`))
+				return
 			case "/api/times":
 				w.Write([]byte(`{"data":
 					[{"id":123,

@@ -81,11 +81,11 @@ func TestTimeValuesAreNullInJSON(t *testing.T) {
 	}
 }
 
-func TestList(t *testing.T) {
+func TestListTimes(t *testing.T) {
 	api := SMStub()
 	s := auth.NewSession(api.URL, "/dev/null")
 
-	if err := tickets.List(s); err != nil {
+	if err := tickets.ListTimes(s); err != nil {
 		t.Error(err)
 	}
 }
