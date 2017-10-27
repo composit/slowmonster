@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io/ioutil"
 	"net/http"
 	"strconv"
 	"time"
@@ -15,11 +16,12 @@ import (
 const timePath = "times"
 
 type Time struct {
-	ID        int        `json:"id"`
-	TicketID  int        `json:"ticket_id"`
-	StartedAt *time.Time `json:"started_at"`
-	BrokeAt   *time.Time `json:"broke_at"`
-	EndedAt   *time.Time `json:"ended_at"`
+	ID          int        `json:"id"`
+	TicketID    int        `json:"ticket_id,omitempty"`
+	Description string     `json:"ticket_description,omitempty"`
+	StartedAt   *time.Time `json:"started_at,omitempty"`
+	BrokeAt     *time.Time `json:"broke_at,omitempty"`
+	EndedAt     *time.Time `json:"ended_at,omitempty"`
 }
 
 func Start(s *auth.Session, ticketID int, t time.Time) error {
@@ -110,6 +112,51 @@ func update(s *auth.Session, t Time) error {
 
 	if resp.StatusCode != 200 {
 		return fmt.Errorf("there was an error updating the time: %s\n", resp.Status)
+	}
+
+	return nil
+}
+
+func List(s *auth.Session) error {
+	req, err := http.NewRequest("GET", s.URL(timePath), nil)
+	if err != nil {
+		return errors.Wrap(err, "failed building request")
+	}
+
+	resp, err := s.Do(req)
+	if err != nil {
+		return errors.Wrap(err, "failed requesting")
+	}
+
+	if resp.StatusCode != 200 {
+		return fmt.Errorf("there was an error requesting the times: %s\n", resp.Status)
+	}
+
+	defer resp.Body.Close()
+
+	rBody, err := ioutil.ReadAll(resp.Body)
+	if err != nil {
+		return errors.Wrap(err, "failed to read the response body")
+	}
+
+	times := struct {
+		Times []Time `json:"data"`
+	}{}
+	if err := json.Unmarshal(rBody, &times); err != nil {
+		return errors.Wrap(err, "failed to process the server response")
+	}
+
+	for _, t := range times.Times {
+		fmt.Printf("%d - %d - %s\n", t.ID, t.TicketID, t.Description)
+		if t.StartedAt != nil {
+			fmt.Printf("Started: %s\n", t.StartedAt)
+		}
+		if t.BrokeAt != nil {
+			fmt.Printf("Broke: %s\n", t.BrokeAt)
+		}
+		if t.EndedAt != nil {
+			fmt.Printf("Ended: %s\n", t.EndedAt)
+		}
 	}
 
 	return nil

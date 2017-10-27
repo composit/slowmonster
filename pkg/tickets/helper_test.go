@@ -12,7 +12,19 @@ import (
 
 func SMStub() *httptest.Server {
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == "POST" {
+		switch r.Method {
+		case "GET":
+			switch r.RequestURI {
+			case "/api/times":
+				w.Write([]byte(`{"data":
+					[{"id":123,
+					"ticket_id":456,
+					"started_at":"2017-01-01T00:01:02.000000Z",
+					"broke_at":"2017-01-01T00:01:02.000000Z",
+					"ended_at":"2017-01-01T00:01:02.000000Z"}]}`))
+				return
+			}
+		case "POST":
 			switch r.RequestURI {
 			case "/api/tickets":
 				t := struct {
@@ -45,7 +57,7 @@ func SMStub() *httptest.Server {
 					return
 				}
 			}
-		} else if r.Method == "PATCH" {
+		case "PATCH":
 			switch r.RequestURI {
 			case "/api/times/789":
 				t := struct {

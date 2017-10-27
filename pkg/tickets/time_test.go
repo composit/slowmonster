@@ -60,15 +60,32 @@ func TestTimeValuesAreNullInJSON(t *testing.T) {
 		t.Error(err)
 	}
 
-	if !strings.Contains(string(tj), `"started_at":null`) {
-		t.Errorf("started at is not null: %s", tj)
+	if strings.Contains(string(tj), "ticket_id") {
+		t.Errorf("should not include ticket_id: %s", tj)
 	}
 
-	if !strings.Contains(string(tj), `"broke_at":null`) {
-		t.Errorf("broke at is not null: %s", tj)
+	if strings.Contains(string(tj), "description") {
+		t.Errorf("should not include description: %s", tj)
 	}
 
-	if !strings.Contains(string(tj), `"ended_at":null`) {
-		t.Errorf("ended at is not null: %s", tj)
+	if strings.Contains(string(tj), "started_at") {
+		t.Errorf("should not include started_at: %s", tj)
+	}
+
+	if strings.Contains(string(tj), "broke_at") {
+		t.Errorf("should not contain broke_at: %s", tj)
+	}
+
+	if strings.Contains(string(tj), "ended_at") {
+		t.Errorf("should not contain ended_at: %s", tj)
+	}
+}
+
+func TestList(t *testing.T) {
+	api := SMStub()
+	s := auth.NewSession(api.URL, "/dev/null")
+
+	if err := tickets.List(s); err != nil {
+		t.Error(err)
 	}
 }
