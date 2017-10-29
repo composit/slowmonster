@@ -1,1 +1,1 @@
-[![Build Status](https://amplerecompense.com/api/badges/composit/slowmonster/status.svg)](https://amplerecompense.com/composit/slowmonster)
+[![Build Status](https://drone.faceslide.com/api/badges/composit/slowmo/status.svg)](https://drone.faceslide.com/composit/slowmo)
