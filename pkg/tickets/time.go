@@ -1,11 +1,9 @@
 package tickets
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"io/ioutil"
-	"net/http"
 	"strconv"
 	"time"
 
@@ -34,17 +32,7 @@ func Start(s *auth.Session, ticketID int, t time.Time) error {
 		},
 	}
 
-	b, err := json.Marshal(body)
-	if err != nil {
-		return errors.Wrap(err, "failed to build the request body")
-	}
-
-	req, err := http.NewRequest("POST", s.URL(timePath), bytes.NewBuffer(b))
-	if err != nil {
-		return errors.Wrap(err, "failed building request")
-	}
-
-	resp, err := s.Do(req)
+	resp, err := s.Do(body, "POST", timePath)
 	if err != nil {
 		return errors.Wrap(err, "failed requesting")
 	}
@@ -95,17 +83,7 @@ func update(s *auth.Session, t Time) error {
 		Time: t,
 	}
 
-	b, err := json.Marshal(body)
-	if err != nil {
-		return errors.Wrap(err, "failed to build the request body")
-	}
-
-	req, err := http.NewRequest("PATCH", s.URL(timePath, strconv.Itoa(t.ID)), bytes.NewBuffer(b))
-	if err != nil {
-		return errors.Wrap(err, "failed building request")
-	}
-
-	resp, err := s.Do(req)
+	resp, err := s.Do(body, "PATCH", timePath, strconv.Itoa(t.ID))
 	if err != nil {
 		return errors.Wrap(err, "failed requesting")
 	}
@@ -118,12 +96,7 @@ func update(s *auth.Session, t Time) error {
 }
 
 func ListTimes(s *auth.Session) error {
-	req, err := http.NewRequest("GET", s.URL(timePath), nil)
-	if err != nil {
-		return errors.Wrap(err, "failed building request")
-	}
-
-	resp, err := s.Do(req)
+	resp, err := s.Do("", "GET", timePath)
 	if err != nil {
 		return errors.Wrap(err, "failed requesting")
 	}

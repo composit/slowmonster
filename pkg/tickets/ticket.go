@@ -1,11 +1,9 @@
 package tickets
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"io/ioutil"
-	"net/http"
 	"time"
 
 	"github.com/composit/slowmo/pkg/auth"
@@ -31,17 +29,7 @@ func Create(s *auth.Session, description string) error {
 		},
 	}
 
-	b, err := json.Marshal(body)
-	if err != nil {
-		return errors.Wrap(err, "failed to build the request body")
-	}
-
-	req, err := http.NewRequest("POST", s.URL(ticketPath), bytes.NewBuffer(b))
-	if err != nil {
-		return errors.Wrap(err, "failed building request")
-	}
-
-	resp, err := s.Do(req)
+	resp, err := s.Do(body, "POST", ticketPath)
 	if err != nil {
 		return errors.Wrap(err, "failed requesting")
 	}
@@ -55,12 +43,7 @@ func Create(s *auth.Session, description string) error {
 }
 
 func ListTickets(s *auth.Session) error {
-	req, err := http.NewRequest("GET", s.URL(ticketPath), nil)
-	if err != nil {
-		return errors.Wrap(err, "failed building request")
-	}
-
-	resp, err := s.Do(req)
+	resp, err := s.Do("", "GET", ticketPath)
 	if err != nil {
 		return errors.Wrap(err, "failed requesting")
 	}
