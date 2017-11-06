@@ -29,7 +29,7 @@ var currentCmd = &cobra.Command{
 	Short: "lists currently open times",
 	Long:  `lists currently open times`,
 	Run: func(cmd *cobra.Command, args []string) {
-		s := auth.NewSession(baseURL, tokenFile)
+		s := auth.NewSession(baseURL, tokenFile, location)
 		if err := tickets.ListTimes(s); err != nil {
 			fmt.Println(err)
 			os.Exit(1)

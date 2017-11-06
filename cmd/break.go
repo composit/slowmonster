@@ -30,9 +30,9 @@ var breakCmd = &cobra.Command{
 	Short: "take a break",
 	Long:  `take a break`,
 	Run: func(cmd *cobra.Command, args []string) {
-		s := auth.NewSession(baseURL, tokenFile)
+		s := auth.NewSession(baseURL, tokenFile, location)
 		breakTime := time.Now().UTC()
-		if err := tickets.Break(s, timeID, breakTime); err != nil {
+		if err := tickets.Break(s, timeID, &breakTime); err != nil {
 			fmt.Println(err)
 			os.Exit(1)
 		}

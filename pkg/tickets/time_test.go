@@ -6,25 +6,24 @@ import (
 	"testing"
 	"time"
 
-	"github.com/composit/slowmo/pkg/auth"
 	"github.com/composit/slowmo/pkg/tickets"
 )
 
 func TestStartTime(t *testing.T) {
-	api := SMStub()
-	s := auth.NewSession(api.URL, "/dev/null")
+	s := newTestSession()
 
-	if err := tickets.Start(s, 123, time.Now()); err != nil {
+	tm := time.Now().UTC()
+	if err := tickets.Start(s, 123, &tm); err != nil {
 		t.Error(err)
 	}
 }
 
 func TestStartBadTime(t *testing.T) {
-	api := SMStub()
-	s := auth.NewSession(api.URL, "/dev/null")
+	s := newTestSession()
 
+	tm := time.Now().UTC()
 	// a ticket id that the user does not have access to
-	err := tickets.Start(s, 456, time.Now())
+	err := tickets.Start(s, 456, &tm)
 	if err == nil {
 		t.Error("should have failed to start the ticket")
 	}
@@ -35,19 +34,19 @@ func TestStartBadTime(t *testing.T) {
 }
 
 func TestStopTime(t *testing.T) {
-	api := SMStub()
-	s := auth.NewSession(api.URL, "/dev/null")
+	s := newTestSession()
 
-	if err := tickets.Stop(s, 789, time.Now()); err != nil {
+	tm := time.Now().UTC()
+	if err := tickets.Stop(s, 789, &tm); err != nil {
 		t.Error(err)
 	}
 }
 
 func TestBreakTime(t *testing.T) {
-	api := SMStub()
-	s := auth.NewSession(api.URL, "/dev/null")
+	s := newTestSession()
 
-	if err := tickets.Break(s, 234, time.Now()); err != nil {
+	tm := time.Now().UTC()
+	if err := tickets.Break(s, 234, &tm); err != nil {
 		t.Error(err)
 	}
 }
@@ -82,8 +81,7 @@ func TestTimeValuesAreNullInJSON(t *testing.T) {
 }
 
 func TestListTimes(t *testing.T) {
-	api := SMStub()
-	s := auth.NewSession(api.URL, "/dev/null")
+	s := newTestSession()
 
 	if err := tickets.ListTimes(s); err != nil {
 		t.Error(err)

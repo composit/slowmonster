@@ -22,13 +22,13 @@ type Time struct {
 	EndedAt     *time.Time `json:"ended_at,omitempty"`
 }
 
-func Start(s *auth.Session, ticketID int, t time.Time) error {
+func Start(s *auth.Session, ticketID int, t *time.Time) error {
 	body := struct {
 		Time Time `json:"time"`
 	}{
 		Time: Time{
 			TicketID:  ticketID,
-			StartedAt: &t,
+			StartedAt: t,
 		},
 	}
 
@@ -41,37 +41,37 @@ func Start(s *auth.Session, ticketID int, t time.Time) error {
 		return bodyErrs(resp.Body, "starting the ticket")
 	}
 
-	fmt.Printf("Ticket started at %s\n", t)
+	fmt.Printf("Ticket started at %s\n", timeStr(t, s.Location))
 
 	return nil
 }
 
-func Stop(s *auth.Session, timeID int, t time.Time) error {
+func Stop(s *auth.Session, timeID int, t *time.Time) error {
 	tm := Time{
 		ID:      timeID,
-		EndedAt: &t,
+		EndedAt: t,
 	}
 
 	if err := update(s, tm); err != nil {
 		return errors.Wrap(err, "failed updating time")
 	}
 
-	fmt.Printf("Time stopped at %s\n", t)
+	fmt.Printf("Time stopped at %s\n", timeStr(t, s.Location))
 
 	return nil
 }
 
-func Break(s *auth.Session, timeID int, t time.Time) error {
+func Break(s *auth.Session, timeID int, t *time.Time) error {
 	tm := Time{
 		ID:      timeID,
-		BrokeAt: &t,
+		BrokeAt: t,
 	}
 
 	if err := update(s, tm); err != nil {
 		return errors.Wrap(err, "failed updating time")
 	}
 
-	fmt.Printf("Time broke at %s\n", t)
+	fmt.Printf("Time broke at %s\n", timeStr(t, s.Location))
 
 	return nil
 }
@@ -122,13 +122,13 @@ func ListTimes(s *auth.Session) error {
 	for _, t := range times.Times {
 		fmt.Printf("%d - %d - %s\n", t.ID, t.TicketID, t.Description)
 		if t.StartedAt != nil {
-			fmt.Printf("Started: %s\n", t.StartedAt)
+			fmt.Printf("Started: %s\n", timeStr(t.StartedAt, s.Location))
 		}
 		if t.BrokeAt != nil {
-			fmt.Printf("Broke: %s\n", t.BrokeAt)
+			fmt.Printf("Broke: %s\n", timeStr(t.BrokeAt, s.Location))
 		}
 		if t.EndedAt != nil {
-			fmt.Printf("Ended: %s\n", t.EndedAt)
+			fmt.Printf("Ended: %s\n", timeStr(t.EndedAt, s.Location))
 		}
 	}
 

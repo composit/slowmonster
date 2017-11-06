@@ -17,6 +17,7 @@ package cmd
 import (
 	"fmt"
 	"os"
+	"time"
 
 	homedir "github.com/mitchellh/go-homedir"
 	"github.com/spf13/cobra"
@@ -24,6 +25,7 @@ import (
 )
 
 var baseURL, cfgFile, tokenFile string
+var location *time.Location
 
 // RootCmd represents the base command when called without any subcommands
 var RootCmd = &cobra.Command{
@@ -90,9 +92,26 @@ func initConfig() {
 		fmt.Println("API URL is required")
 		os.Exit(1)
 	}
+
 	tokenFile = viper.GetString("api.tokenfile")
 	if tokenFile == "" {
 		fmt.Println("Token file is required")
 		os.Exit(1)
 	}
+
+	locStr := viper.GetString("local.location")
+	var err error
+	location, err = getLocation(locStr)
+	if err != nil {
+		fmt.Printf("bad time zone location given: %s\n", locStr)
+		os.Exit(1)
+	}
+}
+
+func getLocation(locStr string) (*time.Location, error) {
+	if locStr == "" {
+		return time.Local, nil
+	}
+
+	return time.LoadLocation(locStr)
 }

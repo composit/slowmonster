@@ -31,7 +31,7 @@ var createCmd = &cobra.Command{
 	Short: "Create a ticket",
 	Long:  `Create a new ticket`,
 	Run: func(cmd *cobra.Command, args []string) {
-		s := auth.NewSession(baseURL, tokenFile)
+		s := auth.NewSession(baseURL, tokenFile, location)
 		if err := tickets.Create(s, description); err != nil {
 			fmt.Println(err)
 			os.Exit(1)

@@ -5,13 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/composit/slowmo/pkg/auth"
 	"github.com/composit/slowmo/pkg/tickets"
 )
 
 func TestCreateTicket(t *testing.T) {
-	api := SMStub()
-	s := auth.NewSession(api.URL, "/dev/null")
+	s := newTestSession()
 
 	if err := tickets.Create(s, "good ole ticket"); err != nil {
 		t.Error(err)
@@ -19,8 +17,7 @@ func TestCreateTicket(t *testing.T) {
 }
 
 func TestCreateBadTicket(t *testing.T) {
-	api := SMStub()
-	s := auth.NewSession(api.URL, "/dev/null")
+	s := newTestSession()
 
 	err := tickets.Create(s, "")
 	if err == nil {
@@ -46,8 +43,7 @@ func TestTicketTimeValuesAreNullInJSON(t *testing.T) {
 }
 
 func TestListTickets(t *testing.T) {
-	api := SMStub()
-	s := auth.NewSession(api.URL, "/dev/null")
+	s := newTestSession()
 
 	if err := tickets.ListTickets(s); err != nil {
 		t.Error(err)

@@ -29,7 +29,7 @@ var listCmd = &cobra.Command{
 	Short: "list open tickets",
 	Long:  `list open tickets`,
 	Run: func(cmd *cobra.Command, args []string) {
-		s := auth.NewSession(baseURL, tokenFile)
+		s := auth.NewSession(baseURL, tokenFile, location)
 		if err := tickets.ListTickets(s); err != nil {
 			fmt.Println(err)
 			os.Exit(1)

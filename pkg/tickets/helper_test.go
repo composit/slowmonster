@@ -6,9 +6,16 @@ import (
 	"io/ioutil"
 	"net/http"
 	"net/http/httptest"
+	"time"
 
+	"github.com/composit/slowmo/pkg/auth"
 	"github.com/composit/slowmo/pkg/tickets"
 )
+
+func newTestSession() *auth.Session {
+	api := SMStub()
+	return auth.NewSession(api.URL, "/dev/null", time.Local)
+}
 
 func SMStub() *httptest.Server {
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

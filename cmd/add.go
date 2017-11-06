@@ -32,7 +32,7 @@ var addCmd = &cobra.Command{
 	Short: "add an amount to a ticket",
 	Long:  `add an amount to a ticket`,
 	Run: func(cmd *cobra.Command, args []string) {
-		s := auth.NewSession(baseURL, tokenFile)
+		s := auth.NewSession(baseURL, tokenFile, location)
 		amountedAt := time.Now().UTC()
 		if err := tickets.Add(s, ticketID, amount, amountedAt); err != nil {
 			fmt.Println(err)

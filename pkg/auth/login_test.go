@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/composit/slowmo/pkg/auth"
 	"github.com/stretchr/testify/assert"
@@ -15,7 +16,7 @@ const testTokenFile = "/tmp/.test-slowmo-token"
 
 func TestLoginSuccessfully(t *testing.T) {
 	api := SMStub()
-	s := auth.NewSession(api.URL, testTokenFile)
+	s := auth.NewSession(api.URL, testTokenFile, time.Local)
 
 	if err := s.Login("this", "that"); err != nil {
 		t.Error(err)
@@ -31,7 +32,7 @@ func TestLoginSuccessfully(t *testing.T) {
 
 func TestBadUsername(t *testing.T) {
 	api := SMStub()
-	s := auth.NewSession(api.URL, "/dev/null")
+	s := auth.NewSession(api.URL, "/dev/null", time.Local)
 
 	err := s.Login("incorrect", "one")
 	_, ok := err.(*auth.AuthenticationError)

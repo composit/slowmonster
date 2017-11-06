@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/pkg/errors"
 )
@@ -15,12 +16,14 @@ const apiPath = "api"
 type Session struct {
 	BaseURL   string
 	TokenFile string
+	Location  *time.Location
 }
 
-func NewSession(baseURL, tokenFile string) *Session {
+func NewSession(baseURL, tokenFile string, loc *time.Location) *Session {
 	return &Session{
 		BaseURL:   baseURL,
 		TokenFile: tokenFile,
+		Location:  loc,
 	}
 }
 
