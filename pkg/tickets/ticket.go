@@ -35,7 +35,7 @@ func Create(s *auth.Session, description string) error {
 	}
 
 	if resp.StatusCode != 201 {
-		return fmt.Errorf("there was an error creating the ticket: %s\n", resp.Status)
+		return bodyErrs(resp.Body, "creating the ticket")
 	}
 
 	fmt.Printf("Ticket created: %s\n", description)
@@ -49,7 +49,7 @@ func ListTickets(s *auth.Session) error {
 	}
 
 	if resp.StatusCode != 200 {
-		return fmt.Errorf("there was an error requesting the tickets: %s\n", resp.Status)
+		return bodyErrs(resp.Body, "requesting the tickets")
 	}
 
 	defer resp.Body.Close()

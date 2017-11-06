@@ -38,7 +38,7 @@ func Start(s *auth.Session, ticketID int, t time.Time) error {
 	}
 
 	if resp.StatusCode != 201 {
-		return fmt.Errorf("there was an error starting the ticket: %s", resp.Status)
+		return bodyErrs(resp.Body, "starting the ticket")
 	}
 
 	fmt.Printf("Ticket started at %s\n", t)
@@ -89,7 +89,7 @@ func update(s *auth.Session, t Time) error {
 	}
 
 	if resp.StatusCode != 200 {
-		return fmt.Errorf("there was an error updating the time: %s\n", resp.Status)
+		return bodyErrs(resp.Body, "updating the time")
 	}
 
 	return nil
@@ -102,7 +102,7 @@ func ListTimes(s *auth.Session) error {
 	}
 
 	if resp.StatusCode != 200 {
-		return fmt.Errorf("there was an error requesting the times: %s\n", resp.Status)
+		return bodyErrs(resp.Body, "requesting the times")
 	}
 
 	defer resp.Body.Close()
