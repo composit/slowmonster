@@ -33,6 +33,20 @@ func SMStub() *httptest.Server {
 			}
 		case "POST":
 			switch r.RequestURI {
+			case "/api/amounts":
+				a := struct {
+					Amount tickets.Amount `json:"amount"`
+				}{}
+
+				if err := unmarshalBody(r.Body, &a); err != nil {
+					panic(err)
+				}
+
+				if a.Amount.TicketID == 123 {
+					w.WriteHeader(201)
+					return
+				}
+
 			case "/api/tickets":
 				t := struct {
 					Ticket tickets.Ticket `json:"ticket"`

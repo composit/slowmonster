@@ -33,7 +33,7 @@ var stopCmd = &cobra.Command{
 	Long:  `stop a ticket`,
 	Run: func(cmd *cobra.Command, args []string) {
 		s := auth.NewSession(baseURL, tokenFile)
-		stopTime := time.Now()
+		stopTime := time.Now().UTC()
 		if err := tickets.Stop(s, timeID, stopTime); err != nil {
 			fmt.Println(err)
 			os.Exit(1)

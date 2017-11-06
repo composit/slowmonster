@@ -33,7 +33,7 @@ var startCmd = &cobra.Command{
 	Long:  `Start a ticket`,
 	Run: func(cmd *cobra.Command, args []string) {
 		s := auth.NewSession(baseURL, tokenFile)
-		startTime := time.Now()
+		startTime := time.Now().UTC()
 		if err := tickets.Start(s, ticketID, startTime); err != nil {
 			fmt.Println(err)
 			os.Exit(1)

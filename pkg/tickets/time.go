@@ -16,7 +16,7 @@ import (
 const timePath = "times"
 
 type Time struct {
-	ID          int        `json:"id"`
+	ID          int        `json:"id,omitempty"`
 	TicketID    int        `json:"ticket_id,omitempty"`
 	Description string     `json:"ticket_description,omitempty"`
 	StartedAt   *time.Time `json:"started_at,omitempty"`
@@ -50,7 +50,7 @@ func Start(s *auth.Session, ticketID int, t time.Time) error {
 	}
 
 	if resp.StatusCode != 201 {
-		return fmt.Errorf("there was an error starting the ticket: %s\n", resp.Status)
+		return fmt.Errorf("there was an error starting the ticket: %s", resp.Status)
 	}
 
 	fmt.Printf("Ticket started at %s\n", t)
