@@ -1,4 +1,4 @@
-package tickets
+package display
 
 import (
 	"fmt"
@@ -8,7 +8,7 @@ import (
 	"github.com/pkg/errors"
 )
 
-func bodyErrs(body io.ReadCloser, event string) error {
+func BodyErrs(body io.ReadCloser, event string) error {
 	defer body.Close()
 
 	rBody, err := ioutil.ReadAll(body)

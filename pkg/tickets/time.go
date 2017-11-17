@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/composit/slowmo/pkg/auth"
+	"github.com/composit/slowmo/pkg/display"
 	"github.com/pkg/errors"
 )
 
@@ -38,10 +39,10 @@ func Start(s *auth.Session, ticketID int, t *time.Time) error {
 	}
 
 	if resp.StatusCode != 201 {
-		return bodyErrs(resp.Body, "starting the ticket")
+		return display.BodyErrs(resp.Body, "starting the ticket")
 	}
 
-	fmt.Printf("Ticket started at %s\n", timeStr(t, s.Location))
+	fmt.Printf("Ticket started at %s\n", display.TimeStr(t, s.Location))
 
 	return nil
 }
@@ -56,7 +57,7 @@ func Stop(s *auth.Session, timeID int, t *time.Time) error {
 		return errors.Wrap(err, "failed updating time")
 	}
 
-	fmt.Printf("Time stopped at %s\n", timeStr(t, s.Location))
+	fmt.Printf("Time stopped at %s\n", display.TimeStr(t, s.Location))
 
 	return nil
 }
@@ -71,7 +72,7 @@ func Break(s *auth.Session, timeID int, t *time.Time) error {
 		return errors.Wrap(err, "failed updating time")
 	}
 
-	fmt.Printf("Time broke at %s\n", timeStr(t, s.Location))
+	fmt.Printf("Time broke at %s\n", display.TimeStr(t, s.Location))
 
 	return nil
 }
@@ -89,7 +90,7 @@ func update(s *auth.Session, t Time) error {
 	}
 
 	if resp.StatusCode != 200 {
-		return bodyErrs(resp.Body, "updating the time")
+		return display.BodyErrs(resp.Body, "updating the time")
 	}
 
 	return nil
@@ -102,7 +103,7 @@ func ListTimes(s *auth.Session) error {
 	}
 
 	if resp.StatusCode != 200 {
-		return bodyErrs(resp.Body, "requesting the times")
+		return display.BodyErrs(resp.Body, "requesting the times")
 	}
 
 	defer resp.Body.Close()
@@ -122,13 +123,13 @@ func ListTimes(s *auth.Session) error {
 	for _, t := range times.Times {
 		fmt.Printf("%d - %d - %s\n", t.ID, t.TicketID, t.Description)
 		if t.StartedAt != nil {
-			fmt.Printf("Started: %s\n", timeStr(t.StartedAt, s.Location))
+			fmt.Printf("Started: %s\n", display.TimeStr(t.StartedAt, s.Location))
 		}
 		if t.BrokeAt != nil {
-			fmt.Printf("Broke: %s\n", timeStr(t.BrokeAt, s.Location))
+			fmt.Printf("Broke: %s\n", display.TimeStr(t.BrokeAt, s.Location))
 		}
 		if t.EndedAt != nil {
-			fmt.Printf("Ended: %s\n", timeStr(t.EndedAt, s.Location))
+			fmt.Printf("Ended: %s\n", display.TimeStr(t.EndedAt, s.Location))
 		}
 	}
 

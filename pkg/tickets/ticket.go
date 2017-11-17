@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/composit/slowmo/pkg/auth"
+	"github.com/composit/slowmo/pkg/display"
 	"github.com/pkg/errors"
 )
 
@@ -35,7 +36,7 @@ func Create(s *auth.Session, description string) error {
 	}
 
 	if resp.StatusCode != 201 {
-		return bodyErrs(resp.Body, "creating the ticket")
+		return display.BodyErrs(resp.Body, "creating the ticket")
 	}
 
 	fmt.Printf("Ticket created: %s\n", description)
@@ -49,7 +50,7 @@ func ListTickets(s *auth.Session) error {
 	}
 
 	if resp.StatusCode != 200 {
-		return bodyErrs(resp.Body, "requesting the tickets")
+		return display.BodyErrs(resp.Body, "requesting the tickets")
 	}
 
 	defer resp.Body.Close()

@@ -2,14 +2,15 @@ package reports_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/composit/slowmo/pkg/reports"
 )
 
-func ReportTest(t *testing.T) {
+func TestReport(t *testing.T) {
 	s := newTestSession()
 
-	if err := reports.Report(); err != nil {
+	if err := reports.Report(s, []int{1, 2}, time.Now().UTC(), time.Now().UTC()); err != nil {
 		t.Error(err)
 	}
 }

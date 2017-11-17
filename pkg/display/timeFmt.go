@@ -1,8 +1,8 @@
-package tickets
+package display
 
 import "time"
 
-func timeStr(t *time.Time, loc *time.Location) string {
+func TimeStr(t *time.Time, loc *time.Location) string {
 	lt := t.In(loc)
 	if lt.YearDay() == time.Now().In(loc).YearDay() {
 		return t.In(loc).Format("03:04:05 PM")

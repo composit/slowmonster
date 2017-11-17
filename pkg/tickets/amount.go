@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/composit/slowmo/pkg/auth"
+	"github.com/composit/slowmo/pkg/display"
 	"github.com/pkg/errors"
 )
 
@@ -34,7 +35,7 @@ func Add(s *auth.Session, ticketID int, a float64, amountedAt time.Time) error {
 	}
 
 	if resp.StatusCode != 201 {
-		return bodyErrs(resp.Body, "adding to the ticket")
+		return display.BodyErrs(resp.Body, "adding to the ticket")
 	}
 
 	fmt.Printf("%f added to ticket\n", a)

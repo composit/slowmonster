@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/ioutil"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/composit/slowmo/pkg/auth"
-	"github.com/composit/slowmo/pkg/tickets"
+	"github.com/composit/slowmo/pkg/display"
 	"github.com/pkg/errors"
 )
 
@@ -15,26 +17,26 @@ const reportPath = "reports"
 
 type TicketReport struct {
 	TicketID    int     `json:"id"`
-	Description int     `json:"description"`
-	Total       int     `json:"total"`
+	Description string  `json:"description"`
+	Total       float64 `json:"total"`
 	Totals      []Total `json:"totals"`
 }
 
 type Total struct {
 	StartTime time.Time `json:"start_time"`
 	EndTime   time.Time `json:"end_time"`
-	Total     int       `json:"total"`
+	Total     float64   `json:"total"`
 }
 
 func Report(s *auth.Session, ticketIDs []int, startTime time.Time, endTime time.Time) error {
-	query := fmt.Sprintf("?ticket_ids=%s", ticketIDs)
+	query := fmt.Sprintf("?ticket_ids=%s", idStr(ticketIDs))
 
 	if !startTime.IsZero() {
-		query = query + fmt.Sprintf("&start_time=%s", startTime)
+		query = query + fmt.Sprintf("&start_time=%s", startTime.Format(time.RFC3339Nano))
 	}
 
 	if !endTime.IsZero() {
-		query = query + fmt.Sprintf("&end_time=%s", endTime)
+		query = query + fmt.Sprintf("&end_time=%s", endTime.Format(time.RFC3339Nano))
 	}
 
 	resp, err := s.Do("", "GET", reportPath+query)
@@ -43,7 +45,7 @@ func Report(s *auth.Session, ticketIDs []int, startTime time.Time, endTime time.
 	}
 
 	if resp.StatusCode != 200 {
-		return tickets.bodyErrs(resp.Body, "requesting a report")
+		return display.BodyErrs(resp.Body, "requesting a report")
 	}
 
 	defer resp.Body.Close()
@@ -61,8 +63,27 @@ func Report(s *auth.Session, ticketIDs []int, startTime time.Time, endTime time.
 	}
 
 	for _, t := range tickets.Tickets {
-		fmt.Printf("%d - %s", t.ID, t.Description)
+		fmt.Printf("%d - %s\n", t.TicketID, t.Description)
+
+		if t.Total != 0.0 {
+			fmt.Printf("Total: %f\n", t.Total)
+		}
+
+		for _, total := range t.Totals {
+			fmt.Printf("%s - %s: %f\n", display.TimeStr(&total.StartTime, s.Location), display.TimeStr(&total.EndTime, s.Location), total.Total)
+		}
+
+		fmt.Println("#################")
 	}
 
 	return nil
+}
+
+func idStr(ids []int) string {
+	strs := make([]string, 0, len(ids))
+	for _, id := range ids {
+		strs = append(strs, strconv.Itoa(id))
+	}
+
+	return strings.Join(strs, ",")
 }
