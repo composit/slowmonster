@@ -10,7 +10,7 @@ import (
 func TestReport(t *testing.T) {
 	s := newTestSession()
 
-	if err := reports.Report(s, []int{1, 2}, time.Now().UTC(), time.Now().UTC()); err != nil {
+	if err := reports.Report(s, []int{1, 2}, time.Now().UTC(), time.Now().UTC(), "total"); err != nil {
 		t.Error(err)
 	}
 }

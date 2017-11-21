@@ -28,8 +28,8 @@ type Total struct {
 	Total     float64   `json:"total"`
 }
 
-func Report(s *auth.Session, ticketIDs []int, startTime time.Time, endTime time.Time) error {
-	query := fmt.Sprintf("?ticket_ids=%s", idStr(ticketIDs))
+func Report(s *auth.Session, ticketIDs []int, startTime time.Time, endTime time.Time, reportType string) error {
+	query := fmt.Sprintf("?ticket_ids=%s&type=%s", idStr(ticketIDs), reportType)
 
 	if !startTime.IsZero() {
 		query = query + fmt.Sprintf("&start_time=%s", startTime.Format(time.RFC3339Nano))

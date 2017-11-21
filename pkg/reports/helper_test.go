@@ -27,6 +27,11 @@ func APIStub() *httptest.Server {
 					return
 				}
 
+				if q["type"][0] != "total" {
+					w.WriteHeader(404)
+					return
+				}
+
 				trs := struct {
 					Tickets []reports.TicketReport `json:"tickets"`
 				}{
