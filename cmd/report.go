@@ -99,5 +99,5 @@ func parseTime(t string) (time.Time, error) {
 	if t == "" {
 		return time.Time{}, nil
 	}
-	return time.ParseInLocation("2006-06-09", t, location)
+	return time.ParseInLocation("2006-01-02T15:04:05", t, location)
 }
