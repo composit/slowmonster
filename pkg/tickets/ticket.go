@@ -44,7 +44,7 @@ func Create(s *auth.Session, description string) error {
 }
 
 func ListTickets(s *auth.Session) error {
-	resp, err := s.Do("", "GET", ticketPath)
+	resp, err := s.Do(nil, "GET", ticketPath)
 	if err != nil {
 		return errors.Wrap(err, "failed requesting")
 	}

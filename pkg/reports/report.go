@@ -39,7 +39,7 @@ func Report(s *auth.Session, ticketIDs []int, startTime time.Time, endTime time.
 		query = query + fmt.Sprintf("&end_time=%s", endTime.Format(time.RFC3339Nano))
 	}
 
-	resp, err := s.Do("", "GET", reportPath+query)
+	resp, err := s.Do(nil, "GET", reportPath+query)
 	if err != nil {
 		return errors.Wrap(err, "failed requesting")
 	}

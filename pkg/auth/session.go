@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -28,12 +29,12 @@ func NewSession(baseURL, tokenFile string, loc *time.Location) *Session {
 }
 
 func (s *Session) Do(body interface{}, method string, paths ...string) (*http.Response, error) {
-	b, err := json.Marshal(body)
+	b, err := bodyBytes(body)
 	if err != nil {
-		return nil, errors.Wrap(err, "failed to build the request body")
+		return nil, errors.Wrap(err, "failed building request body")
 	}
 
-	req, err := http.NewRequest(method, s.URL(paths...), bytes.NewBuffer(b))
+	req, err := http.NewRequest(method, s.URL(paths...), b)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed building request")
 	}
@@ -43,6 +44,19 @@ func (s *Session) Do(body interface{}, method string, paths ...string) (*http.Re
 	client := &http.Client{}
 
 	return client.Do(req)
+}
+
+func bodyBytes(body interface{}) (io.Reader, error) {
+	if body == nil {
+		return nil, nil
+	}
+
+	b, err := json.Marshal(body)
+	if err != nil {
+		return nil, errors.Wrap(err, "failed to build the request body")
+	}
+
+	return bytes.NewBuffer(b), nil
 }
 
 func (s *Session) setAuth(req *http.Request) error {

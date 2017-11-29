@@ -97,7 +97,7 @@ func update(s *auth.Session, t Time) error {
 }
 
 func ListTimes(s *auth.Session) error {
-	resp, err := s.Do("", "GET", timePath)
+	resp, err := s.Do(nil, "GET", timePath)
 	if err != nil {
 		return errors.Wrap(err, "failed requesting")
 	}
