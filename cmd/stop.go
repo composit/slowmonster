@@ -54,5 +54,5 @@ func init() {
 	// is called directly, e.g.:
 	// stopCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
 
-	stopCmd.Flags().IntVar(&timeID, "time_id", 0, "the ID of the time to stop")
+	stopCmd.Flags().IntVar(&timeID, "time-id", 0, "the ID of the time to stop")
 }

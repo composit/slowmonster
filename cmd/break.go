@@ -51,5 +51,5 @@ func init() {
 	// Cobra supports local flags which will only run when this command
 	// is called directly, e.g.:
 	// breakCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
-	breakCmd.Flags().IntVar(&timeID, "time_id", 0, "the ID of the time to break")
+	breakCmd.Flags().IntVar(&timeID, "time-id", 0, "the ID of the time to break")
 }

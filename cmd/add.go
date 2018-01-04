@@ -53,6 +53,6 @@ func init() {
 	// Cobra supports local flags which will only run when this command
 	// is called directly, e.g.:
 	// addCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
-	addCmd.Flags().IntVar(&ticketID, "ticket_id", 0, "the ID of the ticket to add to")
+	addCmd.Flags().IntVar(&ticketID, "ticket-id", 0, "the ID of the ticket to add to")
 	addCmd.Flags().Float64Var(&amount, "amount", 0, "the amount to add")
 }

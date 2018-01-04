@@ -74,7 +74,7 @@ func init() {
 	// Cobra supports local flags which will only run when this command
 	// is called directly, e.g.:
 	// reportCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
-	reportCmd.Flags().StringVar(&ticketIDs, "ticket_ids", "", "comma-separated IDs of the tickets to include in the report")
+	reportCmd.Flags().StringVar(&ticketIDs, "ticket-ids", "", "comma-separated IDs of the tickets to include in the report")
 	reportCmd.Flags().StringVar(&startTime, "start", "", "start time")
 	reportCmd.Flags().StringVar(&endTime, "end", "", "end time")
 	reportCmd.Flags().StringVar(&reportType, "type", "total", "report type (total,daily,weekly,monthly)")
