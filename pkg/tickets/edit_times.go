@@ -18,54 +18,34 @@ import (
 //EditTimes opens an editor with the times returned by user-entered
 //query parameters and allows the user to edit the times
 func EditTimes(s *auth.Session, ticketIDs []int, startTime time.Time, endTime time.Time, editor string) error {
-	query := fmt.Sprintf("?ticket_ids=%s", idStr(ticketIDs))
-
-	if !startTime.IsZero() {
-		query = query + fmt.Sprintf("&start_time=%s", startTime.Format(time.RFC3339Nano))
-	}
-
-	if !endTime.IsZero() {
-		query = query + fmt.Sprintf("&end_time=%s", endTime.Format(time.RFC3339Nano))
-	}
-
-	resp, err := s.Do(nil, "GET", timePath+query)
+	times, err := getTimes(ticketIDs, startTime, endTime, s)
 	if err != nil {
-		return errors.Wrap(err, "failed requesting")
+		return errors.Wrap(err, "error getting times to edit")
 	}
 
-	if resp.StatusCode != 200 {
-		return display.BodyErrs(resp.Body, "requesting times to edit")
+	if err := editTimes(times, editor, s.Location); err != nil {
+		return errors.Wrap(err, "error editing times in an editor")
 	}
 
-	defer resp.Body.Close()
+	return nil
+}
 
-	rBody, err := ioutil.ReadAll(resp.Body)
-	if err != nil {
-		return errors.Wrap(err, "failed to read the response body")
-	}
-
-	times := struct {
-		Times []Time `json:"data"`
-	}{}
-	if err := json.Unmarshal(rBody, &times); err != nil {
-		return errors.Wrap(err, "failed to process the server response")
-	}
-
+func editTimes(times []Time, editor string, loc *time.Location) error {
 	f, err := ioutil.TempFile("", "slowmo-times")
 	if err != nil {
 		return errors.Wrap(err, "error opening temporary file to edit times")
 	}
 
-	for _, t := range times.Times {
+	for _, t := range times {
 		//TODO write bytes
 		f.WriteString(fmt.Sprintf(
 			"%d | %d | %s | %s | %s | %s |\n",
 			t.ID,
 			t.TicketID,
 			t.Description,
-			display.EditTimeStr(t.StartedAt, s.Location),
-			display.EditTimeStr(t.BrokeAt, s.Location),
-			display.EditTimeStr(t.EndedAt, s.Location),
+			display.EditTimeStr(t.StartedAt, loc),
+			display.EditTimeStr(t.BrokeAt, loc),
+			display.EditTimeStr(t.EndedAt, loc),
 		))
 	}
 
@@ -78,9 +58,44 @@ func EditTimes(s *auth.Session, ticketIDs []int, startTime time.Time, endTime ti
 		return errors.Wrap(err, "error starting vim")
 	}
 
-	err = cmd.Wait()
+	return cmd.Wait()
+}
 
-	return nil
+func getTimes(tIDs []int, start, end time.Time, s *auth.Session) ([]Time, error) {
+	query := fmt.Sprintf("?ticket_ids=%s", idStr(tIDs))
+
+	if !start.IsZero() {
+		query = query + fmt.Sprintf("&start_time=%s", start.Format(time.RFC3339Nano))
+	}
+
+	if !end.IsZero() {
+		query = query + fmt.Sprintf("&end_time=%s", end.Format(time.RFC3339Nano))
+	}
+
+	resp, err := s.Do(nil, "GET", timePath+query)
+	if err != nil {
+		return []Time{}, errors.Wrap(err, "failed requesting")
+	}
+
+	if resp.StatusCode != 200 {
+		return []Time{}, display.BodyErrs(resp.Body, "requesting times to edit")
+	}
+
+	defer resp.Body.Close()
+
+	rBody, err := ioutil.ReadAll(resp.Body)
+	if err != nil {
+		return []Time{}, errors.Wrap(err, "failed to read the response body")
+	}
+
+	times := struct {
+		Times []Time `json:"data"`
+	}{}
+	if err := json.Unmarshal(rBody, &times); err != nil {
+		return []Time{}, errors.Wrap(err, "failed to process the server response")
+	}
+
+	return times.Times, nil
 }
 
 func idStr(ids []int) string {
