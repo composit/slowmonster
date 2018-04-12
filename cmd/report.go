@@ -17,13 +17,9 @@ package cmd
 import (
 	"fmt"
 	"os"
-	"strconv"
-	"strings"
-	"time"
 
 	"github.com/composit/slowmo/pkg/auth"
 	"github.com/composit/slowmo/pkg/reports"
-	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
 )
 
@@ -32,8 +28,8 @@ var ticketIDs, startTime, endTime, reportType string
 // reportCmd represents the report command
 var reportCmd = &cobra.Command{
 	Use:   "report",
-	Short: "reports times and amounts logged against a ticket",
-	Long:  `reports times and amount logged against a ticket`,
+	Short: "reports times and amounts logged against ticket(s)",
+	Long:  `reports times and amount logged against ticket(s)`,
 	Run: func(cmd *cobra.Command, args []string) {
 		s := auth.NewSession(baseURL, tokenFile, location)
 
@@ -55,7 +51,7 @@ var reportCmd = &cobra.Command{
 			os.Exit(1)
 		}
 
-		if err := reports.Report(s, ids, st, et, reportType); err != nil {
+		if err := reports.TicketTotals(s, ids, st, et, reportType); err != nil {
 			fmt.Println(err)
 			os.Exit(1)
 		}
@@ -78,26 +74,4 @@ func init() {
 	reportCmd.Flags().StringVar(&startTime, "start", "", "start time")
 	reportCmd.Flags().StringVar(&endTime, "end", "", "end time")
 	reportCmd.Flags().StringVar(&reportType, "type", "total", "report type (total,daily,weekly,monthly)")
-}
-
-func parseIDs(tIDs string) ([]int, error) {
-	idStrs := strings.Split(tIDs, ",")
-	ids := make([]int, len(idStrs))
-	for idx, idStr := range idStrs {
-		i, err := strconv.Atoi(idStr)
-		if err != nil {
-			return ids, errors.Wrap(err, fmt.Sprintf("ticket ID is not an integer: %s", idStr))
-		}
-
-		ids[idx] = i
-	}
-
-	return ids, nil
-}
-
-func parseTime(t string) (time.Time, error) {
-	if t == "" {
-		return time.Time{}, nil
-	}
-	return time.ParseInLocation("2006-01-02T15:04:05", t, location)
 }

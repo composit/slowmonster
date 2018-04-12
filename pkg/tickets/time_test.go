@@ -2,15 +2,78 @@ package tickets_test
 
 import (
 	"encoding/json"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/composit/slowmo/pkg/tickets"
+	"github.com/composit/slowmo/testhelper"
 )
 
+var timeHandler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case "GET":
+		if r.RequestURI == "/api/times" {
+			w.Write([]byte(`{"data":
+					[{"id":123,
+					"ticket_id":456,
+					"started_at":"2017-01-01T00:01:02.000000Z",
+					"broke_at":"2017-01-01T00:01:02.000000Z",
+					"ended_at":"2017-01-01T00:01:02.000000Z"}]}`))
+			return
+		}
+	case "POST":
+		if r.RequestURI == "/api/times" {
+			t := struct {
+				Time tickets.Time `json:"time"`
+			}{}
+
+			if err := testhelper.UnmarshalBody(r.Body, &t); err != nil {
+				panic(err)
+			}
+
+			if t.Time.TicketID == 123 {
+				w.WriteHeader(201)
+				return
+			}
+		}
+	case "PATCH":
+		switch r.RequestURI {
+		case "/api/times/789":
+			t := struct {
+				Time tickets.Time `json:"time"`
+			}{}
+
+			if err := testhelper.UnmarshalBody(r.Body, &t); err != nil {
+				panic(err)
+			}
+
+			if !t.Time.EndedAt.IsZero() {
+				w.WriteHeader(200)
+				return
+			}
+		case "/api/times/234":
+			t := struct {
+				Time tickets.Time `json:"time"`
+			}{}
+
+			if err := testhelper.UnmarshalBody(r.Body, &t); err != nil {
+				panic(err)
+			}
+
+			if !t.Time.BrokeAt.IsZero() {
+				w.WriteHeader(200)
+				return
+			}
+		}
+	}
+
+	w.WriteHeader(400)
+})
+
 func TestStartTime(t *testing.T) {
-	s := newTestSession()
+	s := testhelper.NewTestSession(timeHandler)
 
 	tm := time.Now().UTC()
 	if err := tickets.Start(s, 123, &tm); err != nil {
@@ -19,7 +82,7 @@ func TestStartTime(t *testing.T) {
 }
 
 func TestStartBadTime(t *testing.T) {
-	s := newTestSession()
+	s := testhelper.NewTestSession(timeHandler)
 
 	tm := time.Now().UTC()
 	// a ticket id that the user does not have access to
@@ -34,7 +97,7 @@ func TestStartBadTime(t *testing.T) {
 }
 
 func TestStopTime(t *testing.T) {
-	s := newTestSession()
+	s := testhelper.NewTestSession(timeHandler)
 
 	tm := time.Now().UTC()
 	if err := tickets.Stop(s, 789, &tm); err != nil {
@@ -43,7 +106,7 @@ func TestStopTime(t *testing.T) {
 }
 
 func TestBreakTime(t *testing.T) {
-	s := newTestSession()
+	s := testhelper.NewTestSession(timeHandler)
 
 	tm := time.Now().UTC()
 	if err := tickets.Break(s, 234, &tm); err != nil {
@@ -81,7 +144,7 @@ func TestTimeValuesAreNullInJSON(t *testing.T) {
 }
 
 func TestListTimes(t *testing.T) {
-	s := newTestSession()
+	s := testhelper.NewTestSession(timeHandler)
 
 	if err := tickets.ListTimes(s); err != nil {
 		t.Error(err)

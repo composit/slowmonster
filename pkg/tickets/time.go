@@ -14,6 +14,7 @@ import (
 
 const timePath = "times"
 
+//Time is a block of time assigned to a ticket
 type Time struct {
 	ID          int        `json:"id,omitempty"`
 	TicketID    int        `json:"ticket_id,omitempty"`
@@ -23,6 +24,7 @@ type Time struct {
 	EndedAt     *time.Time `json:"ended_at,omitempty"`
 }
 
+//Start creates a new time with a StartedAt value of the current time
 func Start(s *auth.Session, ticketID int, t *time.Time) error {
 	body := struct {
 		Time Time `json:"time"`
@@ -47,6 +49,7 @@ func Start(s *auth.Session, ticketID int, t *time.Time) error {
 	return nil
 }
 
+//Stop sets a time's EndedAt value to the current time
 func Stop(s *auth.Session, timeID int, t *time.Time) error {
 	tm := Time{
 		ID:      timeID,
@@ -62,6 +65,7 @@ func Stop(s *auth.Session, timeID int, t *time.Time) error {
 	return nil
 }
 
+//Break sets a time's BrokeAt value to the current time
 func Break(s *auth.Session, timeID int, t *time.Time) error {
 	tm := Time{
 		ID:      timeID,
@@ -96,6 +100,7 @@ func update(s *auth.Session, t Time) error {
 	return nil
 }
 
+//ListTimes lists the open times (without end time) associated with a user
 func ListTimes(s *auth.Session) error {
 	resp, err := s.Do(nil, "GET", timePath)
 	if err != nil {

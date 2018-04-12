@@ -1,2 +1,5 @@
 vendor/*
 slowmo
+
+# vim swap files
+*.swp
