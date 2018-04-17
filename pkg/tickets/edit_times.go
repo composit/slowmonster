@@ -1,6 +1,7 @@
 package tickets
 
 import (
+	"bufio"
 	"encoding/json"
 	"fmt"
 	"io/ioutil"
@@ -23,42 +24,26 @@ func EditTimes(s *auth.Session, ticketIDs []int, startTime time.Time, endTime ti
 		return errors.Wrap(err, "error getting times to edit")
 	}
 
-	if err := editTimes(times, editor, s.Location); err != nil {
-		return errors.Wrap(err, "error editing times in an editor")
+	fileName, err := setupFile(times, s.Location)
+	if err != nil {
+		return errors.Wrap(err, "error setting up a file to edit")
+	}
+
+	//loop until there are no errors
+	for {
+		if err := editTimes(fileName, editor); err != nil {
+			return errors.Wrap(err, "error editing times in an editor")
+		}
+
+		if err := diffTimes(times, fileName); err != nil {
+			fmt.Printf("%s", err)
+			continue
+		}
+
+		break
 	}
 
 	return nil
-}
-
-func editTimes(times []Time, editor string, loc *time.Location) error {
-	f, err := ioutil.TempFile("", "slowmo-times")
-	if err != nil {
-		return errors.Wrap(err, "error opening temporary file to edit times")
-	}
-
-	for _, t := range times {
-		//TODO write bytes
-		f.WriteString(fmt.Sprintf(
-			"%d | %d | %s | %s | %s | %s |\n",
-			t.ID,
-			t.TicketID,
-			t.Description,
-			display.EditTimeStr(t.StartedAt, loc),
-			display.EditTimeStr(t.BrokeAt, loc),
-			display.EditTimeStr(t.EndedAt, loc),
-		))
-	}
-
-	cmd := exec.Command(editor, f.Name())
-	cmd.Stdin = os.Stdin
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-
-	if err := cmd.Start(); err != nil {
-		return errors.Wrap(err, "error starting vim")
-	}
-
-	return cmd.Wait()
 }
 
 func getTimes(tIDs []int, start, end time.Time, s *auth.Session) ([]Time, error) {
@@ -98,6 +83,76 @@ func getTimes(tIDs []int, start, end time.Time, s *auth.Session) ([]Time, error)
 	return times.Times, nil
 }
 
+func setupFile(times []Time, loc *time.Location) (string, error) {
+	f, err := ioutil.TempFile("", "slowmo-times")
+	if err != nil {
+		return "", errors.Wrap(err, "error opening temporary file to edit times")
+	}
+
+	for _, t := range times {
+		//TODO write bytes
+		f.WriteString(fmt.Sprintf(
+			"%d | %d | %s | %s | %s | %s |\n",
+			t.ID,
+			t.TicketID,
+			t.Description,
+			display.EditTimeStr(t.StartedAt, loc),
+			display.EditTimeStr(t.BrokeAt, loc),
+			display.EditTimeStr(t.EndedAt, loc),
+		))
+	}
+
+	return f.Name(), nil
+}
+
+func editTimes(fileName string, editor string) error {
+	cmd := exec.Command(editor, fileName)
+	cmd.Stdin = os.Stdin
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+
+	if err := cmd.Start(); err != nil {
+		return errors.Wrap(err, "error starting editor")
+	}
+
+	if err := cmd.Wait(); err != nil {
+		return errors.Wrap(err, "error waiting for editor")
+	}
+
+	return nil
+}
+
+func diffTimes(times []Time, fileName string) error {
+	file, err := os.Open(fileName)
+	if err != nil {
+		return errors.Wrap(err, "error opening edit file")
+	}
+	defer file.Close()
+
+	newTimes := []Time{}
+	le := &LineErrs{}
+	scanner := bufio.NewScanner(file)
+	for scanner.Scan() {
+		time, err := lineToTime(scanner.Text())
+		if err != nil {
+			le.AppendErr(scanner.Text(), err)
+			continue
+		}
+
+		newTimes = append(newTimes, time)
+	}
+
+	if err := scanner.Err(); err != nil {
+		return errors.Wrap(err, "error scanning edit file")
+	}
+
+	if err := le.Err(); err != nil {
+		return errors.Wrap(err, "error parsing edit file")
+	}
+
+	return nil
+}
+
 func idStr(ids []int) string {
 	strs := make([]string, 0, len(ids))
 	for _, id := range ids {
@@ -105,4 +160,60 @@ func idStr(ids []int) string {
 	}
 
 	return strings.Join(strs, ",")
+}
+
+const (
+	idIndex = iota
+	ticketIDIndex
+	descriptionIndex
+	startedAtIndex
+	brokeAtIndex
+	endedAtIndex
+)
+
+func lineToTime(line string) (Time, error) {
+	// return on the first error. One error could cascade into many, with one cause
+	parts := strings.Split(line, "|")
+
+	t := Time{Description: parts[descriptionIndex]}
+	var err error
+
+	t.ID, err = strconv.Atoi(strings.TrimSpace(parts[idIndex]))
+	if err != nil {
+		return Time{}, errors.Wrap(err, "error parsing ID")
+	}
+
+	t.TicketID, err = strconv.Atoi(strings.TrimSpace(parts[ticketIDIndex]))
+	if err != nil {
+		return Time{}, errors.Wrap(err, "error parsing ticket ID")
+	}
+
+	if parts[startedAtIndex] != "" {
+		sa, err := time.Parse(display.EditFormat, strings.TrimSpace(parts[startedAtIndex]))
+		if err != nil {
+			return Time{}, errors.Wrap(err, "error parsing start time")
+		}
+
+		t.StartedAt = &sa
+	}
+
+	if parts[brokeAtIndex] != "" {
+		ba, err := time.Parse(display.EditFormat, strings.TrimSpace(parts[brokeAtIndex]))
+		if err != nil {
+			return Time{}, errors.Wrap(err, "error parsing break time")
+		}
+
+		t.BrokeAt = &ba
+	}
+
+	if parts[endedAtIndex] != "" {
+		ea, err := time.Parse(display.EditFormat, strings.TrimSpace(parts[endedAtIndex]))
+		if err != nil {
+			return Time{}, errors.Wrap(err, "error parsing end time")
+		}
+
+		t.EndedAt = &ea
+	}
+
+	return t, nil
 }

@@ -35,3 +35,11 @@ func TestEditTimes(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestDisplayLineErrs(t *testing.T) {
+	t.Fatal()
+}
+
+func TestReopenEditorOnLineErr(t *testing.T) {
+	t.Fatal()
+}

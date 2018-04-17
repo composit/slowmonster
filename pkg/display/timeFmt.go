@@ -2,6 +2,9 @@ package display
 
 import "time"
 
+//EditFormat is the format a time should appear in the edit document
+const EditFormat = "2006-01-02 15:04:05"
+
 //TimeStr returns a time formatted for human readability in a specific location
 func TimeStr(t *time.Time, loc *time.Location) string {
 	lt := t.In(loc)
@@ -17,5 +20,5 @@ func EditTimeStr(t *time.Time, loc *time.Location) string {
 		return "                   "
 	}
 	lt := t.In(loc)
-	return lt.Format("2006-01-02 15:04:05")
+	return lt.Format(EditFormat)
 }
