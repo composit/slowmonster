@@ -29,18 +29,31 @@ func EditTimes(s *auth.Session, ticketIDs []int, startTime time.Time, endTime ti
 		return errors.Wrap(err, "error setting up a file to edit")
 	}
 
+	var newTimes []Time
 	//loop until there are no errors
 	for {
 		if err := editTimes(fileName, editor); err != nil {
 			return errors.Wrap(err, "error editing times in an editor")
 		}
 
-		if err := diffTimes(times, fileName); err != nil {
+		newTimes, err = loadNewTimes(times, fileName, s.Location)
+		if err != nil {
 			fmt.Printf("%s", err)
+
+			if err := waitForUserInput(); err != nil {
+				return errors.Wrap(err, "error getting user input")
+			}
+
 			continue
 		}
 
 		break
+	}
+
+	diff := diffTimes(times, newTimes)
+	displayDiff(diff)
+	if err := waitForUserInput(); err != nil {
+		return errors.Wrap(err, "error getting user input on diff")
 	}
 
 	return nil
@@ -122,10 +135,10 @@ func editTimes(fileName string, editor string) error {
 	return nil
 }
 
-func diffTimes(times []Time, fileName string) error {
+func loadNewTimes(times []Time, fileName string, loc *time.Location) ([]Time, error) {
 	file, err := os.Open(fileName)
 	if err != nil {
-		return errors.Wrap(err, "error opening edit file")
+		return []Time{}, errors.Wrap(err, "error opening edit file")
 	}
 	defer file.Close()
 
@@ -133,7 +146,7 @@ func diffTimes(times []Time, fileName string) error {
 	le := &LineErrs{}
 	scanner := bufio.NewScanner(file)
 	for scanner.Scan() {
-		time, err := lineToTime(scanner.Text())
+		time, err := lineToTime(scanner.Text(), loc)
 		if err != nil {
 			le.AppendErr(scanner.Text(), err)
 			continue
@@ -143,14 +156,14 @@ func diffTimes(times []Time, fileName string) error {
 	}
 
 	if err := scanner.Err(); err != nil {
-		return errors.Wrap(err, "error scanning edit file")
+		return []Time{}, errors.Wrap(err, "error scanning edit file")
 	}
 
 	if err := le.Err(); err != nil {
-		return errors.Wrap(err, "error parsing edit file")
+		return []Time{}, errors.Wrap(err, "error parsing edit file")
 	}
 
-	return nil
+	return newTimes, nil
 }
 
 func idStr(ids []int) string {
@@ -171,16 +184,19 @@ const (
 	endedAtIndex
 )
 
-func lineToTime(line string) (Time, error) {
+func lineToTime(line string, loc *time.Location) (Time, error) {
 	// return on the first error. One error could cascade into many, with one cause
 	parts := strings.Split(line, "|")
 
 	t := Time{Description: parts[descriptionIndex]}
 	var err error
 
-	t.ID, err = strconv.Atoi(strings.TrimSpace(parts[idIndex]))
-	if err != nil {
-		return Time{}, errors.Wrap(err, "error parsing ID")
+	//if the id is blank, it's a new record
+	if id := strings.TrimSpace(parts[idIndex]); id != "" {
+		t.ID, err = strconv.Atoi(id)
+		if err != nil {
+			return Time{}, errors.Wrap(err, "error parsing ID")
+		}
 	}
 
 	t.TicketID, err = strconv.Atoi(strings.TrimSpace(parts[ticketIDIndex]))
@@ -188,32 +204,127 @@ func lineToTime(line string) (Time, error) {
 		return Time{}, errors.Wrap(err, "error parsing ticket ID")
 	}
 
-	if parts[startedAtIndex] != "" {
-		sa, err := time.Parse(display.EditFormat, strings.TrimSpace(parts[startedAtIndex]))
-		if err != nil {
-			return Time{}, errors.Wrap(err, "error parsing start time")
-		}
-
-		t.StartedAt = &sa
+	if t.StartedAt, err = getTime(parts[startedAtIndex], loc); err != nil {
+		return Time{}, errors.Wrap(err, "error parsing start time")
 	}
 
-	if parts[brokeAtIndex] != "" {
-		ba, err := time.Parse(display.EditFormat, strings.TrimSpace(parts[brokeAtIndex]))
-		if err != nil {
-			return Time{}, errors.Wrap(err, "error parsing break time")
-		}
-
-		t.BrokeAt = &ba
+	if t.BrokeAt, err = getTime(parts[brokeAtIndex], loc); err != nil {
+		return Time{}, errors.Wrap(err, "error parsing break time")
 	}
 
-	if parts[endedAtIndex] != "" {
-		ea, err := time.Parse(display.EditFormat, strings.TrimSpace(parts[endedAtIndex]))
-		if err != nil {
-			return Time{}, errors.Wrap(err, "error parsing end time")
-		}
-
-		t.EndedAt = &ea
+	if t.EndedAt, err = getTime(parts[endedAtIndex], loc); err != nil {
+		return Time{}, errors.Wrap(err, "error parsing end time")
 	}
 
 	return t, nil
+}
+
+func getTime(str string, loc *time.Location) (*time.Time, error) {
+	str = strings.TrimSpace(str)
+	if str == "" {
+		return nil, nil
+	}
+
+	t, err := time.ParseInLocation(display.EditFormat, str, loc)
+	if err != nil {
+		return nil, errors.Wrap(err, "error parsing time")
+	}
+
+	t = t.UTC()
+	return &t, nil
+}
+
+func waitForUserInput() error {
+	fmt.Println("Press enter to continue, Ctrl-c to exit")
+	reader := bufio.NewReader(os.Stdin)
+	_, err := reader.ReadString('\n')
+	return err
+}
+
+type timeDiff struct {
+	Creates []Time
+	Updates []Time
+	Deletes []Time
+}
+
+func diffTimes(ot, nt []Time) timeDiff {
+	td := timeDiff{
+		Deletes: findDeletes(ot, nt),
+	}
+
+OUTER:
+	for _, n := range nt {
+		for _, o := range ot {
+			if n.ID == o.ID {
+				if updated(n, o) {
+					td.Updates = append(td.Updates, n)
+				}
+
+				continue OUTER
+			}
+		}
+		td.Creates = append(td.Creates, n)
+	}
+
+	return td
+}
+
+//updated compares only the fields that a user is allowed to update
+func updated(t1, t2 Time) bool {
+	same := compareTimes(t1.StartedAt, t2.StartedAt) &&
+		compareTimes(t1.BrokeAt, t2.BrokeAt) &&
+		compareTimes(t1.EndedAt, t2.EndedAt)
+
+	return !same
+}
+
+//compareTimes compares by truncating off sub-second values, which
+//are not available to edit on the edit page
+func compareTimes(t1, t2 *time.Time) bool {
+	if t1 == nil && t2 == nil {
+		return true
+	}
+
+	//if either, but not both, are nil
+	if t1 == nil || t2 == nil {
+		return false
+	}
+
+	return t1.Unix() == t2.Unix()
+}
+
+func findDeletes(ot, nt []Time) []Time {
+	d := []Time{}
+OUTER:
+	for _, o := range ot {
+		for _, n := range nt {
+			if o.ID == n.ID {
+				continue OUTER
+			}
+		}
+		d = append(d, o)
+	}
+
+	return d
+}
+
+func displayDiff(td timeDiff) {
+	if len(td.Creates)+len(td.Updates)+len(td.Deletes) == 0 {
+		fmt.Println("No changes made")
+		return
+	}
+
+	displayLine(td.Creates, "create")
+	displayLine(td.Updates, "update")
+	displayLine(td.Deletes, "delete")
+}
+
+func displayLine(t []Time, s string) {
+	if l := len(t); l > 0 {
+		fmt.Printf("This operation will %s %d time", s, l)
+		if l > 1 {
+			fmt.Printf("s")
+		}
+		fmt.Println()
+	}
 }
