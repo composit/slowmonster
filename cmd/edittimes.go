@@ -28,9 +28,9 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// editCmd represents the edit command
-var editCmd = &cobra.Command{
-	Use:   "edit",
+// editTimesCmd represents the edit-times command
+var editTimesCmd = &cobra.Command{
+	Use:   "edit-times",
 	Short: "edits times",
 	Long:  `edits times`,
 	Run: func(cmd *cobra.Command, args []string) {
@@ -68,7 +68,7 @@ var editCmd = &cobra.Command{
 }
 
 func init() {
-	RootCmd.AddCommand(editCmd)
+	RootCmd.AddCommand(editTimesCmd)
 
 	// Here you will define your flags and configuration settings.
 
@@ -79,9 +79,9 @@ func init() {
 	// Cobra supports local flags which will only run when this command
 	// is called directly, e.g.:
 	// currentCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
-	editCmd.Flags().StringVar(&ticketIDs, "ticket-ids", "", "comma-separated IDs of the tickets to include")
-	editCmd.Flags().StringVar(&startTime, "start", "", "start time")
-	editCmd.Flags().StringVar(&endTime, "end", "", "end time")
+	editTimesCmd.Flags().StringVar(&ticketIDs, "ticket-ids", "", "comma-separated IDs of the tickets to include")
+	editTimesCmd.Flags().StringVar(&startTime, "start", "", "start time")
+	editTimesCmd.Flags().StringVar(&endTime, "end", "", "end time")
 }
 
 func parseIDs(tIDs string) ([]int, error) {
