@@ -35,8 +35,8 @@ func Start(s *auth.Session, ticketID int, t *time.Time) error {
 		StartedAt: t,
 	}
 
-	if err := create(s, tm); err != nil {
-		return errors.Wrap(err, "failed updating time")
+	if err := createTime(s, tm); err != nil {
+		return errors.Wrap(err, "failed creating time")
 	}
 
 	fmt.Printf("Ticket started at %s\n", display.TimeStr(t, s.Location))
@@ -51,7 +51,7 @@ func Stop(s *auth.Session, timeID int, t *time.Time) error {
 		EndedAt: t,
 	}
 
-	if err := update(s, tm); err != nil {
+	if err := updateTime(s, tm); err != nil {
 		return errors.Wrap(err, "failed updating time")
 	}
 
@@ -67,7 +67,7 @@ func Break(s *auth.Session, timeID int, t *time.Time) error {
 		BrokeAt: t,
 	}
 
-	if err := update(s, tm); err != nil {
+	if err := updateTime(s, tm); err != nil {
 		return errors.Wrap(err, "failed updating time")
 	}
 
@@ -76,7 +76,7 @@ func Break(s *auth.Session, timeID int, t *time.Time) error {
 	return nil
 }
 
-func create(s *auth.Session, t Time) error {
+func createTime(s *auth.Session, t Time) error {
 	body := timeBody{Time: t}
 
 	resp, err := s.Do(body, "POST", timePath)
@@ -91,7 +91,7 @@ func create(s *auth.Session, t Time) error {
 	return nil
 }
 
-func update(s *auth.Session, t Time) error {
+func updateTime(s *auth.Session, t Time) error {
 	body := timeBody{Time: t}
 
 	resp, err := s.Do(body, "PATCH", timePath, strconv.Itoa(t.ID))
@@ -106,7 +106,7 @@ func update(s *auth.Session, t Time) error {
 	return nil
 }
 
-func del(s *auth.Session, t Time) error {
+func deleteTime(s *auth.Session, t Time) error {
 	resp, err := s.Do(nil, "DELETE", timePath, strconv.Itoa(t.ID))
 	if err != nil {
 		return errors.Wrap(err, "failed requesting")

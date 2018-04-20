@@ -26,7 +26,7 @@ func EditTimes(s *auth.Session, ticketIDs []int, startTime time.Time, endTime ti
 		return errors.Wrap(err, "error getting times to edit")
 	}
 
-	fileName, err := setupFile(times, s.Location)
+	fileName, err := setupTimesFile(times, s.Location)
 	if err != nil {
 		return errors.Wrap(err, "error setting up a file to edit")
 	}
@@ -53,17 +53,15 @@ func EditTimes(s *auth.Session, ticketIDs []int, startTime time.Time, endTime ti
 	}
 
 	diff := diffTimes(times, newTimes)
-	displayDiff(diff)
+	displayTimeDiff(diff)
 	if err := waitForUserInput(); err != nil {
 		return errors.Wrap(err, "error getting user input on diff")
 	}
 
-	postUpdates(s, diff)
-
-	return nil
+	return postTimeUpdates(s, diff)
 }
 
-func postUpdates(s *auth.Session, d timeDiff) error {
+func postTimeUpdates(s *auth.Session, d timeDiff) error {
 	//TODO combine all this into one call
 	wg := &sync.WaitGroup{}
 	ec := make(chan error)
@@ -72,7 +70,7 @@ func postUpdates(s *auth.Session, d timeDiff) error {
 		wg.Add(1)
 
 		go func(t Time) {
-			if err := create(s, t); err != nil {
+			if err := createTime(s, t); err != nil {
 				ec <- errors.Wrapf(err, "failed creating time for ticket %d starting %v and ending %v", t.TicketID, t.StartedAt, t.EndedAt)
 			}
 
@@ -84,7 +82,7 @@ func postUpdates(s *auth.Session, d timeDiff) error {
 		wg.Add(1)
 
 		go func(t Time) {
-			if err := update(s, t); err != nil {
+			if err := updateTime(s, t); err != nil {
 				ec <- errors.Wrapf(err, "failed updating time %d", t.ID)
 			}
 			wg.Done()
@@ -95,7 +93,7 @@ func postUpdates(s *auth.Session, d timeDiff) error {
 		wg.Add(1)
 
 		go func(t Time) {
-			if err := del(s, t); err != nil {
+			if err := deleteTime(s, t); err != nil {
 				ec <- errors.Wrapf(err, "failed deleting time %d", t.ID)
 			}
 			wg.Done()
@@ -160,7 +158,7 @@ func getTimes(tIDs []int, start, end time.Time, s *auth.Session) ([]Time, error)
 	return times.Times, nil
 }
 
-func setupFile(times []Time, loc *time.Location) (string, error) {
+func setupTimesFile(times []Time, loc *time.Location) (string, error) {
 	f, err := ioutil.TempFile("", "slowmo-times")
 	if err != nil {
 		return "", errors.Wrap(err, "error opening temporary file to edit times")
@@ -317,14 +315,14 @@ type timeDiff struct {
 
 func diffTimes(ot, nt []Time) timeDiff {
 	td := timeDiff{
-		Deletes: findDeletes(ot, nt),
+		Deletes: findTimeDeletes(ot, nt),
 	}
 
 OUTER:
 	for _, n := range nt {
 		for _, o := range ot {
 			if n.ID == o.ID {
-				if updated(n, o) {
+				if timeUpdated(n, o) {
 					td.Updates = append(td.Updates, n)
 				}
 
@@ -337,8 +335,8 @@ OUTER:
 	return td
 }
 
-//updated compares only the fields that a user is allowed to update
-func updated(t1, t2 Time) bool {
+//timeUpdated compares only the fields that a user is allowed to update
+func timeUpdated(t1, t2 Time) bool {
 	same := compareTimes(t1.StartedAt, t2.StartedAt) &&
 		compareTimes(t1.BrokeAt, t2.BrokeAt) &&
 		compareTimes(t1.EndedAt, t2.EndedAt)
@@ -361,7 +359,7 @@ func compareTimes(t1, t2 *time.Time) bool {
 	return t1.Unix() == t2.Unix()
 }
 
-func findDeletes(ot, nt []Time) []Time {
+func findTimeDeletes(ot, nt []Time) []Time {
 	d := []Time{}
 OUTER:
 	for _, o := range ot {
@@ -376,18 +374,18 @@ OUTER:
 	return d
 }
 
-func displayDiff(td timeDiff) {
+func displayTimeDiff(td timeDiff) {
 	if len(td.Creates)+len(td.Updates)+len(td.Deletes) == 0 {
 		fmt.Println("No changes made")
 		return
 	}
 
-	displayLine(td.Creates, "create")
-	displayLine(td.Updates, "update")
-	displayLine(td.Deletes, "delete")
+	displayTimeLine(td.Creates, "create")
+	displayTimeLine(td.Updates, "update")
+	displayTimeLine(td.Deletes, "delete")
 }
 
-func displayLine(t []Time, s string) {
+func displayTimeLine(t []Time, s string) {
 	if l := len(t); l > 0 {
 		fmt.Printf("This operation will %s %d time", s, l)
 		if l > 1 {
