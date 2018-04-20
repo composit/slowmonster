@@ -14,6 +14,10 @@ import (
 
 const timePath = "times"
 
+type timeBody struct {
+	Time Time `json:"time"`
+}
+
 //Time is a block of time assigned to a ticket
 type Time struct {
 	ID          int        `json:"id,omitempty"`
@@ -26,22 +30,13 @@ type Time struct {
 
 //Start creates a new time with a StartedAt value of the current time
 func Start(s *auth.Session, ticketID int, t *time.Time) error {
-	body := struct {
-		Time Time `json:"time"`
-	}{
-		Time: Time{
-			TicketID:  ticketID,
-			StartedAt: t,
-		},
+	tm := Time{
+		TicketID:  ticketID,
+		StartedAt: t,
 	}
 
-	resp, err := s.Do(body, "POST", timePath)
-	if err != nil {
-		return errors.Wrap(err, "failed requesting")
-	}
-
-	if resp.StatusCode != 201 {
-		return display.BodyErrs(resp.Body, "starting the ticket")
+	if err := create(s, tm); err != nil {
+		return errors.Wrap(err, "failed updating time")
 	}
 
 	fmt.Printf("Ticket started at %s\n", display.TimeStr(t, s.Location))
@@ -81,12 +76,23 @@ func Break(s *auth.Session, timeID int, t *time.Time) error {
 	return nil
 }
 
-func update(s *auth.Session, t Time) error {
-	body := struct {
-		Time Time `json:"time"`
-	}{
-		Time: t,
+func create(s *auth.Session, t Time) error {
+	body := timeBody{Time: t}
+
+	resp, err := s.Do(body, "POST", timePath)
+	if err != nil {
+		return errors.Wrap(err, "failed requesting")
 	}
+
+	if resp.StatusCode != 201 {
+		return display.BodyErrs(resp.Body, "starting the ticket")
+	}
+
+	return nil
+}
+
+func update(s *auth.Session, t Time) error {
+	body := timeBody{Time: t}
 
 	resp, err := s.Do(body, "PATCH", timePath, strconv.Itoa(t.ID))
 	if err != nil {
@@ -95,6 +101,19 @@ func update(s *auth.Session, t Time) error {
 
 	if resp.StatusCode != 200 {
 		return display.BodyErrs(resp.Body, "updating the time")
+	}
+
+	return nil
+}
+
+func del(s *auth.Session, t Time) error {
+	resp, err := s.Do(nil, "DELETE", timePath, strconv.Itoa(t.ID))
+	if err != nil {
+		return errors.Wrap(err, "failed requesting")
+	}
+
+	if resp.StatusCode != 204 {
+		return display.BodyErrs(resp.Body, "deleting the time")
 	}
 
 	return nil

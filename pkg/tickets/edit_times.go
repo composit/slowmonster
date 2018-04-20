@@ -7,8 +7,10 @@ import (
 	"io/ioutil"
 	"os"
 	"os/exec"
+	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/composit/slowmo/pkg/auth"
@@ -56,7 +58,69 @@ func EditTimes(s *auth.Session, ticketIDs []int, startTime time.Time, endTime ti
 		return errors.Wrap(err, "error getting user input on diff")
 	}
 
+	postUpdates(s, diff)
+
 	return nil
+}
+
+func postUpdates(s *auth.Session, d timeDiff) error {
+	//TODO combine all this into one call
+	wg := &sync.WaitGroup{}
+	ec := make(chan error)
+
+	for _, t := range d.Creates {
+		wg.Add(1)
+
+		go func(t Time) {
+			if err := create(s, t); err != nil {
+				ec <- errors.Wrapf(err, "failed creating time for ticket %d starting %v and ending %v", t.TicketID, t.StartedAt, t.EndedAt)
+			}
+
+			wg.Done()
+		}(t)
+	}
+
+	for _, t := range d.Updates {
+		wg.Add(1)
+
+		go func(t Time) {
+			if err := update(s, t); err != nil {
+				ec <- errors.Wrapf(err, "failed updating time %d", t.ID)
+			}
+			wg.Done()
+		}(t)
+	}
+
+	for _, t := range d.Deletes {
+		wg.Add(1)
+
+		go func(t Time) {
+			if err := del(s, t); err != nil {
+				ec <- errors.Wrapf(err, "failed deleting time %d", t.ID)
+			}
+			wg.Done()
+		}(t)
+	}
+
+	done := make(chan struct{})
+	go func() {
+		wg.Wait()
+		close(done)
+		close(ec)
+	}()
+
+	errs := &editErrs{}
+	for {
+		select {
+		case err := <-ec:
+			errs.Errors = append(errs.Errors, err)
+		case <-done:
+			if len(errs.Errors) > 0 {
+				return errs
+			}
+			return nil
+		}
+	}
 }
 
 func getTimes(tIDs []int, start, end time.Time, s *auth.Session) ([]Time, error) {
@@ -101,6 +165,10 @@ func setupFile(times []Time, loc *time.Location) (string, error) {
 	if err != nil {
 		return "", errors.Wrap(err, "error opening temporary file to edit times")
 	}
+
+	sort.Slice(times, func(i, j int) bool {
+		return times[i].StartedAt.Before(*(times[j].StartedAt))
+	})
 
 	for _, t := range times {
 		//TODO write bytes

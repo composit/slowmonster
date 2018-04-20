@@ -59,3 +59,17 @@ func (l *LineErrs) Err() error {
 
 	return l
 }
+
+type editErrs struct {
+	Errors []error
+}
+
+func (e *editErrs) Error() string {
+	b := bytes.NewBuffer([]byte{})
+	for _, e := range e.Errors {
+		b.WriteString(e.Error())
+		b.WriteRune('\n')
+	}
+
+	return b.String()
+}
