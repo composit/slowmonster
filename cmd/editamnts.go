@@ -24,11 +24,11 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// editAmountsCmd represents the edit-times command
+// editAmountsCmd represents the edit-amounts command
 var editAmountsCmd = &cobra.Command{
-	Use:   "edit-times",
-	Short: "edits times",
-	Long:  `edits times`,
+	Use:   "edit-amounts",
+	Short: "edits amounts",
+	Long:  `edits amounts`,
 	Run: func(cmd *cobra.Command, args []string) {
 		s := auth.NewSession(baseURL, tokenFile, location)
 
