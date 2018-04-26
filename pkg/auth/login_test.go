@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/composit/slowmo/pkg/auth"
-	"github.com/stretchr/testify/assert"
 )
 
 const testTokenFile = "/tmp/.test-slowmo-token"
@@ -27,7 +26,9 @@ func TestLoginSuccessfully(t *testing.T) {
 		t.Error(err)
 	}
 
-	assert.Equal(t, "some-old-token", string(tb))
+	if tbs, expected := string(tb), "some-old-token"; tbs != expected {
+		t.Errorf("unexpected token: '%s' is not equal to '%s'", tbs, expected)
+	}
 }
 
 func TestBadUsername(t *testing.T) {
@@ -35,9 +36,9 @@ func TestBadUsername(t *testing.T) {
 	s := auth.NewSession(api.URL, "/dev/null", time.Local)
 
 	err := s.Login("incorrect", "one")
-	_, ok := err.(*auth.AuthenticationError)
-
-	assert.True(t, ok)
+	if _, ok := err.(*auth.AuthenticationError); !ok {
+		t.Error("err was not an Authentication Error")
+	}
 }
 
 func SMStub() *httptest.Server {
