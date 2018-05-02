@@ -2,7 +2,6 @@ package reports_test
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -13,8 +12,6 @@ import (
 )
 
 var reportHandler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-	fmt.Printf("###### %#v\n", r)
-	fmt.Printf("###### %s - %s\n", r.Method, r.RequestURI)
 	if r.Method == "GET" && strings.HasPrefix(r.RequestURI, "/api/reports") {
 		q := r.URL.Query()
 		if q["ticket_ids"][0] != "1,2" {

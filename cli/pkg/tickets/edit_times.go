@@ -2,11 +2,10 @@ package tickets
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io/ioutil"
-	"os"
-	"os/exec"
 	"sort"
 	"strconv"
 	"strings"
@@ -15,53 +14,43 @@ import (
 
 	"github.com/composit/slowmo/cli/pkg/auth"
 	"github.com/composit/slowmo/cli/pkg/display"
+	"github.com/composit/slowmo/cli/pkg/interact"
 	"github.com/pkg/errors"
 )
 
 //EditTimes opens an editor with the times returned by user-entered
 //query parameters and allows the user to edit the times
-func EditTimes(s *auth.Session, ticketIDs []int, startTime time.Time, endTime time.Time, editor string) error {
+func EditTimes(s *auth.Session, ui interact.Interactor, ticketIDs []int, startTime time.Time, endTime time.Time) error {
 	times, err := getTimes(ticketIDs, startTime, endTime, s)
 	if err != nil {
 		return errors.Wrap(err, "error getting times to edit")
 	}
 
-	fileName, err := setupTimesFile(times, s.Location)
+	b, err := byteifyTimes(times, s.Location)
 	if err != nil {
-		return errors.Wrap(err, "error setting up a file to edit")
+		return errors.Wrap(err, "error converting times to bytes")
 	}
 
-	var newTimes []Time
-	//loop until there are no errors
-	for {
-		if err := editTimes(fileName, editor); err != nil {
-			return errors.Wrap(err, "error editing times in an editor")
-		}
+	n, err := ui.Edit(b)
+	if err != nil {
+		return errors.Wrap(err, "error editing times")
+	}
 
-		newTimes, err = loadNewTimes(times, fileName, s.Location)
-		if err != nil {
-			fmt.Printf("%s", err)
-
-			if err := waitForUserInput(); err != nil {
-				return errors.Wrap(err, "error getting user input")
-			}
-
-			continue
-		}
-
-		break
+	newTimes, err := debyteifyTimes(n, s.Location)
+	if err != nil {
+		return errors.Wrap(err, "error converting bytes to times")
 	}
 
 	diff := diffTimes(times, newTimes)
 	displayTimeDiff(diff)
-	if err := waitForUserInput(); err != nil {
+	if err := ui.Wait(); err != nil {
 		return errors.Wrap(err, "error getting user input on diff")
 	}
 
-	return postTimeUpdates(s, diff)
+	return submitTimeUpdates(s, diff)
 }
 
-func postTimeUpdates(s *auth.Session, d timeDiff) error {
+func submitTimeUpdates(s *auth.Session, d timeDiff) error {
 	//TODO combine all this into one call
 	wg := &sync.WaitGroup{}
 	ec := make(chan error)
@@ -111,11 +100,14 @@ func postTimeUpdates(s *auth.Session, d timeDiff) error {
 	for {
 		select {
 		case err := <-ec:
-			errs.Errors = append(errs.Errors, err)
+			if err != nil { // if nil, the channel is closed
+				errs.Errors = append(errs.Errors, err)
+			}
 		case <-done:
 			if len(errs.Errors) > 0 {
 				return errs
 			}
+
 			return nil
 		}
 	}
@@ -158,19 +150,15 @@ func getTimes(tIDs []int, start, end time.Time, s *auth.Session) ([]Time, error)
 	return times.Times, nil
 }
 
-func setupTimesFile(times []Time, loc *time.Location) (string, error) {
-	f, err := ioutil.TempFile("", "slowmo-times")
-	if err != nil {
-		return "", errors.Wrap(err, "error opening temporary file to edit times")
-	}
-
+func byteifyTimes(times []Time, loc *time.Location) ([]byte, error) {
 	sort.Slice(times, func(i, j int) bool {
 		return times[i].StartedAt.Before(*(times[j].StartedAt))
 	})
 
+	b := bytes.NewBuffer([]byte{})
 	for _, t := range times {
 		//TODO write bytes
-		f.WriteString(fmt.Sprintf(
+		b.WriteString(fmt.Sprintf(
 			"%d | %d | %s | %s | %s | %s |\n",
 			t.ID,
 			t.TicketID,
@@ -181,36 +169,13 @@ func setupTimesFile(times []Time, loc *time.Location) (string, error) {
 		))
 	}
 
-	return f.Name(), nil
+	return b.Bytes(), nil
 }
 
-func editTimes(fileName string, editor string) error {
-	cmd := exec.Command(editor, fileName)
-	cmd.Stdin = os.Stdin
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-
-	if err := cmd.Start(); err != nil {
-		return errors.Wrap(err, "error starting editor")
-	}
-
-	if err := cmd.Wait(); err != nil {
-		return errors.Wrap(err, "error waiting for editor")
-	}
-
-	return nil
-}
-
-func loadNewTimes(times []Time, fileName string, loc *time.Location) ([]Time, error) {
-	file, err := os.Open(fileName)
-	if err != nil {
-		return []Time{}, errors.Wrap(err, "error opening edit file")
-	}
-	defer file.Close()
-
+func debyteifyTimes(raw []byte, loc *time.Location) ([]Time, error) {
 	newTimes := []Time{}
 	le := &LineErrs{}
-	scanner := bufio.NewScanner(file)
+	scanner := bufio.NewScanner(bytes.NewReader(raw))
 	for scanner.Scan() {
 		time, err := lineToTime(scanner.Text(), loc)
 		if err != nil {
@@ -222,11 +187,11 @@ func loadNewTimes(times []Time, fileName string, loc *time.Location) ([]Time, er
 	}
 
 	if err := scanner.Err(); err != nil {
-		return []Time{}, errors.Wrap(err, "error scanning edit file")
+		return []Time{}, errors.Wrap(err, "error scanning times")
 	}
 
 	if err := le.Err(); err != nil {
-		return []Time{}, errors.Wrap(err, "error parsing edit file")
+		return []Time{}, errors.Wrap(err, "error parsing times")
 	}
 
 	return newTimes, nil
@@ -298,13 +263,6 @@ func getTime(str string, loc *time.Location) (*time.Time, error) {
 
 	t = t.UTC()
 	return &t, nil
-}
-
-func waitForUserInput() error {
-	fmt.Println("Press enter to continue, Ctrl-c to exit")
-	reader := bufio.NewReader(os.Stdin)
-	_, err := reader.ReadString('\n')
-	return err
 }
 
 type timeDiff struct {

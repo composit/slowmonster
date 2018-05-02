@@ -17,12 +17,12 @@ package cmd
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/composit/slowmo/cli/pkg/auth"
+	"github.com/composit/slowmo/cli/pkg/interact"
 	"github.com/composit/slowmo/cli/pkg/tickets"
 	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
@@ -54,13 +54,9 @@ var editTimesCmd = &cobra.Command{
 			os.Exit(1)
 		}
 
-		v, err := exec.LookPath("vim")
-		if err != nil {
-			fmt.Println(err)
-			os.Exit(1)
-		}
+		ui := interact.NewTerminal("vim")
 
-		if err := tickets.EditTimes(s, ids, st, et, v); err != nil {
+		if err := tickets.EditTimes(s, ui, ids, st, et); err != nil {
 			fmt.Println(err)
 			os.Exit(1)
 		}

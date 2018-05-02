@@ -17,9 +17,9 @@ package cmd
 import (
 	"fmt"
 	"os"
-	"os/exec"
 
 	"github.com/composit/slowmo/cli/pkg/auth"
+	"github.com/composit/slowmo/cli/pkg/interact"
 	"github.com/composit/slowmo/cli/pkg/tickets"
 	"github.com/spf13/cobra"
 )
@@ -50,13 +50,8 @@ var editAmountsCmd = &cobra.Command{
 			os.Exit(1)
 		}
 
-		v, err := exec.LookPath("vim")
-		if err != nil {
-			fmt.Println(err)
-			os.Exit(1)
-		}
-
-		if err := tickets.EditAmounts(s, ids, st, et, v); err != nil {
+		ui := interact.NewTerminal("vim")
+		if err := tickets.EditAmounts(s, ui, ids, st, et); err != nil {
 			fmt.Println(err)
 			os.Exit(1)
 		}

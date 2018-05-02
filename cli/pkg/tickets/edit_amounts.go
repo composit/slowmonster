@@ -2,11 +2,10 @@ package tickets
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io/ioutil"
-	"os"
-	"os/exec"
 	"sort"
 	"strconv"
 	"strings"
@@ -15,46 +14,36 @@ import (
 
 	"github.com/composit/slowmo/cli/pkg/auth"
 	"github.com/composit/slowmo/cli/pkg/display"
+	"github.com/composit/slowmo/cli/pkg/interact"
 	"github.com/pkg/errors"
 )
 
 //EditAmounts opens an editor with the amounts returned by user-entered
 //query parameters and allows the user to edit the amounts
-func EditAmounts(s *auth.Session, ticketIDs []int, startTime time.Time, endTime time.Time, editor string) error {
+func EditAmounts(s *auth.Session, ui interact.Interactor, ticketIDs []int, startTime time.Time, endTime time.Time) error {
 	amounts, err := getAmounts(ticketIDs, startTime, endTime, s)
 	if err != nil {
 		return errors.Wrap(err, "error getting amounts to edit")
 	}
 
-	fileName, err := setupAmountsFile(amounts, s.Location)
+	b, err := byteifyAmounts(amounts, s.Location)
 	if err != nil {
-		return errors.Wrap(err, "error setting up a file to edit")
+		return errors.Wrap(err, "error converting amounts to bytes")
 	}
 
-	var newAmounts []Amount
-	//loop until there are no errors
-	for {
-		if err := editAmounts(fileName, editor); err != nil {
-			return errors.Wrap(err, "error editing amounts in an editor")
-		}
+	n, err := ui.Edit(b)
+	if err != nil {
+		return errors.Wrap(err, "error editing amounts")
+	}
 
-		newAmounts, err = loadNewAmounts(amounts, fileName, s.Location)
-		if err != nil {
-			fmt.Printf("%s", err)
-
-			if err := waitForUserInput(); err != nil {
-				return errors.Wrap(err, "error getting user input")
-			}
-
-			continue
-		}
-
-		break
+	newAmounts, err := debyteifyAmounts(n, s.Location)
+	if err != nil {
+		return errors.Wrap(err, "error converting bytes to amounts")
 	}
 
 	diff := diffAmounts(amounts, newAmounts)
 	displayAmountDiff(diff)
-	if err := waitForUserInput(); err != nil {
+	if err := ui.Wait(); err != nil {
 		return errors.Wrap(err, "error getting user input on diff")
 	}
 
@@ -158,19 +147,15 @@ func getAmounts(tIDs []int, start, end time.Time, s *auth.Session) ([]Amount, er
 	return amounts.Amounts, nil
 }
 
-func setupAmountsFile(amounts []Amount, loc *time.Location) (string, error) {
-	f, err := ioutil.TempFile("", "slowmo-amounts")
-	if err != nil {
-		return "", errors.Wrap(err, "error opening temporary file to edit amounts")
-	}
-
+func byteifyAmounts(amounts []Amount, loc *time.Location) ([]byte, error) {
 	sort.Slice(amounts, func(i, j int) bool {
 		return amounts[i].AmountedAt.Before(amounts[j].AmountedAt)
 	})
 
+	b := bytes.NewBuffer([]byte{})
 	for _, a := range amounts {
 		//TODO write bytes
-		f.WriteString(fmt.Sprintf(
+		b.WriteString(fmt.Sprintf(
 			"%d | %d | %s | %f | %s |\n",
 			a.ID,
 			a.TicketID,
@@ -180,36 +165,13 @@ func setupAmountsFile(amounts []Amount, loc *time.Location) (string, error) {
 		))
 	}
 
-	return f.Name(), nil
+	return b.Bytes(), nil
 }
 
-func editAmounts(fileName string, editor string) error {
-	cmd := exec.Command(editor, fileName)
-	cmd.Stdin = os.Stdin
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-
-	if err := cmd.Start(); err != nil {
-		return errors.Wrap(err, "error starting editor")
-	}
-
-	if err := cmd.Wait(); err != nil {
-		return errors.Wrap(err, "error waiting for editor")
-	}
-
-	return nil
-}
-
-func loadNewAmounts(amounts []Amount, fileName string, loc *time.Location) ([]Amount, error) {
-	file, err := os.Open(fileName)
-	if err != nil {
-		return []Amount{}, errors.Wrap(err, "error opening edit file")
-	}
-	defer file.Close()
-
+func debyteifyAmounts(raw []byte, loc *time.Location) ([]Amount, error) {
 	newAmounts := []Amount{}
 	le := &LineErrs{}
-	scanner := bufio.NewScanner(file)
+	scanner := bufio.NewScanner(bytes.NewReader(raw))
 	for scanner.Scan() {
 		amount, err := lineToAmount(scanner.Text(), loc)
 		if err != nil {
