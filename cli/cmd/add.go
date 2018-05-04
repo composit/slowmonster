@@ -15,11 +15,9 @@
 package cmd
 
 import (
-	"fmt"
 	"os"
 	"time"
 
-	"github.com/composit/slowmo/cli/pkg/auth"
 	"github.com/composit/slowmo/cli/pkg/tickets"
 	"github.com/spf13/cobra"
 )
@@ -32,10 +30,10 @@ var addCmd = &cobra.Command{
 	Short: "add an amount to a ticket",
 	Long:  `add an amount to a ticket`,
 	Run: func(cmd *cobra.Command, args []string) {
-		s := auth.NewSession(baseURL, tokenFile, location)
 		amountedAt := time.Now().UTC()
-		if err := tickets.Add(s, ticketID, amount, amountedAt); err != nil {
-			fmt.Println(err)
+
+		if err := tickets.Add(session, ticketID, amount, amountedAt); err != nil {
+			session.Displayln(err)
 			os.Exit(1)
 		}
 	},

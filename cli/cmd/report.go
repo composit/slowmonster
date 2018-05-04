@@ -15,10 +15,8 @@
 package cmd
 
 import (
-	"fmt"
 	"os"
 
-	"github.com/composit/slowmo/cli/pkg/auth"
 	"github.com/composit/slowmo/cli/pkg/reports"
 	"github.com/spf13/cobra"
 )
@@ -31,28 +29,26 @@ var reportCmd = &cobra.Command{
 	Short: "reports times and amounts logged against ticket(s)",
 	Long:  `reports times and amount logged against ticket(s)`,
 	Run: func(cmd *cobra.Command, args []string) {
-		s := auth.NewSession(baseURL, tokenFile, location)
-
 		ids, err := parseIDs(ticketIDs)
 		if err != nil {
-			fmt.Println(err)
+			session.Displayln(err)
 			os.Exit(1)
 		}
 
 		st, err := parseTime(startTime)
 		if err != nil {
-			fmt.Println(err)
+			session.Displayln(err)
 			os.Exit(1)
 		}
 
 		et, err := parseTime(endTime)
 		if err != nil {
-			fmt.Println(err)
+			session.Displayln(err)
 			os.Exit(1)
 		}
 
-		if err := reports.TicketTotals(s, ids, st, et, reportType); err != nil {
-			fmt.Println(err)
+		if err := reports.TicketTotals(session, ids, st, et, reportType); err != nil {
+			session.Displayln(err)
 			os.Exit(1)
 		}
 	},

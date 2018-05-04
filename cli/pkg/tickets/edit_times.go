@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/composit/slowmo/cli/pkg/auth"
+	"github.com/composit/slowmo/cli/pkg/app"
 	"github.com/composit/slowmo/cli/pkg/display"
 	"github.com/composit/slowmo/cli/pkg/interact"
 	"github.com/pkg/errors"
@@ -20,13 +20,13 @@ import (
 
 //EditTimes opens an editor with the times returned by user-entered
 //query parameters and allows the user to edit the times
-func EditTimes(s *auth.Session, ui interact.Interactor, ticketIDs []int, startTime time.Time, endTime time.Time) error {
+func EditTimes(s *app.Session, ui interact.Interactor, ticketIDs []int, startTime time.Time, endTime time.Time) error {
 	times, err := getTimes(ticketIDs, startTime, endTime, s)
 	if err != nil {
 		return errors.Wrap(err, "error getting times to edit")
 	}
 
-	b, err := byteifyTimes(times, s.Location)
+	b, err := byteifyTimes(times, s.Location())
 	if err != nil {
 		return errors.Wrap(err, "error converting times to bytes")
 	}
@@ -36,7 +36,7 @@ func EditTimes(s *auth.Session, ui interact.Interactor, ticketIDs []int, startTi
 		return errors.Wrap(err, "error editing times")
 	}
 
-	newTimes, err := debyteifyTimes(n, s.Location)
+	newTimes, err := debyteifyTimes(n, s.Location())
 	if err != nil {
 		return errors.Wrap(err, "error converting bytes to times")
 	}
@@ -50,7 +50,7 @@ func EditTimes(s *auth.Session, ui interact.Interactor, ticketIDs []int, startTi
 	return submitTimeUpdates(s, diff)
 }
 
-func submitTimeUpdates(s *auth.Session, d timeDiff) error {
+func submitTimeUpdates(s *app.Session, d timeDiff) error {
 	//TODO combine all this into one call
 	wg := &sync.WaitGroup{}
 	ec := make(chan error)
@@ -113,7 +113,7 @@ func submitTimeUpdates(s *auth.Session, d timeDiff) error {
 	}
 }
 
-func getTimes(tIDs []int, start, end time.Time, s *auth.Session) ([]Time, error) {
+func getTimes(s *app.Session, tIDs []int, start, end time.Time) ([]Time, error) {
 	query := fmt.Sprintf("?ticket_ids=%s", idStr(tIDs))
 
 	if !start.IsZero() {
@@ -332,9 +332,9 @@ OUTER:
 	return d
 }
 
-func displayTimeDiff(td timeDiff) {
+func displayTimeDiff(s *app.Session, td timeDiff) {
 	if len(td.Creates)+len(td.Updates)+len(td.Deletes) == 0 {
-		fmt.Println("No changes made")
+		s.Displayln("No changes made")
 		return
 	}
 
@@ -343,12 +343,12 @@ func displayTimeDiff(td timeDiff) {
 	displayTimeLine(td.Deletes, "delete")
 }
 
-func displayTimeLine(t []Time, s string) {
+func displayTimeLine(s *app.Session, t []Time, c string) {
 	if l := len(t); l > 0 {
-		fmt.Printf("This operation will %s %d time", s, l)
+		s.Displayf("This operation will %s %d time", c, l)
 		if l > 1 {
-			fmt.Printf("s")
+			s.Displayf("s")
 		}
-		fmt.Println()
+		s.Displayln()
 	}
 }

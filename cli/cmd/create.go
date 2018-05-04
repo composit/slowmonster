@@ -15,10 +15,8 @@
 package cmd
 
 import (
-	"fmt"
 	"os"
 
-	"github.com/composit/slowmo/cli/pkg/auth"
 	"github.com/composit/slowmo/cli/pkg/tickets"
 	"github.com/spf13/cobra"
 )
@@ -31,9 +29,8 @@ var createCmd = &cobra.Command{
 	Short: "Create a ticket",
 	Long:  `Create a new ticket`,
 	Run: func(cmd *cobra.Command, args []string) {
-		s := auth.NewSession(baseURL, tokenFile, location)
-		if err := tickets.Create(s, description); err != nil {
-			fmt.Println(err)
+		if err := tickets.Create(session, description); err != nil {
+			session.Displayln(err)
 			os.Exit(1)
 		}
 	},

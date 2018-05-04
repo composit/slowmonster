@@ -15,10 +15,8 @@
 package cmd
 
 import (
-	"fmt"
 	"os"
 
-	"github.com/composit/slowmo/cli/pkg/auth"
 	"github.com/composit/slowmo/cli/pkg/interact"
 	"github.com/composit/slowmo/cli/pkg/tickets"
 	"github.com/spf13/cobra"
@@ -30,29 +28,27 @@ var editAmountsCmd = &cobra.Command{
 	Short: "edits amounts",
 	Long:  `edits amounts`,
 	Run: func(cmd *cobra.Command, args []string) {
-		s := auth.NewSession(baseURL, tokenFile, location)
-
 		ids, err := parseIDs(ticketIDs)
 		if err != nil {
-			fmt.Println(err)
+			session.Displayln(err)
 			os.Exit(1)
 		}
 
 		st, err := parseTime(startTime)
 		if err != nil {
-			fmt.Println(err)
+			session.Displayln(err)
 			os.Exit(1)
 		}
 
 		et, err := parseTime(endTime)
 		if err != nil {
-			fmt.Println(err)
+			session.Displayln(err)
 			os.Exit(1)
 		}
 
 		ui := interact.NewTerminal("vim")
-		if err := tickets.EditAmounts(s, ui, ids, st, et); err != nil {
-			fmt.Println(err)
+		if err := tickets.EditAmounts(session, ui, ids, st, et); err != nil {
+			session.Displayln(err)
 			os.Exit(1)
 		}
 	},

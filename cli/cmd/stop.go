@@ -15,11 +15,9 @@
 package cmd
 
 import (
-	"fmt"
 	"os"
 	"time"
 
-	"github.com/composit/slowmo/cli/pkg/auth"
 	"github.com/composit/slowmo/cli/pkg/tickets"
 	"github.com/spf13/cobra"
 )
@@ -32,10 +30,9 @@ var stopCmd = &cobra.Command{
 	Short: "stop a ticket",
 	Long:  `stop a ticket`,
 	Run: func(cmd *cobra.Command, args []string) {
-		s := auth.NewSession(baseURL, tokenFile, location)
 		stopTime := time.Now().UTC()
-		if err := tickets.Stop(s, timeID, &stopTime); err != nil {
-			fmt.Println(err)
+		if err := tickets.Stop(session, timeID, &stopTime); err != nil {
+			session.Displayln(err)
 			os.Exit(1)
 		}
 	},

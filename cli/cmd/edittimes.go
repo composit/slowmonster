@@ -22,7 +22,6 @@ import (
 	"time"
 
 	"github.com/composit/slowmo/cli/pkg/auth"
-	"github.com/composit/slowmo/cli/pkg/interact"
 	"github.com/composit/slowmo/cli/pkg/tickets"
 	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
@@ -38,26 +37,24 @@ var editTimesCmd = &cobra.Command{
 
 		ids, err := parseIDs(ticketIDs)
 		if err != nil {
-			fmt.Println(err)
+			session.Displayln(err)
 			os.Exit(1)
 		}
 
 		st, err := parseTime(startTime)
 		if err != nil {
-			fmt.Println(err)
+			session.Displayln(err)
 			os.Exit(1)
 		}
 
 		et, err := parseTime(endTime)
 		if err != nil {
-			fmt.Println(err)
+			session.Displayln(err)
 			os.Exit(1)
 		}
 
-		ui := interact.NewTerminal("vim")
-
-		if err := tickets.EditTimes(s, ui, ids, st, et); err != nil {
-			fmt.Println(err)
+		if err := tickets.EditTimes(session, ids, st, et); err != nil {
+			session.Displayln(err)
 			os.Exit(1)
 		}
 	},

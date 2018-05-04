@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/composit/slowmo/cli/pkg/auth"
+	"github.com/composit/slowmo/cli/pkg/app"
 	"github.com/composit/slowmo/cli/pkg/display"
 	"github.com/composit/slowmo/cli/pkg/interact"
 	"github.com/pkg/errors"
@@ -20,13 +20,13 @@ import (
 
 //EditAmounts opens an editor with the amounts returned by user-entered
 //query parameters and allows the user to edit the amounts
-func EditAmounts(s *auth.Session, ui interact.Interactor, ticketIDs []int, startTime time.Time, endTime time.Time) error {
+func EditAmounts(s *app.Session, ui interact.Interactor, ticketIDs []int, startTime time.Time, endTime time.Time) error {
 	amounts, err := getAmounts(ticketIDs, startTime, endTime, s)
 	if err != nil {
 		return errors.Wrap(err, "error getting amounts to edit")
 	}
 
-	b, err := byteifyAmounts(amounts, s.Location)
+	b, err := byteifyAmounts(amounts, s.Location())
 	if err != nil {
 		return errors.Wrap(err, "error converting amounts to bytes")
 	}
@@ -36,7 +36,7 @@ func EditAmounts(s *auth.Session, ui interact.Interactor, ticketIDs []int, start
 		return errors.Wrap(err, "error editing amounts")
 	}
 
-	newAmounts, err := debyteifyAmounts(n, s.Location)
+	newAmounts, err := debyteifyAmounts(n, s.Location())
 	if err != nil {
 		return errors.Wrap(err, "error converting bytes to amounts")
 	}
@@ -50,7 +50,7 @@ func EditAmounts(s *auth.Session, ui interact.Interactor, ticketIDs []int, start
 	return postAmountUpdates(s, diff)
 }
 
-func postAmountUpdates(s *auth.Session, d amountDiff) error {
+func postAmountUpdates(s *app.Session, d amountDiff) error {
 	//TODO combine all this into one call
 	wg := &sync.WaitGroup{}
 	ec := make(chan error)
@@ -110,7 +110,7 @@ func postAmountUpdates(s *auth.Session, d amountDiff) error {
 	}
 }
 
-func getAmounts(tIDs []int, start, end time.Time, s *auth.Session) ([]Amount, error) {
+func getAmounts(s *app.Session, tIDs []int, start, end time.Time) ([]Amount, error) {
 	query := fmt.Sprintf("?ticket_ids=%s", idStr(tIDs))
 
 	if !start.IsZero() {
@@ -284,9 +284,9 @@ OUTER:
 	return d
 }
 
-func displayAmountDiff(ad amountDiff) {
+func displayAmountDiff(s *app.Session, ad amountDiff) {
 	if len(ad.Creates)+len(ad.Updates)+len(ad.Deletes) == 0 {
-		fmt.Println("No changes made")
+		s.Displayln("No changes made")
 		return
 	}
 
@@ -295,12 +295,12 @@ func displayAmountDiff(ad amountDiff) {
 	displayAmountLine(ad.Deletes, "delete")
 }
 
-func displayAmountLine(a []Amount, s string) {
+func displayAmountLine(s *app.Session, a []Amount, c string) {
 	if l := len(a); l > 0 {
-		fmt.Printf("This operation will %s %d amount", s, l)
+		s.Displayf("This operation will %s %d amount", c, l)
 		if l > 1 {
-			fmt.Printf("s")
+			s.Displayf("s")
 		}
-		fmt.Println()
+		s.Displayln()
 	}
 }

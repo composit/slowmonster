@@ -6,16 +6,21 @@ import (
 	"io/ioutil"
 	"net/http"
 	"net/http/httptest"
-	"time"
 
+	"github.com/composit/slowmo/cli/pkg/app"
 	"github.com/composit/slowmo/cli/pkg/auth"
 )
 
 //NewTestSession returns a new session that implements
 //the provided handler
-func NewTestSession(handler http.Handler) *auth.Session {
+func NewTestSession(handler http.Handler) *app.Session {
 	api := httptest.NewServer(handler)
-	return auth.NewSession(api.URL, "/dev/null", time.Local)
+	return &app.Session{
+		API: auth.API{
+			URL:       api.URL,
+			TokenFile: "/dev/null",
+		},
+	}
 }
 
 //UnmarshalBody takes a request body and unmarshals it into a struct
@@ -26,9 +31,5 @@ func UnmarshalBody(body io.ReadCloser, a interface{}) error {
 		return err
 	}
 
-	if err := json.Unmarshal(rBody, &a); err != nil {
-		return err
-	}
-
-	return nil
+	return json.Unmarshal(rBody, &a)
 }

@@ -6,19 +6,24 @@ import (
 	"io/ioutil"
 	"os"
 	"os/exec"
+	"strings"
+	"syscall"
+	"time"
 
 	"github.com/pkg/errors"
 )
 
 //Terminal allows command-line interaction with the user
 type Terminal struct {
-	Editor string
+	Editor   string
+	Location *time.Location
 }
 
 //NewTerminal returns a new terminal instance with the provided editor
-func NewTerminal(e string) *Terminal {
+func NewTerminal(e string, l *time.Location) *Terminal {
 	return &Terminal{
-		Editor: e,
+		Editor:   e,
+		Location: l,
 	}
 }
 
@@ -87,4 +92,42 @@ func loadNewContents(fileName string) ([]byte, error) {
 	}
 
 	return n, nil
+}
+
+//Display displays a string
+func (t *Terminal) Display(c string) {
+	fmt.Print(string)
+}
+
+//Displayf displays an interpolated string
+func (t *Terminal) Displayf(c string, args ...string) {
+	fmt.Printf(c, args...)
+}
+
+//Displayln displays a string followed by a carriage return
+func (t *Terminal) Displayln(c string) {
+	fmt.Println(c)
+}
+
+//Read reads from stdin until a carriage return, then trims any whitespace
+func (t *Terminal) Read() (string, error) {
+	reader := bufio.NewReader(os.Stdin)
+
+	e, err := reader.ReadString('\n')
+	if err != nil {
+		return "", errors.Wrap(err, "Username broke a thing")
+	}
+
+	return strings.TrimSpace(e), nil
+}
+
+//ReadPassword reads from stdin, not displaying the results to the terminal, until a carriage return, then trims any whitespace
+func (t *Terminal) ReadPassword() (string, error) {
+	bytePassword, err := terminal.ReadPassword(int(syscall.Stdin))
+	Displayln("") // otherwise later prints start on this line
+	if err != nil {
+		return "", errors.Wrap(err, "Password broke a thing")
+	}
+
+	return strings.TrimSpace(string(bytePassword)), nil
 }

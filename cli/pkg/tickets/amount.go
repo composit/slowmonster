@@ -1,11 +1,10 @@
 package tickets
 
 import (
-	"fmt"
 	"strconv"
 	"time"
 
-	"github.com/composit/slowmo/cli/pkg/auth"
+	"github.com/composit/slowmo/cli/pkg/app"
 	"github.com/composit/slowmo/cli/pkg/display"
 	"github.com/pkg/errors"
 )
@@ -26,7 +25,7 @@ type Amount struct {
 }
 
 //Add adds a new amount to a ticket
-func Add(s *auth.Session, ticketID int, a float64, amountedAt time.Time) error {
+func Add(s *app.Session, ticketID int, a float64, amountedAt time.Time) error {
 	am := Amount{
 		TicketID:   ticketID,
 		Amount:     a,
@@ -37,12 +36,12 @@ func Add(s *auth.Session, ticketID int, a float64, amountedAt time.Time) error {
 		return errors.Wrap(err, "failed creating amount")
 	}
 
-	fmt.Printf("%f added to ticket\n", a)
+	s.Displayf("%f added to ticket\n", a)
 
 	return nil
 }
 
-func createAmount(s *auth.Session, a Amount) error {
+func createAmount(s *app.Session, a Amount) error {
 	body := amountBody{Amount: a}
 
 	resp, err := s.Do(body, "POST", amountPath)
@@ -57,7 +56,7 @@ func createAmount(s *auth.Session, a Amount) error {
 	return nil
 }
 
-func updateAmount(s *auth.Session, a Amount) error {
+func updateAmount(s *app.Session, a Amount) error {
 	body := amountBody{Amount: a}
 
 	resp, err := s.Do(body, "PATCH", amountPath, strconv.Itoa(a.ID))
@@ -72,7 +71,7 @@ func updateAmount(s *auth.Session, a Amount) error {
 	return nil
 }
 
-func deleteAmount(s *auth.Session, a Amount) error {
+func deleteAmount(s *app.Session, a Amount) error {
 	resp, err := s.Do(nil, "DELETE", amountPath, strconv.Itoa(a.ID))
 	if err != nil {
 		return errors.Wrap(err, "failed requesting")

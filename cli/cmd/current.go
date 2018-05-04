@@ -15,10 +15,8 @@
 package cmd
 
 import (
-	"fmt"
 	"os"
 
-	"github.com/composit/slowmo/cli/pkg/auth"
 	"github.com/composit/slowmo/cli/pkg/tickets"
 	"github.com/spf13/cobra"
 )
@@ -29,9 +27,8 @@ var currentCmd = &cobra.Command{
 	Short: "lists currently open times",
 	Long:  `lists currently open times`,
 	Run: func(cmd *cobra.Command, args []string) {
-		s := auth.NewSession(baseURL, tokenFile, location)
-		if err := tickets.ListTimes(s); err != nil {
-			fmt.Println(err)
+		if err := tickets.ListTimes(session); err != nil {
+			session.Displayln(err)
 			os.Exit(1)
 		}
 	},

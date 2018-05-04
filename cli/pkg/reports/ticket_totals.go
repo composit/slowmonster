@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/composit/slowmo/cli/pkg/auth"
+	"github.com/composit/slowmo/cli/pkg/app"
 	"github.com/composit/slowmo/cli/pkg/display"
 	"github.com/pkg/errors"
 )
@@ -31,7 +31,7 @@ type Total struct {
 }
 
 //TicketTotals retrieves and displays the report information
-func TicketTotals(s *auth.Session, ticketIDs []int, startTime time.Time, endTime time.Time, reportType string) error {
+func TicketTotals(s *app.Session, ticketIDs []int, startTime time.Time, endTime time.Time, reportType string) error {
 	query := fmt.Sprintf("?ticket_ids=%s&type=%s", idStr(ticketIDs), reportType)
 
 	if !startTime.IsZero() {
@@ -66,17 +66,17 @@ func TicketTotals(s *auth.Session, ticketIDs []int, startTime time.Time, endTime
 	}
 
 	for _, t := range tickets.Tickets {
-		fmt.Printf("%d - %s\n", t.TicketID, t.Description)
+		s.Displayf("%d - %s\n", t.TicketID, t.Description)
 
 		if t.Total != 0.0 {
-			fmt.Printf("Total: %f\n", t.Total)
+			s.Displayf("Total: %f\n", t.Total)
 		}
 
 		for _, total := range t.Totals {
-			fmt.Printf("%s - %s: %f\n", display.TimeStr(&total.StartTime, s.Location), display.TimeStr(&total.EndTime, s.Location), total.Total)
+			s.Displayf("%s - %s: %f\n", display.TimeStr(&total.StartTime, s.Location()), display.TimeStr(&total.EndTime, s.Location()), total.Total)
 		}
 
-		fmt.Println("#################")
+		s.Displayln("#################")
 	}
 
 	return nil

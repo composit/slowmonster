@@ -2,11 +2,10 @@ package tickets
 
 import (
 	"encoding/json"
-	"fmt"
 	"io/ioutil"
 	"time"
 
-	"github.com/composit/slowmo/cli/pkg/auth"
+	"github.com/composit/slowmo/cli/pkg/app"
 	"github.com/composit/slowmo/cli/pkg/display"
 	"github.com/pkg/errors"
 )
@@ -23,7 +22,7 @@ type Ticket struct {
 }
 
 //Create adds a new ticket to the user's list of tickets
-func Create(s *auth.Session, description string) error {
+func Create(s *app.Session, description string) error {
 	body := struct {
 		Ticket Ticket `json:"ticket"`
 	}{
@@ -41,12 +40,12 @@ func Create(s *auth.Session, description string) error {
 		return display.BodyErrs(resp.Body, "creating the ticket")
 	}
 
-	fmt.Printf("Ticket created: %s\n", description)
+	s.Displayf("Ticket created: %s\n", description)
 	return nil
 }
 
 //ListTickets displays the tickets assigned to a user
-func ListTickets(s *auth.Session) error {
+func ListTickets(s *app.Session) error {
 	resp, err := s.Do(nil, "GET", ticketPath)
 	if err != nil {
 		return errors.Wrap(err, "failed requesting")
@@ -71,7 +70,7 @@ func ListTickets(s *auth.Session) error {
 	}
 
 	for _, t := range tickets.Tickets {
-		fmt.Printf("%d - %s\n", t.ID, t.Description)
+		s.Displayf("%d - %s\n", t.ID, t.Description)
 	}
 
 	return nil

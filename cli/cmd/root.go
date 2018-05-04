@@ -15,17 +15,19 @@
 package cmd
 
 import (
-	"fmt"
 	"os"
 	"time"
 
+	"github.com/composit/slowmo/cli/pkg/interact"
 	homedir "github.com/mitchellh/go-homedir"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
 
-var baseURL, cfgFile, tokenFile string
-var location *time.Location
+var (
+	cfgFile string
+	session *app.Session
+)
 
 // RootCmd represents the base command when called without any subcommands
 var RootCmd = &cobra.Command{
@@ -43,7 +45,7 @@ var RootCmd = &cobra.Command{
 // This is called by main.main(). It only needs to happen once to the rootCmd.
 func Execute() {
 	if err := RootCmd.Execute(); err != nil {
-		fmt.Println(err)
+		session.Displayln(err)
 		os.Exit(1)
 	}
 }
@@ -63,6 +65,10 @@ func init() {
 
 // initConfig reads in config file and ENV variables if set.
 func initConfig() {
+	session = &app.NewSession{
+		Interactor: &interact.Terminal{editor: "vim"},
+	}
+
 	if cfgFile != "" {
 		// Use config file from the flag.
 		viper.SetConfigFile(cfgFile)
@@ -70,7 +76,7 @@ func initConfig() {
 		// Find home directory.
 		home, err := homedir.Dir()
 		if err != nil {
-			fmt.Println(err)
+			session.Displayln(err)
 			os.Exit(1)
 		}
 
@@ -84,26 +90,26 @@ func initConfig() {
 
 	// If a config file is found, read it in.
 	if err := viper.ReadInConfig(); err == nil {
-		fmt.Println("Using config file:", viper.ConfigFileUsed())
+		session.Displayln("Using config file:", viper.ConfigFileUsed())
 	}
 
-	baseURL = viper.GetString("api.url")
-	if baseURL == "" {
-		fmt.Println("API URL is required")
+	session.API.URL = viper.GetString("api.url")
+	if session.API.URL == "" {
+		session.Displayln("API URL is required")
 		os.Exit(1)
 	}
 
-	tokenFile = viper.GetString("api.tokenfile")
-	if tokenFile == "" {
-		fmt.Println("Token file is required")
+	session.API.TokenFile = viper.GetString("api.tokenfile")
+	if session.API.TokenFile == "" {
+		session.Displayln("Token file is required")
 		os.Exit(1)
 	}
 
 	locStr := viper.GetString("local.location")
 	var err error
-	location, err = getLocation(locStr)
+	session.CLI.Location, err = getLocation(locStr)
 	if err != nil {
-		fmt.Printf("bad time zone location given: %s\n", locStr)
+		session.Displayf("bad time zone location given: %s\n", locStr)
 		os.Exit(1)
 	}
 }

@@ -7,27 +7,27 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/pkg/errors"
 )
 
 const apiPath = "api"
 
+//Session represents a session with the API endpoint
 type Session struct {
 	BaseURL   string
 	TokenFile string
-	Location  *time.Location
 }
 
-func NewSession(baseURL, tokenFile string, loc *time.Location) *Session {
+//NewSession returns a populated session
+func NewSession(baseURL, tokenFile string) *Session {
 	return &Session{
 		BaseURL:   baseURL,
 		TokenFile: tokenFile,
-		Location:  loc,
 	}
 }
 
+//Do submits a request to the endpoint
 func (s *Session) Do(body interface{}, method string, paths ...string) (*http.Response, error) {
 	b, err := bodyBytes(body)
 	if err != nil {
@@ -69,6 +69,7 @@ func (s *Session) setAuth(req *http.Request) error {
 	return nil
 }
 
+//URL is the address of the API
 func (s *Session) URL(paths ...string) string {
 	path := strings.Join(paths, "/")
 	return fmt.Sprintf("%s/%s/%s", s.BaseURL, apiPath, path)

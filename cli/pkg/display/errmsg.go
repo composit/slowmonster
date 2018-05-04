@@ -8,6 +8,7 @@ import (
 	"github.com/pkg/errors"
 )
 
+//BodyErrs returns an error returned in the body of an API request
 func BodyErrs(body io.ReadCloser, event string) error {
 	defer body.Close()
 

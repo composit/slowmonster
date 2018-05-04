@@ -15,10 +15,8 @@
 package cmd
 
 import (
-	"fmt"
 	"os"
 
-	"github.com/composit/slowmo/cli/pkg/auth"
 	"github.com/spf13/cobra"
 )
 
@@ -32,10 +30,8 @@ var loginCmd = &cobra.Command{
 Your session token is saved in ~/.slowmo-token.
 Currently, logged in sessions persist indefinitely.`,
 	Run: func(cmd *cobra.Command, args []string) {
-		s := auth.NewSession(baseURL, tokenFile, location)
-
-		if err := s.Login(username, password); err != nil {
-			fmt.Println(err)
+		if err := session.Login(username, password); err != nil {
+			session.Displayln(err)
 			os.Exit(1)
 		}
 	},

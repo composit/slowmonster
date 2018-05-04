@@ -1,19 +1,13 @@
 package auth
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"io/ioutil"
 	"net/http"
-	"os"
-	"strings"
-	"syscall"
 
+	"github.com/composit/slowmo/cli/pkg/app"
 	"github.com/pkg/errors"
-
-	"golang.org/x/crypto/ssh/terminal"
 )
 
 const loginPath = "sessions"
@@ -67,7 +61,7 @@ func (s *Session) Login(name, pwd string) error {
 		return &AuthenticationError{resp.Errors}
 	}
 
-	fmt.Printf("Logged in as %s to %s\n", name, s.BaseURL)
+	s.Displayf("Logged in as %s to %s\n", name, s.BaseURL)
 
 	if err := s.writeToken(resp.Data.Token); err != nil {
 		return errors.Wrap(err, "failed to write token")
@@ -130,27 +124,14 @@ func (s *Session) callLogin(name, pwd string) (*loginResponse, error) {
 	return &r, nil
 }
 
-func getName() (string, error) {
-	reader := bufio.NewReader(os.Stdin)
+func getName(s *app.Session) (string, error) {
+	s.Display("Username, please: ")
 
-	fmt.Print("Username, please: ")
-
-	e, err := reader.ReadString('\n')
-	if err != nil {
-		return "", errors.Wrap(err, "Username broke a thing")
-	}
-
-	return strings.TrimSpace(e), nil
+	return s.Read()
 }
 
-func getPwd() (string, error) {
-	fmt.Print("Password, please: ")
+func getPwd(s *app.Session) (string, error) {
+	s.Display("Password, please: ")
 
-	bytePassword, err := terminal.ReadPassword(int(syscall.Stdin))
-	fmt.Println("") // otherwise later prints start on this line
-	if err != nil {
-		return "", errors.Wrap(err, "Password broke a thing")
-	}
-
-	return strings.TrimSpace(string(bytePassword)), nil
+	return s.ReadPassword()
 }

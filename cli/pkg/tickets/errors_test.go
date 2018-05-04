@@ -31,9 +31,6 @@ line two
 
 `
 
-	fmt.Printf(l.Error())
-	fmt.Printf(expected)
-
 	if l.Error() != expected {
 		t.Error()
 	}
