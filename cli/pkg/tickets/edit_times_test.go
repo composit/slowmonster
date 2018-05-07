@@ -2,6 +2,7 @@ package tickets_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -65,11 +66,12 @@ func TestEditTimesCreate(t *testing.T) {
 	s, r := testhelper.NewTestSessionAndReturner(editTimesHandler)
 	r.SetEdits([]byte(timeStr), []byte(timeStr+newTime))
 
+	ogCreateCount := createCount
 	if err := tickets.EditTimes(s, []int{}, time.Time{}, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 
-	if createCount != 1 {
+	if createCount != ogCreateCount+1 {
 		t.Error("the create endpoint was not called")
 	}
 }
@@ -80,11 +82,12 @@ func TestEditTimesUpdate(t *testing.T) {
 	s, r := testhelper.NewTestSessionAndReturner(editTimesHandler)
 	r.SetEdits([]byte(timeStr), []byte(updatedTime))
 
+	ogUpdateCount := updateCount
 	if err := tickets.EditTimes(s, []int{}, time.Time{}, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 
-	if updateCount != 1 {
+	if updateCount != ogUpdateCount+1 {
 		t.Error("the update endpoint was not called")
 	}
 }
@@ -93,19 +96,33 @@ func TestEditTimesDelete(t *testing.T) {
 	s, r := testhelper.NewTestSessionAndReturner(editTimesHandler)
 	r.SetEdits([]byte(timeStr), []byte(""))
 
+	ogDeleteCount := deleteCount
 	if err := tickets.EditTimes(s, []int{}, time.Time{}, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 
-	if deleteCount != 1 {
+	if deleteCount != ogDeleteCount+1 {
 		t.Error("the delete endpoint was not called")
 	}
 }
 
-func TestDisplayLineErrs(t *testing.T) {
-	t.Fatal()
-}
+func TestLineErrs(t *testing.T) {
+	updatedTime := "abc | 456 | good ticket | 2017-01-02 00:01:01 | 2017-01-02 00:01:02 | 2017-01-02 00:01:03 |\n"
 
-func TestReopenEditorOnLineErr(t *testing.T) {
-	t.Fatal()
+	s, r := testhelper.NewTestSessionAndReturner(editTimesHandler)
+	r.SetEdits([]byte(timeStr), []byte(updatedTime))
+
+	ogUpdateCount := updateCount
+	err := tickets.EditTimes(s, []int{}, time.Time{}, time.Time{})
+	if err == nil {
+		t.Fatal("EditTimes should have returned an error")
+	}
+
+	if !strings.Contains(err.Error(), "error parsing ID") {
+		t.Errorf("incorrect error returned: %s", err)
+	}
+
+	if updateCount != ogUpdateCount {
+		t.Error("the update endpoint was called when it shouldn't have been")
+	}
 }
