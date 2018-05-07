@@ -113,6 +113,11 @@ func initConfig() {
 		session.Displayf("bad time zone location given: %s\n", locStr)
 		os.Exit(1)
 	}
+
+	//TODO make this configurable
+	editor := "vim"
+
+	session := session.NewSession(baseURL, tokenFile, editor, location)
 }
 
 func getLocation(locStr string) (*time.Location, error) {

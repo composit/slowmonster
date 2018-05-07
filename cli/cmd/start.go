@@ -16,6 +16,7 @@ package cmd
 
 import (
 	"os"
+	"time"
 
 	"github.com/composit/slowmo/cli/pkg/tickets"
 	"github.com/spf13/cobra"
@@ -29,6 +30,7 @@ var startCmd = &cobra.Command{
 	Short: "start a ticket",
 	Long:  `Start a ticket`,
 	Run: func(cmd *cobra.Command, args []string) {
+		startTime := time.Now().UTC()
 		if err := tickets.Start(session, ticketID, &startTime); err != nil {
 			session.Displayln(err)
 			os.Exit(1)

@@ -29,6 +29,11 @@ func NewTerminal(e string, l *time.Location) *Terminal {
 	}
 }
 
+//Location returns the user's location (to determine timezone)
+func (t *Terminal) Location() *time.Location {
+	return t.Location
+}
+
 //Wait displays a message and waits for the user to press enter
 func (t *Terminal) Wait() error {
 	fmt.Println("Press enter to continue, Ctrl-c to exit")

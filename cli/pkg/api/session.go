@@ -69,7 +69,7 @@ func (s *Session) setAuth(req *http.Request) error {
 	return nil
 }
 
-//URL is the address of the API
+//URL returns the location of the API endpoint
 func (s *Session) URL(paths ...string) string {
 	path := strings.Join(paths, "/")
 	return fmt.Sprintf("%s/%s/%s", s.BaseURL, apiPath, path)
