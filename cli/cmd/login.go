@@ -30,7 +30,7 @@ var loginCmd = &cobra.Command{
 Your session token is saved in ~/.slowmo-token.
 Currently, logged in sessions persist indefinitely.`,
 	Run: func(cmd *cobra.Command, args []string) {
-		if err := session.Login(username, password); err != nil {
+		if err := session.Login(session.Interactor, username, password); err != nil {
 			session.Displayln(err)
 			os.Exit(1)
 		}

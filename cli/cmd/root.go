@@ -25,6 +25,9 @@ import (
 	"github.com/spf13/viper"
 )
 
+//TODO make this configurable
+const editor = "vim"
+
 var (
 	cfgFile string
 	session *app.Session
@@ -66,9 +69,7 @@ func init() {
 
 // initConfig reads in config file and ENV variables if set.
 func initConfig() {
-	session = &app.NewSession{
-		Interactor: &interact.Terminal{editor: "vim"},
-	}
+	session = &app.Session{}
 
 	if cfgFile != "" {
 		// Use config file from the flag.
@@ -94,30 +95,26 @@ func initConfig() {
 		session.Displayln("Using config file:", viper.ConfigFileUsed())
 	}
 
-	session.API.URL = viper.GetString("api.url")
-	if session.API.URL == "" {
+	session.Session.BaseURL = viper.GetString("api.url")
+	if session.Session.BaseURL == "" {
 		session.Displayln("API URL is required")
 		os.Exit(1)
 	}
 
-	session.API.TokenFile = viper.GetString("api.tokenfile")
-	if session.API.TokenFile == "" {
+	session.Session.TokenFile = viper.GetString("api.tokenfile")
+	if session.Session.TokenFile == "" {
 		session.Displayln("Token file is required")
 		os.Exit(1)
 	}
 
 	locStr := viper.GetString("local.location")
-	var err error
-	session.CLI.Location, err = getLocation(locStr)
+	location, err := getLocation(locStr)
 	if err != nil {
 		session.Displayf("bad time zone location given: %s\n", locStr)
 		os.Exit(1)
 	}
 
-	//TODO make this configurable
-	editor := "vim"
-
-	session := session.NewSession(baseURL, tokenFile, editor, location)
+	session.Interactor = interact.NewTerminal(editor, location)
 }
 
 func getLocation(locStr string) (*time.Location, error) {

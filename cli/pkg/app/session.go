@@ -5,7 +5,7 @@ import (
 	"github.com/composit/slowmo/cli/pkg/interact"
 )
 
-//Session holds the details of the current session environment
+//Session represents the user's current session environment, including their authentication, API information, and ways of interacting with the CLI
 type Session struct {
 	*api.Session
 	interact.Interactor

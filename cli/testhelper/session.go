@@ -24,7 +24,7 @@ func NewTestSessionAndReturner(handler http.Handler) (*app.Session, *Returner) {
 	s := httptest.NewServer(handler)
 	r := NewReturner()
 	return &app.Session{
-		Session:    api.NewSession(s.URL, "/dev/null"),
+		Session:    api.NewSession(s.URL, "/tmp/slowmo-test-token"),
 		Interactor: r,
 	}, r
 }

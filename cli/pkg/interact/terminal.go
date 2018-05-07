@@ -17,21 +17,21 @@ import (
 
 //Terminal allows command-line interaction with the user
 type Terminal struct {
-	Editor   string
-	Location *time.Location
+	editor string
+	loc    *time.Location
 }
 
 //NewTerminal returns a new terminal instance with the provided editor
 func NewTerminal(e string, l *time.Location) *Terminal {
 	return &Terminal{
-		Editor:   e,
-		Location: l,
+		editor: e,
+		loc:    l,
 	}
 }
 
 //Location returns the user's location (to determine timezone)
 func (t *Terminal) Location() *time.Location {
-	return t.Location
+	return t.loc
 }
 
 //Wait displays a message and waits for the user to press enter
@@ -49,7 +49,7 @@ func (t *Terminal) Edit(og []byte) ([]byte, error) {
 		return []byte{}, errors.Wrap(err, "error setting up a file to edit")
 	}
 
-	if err := editFile(fileName, t.Editor); err != nil {
+	if err := editFile(fileName, t.editor); err != nil {
 		return []byte{}, errors.Wrap(err, "error editing file")
 	}
 

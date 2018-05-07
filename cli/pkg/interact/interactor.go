@@ -6,7 +6,7 @@ import "time"
 type Interactor interface {
 	Wait() error
 	Edit([]byte) ([]byte, error)
-	Display(string)
+	Display(...interface{})
 	Displayf(string, ...interface{})
 	Displayln(...interface{})
 	Read() (string, error)

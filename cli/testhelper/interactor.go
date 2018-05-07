@@ -58,21 +58,21 @@ func (r *Returner) Edit(og []byte) ([]byte, error) {
 //Display adds a string to the printOut buffer
 func (r *Returner) Display(a ...interface{}) {
 	fmt.Print()
-	if _, err := fmt.Fprint(r.printOut, a); err != nil {
+	if _, err := fmt.Fprint(r.printOut, a...); err != nil {
 		panic(err)
 	}
 }
 
 //Displayf adds a formatted string to the printOut buffer
 func (r *Returner) Displayf(c string, a ...interface{}) {
-	if _, err := fmt.Fprintf(r.printOut, c, a); err != nil {
+	if _, err := fmt.Fprintf(r.printOut, c, a...); err != nil {
 		panic(err)
 	}
 }
 
 //Displayln adds a string plus newline to the printOut buffer
-func (r *Returner) Displayln(c string) {
-	if _, err := fmt.Fprintln(r.printOut, c); err != nil {
+func (r *Returner) Displayln(a ...interface{}) {
+	if _, err := fmt.Fprintln(r.printOut, a...); err != nil {
 		panic(err)
 	}
 }
