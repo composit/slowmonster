@@ -51,10 +51,10 @@ var editTimesHandler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Requ
 })
 
 func TestEditTimesNoChange(t *testing.T) {
-	s := testhelper.NewTestSession(editTimesHandler)
-	r := testhelper.NewReturner([]byte(timeStr), []byte(timeStr))
+	s, r := testhelper.NewTestSessionAndReturner(editTimesHandler)
+	r.SetEdits([]byte(timeStr), []byte(timeStr))
 
-	if err := tickets.EditTimes(s, r, []int{}, time.Time{}, time.Time{}); err != nil {
+	if err := tickets.EditTimes(s, []int{}, time.Time{}, time.Time{}); err != nil {
 		t.Error(err)
 	}
 }
@@ -62,10 +62,10 @@ func TestEditTimesNoChange(t *testing.T) {
 func TestEditTimesCreate(t *testing.T) {
 	newTime := " | 012 | second ticket | 2017-01-02 00:01:01 | 2017-01-02 00:01:02 | 2017-01-02 00:01:03 |\n"
 
-	s := testhelper.NewTestSession(editTimesHandler)
-	r := testhelper.NewReturner([]byte(timeStr), []byte(timeStr+newTime))
+	s, r := testhelper.NewTestSessionAndReturner(editTimesHandler)
+	r.SetEdits([]byte(timeStr), []byte(timeStr+newTime))
 
-	if err := tickets.EditTimes(s, r, []int{}, time.Time{}, time.Time{}); err != nil {
+	if err := tickets.EditTimes(s, []int{}, time.Time{}, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -77,10 +77,10 @@ func TestEditTimesCreate(t *testing.T) {
 func TestEditTimesUpdate(t *testing.T) {
 	updatedTime := "123 | 456 | good ticket | 2017-01-02 00:01:01 | 2017-01-02 00:01:02 | 2017-01-02 00:01:03 |\n"
 
-	s := testhelper.NewTestSession(editTimesHandler)
-	r := testhelper.NewReturner([]byte(timeStr), []byte(updatedTime))
+	s, r := testhelper.NewTestSessionAndReturner(editTimesHandler)
+	r.SetEdits([]byte(timeStr), []byte(updatedTime))
 
-	if err := tickets.EditTimes(s, r, []int{}, time.Time{}, time.Time{}); err != nil {
+	if err := tickets.EditTimes(s, []int{}, time.Time{}, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -90,10 +90,10 @@ func TestEditTimesUpdate(t *testing.T) {
 }
 
 func TestEditTimesDelete(t *testing.T) {
-	s := testhelper.NewTestSession(editTimesHandler)
-	r := testhelper.NewReturner([]byte(timeStr), []byte(""))
+	s, r := testhelper.NewTestSessionAndReturner(editTimesHandler)
+	r.SetEdits([]byte(timeStr), []byte(""))
 
-	if err := tickets.EditTimes(s, r, []int{}, time.Time{}, time.Time{}); err != nil {
+	if err := tickets.EditTimes(s, []int{}, time.Time{}, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 

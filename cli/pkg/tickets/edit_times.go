@@ -14,14 +14,13 @@ import (
 
 	"github.com/composit/slowmo/cli/pkg/app"
 	"github.com/composit/slowmo/cli/pkg/display"
-	"github.com/composit/slowmo/cli/pkg/interact"
 	"github.com/pkg/errors"
 )
 
 //EditTimes opens an editor with the times returned by user-entered
 //query parameters and allows the user to edit the times
-func EditTimes(s *app.Session, ui interact.Interactor, ticketIDs []int, startTime time.Time, endTime time.Time) error {
-	times, err := getTimes(ticketIDs, startTime, endTime, s)
+func EditTimes(s *app.Session, ticketIDs []int, startTime time.Time, endTime time.Time) error {
+	times, err := getTimes(s, ticketIDs, startTime, endTime)
 	if err != nil {
 		return errors.Wrap(err, "error getting times to edit")
 	}
@@ -31,7 +30,7 @@ func EditTimes(s *app.Session, ui interact.Interactor, ticketIDs []int, startTim
 		return errors.Wrap(err, "error converting times to bytes")
 	}
 
-	n, err := ui.Edit(b)
+	n, err := s.Edit(b)
 	if err != nil {
 		return errors.Wrap(err, "error editing times")
 	}
@@ -42,8 +41,8 @@ func EditTimes(s *app.Session, ui interact.Interactor, ticketIDs []int, startTim
 	}
 
 	diff := diffTimes(times, newTimes)
-	displayTimeDiff(diff)
-	if err := ui.Wait(); err != nil {
+	displayTimeDiff(s, diff)
+	if err := s.Wait(); err != nil {
 		return errors.Wrap(err, "error getting user input on diff")
 	}
 
@@ -338,9 +337,9 @@ func displayTimeDiff(s *app.Session, td timeDiff) {
 		return
 	}
 
-	displayTimeLine(td.Creates, "create")
-	displayTimeLine(td.Updates, "update")
-	displayTimeLine(td.Deletes, "delete")
+	displayTimeLine(s, td.Creates, "create")
+	displayTimeLine(s, td.Updates, "update")
+	displayTimeLine(s, td.Deletes, "delete")
 }
 
 func displayTimeLine(s *app.Session, t []Time, c string) {
@@ -349,6 +348,6 @@ func displayTimeLine(s *app.Session, t []Time, c string) {
 		if l > 1 {
 			s.Displayf("s")
 		}
-		s.Displayln()
+		s.Displayln("")
 	}
 }

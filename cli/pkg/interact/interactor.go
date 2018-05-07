@@ -7,8 +7,8 @@ type Interactor interface {
 	Wait() error
 	Edit([]byte) ([]byte, error)
 	Display(string)
-	Displayf(string, ...string)
-	Displayln(string)
+	Displayf(string, ...interface{})
+	Displayln(...interface{})
 	Read() (string, error)
 	ReadPassword() (string, error)
 	Location() *time.Location

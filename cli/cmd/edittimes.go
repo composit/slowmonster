@@ -21,7 +21,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/composit/slowmo/cli/pkg/auth"
 	"github.com/composit/slowmo/cli/pkg/tickets"
 	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
@@ -33,21 +32,19 @@ var editTimesCmd = &cobra.Command{
 	Short: "edits times",
 	Long:  `edits times`,
 	Run: func(cmd *cobra.Command, args []string) {
-		s := auth.NewSession(baseURL, tokenFile, location)
-
 		ids, err := parseIDs(ticketIDs)
 		if err != nil {
 			session.Displayln(err)
 			os.Exit(1)
 		}
 
-		st, err := parseTime(startTime)
+		st, err := parseTime(startTime, session.Location())
 		if err != nil {
 			session.Displayln(err)
 			os.Exit(1)
 		}
 
-		et, err := parseTime(endTime)
+		et, err := parseTime(endTime, session.Location())
 		if err != nil {
 			session.Displayln(err)
 			os.Exit(1)
@@ -92,9 +89,9 @@ func parseIDs(tIDs string) ([]int, error) {
 	return ids, nil
 }
 
-func parseTime(t string) (time.Time, error) {
+func parseTime(t string, l *time.Location) (time.Time, error) {
 	if t == "" {
 		return time.Time{}, nil
 	}
-	return time.ParseInLocation("2006-01-02T15:04:05", t, location)
+	return time.ParseInLocation("2006-01-02T15:04:05", t, l)
 }

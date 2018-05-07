@@ -35,13 +35,13 @@ var reportCmd = &cobra.Command{
 			os.Exit(1)
 		}
 
-		st, err := parseTime(startTime)
+		st, err := parseTime(startTime, session.Location())
 		if err != nil {
-			session.Displayln(err)
+			session.Displayln(err, session.Location())
 			os.Exit(1)
 		}
 
-		et, err := parseTime(endTime)
+		et, err := parseTime(endTime, session.Location())
 		if err != nil {
 			session.Displayln(err)
 			os.Exit(1)

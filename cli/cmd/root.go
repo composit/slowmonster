@@ -18,6 +18,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/composit/slowmo/cli/pkg/app"
 	"github.com/composit/slowmo/cli/pkg/interact"
 	homedir "github.com/mitchellh/go-homedir"
 	"github.com/spf13/cobra"

@@ -14,14 +14,13 @@ import (
 
 	"github.com/composit/slowmo/cli/pkg/app"
 	"github.com/composit/slowmo/cli/pkg/display"
-	"github.com/composit/slowmo/cli/pkg/interact"
 	"github.com/pkg/errors"
 )
 
 //EditAmounts opens an editor with the amounts returned by user-entered
 //query parameters and allows the user to edit the amounts
-func EditAmounts(s *app.Session, ui interact.Interactor, ticketIDs []int, startTime time.Time, endTime time.Time) error {
-	amounts, err := getAmounts(ticketIDs, startTime, endTime, s)
+func EditAmounts(s *app.Session, ticketIDs []int, startTime time.Time, endTime time.Time) error {
+	amounts, err := getAmounts(s, ticketIDs, startTime, endTime)
 	if err != nil {
 		return errors.Wrap(err, "error getting amounts to edit")
 	}
@@ -31,7 +30,7 @@ func EditAmounts(s *app.Session, ui interact.Interactor, ticketIDs []int, startT
 		return errors.Wrap(err, "error converting amounts to bytes")
 	}
 
-	n, err := ui.Edit(b)
+	n, err := s.Edit(b)
 	if err != nil {
 		return errors.Wrap(err, "error editing amounts")
 	}
@@ -42,8 +41,8 @@ func EditAmounts(s *app.Session, ui interact.Interactor, ticketIDs []int, startT
 	}
 
 	diff := diffAmounts(amounts, newAmounts)
-	displayAmountDiff(diff)
-	if err := ui.Wait(); err != nil {
+	displayAmountDiff(s, diff)
+	if err := s.Wait(); err != nil {
 		return errors.Wrap(err, "error getting user input on diff")
 	}
 
@@ -290,9 +289,9 @@ func displayAmountDiff(s *app.Session, ad amountDiff) {
 		return
 	}
 
-	displayAmountLine(ad.Creates, "create")
-	displayAmountLine(ad.Updates, "update")
-	displayAmountLine(ad.Deletes, "delete")
+	displayAmountLine(s, ad.Creates, "create")
+	displayAmountLine(s, ad.Updates, "update")
+	displayAmountLine(s, ad.Deletes, "delete")
 }
 
 func displayAmountLine(s *app.Session, a []Amount, c string) {
@@ -301,6 +300,6 @@ func displayAmountLine(s *app.Session, a []Amount, c string) {
 		if l > 1 {
 			s.Displayf("s")
 		}
-		s.Displayln()
+		s.Displayln("")
 	}
 }

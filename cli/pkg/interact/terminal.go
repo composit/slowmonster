@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/pkg/errors"
+
+	"golang.org/x/crypto/ssh/terminal"
 )
 
 //Terminal allows command-line interaction with the user
@@ -95,18 +97,18 @@ func loadNewContents(fileName string) ([]byte, error) {
 }
 
 //Display displays a string
-func (t *Terminal) Display(c string) {
-	fmt.Print(string)
+func (t *Terminal) Display(a ...interface{}) {
+	fmt.Print(a...)
 }
 
 //Displayf displays an interpolated string
-func (t *Terminal) Displayf(c string, args ...string) {
-	fmt.Printf(c, args...)
+func (t *Terminal) Displayf(c string, a ...interface{}) {
+	fmt.Printf(c, a...)
 }
 
 //Displayln displays a string followed by a carriage return
-func (t *Terminal) Displayln(c string) {
-	fmt.Println(c)
+func (t *Terminal) Displayln(a ...interface{}) {
+	fmt.Println(a...)
 }
 
 //Read reads from stdin until a carriage return, then trims any whitespace
@@ -124,7 +126,7 @@ func (t *Terminal) Read() (string, error) {
 //ReadPassword reads from stdin, not displaying the results to the terminal, until a carriage return, then trims any whitespace
 func (t *Terminal) ReadPassword() (string, error) {
 	bytePassword, err := terminal.ReadPassword(int(syscall.Stdin))
-	Displayln("") // otherwise later prints start on this line
+	fmt.Println("") // otherwise later prints start on this line
 	if err != nil {
 		return "", errors.Wrap(err, "Password broke a thing")
 	}

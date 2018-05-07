@@ -7,20 +7,26 @@ import (
 	"net/http"
 	"net/http/httptest"
 
+	"github.com/composit/slowmo/cli/pkg/api"
 	"github.com/composit/slowmo/cli/pkg/app"
-	"github.com/composit/slowmo/cli/pkg/auth"
 )
 
 //NewTestSession returns a new session that implements
 //the provided handler
 func NewTestSession(handler http.Handler) *app.Session {
-	api := httptest.NewServer(handler)
+	s, _ := NewTestSessionAndReturner(handler)
+	return s
+}
+
+//NewTestSessionAndReturner returns a session and its returner separately so returner-specific
+//methods can be called
+func NewTestSessionAndReturner(handler http.Handler) (*app.Session, *Returner) {
+	s := httptest.NewServer(handler)
+	r := NewReturner()
 	return &app.Session{
-		API: auth.API{
-			URL:       api.URL,
-			TokenFile: "/dev/null",
-		},
-	}
+		Session:    api.NewSession(s.URL, "/dev/null"),
+		Interactor: r,
+	}, r
 }
 
 //UnmarshalBody takes a request body and unmarshals it into a struct
