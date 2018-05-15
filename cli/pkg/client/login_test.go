@@ -1,4 +1,4 @@
-package api_test
+package client_test
 
 import (
 	"encoding/json"
@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/composit/slowmo/cli/pkg/api"
+	"github.com/composit/slowmo/cli/pkg/client"
 	"github.com/composit/slowmo/cli/testhelper"
 )
 
@@ -33,7 +33,7 @@ func TestBadUsername(t *testing.T) {
 	s := testhelper.NewTestSession(loginHandler)
 
 	err := s.Login(s.Interactor, "incorrect", "one")
-	if _, ok := err.(*api.AuthenticationError); !ok {
+	if _, ok := err.(*client.AuthenticationError); !ok {
 		t.Error("err was not an Authentication Error")
 	}
 }
@@ -49,7 +49,7 @@ var loginHandler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request)
 			}
 
 			u := struct {
-				User api.User `json:"user"`
+				User client.User `json:"user"`
 			}{}
 
 			if err := json.Unmarshal(rBody, &u); err != nil {

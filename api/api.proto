@@ -1,0 +1,18 @@
+syntax = "proto3";
+package api;
+
+service Tickets {
+  rpc List(TicketQuery) returns (Ticket) {}
+}
+
+message TicketQuery {
+  int64 user_id = 1;
+}
+
+message Ticket {
+  int64 id = 1;
+  string description = 2;
+  int32 closed_at = 3;
+  float days_in_week = 4;
+  int32 priority = 5;
+}
