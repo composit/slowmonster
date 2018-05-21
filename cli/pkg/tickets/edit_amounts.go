@@ -3,53 +3,64 @@ package tickets
 import (
 	"bufio"
 	"bytes"
-	"encoding/json"
 	"fmt"
-	"io/ioutil"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/composit/slowmo/cli/pkg/app"
+	"github.com/composit/slowmo/api"
+	"github.com/composit/slowmo/cli/pkg/client"
 	"github.com/composit/slowmo/cli/pkg/display"
+	"github.com/composit/slowmo/cli/pkg/ui"
 	"github.com/pkg/errors"
 )
 
 //EditAmounts opens an editor with the amounts returned by user-entered
 //query parameters and allows the user to edit the amounts
-func EditAmounts(s *app.Session, ticketIDs []int, startTime time.Time, endTime time.Time) error {
-	amounts, err := getAmounts(s, ticketIDs, startTime, endTime)
+func EditAmounts(tIDs []int64, start time.Time, end time.Time) error {
+	q := api.AmountsQuery{
+		TicketIds: tIDs,
+		Start:     start.UnixNano(),
+		End:       end.UnixNano(),
+	}
+
+	r, err := client.C.GetAmounts(q)
 	if err != nil {
 		return errors.Wrap(err, "error getting amounts to edit")
 	}
 
-	b, err := byteifyAmounts(amounts, s.Location())
+	amounts := []Amount{}
+	for _, a := range r {
+		amounts = append(amounts, aToAmount(a))
+	}
+
+	b, err := byteifyAmounts(amounts, ui.UI.Location())
 	if err != nil {
 		return errors.Wrap(err, "error converting amounts to bytes")
 	}
 
-	n, err := s.Edit(b)
+	n, err := ui.UI.Edit(b)
 	if err != nil {
 		return errors.Wrap(err, "error editing amounts")
 	}
 
-	newAmounts, err := debyteifyAmounts(n, s.Location())
+	newAmounts, err := debyteifyAmounts(n, ui.UI.Location())
 	if err != nil {
 		return errors.Wrap(err, "error converting bytes to amounts")
 	}
 
 	diff := diffAmounts(amounts, newAmounts)
-	displayAmountDiff(s, diff)
-	if err := s.Wait(); err != nil {
+	displayAmountDiff(diff)
+	if err := ui.UI.Wait(); err != nil {
 		return errors.Wrap(err, "error getting user input on diff")
 	}
 
-	return postAmountUpdates(s, diff)
+	return postAmountUpdates(diff)
 }
 
-func postAmountUpdates(s *app.Session, d amountDiff) error {
+func postAmountUpdates(d amountDiff) error {
 	//TODO combine all this into one call
 	wg := &sync.WaitGroup{}
 	ec := make(chan error)
@@ -58,7 +69,7 @@ func postAmountUpdates(s *app.Session, d amountDiff) error {
 		wg.Add(1)
 
 		go func(a Amount) {
-			if err := createAmount(s, a); err != nil {
+			if err := client.C.CreateAmount(amountToA(a)); err != nil {
 				ec <- errors.Wrapf(err, "failed creating amount of %d for ticket %d at %v", a.Amount, a.TicketID, a.AmountedAt)
 			}
 
@@ -70,7 +81,7 @@ func postAmountUpdates(s *app.Session, d amountDiff) error {
 		wg.Add(1)
 
 		go func(a Amount) {
-			if err := updateAmount(s, a); err != nil {
+			if err := client.C.UpdateAmount(amountToA(a)); err != nil {
 				ec <- errors.Wrapf(err, "failed updating amount %d", a.ID)
 			}
 			wg.Done()
@@ -81,7 +92,7 @@ func postAmountUpdates(s *app.Session, d amountDiff) error {
 		wg.Add(1)
 
 		go func(a Amount) {
-			if err := deleteAmount(s, a); err != nil {
+			if err := client.C.DeleteAmount(amountToA(a)); err != nil {
 				ec <- errors.Wrapf(err, "failed deleting amount %d", a.ID)
 			}
 			wg.Done()
@@ -107,43 +118,6 @@ func postAmountUpdates(s *app.Session, d amountDiff) error {
 			return nil
 		}
 	}
-}
-
-func getAmounts(s *app.Session, tIDs []int, start, end time.Time) ([]Amount, error) {
-	query := fmt.Sprintf("?ticket_ids=%s", idStr(tIDs))
-
-	if !start.IsZero() {
-		query = query + fmt.Sprintf("&start_time=%s", start.Format(time.RFC3339Nano))
-	}
-
-	if !end.IsZero() {
-		query = query + fmt.Sprintf("&end_time=%s", end.Format(time.RFC3339Nano))
-	}
-
-	resp, err := s.Do(nil, "GET", amountPath+query)
-	if err != nil {
-		return []Amount{}, errors.Wrap(err, "failed requesting")
-	}
-
-	if resp.StatusCode != 200 {
-		return []Amount{}, display.BodyErrs(resp.Body, "requesting amounts to edit")
-	}
-
-	defer resp.Body.Close()
-
-	rBody, err := ioutil.ReadAll(resp.Body)
-	if err != nil {
-		return []Amount{}, errors.Wrap(err, "failed to read the response body")
-	}
-
-	amounts := struct {
-		Amounts []Amount `json:"data"`
-	}{}
-	if err := json.Unmarshal(rBody, &amounts); err != nil {
-		return []Amount{}, errors.Wrap(err, "failed to process the server response")
-	}
-
-	return amounts.Amounts, nil
 }
 
 func byteifyAmounts(amounts []Amount, loc *time.Location) ([]byte, error) {
@@ -209,13 +183,13 @@ func lineToAmount(line string, loc *time.Location) (Amount, error) {
 
 	//if the id is blank, it's a new record
 	if id := strings.TrimSpace(parts[idIndex]); id != "" {
-		a.ID, err = strconv.Atoi(id)
+		a.ID, err = strconv.ParseInt(id, 10, 64)
 		if err != nil {
 			return Amount{}, errors.Wrap(err, "error parsing ID")
 		}
 	}
 
-	if a.TicketID, err = strconv.Atoi(strings.TrimSpace(parts[ticketIDIndex])); err != nil {
+	if a.TicketID, err = strconv.ParseInt(strings.TrimSpace(parts[ticketIDIndex]), 10, 64); err != nil {
 		return Amount{}, errors.Wrap(err, "error parsing ticket ID")
 	}
 
@@ -283,23 +257,23 @@ OUTER:
 	return d
 }
 
-func displayAmountDiff(s *app.Session, ad amountDiff) {
+func displayAmountDiff(ad amountDiff) {
 	if len(ad.Creates)+len(ad.Updates)+len(ad.Deletes) == 0 {
-		s.Displayln("No changes made")
+		ui.UI.Displayln("No changes made")
 		return
 	}
 
-	displayAmountLine(s, ad.Creates, "create")
-	displayAmountLine(s, ad.Updates, "update")
-	displayAmountLine(s, ad.Deletes, "delete")
+	displayAmountLine(ad.Creates, "create")
+	displayAmountLine(ad.Updates, "update")
+	displayAmountLine(ad.Deletes, "delete")
 }
 
-func displayAmountLine(s *app.Session, a []Amount, c string) {
+func displayAmountLine(a []Amount, c string) {
 	if l := len(a); l > 0 {
-		s.Displayf("This operation will %s %d amount", c, l)
+		ui.UI.Displayf("This operation will %s %d amount", c, l)
 		if l > 1 {
-			s.Displayf("s")
+			ui.UI.Displayf("s")
 		}
-		s.Displayln("")
+		ui.UI.Displayln("")
 	}
 }

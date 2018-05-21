@@ -35,7 +35,7 @@ func (m *Login) Reset()         { *m = Login{} }
 func (m *Login) String() string { return proto.CompactTextString(m) }
 func (*Login) ProtoMessage()    {}
 func (*Login) Descriptor() ([]byte, []int) {
-	return fileDescriptor_session_e6a28f1b493dcff8, []int{0}
+	return fileDescriptor_session_8c50405874e30e0f, []int{0}
 }
 func (m *Login) XXX_Unmarshal(b []byte) error {
 	return xxx_messageInfo_Login.Unmarshal(m, b)
@@ -80,7 +80,7 @@ func (m *Session) Reset()         { *m = Session{} }
 func (m *Session) String() string { return proto.CompactTextString(m) }
 func (*Session) ProtoMessage()    {}
 func (*Session) Descriptor() ([]byte, []int) {
-	return fileDescriptor_session_e6a28f1b493dcff8, []int{1}
+	return fileDescriptor_session_8c50405874e30e0f, []int{1}
 }
 func (m *Session) XXX_Unmarshal(b []byte) error {
 	return xxx_messageInfo_Session.Unmarshal(m, b)
@@ -120,82 +120,82 @@ var _ grpc.ClientConn
 // is compatible with the grpc package it is being compiled against.
 const _ = grpc.SupportPackageIsVersion4
 
-// Client API for Sessions service
+// Client API for SessionServ service
 
-type SessionsClient interface {
+type SessionServClient interface {
 	Create(ctx context.Context, in *Login, opts ...grpc.CallOption) (*Session, error)
 }
 
-type sessionsClient struct {
+type sessionServClient struct {
 	cc *grpc.ClientConn
 }
 
-func NewSessionsClient(cc *grpc.ClientConn) SessionsClient {
-	return &sessionsClient{cc}
+func NewSessionServClient(cc *grpc.ClientConn) SessionServClient {
+	return &sessionServClient{cc}
 }
 
-func (c *sessionsClient) Create(ctx context.Context, in *Login, opts ...grpc.CallOption) (*Session, error) {
+func (c *sessionServClient) Create(ctx context.Context, in *Login, opts ...grpc.CallOption) (*Session, error) {
 	out := new(Session)
-	err := grpc.Invoke(ctx, "/api.Sessions/Create", in, out, c.cc, opts...)
+	err := grpc.Invoke(ctx, "/api.SessionServ/Create", in, out, c.cc, opts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// Server API for Sessions service
+// Server API for SessionServ service
 
-type SessionsServer interface {
+type SessionServServer interface {
 	Create(context.Context, *Login) (*Session, error)
 }
 
-func RegisterSessionsServer(s *grpc.Server, srv SessionsServer) {
-	s.RegisterService(&_Sessions_serviceDesc, srv)
+func RegisterSessionServServer(s *grpc.Server, srv SessionServServer) {
+	s.RegisterService(&_SessionServ_serviceDesc, srv)
 }
 
-func _Sessions_Create_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _SessionServ_Create_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(Login)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SessionsServer).Create(ctx, in)
+		return srv.(SessionServServer).Create(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: "/api.Sessions/Create",
+		FullMethod: "/api.SessionServ/Create",
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SessionsServer).Create(ctx, req.(*Login))
+		return srv.(SessionServServer).Create(ctx, req.(*Login))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-var _Sessions_serviceDesc = grpc.ServiceDesc{
-	ServiceName: "api.Sessions",
-	HandlerType: (*SessionsServer)(nil),
+var _SessionServ_serviceDesc = grpc.ServiceDesc{
+	ServiceName: "api.SessionServ",
+	HandlerType: (*SessionServServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
 			MethodName: "Create",
-			Handler:    _Sessions_Create_Handler,
+			Handler:    _SessionServ_Create_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
 	Metadata: "session.proto",
 }
 
-func init() { proto.RegisterFile("session.proto", fileDescriptor_session_e6a28f1b493dcff8) }
+func init() { proto.RegisterFile("session.proto", fileDescriptor_session_8c50405874e30e0f) }
 
-var fileDescriptor_session_e6a28f1b493dcff8 = []byte{
-	// 148 bytes of a gzipped FileDescriptorProto
+var fileDescriptor_session_8c50405874e30e0f = []byte{
+	// 151 bytes of a gzipped FileDescriptorProto
 	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xe2, 0xe2, 0x2d, 0x4e, 0x2d, 0x2e,
 	0xce, 0xcc, 0xcf, 0xd3, 0x2b, 0x28, 0xca, 0x2f, 0xc9, 0x17, 0x62, 0x4e, 0x2c, 0xc8, 0x54, 0xb2,
 	0xe7, 0x62, 0xf5, 0xc9, 0x4f, 0xcf, 0xcc, 0x13, 0x92, 0xe2, 0xe2, 0x28, 0x2d, 0x4e, 0x2d, 0xca,
 	0x4b, 0xcc, 0x4d, 0x95, 0x60, 0x54, 0x60, 0xd4, 0xe0, 0x0c, 0x82, 0xf3, 0x41, 0x72, 0x05, 0x89,
 	0xc5, 0xc5, 0xe5, 0xf9, 0x45, 0x29, 0x12, 0x4c, 0x10, 0x39, 0x18, 0x5f, 0x49, 0x9e, 0x8b, 0x3d,
 	0x18, 0x62, 0xac, 0x90, 0x08, 0x17, 0x6b, 0x49, 0x7e, 0x76, 0x6a, 0x1e, 0x54, 0x3f, 0x84, 0x63,
-	0x64, 0xc0, 0xc5, 0x01, 0x55, 0x50, 0x2c, 0xa4, 0xc2, 0xc5, 0xe6, 0x5c, 0x94, 0x9a, 0x58, 0x92,
-	0x2a, 0xc4, 0xa5, 0x97, 0x58, 0x90, 0xa9, 0x07, 0xb6, 0x5a, 0x8a, 0x07, 0xcc, 0x86, 0x2a, 0x52,
-	0x62, 0x48, 0x62, 0x03, 0xbb, 0xcf, 0x18, 0x10, 0x00, 0x00, 0xff, 0xff, 0xa7, 0x61, 0x8c, 0xcc,
-	0xb0, 0x00, 0x00, 0x00,
+	0x64, 0xcc, 0xc5, 0x0d, 0x55, 0x10, 0x9c, 0x5a, 0x54, 0x26, 0xa4, 0xc2, 0xc5, 0xe6, 0x5c, 0x94,
+	0x9a, 0x58, 0x92, 0x2a, 0xc4, 0xa5, 0x97, 0x58, 0x90, 0xa9, 0x07, 0xb6, 0x5d, 0x8a, 0x07, 0xcc,
+	0x86, 0xaa, 0x53, 0x62, 0x48, 0x62, 0x03, 0x3b, 0xd1, 0x18, 0x10, 0x00, 0x00, 0xff, 0xff, 0xe0,
+	0xe6, 0x50, 0xf3, 0xb3, 0x00, 0x00, 0x00,
 }

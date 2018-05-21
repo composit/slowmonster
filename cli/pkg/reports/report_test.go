@@ -70,7 +70,7 @@ var reportHandler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request
 func TestReport(t *testing.T) {
 	s := testhelper.NewTestSession(reportHandler)
 
-	if err := reports.TicketTotals(s, []int{1, 2}, time.Now().UTC(), time.Now().UTC(), "total"); err != nil {
+	if err := reports.TicketTotals(s, []int64{1, 2}, time.Now().UTC(), time.Now().UTC(), "total"); err != nil {
 		t.Error(err)
 	}
 }

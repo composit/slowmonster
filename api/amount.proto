@@ -1,0 +1,28 @@
+syntax = "proto3";
+package api;
+
+service AmountServ {
+  rpc List(AmountsQuery) returns (Amounts) {}
+  rpc Create(Amount) returns (Status) {}
+}
+
+message Amounts {
+  repeated Amount amounts = 1;
+}
+
+message Amount {
+  int64 id = 1;
+  int64 ticket_id = 2;
+  string description = 3;
+  double amount = 4;
+  int64 amounted_at = 5;
+}
+
+message Status {
+}
+
+message AmountsQuery {
+  repeated int64 ticket_ids = 1;
+  int64 start = 2;
+  int64 end = 3;
+}

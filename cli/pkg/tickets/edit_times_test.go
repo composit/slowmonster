@@ -55,7 +55,7 @@ func TestEditTimesNoChange(t *testing.T) {
 	s, r := testhelper.NewTestSessionAndReturner(editTimesHandler)
 	r.SetEdits([]byte(timeStr), []byte(timeStr))
 
-	if err := tickets.EditTimes(s, []int{}, time.Time{}, time.Time{}); err != nil {
+	if err := tickets.EditTimes(s, []int64{}, time.Time{}, time.Time{}); err != nil {
 		t.Error(err)
 	}
 }
@@ -67,7 +67,7 @@ func TestEditTimesCreate(t *testing.T) {
 	r.SetEdits([]byte(timeStr), []byte(timeStr+newTime))
 
 	ogCreateCount := createCount
-	if err := tickets.EditTimes(s, []int{}, time.Time{}, time.Time{}); err != nil {
+	if err := tickets.EditTimes(s, []int64{}, time.Time{}, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -83,7 +83,7 @@ func TestEditTimesUpdate(t *testing.T) {
 	r.SetEdits([]byte(timeStr), []byte(updatedTime))
 
 	ogUpdateCount := updateCount
-	if err := tickets.EditTimes(s, []int{}, time.Time{}, time.Time{}); err != nil {
+	if err := tickets.EditTimes(s, []int64{}, time.Time{}, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -97,7 +97,7 @@ func TestEditTimesDelete(t *testing.T) {
 	r.SetEdits([]byte(timeStr), []byte(""))
 
 	ogDeleteCount := deleteCount
-	if err := tickets.EditTimes(s, []int{}, time.Time{}, time.Time{}); err != nil {
+	if err := tickets.EditTimes(s, []int64{}, time.Time{}, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -113,7 +113,7 @@ func TestLineErrs(t *testing.T) {
 	r.SetEdits([]byte(timeStr), []byte(updatedTime))
 
 	ogUpdateCount := updateCount
-	err := tickets.EditTimes(s, []int{}, time.Time{}, time.Time{})
+	err := tickets.EditTimes(s, []int64{}, time.Time{}, time.Time{})
 	if err == nil {
 		t.Fatal("EditTimes should have returned an error")
 	}

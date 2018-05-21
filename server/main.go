@@ -19,7 +19,7 @@ func main() {
 
 	grpcServer := grpc.NewServer()
 
-	api.RegisterTicketsServer(grpcServer, &s)
+	api.RegisterTicketServServer(grpcServer, &s)
 
 	if err := grpcServer.Serve(lis); err != nil {
 		log.Fatalf("failed to serve: %s", err)

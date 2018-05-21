@@ -1,7 +1,7 @@
 syntax = "proto3";
 package api;
 
-service Sessions {
+service SessionServ {
   rpc Create(Login) returns (Session) {}
 }
 

@@ -1,23 +1,18 @@
 package reports
 
 import (
-	"encoding/json"
-	"fmt"
-	"io/ioutil"
-	"strconv"
-	"strings"
 	"time"
 
-	"github.com/composit/slowmo/cli/pkg/app"
+	"github.com/composit/slowmo/api"
+	"github.com/composit/slowmo/cli/pkg/client"
 	"github.com/composit/slowmo/cli/pkg/display"
+	"github.com/composit/slowmo/cli/pkg/ui"
 	"github.com/pkg/errors"
 )
 
-const reportPath = "reports"
-
 //TicketReport represents represents ticket data given some parameters
 type TicketReport struct {
-	TicketID    int     `json:"id"`
+	TicketID    int64   `json:"id"`
 	Description string  `json:"description"`
 	Total       float64 `json:"total"`
 	Totals      []Total `json:"totals"`
@@ -31,62 +26,55 @@ type Total struct {
 }
 
 //TicketTotals retrieves and displays the report information
-func TicketTotals(s *app.Session, ticketIDs []int, startTime time.Time, endTime time.Time, reportType string) error {
-	query := fmt.Sprintf("?ticket_ids=%s&type=%s", idStr(ticketIDs), reportType)
-
-	if !startTime.IsZero() {
-		query = query + fmt.Sprintf("&start_time=%s", startTime.Format(time.RFC3339Nano))
+func TicketTotals(tIDs []int64, start time.Time, end time.Time, reportType string) error {
+	q := api.TotalsQuery{
+		TicketIds: tIDs,
+		Start:     start.UnixNano(),
+		End:       end.UnixNano(),
 	}
 
-	if !endTime.IsZero() {
-		query = query + fmt.Sprintf("&end_time=%s", endTime.Format(time.RFC3339Nano))
-	}
-
-	resp, err := s.Do(nil, "GET", reportPath+query)
+	rs, err := client.C.TicketTotals(q)
 	if err != nil {
-		return errors.Wrap(err, "failed requesting")
+		return errors.Wrap(err, "error getting report from the API")
 	}
 
-	if resp.StatusCode != 200 {
-		return display.BodyErrs(resp.Body, "requesting a report")
+	var reports []TicketReport
+	for _, r := range rs {
+		reports = append(reports, aToTicketReport(r))
 	}
 
-	defer resp.Body.Close()
-
-	rBody, err := ioutil.ReadAll(resp.Body)
-	if err != nil {
-		return errors.Wrap(err, "failed to read the response body")
-	}
-
-	tickets := struct {
-		Tickets []TicketReport `json:"tickets"`
-	}{}
-	if err := json.Unmarshal(rBody, &tickets); err != nil {
-		return errors.Wrap(err, "failed to process the server response")
-	}
-
-	for _, t := range tickets.Tickets {
-		s.Displayf("%d - %s\n", t.TicketID, t.Description)
+	ui := ui.UI
+	for _, t := range reports {
+		ui.Displayf("%d - %s\n", t.TicketID, t.Description)
 
 		if t.Total != 0.0 {
-			s.Displayf("Total: %f\n", t.Total)
+			ui.Displayf("Total: %f\n", t.Total)
 		}
 
 		for _, total := range t.Totals {
-			s.Displayf("%s - %s: %f\n", display.TimeStr(&total.StartTime, s.Location()), display.TimeStr(&total.EndTime, s.Location()), total.Total)
+			ui.Displayf("%s - %s: %f\n", display.TimeStr(&total.StartTime, ui.Location()), display.TimeStr(&total.EndTime, ui.Location()), total.Total)
 		}
 
-		s.Displayln("#################")
+		ui.Displayln("#################")
 	}
 
 	return nil
 }
 
-func idStr(ids []int) string {
-	strs := make([]string, 0, len(ids))
-	for _, id := range ids {
-		strs = append(strs, strconv.Itoa(id))
+func aToTicketReport(a api.TotalReport) TicketReport {
+	r := TicketReport{
+		TicketID:    a.TicketId,
+		Description: a.Description,
+		Total:       a.Total,
 	}
 
-	return strings.Join(strs, ",")
+	for _, t := range a.Totals {
+		r.Totals = append(r.Totals, Total{
+			StartTime: time.Unix(0, t.StartTime),
+			EndTime:   time.Unix(0, t.EndTime),
+			Total:     t.Total,
+		})
+	}
+
+	return r
 }

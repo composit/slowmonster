@@ -17,7 +17,7 @@ func main() {
 	}
 	defer conn.Close()
 
-	c := api.NewTicketsClient(conn)
+	c := api.NewTicketServClient(conn)
 
 	response, err := c.List(context.Background(), &api.TicketQuery{UserId: 123})
 	if err != nil {

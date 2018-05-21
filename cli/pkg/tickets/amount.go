@@ -1,85 +1,55 @@
 package tickets
 
 import (
-	"strconv"
 	"time"
 
-	"github.com/composit/slowmo/cli/pkg/app"
-	"github.com/composit/slowmo/cli/pkg/display"
+	"github.com/composit/slowmo/api"
+	"github.com/composit/slowmo/cli/pkg/client"
+	"github.com/composit/slowmo/cli/pkg/ui"
 	"github.com/pkg/errors"
 )
 
-const amountPath = "amounts"
-
-type amountBody struct {
-	Amount Amount `json:"amount"`
-}
-
 //Amount is numerical value tied to a ticket at a specific time
 type Amount struct {
-	ID          int       `json:"id,omitempty"`
-	TicketID    int       `json:"ticket_id"`
+	ID          int64     `json:"id,omitempty"`
+	TicketID    int64     `json:"ticket_id"`
 	Description string    `json:"ticket_description,omitempty"`
 	Amount      float64   `json:"amount"`
 	AmountedAt  time.Time `json:"amounted_at"`
 }
 
 //Add adds a new amount to a ticket
-func Add(s *app.Session, ticketID int, a float64, amountedAt time.Time) error {
-	am := Amount{
-		TicketID:   ticketID,
+func Add(ticketID int64, a float64, amountedAt time.Time) error {
+	am := api.Amount{
+		TicketId:   ticketID,
 		Amount:     a,
-		AmountedAt: amountedAt,
+		AmountedAt: amountedAt.UnixNano(),
 	}
 
-	if err := createAmount(s, am); err != nil {
-		return errors.Wrap(err, "failed creating amount")
+	if err := client.C.CreateAmount(am); err != nil {
+		return errors.Wrap(err, "API error")
 	}
 
-	s.Displayf("%f added to ticket\n", a)
+	ui.UI.Displayf("%f added to ticket\n", a)
 
 	return nil
 }
 
-func createAmount(s *app.Session, a Amount) error {
-	body := amountBody{Amount: a}
-
-	resp, err := s.Do(body, "POST", amountPath)
-	if err != nil {
-		return errors.Wrap(err, "failed requesting")
+func aToAmount(a api.Amount) Amount {
+	return Amount{
+		ID:          a.Id,
+		TicketID:    a.TicketId,
+		Description: a.Description,
+		Amount:      a.Amount,
+		AmountedAt:  time.Unix(0, a.AmountedAt),
 	}
-
-	if resp.StatusCode != 201 {
-		return display.BodyErrs(resp.Body, "adding to the ticket")
-	}
-
-	return nil
 }
 
-func updateAmount(s *app.Session, a Amount) error {
-	body := amountBody{Amount: a}
-
-	resp, err := s.Do(body, "PATCH", amountPath, strconv.Itoa(a.ID))
-	if err != nil {
-		return errors.Wrap(err, "failed requesting")
+func amountToA(a Amount) api.Amount {
+	return api.Amount{
+		TicketId:    a.TicketID,
+		Description: a.Description,
+		Amount:      a.Amount,
+		AmountedAt:  a.AmountedAt.UnixNano(),
 	}
-
-	if resp.StatusCode != 200 {
-		return display.BodyErrs(resp.Body, "updating the amount")
-	}
-
-	return nil
-}
-
-func deleteAmount(s *app.Session, a Amount) error {
-	resp, err := s.Do(nil, "DELETE", amountPath, strconv.Itoa(a.ID))
-	if err != nil {
-		return errors.Wrap(err, "failed requesting")
-	}
-
-	if resp.StatusCode != 204 {
-		return display.BodyErrs(resp.Body, "deleting the amount")
-	}
-
-	return nil
 }

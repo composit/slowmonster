@@ -1,7 +1,7 @@
 syntax = "proto3";
 package api;
 
-service Tickets {
+service TicketServ {
   rpc List(TicketQuery) returns (Ticket) {}
 }
 
@@ -12,7 +12,7 @@ message TicketQuery {
 message Ticket {
   int64 id = 1;
   string description = 2;
-  int32 closed_at = 3;
-  float days_in_week = 4;
-  int32 priority = 5;
+  int64 closed_at = 3;
+  double days_in_week = 4;
+  int64 priority = 5;
 }

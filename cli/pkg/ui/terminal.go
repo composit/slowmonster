@@ -1,4 +1,4 @@
-package interact
+package ui
 
 import (
 	"bufio"

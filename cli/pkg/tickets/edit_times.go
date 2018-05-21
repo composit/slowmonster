@@ -3,53 +3,58 @@ package tickets
 import (
 	"bufio"
 	"bytes"
-	"encoding/json"
 	"fmt"
-	"io/ioutil"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/composit/slowmo/cli/pkg/app"
+	"github.com/composit/slowmo/api"
+	"github.com/composit/slowmo/cli/pkg/client"
 	"github.com/composit/slowmo/cli/pkg/display"
+	"github.com/composit/slowmo/cli/pkg/ui"
 	"github.com/pkg/errors"
 )
 
 //EditTimes opens an editor with the times returned by user-entered
 //query parameters and allows the user to edit the times
-func EditTimes(s *app.Session, ticketIDs []int, startTime time.Time, endTime time.Time) error {
-	times, err := getTimes(s, ticketIDs, startTime, endTime)
+func EditTimes(tIDs []int64, start time.Time, end time.Time) error {
+	q := api.TimesQuery{
+		TicketIds: tIDs,
+		Start:     start.UnixNano(),
+		End:       end.UnixNano(),
+	}
+	times, err := client.C.GetTimes(q)
 	if err != nil {
 		return errors.Wrap(err, "error getting times to edit")
 	}
 
-	b, err := byteifyTimes(times, s.Location())
+	b, err := byteifyTimes(times, ui.UI.Location())
 	if err != nil {
 		return errors.Wrap(err, "error converting times to bytes")
 	}
 
-	n, err := s.Edit(b)
+	n, err := ui.UI.Edit(b)
 	if err != nil {
 		return errors.Wrap(err, "error editing times")
 	}
 
-	newTimes, err := debyteifyTimes(n, s.Location())
+	newTimes, err := debyteifyTimes(n, ui.UI.Location())
 	if err != nil {
 		return errors.Wrap(err, "error converting bytes to times")
 	}
 
 	diff := diffTimes(times, newTimes)
-	displayTimeDiff(s, diff)
-	if err := s.Wait(); err != nil {
+	displayTimeDiff(diff)
+	if err := ui.UI.Wait(); err != nil {
 		return errors.Wrap(err, "error getting user input on diff")
 	}
 
-	return submitTimeUpdates(s, diff)
+	return submitTimeUpdates(diff)
 }
 
-func submitTimeUpdates(s *app.Session, d timeDiff) error {
+func submitTimeUpdates(d timeDiff) error {
 	//TODO combine all this into one call
 	wg := &sync.WaitGroup{}
 	ec := make(chan error)
@@ -58,7 +63,7 @@ func submitTimeUpdates(s *app.Session, d timeDiff) error {
 		wg.Add(1)
 
 		go func(t Time) {
-			if err := createTime(s, t); err != nil {
+			if err := client.C.CreateTime(t); err != nil {
 				ec <- errors.Wrapf(err, "failed creating time for ticket %d starting %v and ending %v", t.TicketID, t.StartedAt, t.EndedAt)
 			}
 
@@ -70,7 +75,7 @@ func submitTimeUpdates(s *app.Session, d timeDiff) error {
 		wg.Add(1)
 
 		go func(t Time) {
-			if err := updateTime(s, t); err != nil {
+			if err := client.C.UpdateTime(t); err != nil {
 				ec <- errors.Wrapf(err, "failed updating time %d", t.ID)
 			}
 			wg.Done()
@@ -81,7 +86,7 @@ func submitTimeUpdates(s *app.Session, d timeDiff) error {
 		wg.Add(1)
 
 		go func(t Time) {
-			if err := deleteTime(s, t); err != nil {
+			if err := client.C.DeleteTime(t); err != nil {
 				ec <- errors.Wrapf(err, "failed deleting time %d", t.ID)
 			}
 			wg.Done()
@@ -110,43 +115,6 @@ func submitTimeUpdates(s *app.Session, d timeDiff) error {
 			return nil
 		}
 	}
-}
-
-func getTimes(s *app.Session, tIDs []int, start, end time.Time) ([]Time, error) {
-	query := fmt.Sprintf("?ticket_ids=%s", idStr(tIDs))
-
-	if !start.IsZero() {
-		query = query + fmt.Sprintf("&start_time=%s", start.Format(time.RFC3339Nano))
-	}
-
-	if !end.IsZero() {
-		query = query + fmt.Sprintf("&end_time=%s", end.Format(time.RFC3339Nano))
-	}
-
-	resp, err := s.Do(nil, "GET", timePath+query)
-	if err != nil {
-		return []Time{}, errors.Wrap(err, "failed requesting")
-	}
-
-	if resp.StatusCode != 200 {
-		return []Time{}, display.BodyErrs(resp.Body, "requesting times to edit")
-	}
-
-	defer resp.Body.Close()
-
-	rBody, err := ioutil.ReadAll(resp.Body)
-	if err != nil {
-		return []Time{}, errors.Wrap(err, "failed to read the response body")
-	}
-
-	times := struct {
-		Times []Time `json:"data"`
-	}{}
-	if err := json.Unmarshal(rBody, &times); err != nil {
-		return []Time{}, errors.Wrap(err, "failed to process the server response")
-	}
-
-	return times.Times, nil
 }
 
 func byteifyTimes(times []Time, loc *time.Location) ([]byte, error) {
@@ -196,7 +164,7 @@ func debyteifyTimes(raw []byte, loc *time.Location) ([]Time, error) {
 	return newTimes, nil
 }
 
-func idStr(ids []int) string {
+func idStr(ids []int64) string {
 	strs := make([]string, 0, len(ids))
 	for _, id := range ids {
 		strs = append(strs, strconv.Itoa(id))
@@ -331,23 +299,23 @@ OUTER:
 	return d
 }
 
-func displayTimeDiff(s *app.Session, td timeDiff) {
+func displayTimeDiff(td timeDiff) {
 	if len(td.Creates)+len(td.Updates)+len(td.Deletes) == 0 {
-		s.Displayln("No changes made")
+		ui.UI.Displayln("No changes made")
 		return
 	}
 
-	displayTimeLine(s, td.Creates, "create")
-	displayTimeLine(s, td.Updates, "update")
-	displayTimeLine(s, td.Deletes, "delete")
+	displayTimeLine(td.Creates, "create")
+	displayTimeLine(td.Updates, "update")
+	displayTimeLine(td.Deletes, "delete")
 }
 
-func displayTimeLine(s *app.Session, t []Time, c string) {
+func displayTimeLine(t []Time, c string) {
 	if l := len(t); l > 0 {
-		s.Displayf("This operation will %s %d time", c, l)
+		ui.UI.Displayf("This operation will %s %d time", c, l)
 		if l > 1 {
-			s.Displayf("s")
+			ui.UI.Displayf("s")
 		}
-		s.Displayln("")
+		ui.UI.Displayln("")
 	}
 }

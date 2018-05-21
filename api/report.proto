@@ -1,0 +1,29 @@
+syntax = "proto3";
+package api;
+
+service ReportServ {
+  rpc Totals(TotalsQuery) returns (TotalReports) {}
+}
+
+message TotalsQuery {
+  repeated int64 ticket_ids = 1;
+  int64 start = 2;
+  int64 end = 3;
+}
+
+message TotalReports {
+  repeated TotalReport reports = 1;
+}
+
+message TotalReport {
+  int64 ticket_id = 1;
+  string description = 2;
+  double total = 3;
+  repeated Total totals = 4;
+}
+
+message Total {
+  int64 start_time = 1;
+  int64 end_time = 2;
+  double total = 3;
+}

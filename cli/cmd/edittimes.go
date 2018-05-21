@@ -74,9 +74,9 @@ func init() {
 	editTimesCmd.Flags().StringVar(&endTime, "end", "", "end time")
 }
 
-func parseIDs(tIDs string) ([]int, error) {
+func parseIDs(tIDs string) ([]int64, error) {
 	idStrs := strings.Split(tIDs, ",")
-	ids := make([]int, len(idStrs))
+	ids := make([]int64, len(idStrs))
 	for idx, idStr := range idStrs {
 		i, err := strconv.Atoi(idStr)
 		if err != nil {

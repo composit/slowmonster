@@ -1,28 +1,24 @@
 package tickets
 
 import (
-	"encoding/json"
-	"io/ioutil"
 	"time"
 
-	"github.com/composit/slowmo/cli/pkg/app"
-	"github.com/composit/slowmo/cli/pkg/display"
+	"github.com/composit/slowmo/cli/pkg/client"
+	"github.com/composit/slowmo/cli/pkg/ui"
 	"github.com/pkg/errors"
 )
 
-const ticketPath = "tickets"
-
 //Ticket is an activity that a user can log time or amounts against
 type Ticket struct {
-	ID          int        `json:"id"`
+	ID          int64      `json:"id"`
 	Description string     `json:"description"`
 	ClosedAt    *time.Time `json:"closed_at"`
 	DaysInWeek  float32    `json:"days_in_week"`
-	Priority    int        `json:"priority"`
+	Priority    int64      `json:"priority"`
 }
 
 //Create adds a new ticket to the user's list of tickets
-func Create(s *app.Session, description string) error {
+func Create(description string) error {
 	body := struct {
 		Ticket Ticket `json:"ticket"`
 	}{
@@ -31,46 +27,23 @@ func Create(s *app.Session, description string) error {
 		},
 	}
 
-	resp, err := s.Do(body, "POST", ticketPath)
-	if err != nil {
-		return errors.Wrap(err, "failed requesting")
+	if err := client.C.CreateTicket(t); err != nil {
+		return errors.Wrap(err, "API error")
 	}
 
-	if resp.StatusCode != 201 {
-		return display.BodyErrs(resp.Body, "creating the ticket")
-	}
-
-	s.Displayf("Ticket created: %s\n", description)
+	ui.UI.Displayf("Ticket created: %s\n", description)
 	return nil
 }
 
 //ListTickets displays the tickets assigned to a user
-func ListTickets(s *app.Session) error {
-	resp, err := s.Do(nil, "GET", ticketPath)
+func ListTickets() error {
+	tickets, err := client.C.ListTickets()
 	if err != nil {
-		return errors.Wrap(err, "failed requesting")
-	}
-
-	if resp.StatusCode != 200 {
-		return display.BodyErrs(resp.Body, "requesting the tickets")
-	}
-
-	defer resp.Body.Close()
-
-	rBody, err := ioutil.ReadAll(resp.Body)
-	if err != nil {
-		return errors.Wrap(err, "failed to read the response body")
-	}
-
-	tickets := struct {
-		Tickets []Ticket `json:"data"`
-	}{}
-	if err := json.Unmarshal(rBody, &tickets); err != nil {
-		return errors.Wrap(err, "failed to process the server response")
+		return errors.Wrap(err, "API error")
 	}
 
 	for _, t := range tickets.Tickets {
-		s.Displayf("%d - %s\n", t.ID, t.Description)
+		ui.UI.Displayf("%d - %s\n", t.ID, t.Description)
 	}
 
 	return nil

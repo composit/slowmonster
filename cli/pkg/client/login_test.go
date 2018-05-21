@@ -1,11 +1,14 @@
 package client_test
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"io/ioutil"
 	"net/http"
 	"testing"
 
+	"github.com/composit/slowmo/api"
 	"github.com/composit/slowmo/cli/pkg/client"
 	"github.com/composit/slowmo/cli/testhelper"
 )
@@ -14,6 +17,7 @@ const testTokenFile = "/tmp/.test-slowmo-token"
 
 func TestLoginSuccessfully(t *testing.T) {
 	s := testhelper.NewTestSession(loginHandler)
+	s := TestServer{}
 
 	if err := s.Login(s.Interactor, "this", "that"); err != nil {
 		t.Error(err)
@@ -36,6 +40,18 @@ func TestBadUsername(t *testing.T) {
 	if _, ok := err.(*client.AuthenticationError); !ok {
 		t.Error("err was not an Authentication Error")
 	}
+}
+
+type TestServer struct{}
+
+func (s *TestServer) Create(ctx context.Context, l *api.Login) (*api.Session, error) {
+	if l.Username != "this" || l.Password != "that" {
+		return &Session{}, fmt.Errorf("bad auth")
+	}
+
+	return &Session{
+		Token: "test token",
+	}, nil
 }
 
 var loginHandler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

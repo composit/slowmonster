@@ -22,7 +22,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var timeID int
+var timeID int64
 
 // stopCmd represents the stop command
 var stopCmd = &cobra.Command{

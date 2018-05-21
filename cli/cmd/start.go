@@ -22,7 +22,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var ticketID int
+var ticketID int64
 
 // startCmd represents the start command
 var startCmd = &cobra.Command{
