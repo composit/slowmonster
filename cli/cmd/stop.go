@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/composit/slowmo/cli/pkg/tickets"
+	"github.com/composit/slowmo/cli/pkg/ui"
 	"github.com/spf13/cobra"
 )
 
@@ -31,8 +32,8 @@ var stopCmd = &cobra.Command{
 	Long:  `stop a ticket`,
 	Run: func(cmd *cobra.Command, args []string) {
 		stopTime := time.Now().UTC()
-		if err := tickets.Stop(session, timeID, &stopTime); err != nil {
-			session.Displayln(err)
+		if err := tickets.Stop(timeID, &stopTime); err != nil {
+			ui.UI.Displayln(err)
 			os.Exit(1)
 		}
 	},
@@ -51,5 +52,5 @@ func init() {
 	// is called directly, e.g.:
 	// stopCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
 
-	stopCmd.Flags().IntVar(&timeID, "time-id", 0, "the ID of the time to stop")
+	stopCmd.Flags().Int64Var(&timeID, "time-id", 0, "the ID of the time to stop")
 }

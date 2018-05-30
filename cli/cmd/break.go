@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/composit/slowmo/cli/pkg/tickets"
+	"github.com/composit/slowmo/cli/pkg/ui"
 	"github.com/spf13/cobra"
 )
 
@@ -29,8 +30,8 @@ var breakCmd = &cobra.Command{
 	Long:  `take a break`,
 	Run: func(cmd *cobra.Command, args []string) {
 		breakTime := time.Now().UTC()
-		if err := tickets.Break(session, timeID, &breakTime); err != nil {
-			session.Displayln(err)
+		if err := tickets.Break(timeID, &breakTime); err != nil {
+			ui.UI.Displayln(err)
 			os.Exit(1)
 		}
 	},
@@ -48,5 +49,5 @@ func init() {
 	// Cobra supports local flags which will only run when this command
 	// is called directly, e.g.:
 	// breakCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
-	breakCmd.Flags().IntVar(&timeID, "time-id", 0, "the ID of the time to break")
+	breakCmd.Flags().Int64Var(&timeID, "time-id", 0, "the ID of the time to break")
 }

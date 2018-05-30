@@ -29,6 +29,11 @@ func NewTerminal(e string, l *time.Location) *Terminal {
 	}
 }
 
+//SetLocation sets the client's local location
+func (t *Terminal) SetLocation(l *time.Location) {
+	t.loc = l
+}
+
 //Location returns the user's location (to determine timezone)
 func (t *Terminal) Location() *time.Location {
 	return t.loc

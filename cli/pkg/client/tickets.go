@@ -2,6 +2,12 @@ package client
 
 import "github.com/composit/slowmo/api"
 
+//GetTickets calls the API to get tickets for the current user
+func (s *Session) GetTickets() ([]api.Ticket, error) {
+	//TODO
+	return []api.Ticket{}, nil
+}
+
 //CreateTicket calls the API to create an amount
 func (s *Session) CreateTicket(api.Ticket) error {
 	//TODO

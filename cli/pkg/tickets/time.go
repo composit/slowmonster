@@ -3,6 +3,7 @@ package tickets
 import (
 	"time"
 
+	"github.com/composit/slowmo/api"
 	"github.com/composit/slowmo/cli/pkg/client"
 	"github.com/composit/slowmo/cli/pkg/display"
 	"github.com/composit/slowmo/cli/pkg/ui"
@@ -21,9 +22,9 @@ type Time struct {
 
 //Start creates a new time with a StartedAt value of the current time
 func Start(ticketID int64, t *time.Time) error {
-	tm := Time{
-		TicketID:  ticketID,
-		StartedAt: t,
+	tm := api.Time{
+		TicketId:  ticketID,
+		StartedAt: t.UnixNano(),
 	}
 
 	if err := client.C.CreateTime(tm); err != nil {
@@ -37,9 +38,9 @@ func Start(ticketID int64, t *time.Time) error {
 
 //Stop sets a time's EndedAt value to the current time
 func Stop(timeID int64, t *time.Time) error {
-	tm := Time{
-		ID:      timeID,
-		EndedAt: t,
+	tm := api.Time{
+		Id:      timeID,
+		EndedAt: t.UnixNano(),
 	}
 
 	if err := client.C.UpdateTime(tm); err != nil {
@@ -53,9 +54,9 @@ func Stop(timeID int64, t *time.Time) error {
 
 //Break sets a time's BrokeAt value to the current time
 func Break(timeID int64, t *time.Time) error {
-	tm := Time{
-		ID:      timeID,
-		BrokeAt: t,
+	tm := api.Time{
+		Id:      timeID,
+		BrokeAt: t.UnixNano(),
 	}
 
 	if err := client.C.UpdateTime(tm); err != nil {
@@ -69,9 +70,16 @@ func Break(timeID int64, t *time.Time) error {
 
 //ListTimes lists the open times (without end time) associated with a user
 func ListTimes() error {
-	times, err := client.C.ListTimes()
+	//TODO indicate if you are querying for times with _any_ end time or _no_ end time
+	q := api.TimesQuery{}
+	r, err := client.C.GetTimes(q)
 	if err != nil {
 		return errors.Wrap(err, "API error")
+	}
+
+	times := []Time{}
+	for _, a := range r {
+		times = append(times, aToTime(a))
 	}
 
 	for _, t := range times {
@@ -88,4 +96,32 @@ func ListTimes() error {
 	}
 
 	return nil
+}
+
+func aToTime(a api.Time) Time {
+	var (
+		s = time.Unix(0, a.StartedAt)
+		b = time.Unix(0, a.BrokeAt)
+		e = time.Unix(0, a.EndedAt)
+	)
+
+	return Time{
+		ID:          a.Id,
+		TicketID:    a.TicketId,
+		Description: a.Description,
+		StartedAt:   &s,
+		BrokeAt:     &b,
+		EndedAt:     &e,
+	}
+}
+
+func timeToA(t Time) api.Time {
+	return api.Time{
+		Id:          t.ID,
+		TicketId:    t.TicketID,
+		Description: t.Description,
+		StartedAt:   t.StartedAt.UnixNano(),
+		BrokeAt:     t.BrokeAt.UnixNano(),
+		EndedAt:     t.EndedAt.UnixNano(),
+	}
 }

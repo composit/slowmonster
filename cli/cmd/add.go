@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/composit/slowmo/cli/pkg/tickets"
+	"github.com/composit/slowmo/cli/pkg/ui"
 	"github.com/spf13/cobra"
 )
 
@@ -32,8 +33,8 @@ var addCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		amountedAt := time.Now().UTC()
 
-		if err := tickets.Add(session, ticketID, amount, amountedAt); err != nil {
-			session.Displayln(err)
+		if err := tickets.Add(ticketID, amount, amountedAt); err != nil {
+			ui.UI.Displayln(err)
 			os.Exit(1)
 		}
 	},
@@ -51,6 +52,6 @@ func init() {
 	// Cobra supports local flags which will only run when this command
 	// is called directly, e.g.:
 	// addCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
-	addCmd.Flags().IntVar(&ticketID, "ticket-id", 0, "the ID of the ticket to add to")
+	addCmd.Flags().Int64Var(&ticketID, "ticket-id", 0, "the ID of the ticket to add to")
 	addCmd.Flags().Float64Var(&amount, "amount", 0, "the amount to add")
 }

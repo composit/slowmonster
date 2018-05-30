@@ -57,10 +57,10 @@ func EditAmounts(tIDs []int64, start time.Time, end time.Time) error {
 		return errors.Wrap(err, "error getting user input on diff")
 	}
 
-	return postAmountUpdates(diff)
+	return submitAmountUpdates(diff)
 }
 
-func postAmountUpdates(d amountDiff) error {
+func submitAmountUpdates(d amountDiff) error {
 	//TODO combine all this into one call
 	wg := &sync.WaitGroup{}
 	ec := make(chan error)

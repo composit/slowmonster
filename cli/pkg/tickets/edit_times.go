@@ -25,9 +25,14 @@ func EditTimes(tIDs []int64, start time.Time, end time.Time) error {
 		Start:     start.UnixNano(),
 		End:       end.UnixNano(),
 	}
-	times, err := client.C.GetTimes(q)
+	r, err := client.C.GetTimes(q)
 	if err != nil {
 		return errors.Wrap(err, "error getting times to edit")
+	}
+
+	times := []Time{}
+	for _, t := range r {
+		times = append(times, aToTime(t))
 	}
 
 	b, err := byteifyTimes(times, ui.UI.Location())
@@ -63,7 +68,7 @@ func submitTimeUpdates(d timeDiff) error {
 		wg.Add(1)
 
 		go func(t Time) {
-			if err := client.C.CreateTime(t); err != nil {
+			if err := client.C.CreateTime(timeToA(t)); err != nil {
 				ec <- errors.Wrapf(err, "failed creating time for ticket %d starting %v and ending %v", t.TicketID, t.StartedAt, t.EndedAt)
 			}
 
@@ -75,7 +80,7 @@ func submitTimeUpdates(d timeDiff) error {
 		wg.Add(1)
 
 		go func(t Time) {
-			if err := client.C.UpdateTime(t); err != nil {
+			if err := client.C.UpdateTime(timeToA(t)); err != nil {
 				ec <- errors.Wrapf(err, "failed updating time %d", t.ID)
 			}
 			wg.Done()
@@ -86,7 +91,7 @@ func submitTimeUpdates(d timeDiff) error {
 		wg.Add(1)
 
 		go func(t Time) {
-			if err := client.C.DeleteTime(t); err != nil {
+			if err := client.C.DeleteTime(timeToA(t)); err != nil {
 				ec <- errors.Wrapf(err, "failed deleting time %d", t.ID)
 			}
 			wg.Done()
@@ -167,7 +172,7 @@ func debyteifyTimes(raw []byte, loc *time.Location) ([]Time, error) {
 func idStr(ids []int64) string {
 	strs := make([]string, 0, len(ids))
 	for _, id := range ids {
-		strs = append(strs, strconv.Itoa(id))
+		strs = append(strs, strconv.FormatInt(id, 10))
 	}
 
 	return strings.Join(strs, ",")
@@ -191,13 +196,13 @@ func lineToTime(line string, loc *time.Location) (Time, error) {
 
 	//if the id is blank, it's a new record
 	if id := strings.TrimSpace(parts[idIndex]); id != "" {
-		t.ID, err = strconv.Atoi(id)
+		t.ID, err = strconv.ParseInt(id, 10, 64)
 		if err != nil {
 			return Time{}, errors.Wrap(err, "error parsing ID")
 		}
 	}
 
-	t.TicketID, err = strconv.Atoi(strings.TrimSpace(parts[ticketIDIndex]))
+	t.TicketID, err = strconv.ParseInt(strings.TrimSpace(parts[ticketIDIndex]), 10, 64)
 	if err != nil {
 		return Time{}, errors.Wrap(err, "error parsing ticket ID")
 	}

@@ -19,7 +19,7 @@ func TestLoginSuccessfully(t *testing.T) {
 	s := testhelper.NewTestSession(loginHandler)
 	s := TestServer{}
 
-	if err := s.Login(s.Interactor, "this", "that"); err != nil {
+	if err := s.Login("this", "that"); err != nil {
 		t.Error(err)
 	}
 

@@ -3,6 +3,7 @@ package auth
 import (
 	"github.com/composit/slowmo/api"
 	"github.com/composit/slowmo/cli/pkg/client"
+	"github.com/composit/slowmo/cli/pkg/ui"
 	"github.com/pkg/errors"
 )
 
@@ -33,9 +34,9 @@ func Login(name, pwd string) error {
 		return errors.Wrap(err, "failed to authenticate with the API")
 	}
 
-	ui.UI.Displayf("Logged in as %s to %s\n", name, ui.UI.BaseURL)
+	ui.UI.Displayf("Logged in as %s to %s\n", name, client.C.BaseURL)
 
-	if err := writeToken(resp.Token); err != nil {
+	if err := writeToken(client.C, resp.Token); err != nil {
 		return errors.Wrap(err, "failed to write token")
 	}
 
@@ -45,11 +46,11 @@ func Login(name, pwd string) error {
 func getName() (string, error) {
 	ui.UI.Display("Username, please: ")
 
-	return ui.Read()
+	return ui.UI.Read()
 }
 
 func getPwd() (string, error) {
 	ui.UI.Display("Password, please: ")
 
-	return ui.ReadPassword()
+	return ui.UI.ReadPassword()
 }

@@ -3,6 +3,7 @@ package tickets
 import (
 	"time"
 
+	"github.com/composit/slowmo/api"
 	"github.com/composit/slowmo/cli/pkg/client"
 	"github.com/composit/slowmo/cli/pkg/ui"
 	"github.com/pkg/errors"
@@ -19,12 +20,8 @@ type Ticket struct {
 
 //Create adds a new ticket to the user's list of tickets
 func Create(description string) error {
-	body := struct {
-		Ticket Ticket `json:"ticket"`
-	}{
-		Ticket: Ticket{
-			Description: description,
-		},
+	t := api.Ticket{
+		Description: description,
 	}
 
 	if err := client.C.CreateTicket(t); err != nil {
@@ -37,14 +34,30 @@ func Create(description string) error {
 
 //ListTickets displays the tickets assigned to a user
 func ListTickets() error {
-	tickets, err := client.C.ListTickets()
+	r, err := client.C.GetTickets()
 	if err != nil {
 		return errors.Wrap(err, "API error")
 	}
 
-	for _, t := range tickets.Tickets {
+	tickets := []Ticket{}
+	for _, a := range r {
+		tickets = append(tickets, aToTicket(a))
+	}
+
+	for _, t := range tickets {
 		ui.UI.Displayf("%d - %s\n", t.ID, t.Description)
 	}
 
 	return nil
+}
+
+func aToTicket(a api.Ticket) Ticket {
+	c := time.Unix(0, a.ClosedAt)
+	return Ticket{
+		ID:          a.Id,
+		Description: a.Description,
+		ClosedAt:    &c,
+		DaysInWeek:  float32(a.DaysInWeek),
+		Priority:    a.Priority,
+	}
 }

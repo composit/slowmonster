@@ -18,6 +18,7 @@ import (
 	"os"
 
 	"github.com/composit/slowmo/cli/pkg/tickets"
+	"github.com/composit/slowmo/cli/pkg/ui"
 	"github.com/spf13/cobra"
 )
 
@@ -29,8 +30,8 @@ var createCmd = &cobra.Command{
 	Short: "Create a ticket",
 	Long:  `Create a new ticket`,
 	Run: func(cmd *cobra.Command, args []string) {
-		if err := tickets.Create(session, description); err != nil {
-			session.Displayln(err)
+		if err := tickets.Create(description); err != nil {
+			ui.UI.Displayln(err)
 			os.Exit(1)
 		}
 	},

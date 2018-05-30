@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/composit/slowmo/cli/pkg/tickets"
+	"github.com/composit/slowmo/cli/pkg/ui"
 	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
 )
@@ -34,24 +35,24 @@ var editTimesCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		ids, err := parseIDs(ticketIDs)
 		if err != nil {
-			session.Displayln(err)
+			ui.UI.Displayln(err)
 			os.Exit(1)
 		}
 
-		st, err := parseTime(startTime, session.Location())
+		st, err := parseTime(startTime, ui.UI.Location())
 		if err != nil {
-			session.Displayln(err)
+			ui.UI.Displayln(err)
 			os.Exit(1)
 		}
 
-		et, err := parseTime(endTime, session.Location())
+		et, err := parseTime(endTime, ui.UI.Location())
 		if err != nil {
-			session.Displayln(err)
+			ui.UI.Displayln(err)
 			os.Exit(1)
 		}
 
-		if err := tickets.EditTimes(session, ids, st, et); err != nil {
-			session.Displayln(err)
+		if err := tickets.EditTimes(ids, st, et); err != nil {
+			ui.UI.Displayln(err)
 			os.Exit(1)
 		}
 	},
@@ -78,7 +79,7 @@ func parseIDs(tIDs string) ([]int64, error) {
 	idStrs := strings.Split(tIDs, ",")
 	ids := make([]int64, len(idStrs))
 	for idx, idStr := range idStrs {
-		i, err := strconv.Atoi(idStr)
+		i, err := strconv.ParseInt(idStr, 10, 64)
 		if err != nil {
 			return ids, errors.Wrap(err, fmt.Sprintf("ticket ID is not an integer: %s", idStr))
 		}

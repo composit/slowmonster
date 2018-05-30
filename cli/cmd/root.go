@@ -66,9 +66,9 @@ func init() {
 
 // initConfig reads in config file and ENV variables if set.
 func initConfig() {
-	ui := ui.NewTerminal(editor, time.Local)
+	i := ui.NewTerminal(editor, time.Local)
 
-	client := &client.Session{}
+	c := &client.Session{}
 
 	if cfgFile != "" {
 		// Use config file from the flag.
@@ -77,7 +77,7 @@ func initConfig() {
 		// Find home directory.
 		home, err := homedir.Dir()
 		if err != nil {
-			ui.Displayln(err)
+			i.Displayln(err)
 			os.Exit(1)
 		}
 
@@ -91,30 +91,31 @@ func initConfig() {
 
 	// If a config file is found, read it in.
 	if err := viper.ReadInConfig(); err == nil {
-		ui.Displayln("Using config file:", viper.ConfigFileUsed())
+		i.Displayln("Using config file:", viper.ConfigFileUsed())
 	}
 
-	client.BaseURL = viper.GetString("api.url")
-	if client.BaseURL == "" {
-		ui.Displayln("API URL is required")
+	c.BaseURL = viper.GetString("api.url")
+	if c.BaseURL == "" {
+		i.Displayln("API URL is required")
 		os.Exit(1)
 	}
 
-	client.TokenFile = viper.GetString("api.tokenfile")
-	if client.TokenFile == "" {
-		ui.Displayln("Token file is required")
+	c.TokenFile = viper.GetString("api.tokenfile")
+	if c.TokenFile == "" {
+		i.Displayln("Token file is required")
 		os.Exit(1)
 	}
 
 	locStr := viper.GetString("local.location")
 	location, err := getLocation(locStr)
 	if err != nil {
-		ui.Displayf("bad time zone location given: %s\n", locStr)
+		i.Displayf("bad time zone location given: %s\n", locStr)
 		os.Exit(1)
 	}
+	i.SetLocation(location)
 
-	client.C = client
-	ui.UI = ui
+	client.C = c
+	ui.UI = i
 }
 
 func getLocation(locStr string) (*time.Location, error) {

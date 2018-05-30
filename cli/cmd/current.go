@@ -18,6 +18,7 @@ import (
 	"os"
 
 	"github.com/composit/slowmo/cli/pkg/tickets"
+	"github.com/composit/slowmo/cli/pkg/ui"
 	"github.com/spf13/cobra"
 )
 
@@ -27,8 +28,8 @@ var currentCmd = &cobra.Command{
 	Short: "lists currently open times",
 	Long:  `lists currently open times`,
 	Run: func(cmd *cobra.Command, args []string) {
-		if err := tickets.ListTimes(session); err != nil {
-			session.Displayln(err)
+		if err := tickets.ListTimes(); err != nil {
+			ui.UI.Displayln(err)
 			os.Exit(1)
 		}
 	},

@@ -18,6 +18,7 @@ import (
 	"os"
 
 	"github.com/composit/slowmo/cli/pkg/reports"
+	"github.com/composit/slowmo/cli/pkg/ui"
 	"github.com/spf13/cobra"
 )
 
@@ -31,24 +32,24 @@ var reportCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		ids, err := parseIDs(ticketIDs)
 		if err != nil {
-			session.Displayln(err)
+			ui.UI.Displayln(err)
 			os.Exit(1)
 		}
 
-		st, err := parseTime(startTime, session.Location())
+		st, err := parseTime(startTime, ui.UI.Location())
 		if err != nil {
-			session.Displayln(err, session.Location())
+			ui.UI.Displayln(err, ui.UI.Location())
 			os.Exit(1)
 		}
 
-		et, err := parseTime(endTime, session.Location())
+		et, err := parseTime(endTime, ui.UI.Location())
 		if err != nil {
-			session.Displayln(err)
+			ui.UI.Displayln(err)
 			os.Exit(1)
 		}
 
-		if err := reports.TicketTotals(session, ids, st, et, reportType); err != nil {
-			session.Displayln(err)
+		if err := reports.TicketTotals(ids, st, et, reportType); err != nil {
+			ui.UI.Displayln(err)
 			os.Exit(1)
 		}
 	},

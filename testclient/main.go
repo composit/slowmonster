@@ -19,7 +19,7 @@ func main() {
 
 	c := api.NewTicketServClient(conn)
 
-	response, err := c.List(context.Background(), &api.TicketQuery{UserId: 123})
+	response, err := c.GetTickets(context.Background(), &api.TicketQuery{UserId: 123})
 	if err != nil {
 		log.Fatalf("Error when calling List: %v", err)
 	}
