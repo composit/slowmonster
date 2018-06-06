@@ -32,7 +32,7 @@ var startCmd = &cobra.Command{
 	Long:  `Start a ticket`,
 	Run: func(cmd *cobra.Command, args []string) {
 		startTime := time.Now().UTC()
-		if err := tickets.Start(ticketID, &startTime); err != nil {
+		if err := tickets.Start(apiClient, ticketID, &startTime); err != nil {
 			ui.UI.Displayln(err)
 			os.Exit(1)
 		}

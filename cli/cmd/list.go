@@ -28,7 +28,7 @@ var listCmd = &cobra.Command{
 	Short: "list open tickets",
 	Long:  `list open tickets`,
 	Run: func(cmd *cobra.Command, args []string) {
-		if err := tickets.ListTickets(); err != nil {
+		if err := tickets.ListTickets(apiClient); err != nil {
 			ui.UI.Displayln(err)
 			os.Exit(1)
 		}

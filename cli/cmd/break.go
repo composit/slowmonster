@@ -30,7 +30,7 @@ var breakCmd = &cobra.Command{
 	Long:  `take a break`,
 	Run: func(cmd *cobra.Command, args []string) {
 		breakTime := time.Now().UTC()
-		if err := tickets.Break(timeID, &breakTime); err != nil {
+		if err := tickets.Break(apiClient, timeID, &breakTime); err != nil {
 			ui.UI.Displayln(err)
 			os.Exit(1)
 		}

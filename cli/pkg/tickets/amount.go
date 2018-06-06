@@ -19,14 +19,14 @@ type Amount struct {
 }
 
 //Add adds a new amount to a ticket
-func Add(ticketID int64, a float64, amountedAt time.Time) error {
+func Add(c client.AmountClient, ticketID int64, a float64, amountedAt time.Time) error {
 	am := api.Amount{
 		TicketId:   ticketID,
 		Amount:     a,
 		AmountedAt: amountedAt.UnixNano(),
 	}
 
-	if err := client.C.CreateAmount(am); err != nil {
+	if err := c.CreateAmount(am); err != nil {
 		return errors.Wrap(err, "API error")
 	}
 

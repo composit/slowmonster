@@ -51,7 +51,7 @@ var editTimesCmd = &cobra.Command{
 			os.Exit(1)
 		}
 
-		if err := tickets.EditTimes(ids, st, et); err != nil {
+		if err := tickets.EditTimes(apiClient, ids, st, et); err != nil {
 			ui.UI.Displayln(err)
 			os.Exit(1)
 		}

@@ -33,7 +33,7 @@ var addCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		amountedAt := time.Now().UTC()
 
-		if err := tickets.Add(ticketID, amount, amountedAt); err != nil {
+		if err := tickets.Add(apiClient, ticketID, amount, amountedAt); err != nil {
 			ui.UI.Displayln(err)
 			os.Exit(1)
 		}

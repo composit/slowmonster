@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/composit/slowmo/api"
 	"github.com/composit/slowmo/cli/pkg/tickets"
 	"github.com/composit/slowmo/cli/testhelper"
 )
@@ -49,4 +50,25 @@ func TestAddBadAmount(t *testing.T) {
 	if !strings.Contains(err.Error(), "there was an error adding to the ticket") {
 		t.Errorf("bad error message: %s", err)
 	}
+}
+
+type testAmountClient struct {
+	Amounts []api.Amount
+	Error   error
+}
+
+func (c *testAmountClient) GetAmounts(q api.AmountsQuery) ([]api.Amount, error) {
+	return c.Amounts, c.Error
+}
+
+func (c *testAmountClient) CreateAmount(a api.Amount) error {
+	return c.Error
+}
+
+func (c *testAmountClient) UpdateAmount(a api.Amount) error {
+	return c.Error
+}
+
+func (c *testAmountClient) DeleteAmount(a api.Amount) error {
+	return c.Error
 }

@@ -19,14 +19,14 @@ import (
 
 //EditAmounts opens an editor with the amounts returned by user-entered
 //query parameters and allows the user to edit the amounts
-func EditAmounts(tIDs []int64, start time.Time, end time.Time) error {
+func EditAmounts(c client.AmountClient, tIDs []int64, start time.Time, end time.Time) error {
 	q := api.AmountsQuery{
 		TicketIds: tIDs,
 		Start:     start.UnixNano(),
 		End:       end.UnixNano(),
 	}
 
-	r, err := client.C.GetAmounts(q)
+	r, err := c.GetAmounts(q)
 	if err != nil {
 		return errors.Wrap(err, "error getting amounts to edit")
 	}
@@ -57,10 +57,10 @@ func EditAmounts(tIDs []int64, start time.Time, end time.Time) error {
 		return errors.Wrap(err, "error getting user input on diff")
 	}
 
-	return submitAmountUpdates(diff)
+	return submitAmountUpdates(c, diff)
 }
 
-func submitAmountUpdates(d amountDiff) error {
+func submitAmountUpdates(c client.AmountClient, d amountDiff) error {
 	//TODO combine all this into one call
 	wg := &sync.WaitGroup{}
 	ec := make(chan error)
@@ -69,7 +69,7 @@ func submitAmountUpdates(d amountDiff) error {
 		wg.Add(1)
 
 		go func(a Amount) {
-			if err := client.C.CreateAmount(amountToA(a)); err != nil {
+			if err := c.CreateAmount(amountToA(a)); err != nil {
 				ec <- errors.Wrapf(err, "failed creating amount of %d for ticket %d at %v", a.Amount, a.TicketID, a.AmountedAt)
 			}
 
@@ -81,7 +81,7 @@ func submitAmountUpdates(d amountDiff) error {
 		wg.Add(1)
 
 		go func(a Amount) {
-			if err := client.C.UpdateAmount(amountToA(a)); err != nil {
+			if err := c.UpdateAmount(amountToA(a)); err != nil {
 				ec <- errors.Wrapf(err, "failed updating amount %d", a.ID)
 			}
 			wg.Done()
@@ -92,7 +92,7 @@ func submitAmountUpdates(d amountDiff) error {
 		wg.Add(1)
 
 		go func(a Amount) {
-			if err := client.C.DeleteAmount(amountToA(a)); err != nil {
+			if err := c.DeleteAmount(amountToA(a)); err != nil {
 				ec <- errors.Wrapf(err, "failed deleting amount %d", a.ID)
 			}
 			wg.Done()

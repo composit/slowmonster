@@ -30,7 +30,7 @@ var createCmd = &cobra.Command{
 	Short: "Create a ticket",
 	Long:  `Create a new ticket`,
 	Run: func(cmd *cobra.Command, args []string) {
-		if err := tickets.Create(description); err != nil {
+		if err := tickets.Create(apiClient, description); err != nil {
 			ui.UI.Displayln(err)
 			os.Exit(1)
 		}

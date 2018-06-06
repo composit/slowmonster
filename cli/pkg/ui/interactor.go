@@ -14,5 +14,6 @@ type Interactor interface {
 	Displayln(...interface{})
 	Read() (string, error)
 	ReadPassword() (string, error)
+	SetLocation(*time.Location)
 	Location() *time.Location
 }

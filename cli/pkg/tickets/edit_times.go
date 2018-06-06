@@ -19,13 +19,13 @@ import (
 
 //EditTimes opens an editor with the times returned by user-entered
 //query parameters and allows the user to edit the times
-func EditTimes(tIDs []int64, start time.Time, end time.Time) error {
+func EditTimes(c client.TimeClient, tIDs []int64, start time.Time, end time.Time) error {
 	q := api.TimesQuery{
 		TicketIds: tIDs,
 		Start:     start.UnixNano(),
 		End:       end.UnixNano(),
 	}
-	r, err := client.C.GetTimes(q)
+	r, err := c.GetTimes(q)
 	if err != nil {
 		return errors.Wrap(err, "error getting times to edit")
 	}
@@ -56,10 +56,10 @@ func EditTimes(tIDs []int64, start time.Time, end time.Time) error {
 		return errors.Wrap(err, "error getting user input on diff")
 	}
 
-	return submitTimeUpdates(diff)
+	return submitTimeUpdates(c, diff)
 }
 
-func submitTimeUpdates(d timeDiff) error {
+func submitTimeUpdates(c client.TimeClient, d timeDiff) error {
 	//TODO combine all this into one call
 	wg := &sync.WaitGroup{}
 	ec := make(chan error)
@@ -68,7 +68,7 @@ func submitTimeUpdates(d timeDiff) error {
 		wg.Add(1)
 
 		go func(t Time) {
-			if err := client.C.CreateTime(timeToA(t)); err != nil {
+			if err := c.CreateTime(timeToA(t)); err != nil {
 				ec <- errors.Wrapf(err, "failed creating time for ticket %d starting %v and ending %v", t.TicketID, t.StartedAt, t.EndedAt)
 			}
 
@@ -80,7 +80,7 @@ func submitTimeUpdates(d timeDiff) error {
 		wg.Add(1)
 
 		go func(t Time) {
-			if err := client.C.UpdateTime(timeToA(t)); err != nil {
+			if err := c.UpdateTime(timeToA(t)); err != nil {
 				ec <- errors.Wrapf(err, "failed updating time %d", t.ID)
 			}
 			wg.Done()
@@ -91,7 +91,7 @@ func submitTimeUpdates(d timeDiff) error {
 		wg.Add(1)
 
 		go func(t Time) {
-			if err := client.C.DeleteTime(timeToA(t)); err != nil {
+			if err := c.DeleteTime(timeToA(t)); err != nil {
 				ec <- errors.Wrapf(err, "failed deleting time %d", t.ID)
 			}
 			wg.Done()

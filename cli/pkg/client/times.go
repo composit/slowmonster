@@ -2,6 +2,14 @@ package client
 
 import "github.com/composit/slowmo/api"
 
+//TimeClient is the interfacee to the time API
+type TimeClient interface {
+	GetTimes(api.TimesQuery) ([]api.Time, error)
+	CreateTime(api.Time) error
+	UpdateTime(api.Time) error
+	DeleteTime(api.Time) error
+}
+
 //GetTimes calls the API to get times according
 //to query results
 func (s *Session) GetTimes(api.TimesQuery) ([]api.Time, error) {

@@ -8,7 +8,7 @@ import (
 )
 
 //Login calls the API to log a user in and writes the token to the tokenfile
-func Login(name, pwd string) error {
+func Login(c client.SessionClient, name, pwd string) error {
 	if name == "" {
 		var err error
 		name, err = getName()
@@ -29,14 +29,14 @@ func Login(name, pwd string) error {
 		Username: name,
 		Password: pwd,
 	}
-	resp, err := client.C.Login(&q)
+	resp, err := c.Login(&q)
 	if err != nil {
 		return errors.Wrap(err, "failed to authenticate with the API")
 	}
 
-	ui.UI.Displayf("Logged in as %s to %s\n", name, client.C.BaseURL)
+	ui.UI.Displayf("Logged in as %s\n", name)
 
-	if err := writeToken(client.C, resp.Token); err != nil {
+	if err := writeToken(c.GetTokenFile(), resp.Token); err != nil {
 		return errors.Wrap(err, "failed to write token")
 	}
 

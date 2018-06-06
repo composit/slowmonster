@@ -19,12 +19,12 @@ type Ticket struct {
 }
 
 //Create adds a new ticket to the user's list of tickets
-func Create(description string) error {
+func Create(c client.TicketClient, description string) error {
 	t := api.Ticket{
 		Description: description,
 	}
 
-	if err := client.C.CreateTicket(t); err != nil {
+	if err := c.CreateTicket(t); err != nil {
 		return errors.Wrap(err, "API error")
 	}
 
@@ -33,8 +33,8 @@ func Create(description string) error {
 }
 
 //ListTickets displays the tickets assigned to a user
-func ListTickets() error {
-	r, err := client.C.GetTickets()
+func ListTickets(c client.TicketClient) error {
+	r, err := c.GetTickets()
 	if err != nil {
 		return errors.Wrap(err, "API error")
 	}

@@ -28,7 +28,7 @@ var currentCmd = &cobra.Command{
 	Short: "lists currently open times",
 	Long:  `lists currently open times`,
 	Run: func(cmd *cobra.Command, args []string) {
-		if err := tickets.ListTimes(); err != nil {
+		if err := tickets.ListTimes(apiClient); err != nil {
 			ui.UI.Displayln(err)
 			os.Exit(1)
 		}

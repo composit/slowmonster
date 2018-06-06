@@ -26,14 +26,14 @@ type Total struct {
 }
 
 //TicketTotals retrieves and displays the report information
-func TicketTotals(tIDs []int64, start time.Time, end time.Time, reportType string) error {
+func TicketTotals(c client.ReportClient, tIDs []int64, start time.Time, end time.Time, reportType string) error {
 	q := api.TotalsQuery{
 		TicketIds: tIDs,
 		Start:     start.UnixNano(),
 		End:       end.UnixNano(),
 	}
 
-	rs, err := client.C.TicketTotals(q)
+	rs, err := c.TicketTotals(q)
 	if err != nil {
 		return errors.Wrap(err, "error getting report from the API")
 	}

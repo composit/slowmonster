@@ -21,13 +21,13 @@ type Time struct {
 }
 
 //Start creates a new time with a StartedAt value of the current time
-func Start(ticketID int64, t *time.Time) error {
+func Start(c client.TimeClient, ticketID int64, t *time.Time) error {
 	tm := api.Time{
 		TicketId:  ticketID,
 		StartedAt: t.UnixNano(),
 	}
 
-	if err := client.C.CreateTime(tm); err != nil {
+	if err := c.CreateTime(tm); err != nil {
 		return errors.Wrap(err, "API error")
 	}
 
@@ -37,13 +37,13 @@ func Start(ticketID int64, t *time.Time) error {
 }
 
 //Stop sets a time's EndedAt value to the current time
-func Stop(timeID int64, t *time.Time) error {
+func Stop(c client.TimeClient, timeID int64, t *time.Time) error {
 	tm := api.Time{
 		Id:      timeID,
 		EndedAt: t.UnixNano(),
 	}
 
-	if err := client.C.UpdateTime(tm); err != nil {
+	if err := c.UpdateTime(tm); err != nil {
 		return errors.Wrap(err, "failed updating time")
 	}
 
@@ -53,13 +53,13 @@ func Stop(timeID int64, t *time.Time) error {
 }
 
 //Break sets a time's BrokeAt value to the current time
-func Break(timeID int64, t *time.Time) error {
+func Break(c client.TimeClient, timeID int64, t *time.Time) error {
 	tm := api.Time{
 		Id:      timeID,
 		BrokeAt: t.UnixNano(),
 	}
 
-	if err := client.C.UpdateTime(tm); err != nil {
+	if err := c.UpdateTime(tm); err != nil {
 		return errors.Wrap(err, "API error")
 	}
 
@@ -69,10 +69,10 @@ func Break(timeID int64, t *time.Time) error {
 }
 
 //ListTimes lists the open times (without end time) associated with a user
-func ListTimes() error {
+func ListTimes(c client.TimeClient) error {
 	//TODO indicate if you are querying for times with _any_ end time or _no_ end time
 	q := api.TimesQuery{}
-	r, err := client.C.GetTimes(q)
+	r, err := c.GetTimes(q)
 	if err != nil {
 		return errors.Wrap(err, "API error")
 	}

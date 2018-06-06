@@ -32,7 +32,7 @@ var stopCmd = &cobra.Command{
 	Long:  `stop a ticket`,
 	Run: func(cmd *cobra.Command, args []string) {
 		stopTime := time.Now().UTC()
-		if err := tickets.Stop(timeID, &stopTime); err != nil {
+		if err := tickets.Stop(apiClient, timeID, &stopTime); err != nil {
 			ui.UI.Displayln(err)
 			os.Exit(1)
 		}

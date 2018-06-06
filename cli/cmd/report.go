@@ -48,7 +48,7 @@ var reportCmd = &cobra.Command{
 			os.Exit(1)
 		}
 
-		if err := reports.TicketTotals(ids, st, et, reportType); err != nil {
+		if err := reports.TicketTotals(apiClient, ids, st, et, reportType); err != nil {
 			ui.UI.Displayln(err)
 			os.Exit(1)
 		}

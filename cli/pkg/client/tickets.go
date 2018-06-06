@@ -2,6 +2,14 @@ package client
 
 import "github.com/composit/slowmo/api"
 
+//TicketClient is the interface to the tickets api
+type TicketClient interface {
+	GetTickets() ([]api.Ticket, error)
+	CreateTicket(api.Ticket) error
+	UpdateTicket(api.Ticket) error
+	DeleteTicket(api.Ticket) error
+}
+
 //GetTickets calls the API to get tickets for the current user
 func (s *Session) GetTickets() ([]api.Ticket, error) {
 	//TODO

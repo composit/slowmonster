@@ -21,6 +21,7 @@ import (
 	"github.com/composit/slowmo/cli/pkg/client"
 	"github.com/composit/slowmo/cli/pkg/ui"
 	homedir "github.com/mitchellh/go-homedir"
+	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
@@ -28,7 +29,11 @@ import (
 //TODO make this configurable
 const editor = "vim"
 
-var cfgFile string
+var (
+	cfgFile   string
+	apiClient *client.Session
+	inter     ui.Interactor
+)
 
 // RootCmd represents the base command when called without any subcommands
 var RootCmd = &cobra.Command{
@@ -45,6 +50,13 @@ var RootCmd = &cobra.Command{
 // Execute adds all child commands to the root command and sets flags appropriately.
 // This is called by main.main(). It only needs to happen once to the rootCmd.
 func Execute() {
+	defer func() {
+		if err := apiClient.CloseConn(); err != nil {
+			inter.Displayln(err)
+			os.Exit(1)
+		}
+	}()
+
 	if err := RootCmd.Execute(); err != nil {
 		ui.UI.Displayln(err)
 		os.Exit(1)
@@ -66,9 +78,7 @@ func init() {
 
 // initConfig reads in config file and ENV variables if set.
 func initConfig() {
-	i := ui.NewTerminal(editor, time.Local)
-
-	c := &client.Session{}
+	inter = ui.NewTerminal(editor, time.Local)
 
 	if cfgFile != "" {
 		// Use config file from the flag.
@@ -77,7 +87,7 @@ func initConfig() {
 		// Find home directory.
 		home, err := homedir.Dir()
 		if err != nil {
-			i.Displayln(err)
+			inter.Displayln(err)
 			os.Exit(1)
 		}
 
@@ -91,31 +101,21 @@ func initConfig() {
 
 	// If a config file is found, read it in.
 	if err := viper.ReadInConfig(); err == nil {
-		i.Displayln("Using config file:", viper.ConfigFileUsed())
+		inter.Displayln("Using config file:", viper.ConfigFileUsed())
 	}
 
-	c.BaseURL = viper.GetString("api.url")
-	if c.BaseURL == "" {
-		i.Displayln("API URL is required")
-		os.Exit(1)
-	}
-
-	c.TokenFile = viper.GetString("api.tokenfile")
-	if c.TokenFile == "" {
-		i.Displayln("Token file is required")
+	if err := setClient(); err != nil {
+		inter.Displayln("Error setting up API connection: %s", err)
 		os.Exit(1)
 	}
 
 	locStr := viper.GetString("local.location")
 	location, err := getLocation(locStr)
 	if err != nil {
-		i.Displayf("bad time zone location given: %s\n", locStr)
+		inter.Displayf("bad time zone location given: %s\n", locStr)
 		os.Exit(1)
 	}
-	i.SetLocation(location)
-
-	client.C = c
-	ui.UI = i
+	inter.SetLocation(location)
 }
 
 func getLocation(locStr string) (*time.Location, error) {
@@ -124,4 +124,28 @@ func getLocation(locStr string) (*time.Location, error) {
 	}
 
 	return time.LoadLocation(locStr)
+}
+
+func setClient() error {
+	baseURL := viper.GetString("api.url")
+	if baseURL == "" {
+		return errors.New("API URL is required")
+	}
+
+	port := viper.GetInt("api.port")
+	if port == 0 {
+		return errors.New("API Port is required")
+	}
+
+	tokenFile := viper.GetString("api.tokenfile")
+	if tokenFile == "" {
+		return errors.New("Token file is required")
+	}
+
+	var err error
+	if apiClient, err = client.NewSession(baseURL, port, tokenFile); err != nil {
+		return errors.Wrapf(err, "error setting up API connection")
+	}
+
+	return nil
 }

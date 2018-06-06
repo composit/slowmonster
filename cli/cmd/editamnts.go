@@ -46,7 +46,7 @@ var editAmountsCmd = &cobra.Command{
 			os.Exit(1)
 		}
 
-		if err := tickets.EditAmounts(ids, st, et); err != nil {
+		if err := tickets.EditAmounts(apiClient, ids, st, et); err != nil {
 			ui.UI.Displayln(err)
 			os.Exit(1)
 		}
