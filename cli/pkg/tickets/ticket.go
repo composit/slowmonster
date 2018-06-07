@@ -19,7 +19,7 @@ type Ticket struct {
 }
 
 //Create adds a new ticket to the user's list of tickets
-func Create(c client.TicketClient, description string) error {
+func Create(c client.TicketClient, u ui.Interactor, description string) error {
 	t := api.Ticket{
 		Description: description,
 	}
@@ -28,12 +28,12 @@ func Create(c client.TicketClient, description string) error {
 		return errors.Wrap(err, "API error")
 	}
 
-	ui.UI.Displayf("Ticket created: %s\n", description)
+	u.Displayf("Ticket created: %s\n", description)
 	return nil
 }
 
 //ListTickets displays the tickets assigned to a user
-func ListTickets(c client.TicketClient) error {
+func ListTickets(c client.TicketClient, u ui.Interactor) error {
 	r, err := c.GetTickets()
 	if err != nil {
 		return errors.Wrap(err, "API error")
@@ -45,7 +45,7 @@ func ListTickets(c client.TicketClient) error {
 	}
 
 	for _, t := range tickets {
-		ui.UI.Displayf("%d - %s\n", t.ID, t.Description)
+		u.Displayf("%d - %s\n", t.ID, t.Description)
 	}
 
 	return nil

@@ -26,7 +26,7 @@ type Total struct {
 }
 
 //TicketTotals retrieves and displays the report information
-func TicketTotals(c client.ReportClient, tIDs []int64, start time.Time, end time.Time, reportType string) error {
+func TicketTotals(c client.ReportClient, u ui.Interactor, tIDs []int64, start time.Time, end time.Time, reportType string) error {
 	q := api.TotalsQuery{
 		TicketIds: tIDs,
 		Start:     start.UnixNano(),
@@ -43,19 +43,18 @@ func TicketTotals(c client.ReportClient, tIDs []int64, start time.Time, end time
 		reports = append(reports, aToTicketReport(r))
 	}
 
-	ui := ui.UI
 	for _, t := range reports {
-		ui.Displayf("%d - %s\n", t.TicketID, t.Description)
+		u.Displayf("%d - %s\n", t.TicketID, t.Description)
 
 		if t.Total != 0.0 {
-			ui.Displayf("Total: %f\n", t.Total)
+			u.Displayf("Total: %f\n", t.Total)
 		}
 
 		for _, total := range t.Totals {
-			ui.Displayf("%s - %s: %f\n", display.TimeStr(&total.StartTime, ui.Location()), display.TimeStr(&total.EndTime, ui.Location()), total.Total)
+			u.Displayf("%s - %s: %f\n", display.TimeStr(&total.StartTime, u.Location()), display.TimeStr(&total.EndTime, u.Location()), total.Total)
 		}
 
-		ui.Displayln("#################")
+		u.Displayln("#################")
 	}
 
 	return nil

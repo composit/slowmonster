@@ -19,7 +19,7 @@ import (
 
 //EditAmounts opens an editor with the amounts returned by user-entered
 //query parameters and allows the user to edit the amounts
-func EditAmounts(c client.AmountClient, tIDs []int64, start time.Time, end time.Time) error {
+func EditAmounts(c client.AmountClient, u ui.Interactor, tIDs []int64, start time.Time, end time.Time) error {
 	q := api.AmountsQuery{
 		TicketIds: tIDs,
 		Start:     start.UnixNano(),
@@ -36,24 +36,24 @@ func EditAmounts(c client.AmountClient, tIDs []int64, start time.Time, end time.
 		amounts = append(amounts, aToAmount(a))
 	}
 
-	b, err := byteifyAmounts(amounts, ui.UI.Location())
+	b, err := byteifyAmounts(amounts, u.Location())
 	if err != nil {
 		return errors.Wrap(err, "error converting amounts to bytes")
 	}
 
-	n, err := ui.UI.Edit(b)
+	n, err := u.Edit(b)
 	if err != nil {
 		return errors.Wrap(err, "error editing amounts")
 	}
 
-	newAmounts, err := debyteifyAmounts(n, ui.UI.Location())
+	newAmounts, err := debyteifyAmounts(n, u.Location())
 	if err != nil {
 		return errors.Wrap(err, "error converting bytes to amounts")
 	}
 
 	diff := diffAmounts(amounts, newAmounts)
-	displayAmountDiff(diff)
-	if err := ui.UI.Wait(); err != nil {
+	displayAmountDiff(u, diff)
+	if err := u.Wait(); err != nil {
 		return errors.Wrap(err, "error getting user input on diff")
 	}
 
@@ -257,23 +257,23 @@ OUTER:
 	return d
 }
 
-func displayAmountDiff(ad amountDiff) {
+func displayAmountDiff(u ui.Interactor, ad amountDiff) {
 	if len(ad.Creates)+len(ad.Updates)+len(ad.Deletes) == 0 {
-		ui.UI.Displayln("No changes made")
+		u.Displayln("No changes made")
 		return
 	}
 
-	displayAmountLine(ad.Creates, "create")
-	displayAmountLine(ad.Updates, "update")
-	displayAmountLine(ad.Deletes, "delete")
+	displayAmountLine(u, ad.Creates, "create")
+	displayAmountLine(u, ad.Updates, "update")
+	displayAmountLine(u, ad.Deletes, "delete")
 }
 
-func displayAmountLine(a []Amount, c string) {
+func displayAmountLine(u ui.Interactor, a []Amount, c string) {
 	if l := len(a); l > 0 {
-		ui.UI.Displayf("This operation will %s %d amount", c, l)
+		u.Displayf("This operation will %s %d amount", c, l)
 		if l > 1 {
-			ui.UI.Displayf("s")
+			u.Displayf("s")
 		}
-		ui.UI.Displayln("")
+		u.Displayln("")
 	}
 }

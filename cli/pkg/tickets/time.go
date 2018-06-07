@@ -21,7 +21,7 @@ type Time struct {
 }
 
 //Start creates a new time with a StartedAt value of the current time
-func Start(c client.TimeClient, ticketID int64, t *time.Time) error {
+func Start(c client.TimeClient, u ui.Interactor, ticketID int64, t *time.Time) error {
 	tm := api.Time{
 		TicketId:  ticketID,
 		StartedAt: t.UnixNano(),
@@ -31,13 +31,13 @@ func Start(c client.TimeClient, ticketID int64, t *time.Time) error {
 		return errors.Wrap(err, "API error")
 	}
 
-	ui.UI.Displayf("Ticket started at %s\n", display.TimeStr(t, ui.UI.Location()))
+	u.Displayf("Ticket started at %s\n", display.TimeStr(t, u.Location()))
 
 	return nil
 }
 
 //Stop sets a time's EndedAt value to the current time
-func Stop(c client.TimeClient, timeID int64, t *time.Time) error {
+func Stop(c client.TimeClient, u ui.Interactor, timeID int64, t *time.Time) error {
 	tm := api.Time{
 		Id:      timeID,
 		EndedAt: t.UnixNano(),
@@ -47,13 +47,13 @@ func Stop(c client.TimeClient, timeID int64, t *time.Time) error {
 		return errors.Wrap(err, "failed updating time")
 	}
 
-	ui.UI.Displayf("Time stopped at %s\n", display.TimeStr(t, ui.UI.Location()))
+	u.Displayf("Time stopped at %s\n", display.TimeStr(t, u.Location()))
 
 	return nil
 }
 
 //Break sets a time's BrokeAt value to the current time
-func Break(c client.TimeClient, timeID int64, t *time.Time) error {
+func Break(c client.TimeClient, u ui.Interactor, timeID int64, t *time.Time) error {
 	tm := api.Time{
 		Id:      timeID,
 		BrokeAt: t.UnixNano(),
@@ -63,13 +63,13 @@ func Break(c client.TimeClient, timeID int64, t *time.Time) error {
 		return errors.Wrap(err, "API error")
 	}
 
-	ui.UI.Displayf("Time broke at %s\n", display.TimeStr(t, ui.UI.Location()))
+	u.Displayf("Time broke at %s\n", display.TimeStr(t, u.Location()))
 
 	return nil
 }
 
 //ListTimes lists the open times (without end time) associated with a user
-func ListTimes(c client.TimeClient) error {
+func ListTimes(c client.TimeClient, u ui.Interactor) error {
 	//TODO indicate if you are querying for times with _any_ end time or _no_ end time
 	q := api.TimesQuery{}
 	r, err := c.GetTimes(q)
@@ -83,15 +83,15 @@ func ListTimes(c client.TimeClient) error {
 	}
 
 	for _, t := range times {
-		ui.UI.Displayf("%d - %d - %s\n", t.ID, t.TicketID, t.Description)
+		u.Displayf("%d - %d - %s\n", t.ID, t.TicketID, t.Description)
 		if t.StartedAt != nil {
-			ui.UI.Displayf("Started: %s\n", display.TimeStr(t.StartedAt, ui.UI.Location()))
+			u.Displayf("Started: %s\n", display.TimeStr(t.StartedAt, u.Location()))
 		}
 		if t.BrokeAt != nil {
-			ui.UI.Displayf("Broke: %s\n", display.TimeStr(t.BrokeAt, ui.UI.Location()))
+			u.Displayf("Broke: %s\n", display.TimeStr(t.BrokeAt, u.Location()))
 		}
 		if t.EndedAt != nil {
-			ui.UI.Displayf("Ended: %s\n", display.TimeStr(t.EndedAt, ui.UI.Location()))
+			u.Displayf("Ended: %s\n", display.TimeStr(t.EndedAt, u.Location()))
 		}
 	}
 

@@ -19,7 +19,6 @@ import (
 	"time"
 
 	"github.com/composit/slowmo/cli/pkg/tickets"
-	"github.com/composit/slowmo/cli/pkg/ui"
 	"github.com/spf13/cobra"
 )
 
@@ -30,8 +29,8 @@ var breakCmd = &cobra.Command{
 	Long:  `take a break`,
 	Run: func(cmd *cobra.Command, args []string) {
 		breakTime := time.Now().UTC()
-		if err := tickets.Break(apiClient, timeID, &breakTime); err != nil {
-			ui.UI.Displayln(err)
+		if err := tickets.Break(apiClient, u, timeID, &breakTime); err != nil {
+			u.Displayln(err)
 			os.Exit(1)
 		}
 	},

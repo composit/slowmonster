@@ -8,10 +8,10 @@ import (
 )
 
 //Login calls the API to log a user in and writes the token to the tokenfile
-func Login(c client.SessionClient, name, pwd string) error {
+func Login(c client.SessionClient, u ui.Interactor, name, pwd string) error {
 	if name == "" {
 		var err error
-		name, err = getName()
+		name, err = getName(u)
 		if err != nil {
 			return errors.Wrap(err, "failed to get username")
 		}
@@ -19,7 +19,7 @@ func Login(c client.SessionClient, name, pwd string) error {
 
 	if pwd == "" {
 		var err error
-		pwd, err = getPwd()
+		pwd, err = getPwd(u)
 		if err != nil {
 			return errors.Wrap(err, "failed to get password")
 		}
@@ -34,7 +34,7 @@ func Login(c client.SessionClient, name, pwd string) error {
 		return errors.Wrap(err, "failed to authenticate with the API")
 	}
 
-	ui.UI.Displayf("Logged in as %s\n", name)
+	u.Displayf("Logged in as %s\n", name)
 
 	if err := writeToken(c.GetTokenFile(), resp.Token); err != nil {
 		return errors.Wrap(err, "failed to write token")
@@ -43,14 +43,14 @@ func Login(c client.SessionClient, name, pwd string) error {
 	return nil
 }
 
-func getName() (string, error) {
-	ui.UI.Display("Username, please: ")
+func getName(u ui.Interactor) (string, error) {
+	u.Display("Username, please: ")
 
-	return ui.UI.Read()
+	return u.Read()
 }
 
-func getPwd() (string, error) {
-	ui.UI.Display("Password, please: ")
+func getPwd(u ui.Interactor) (string, error) {
+	u.Display("Password, please: ")
 
-	return ui.UI.ReadPassword()
+	return u.ReadPassword()
 }

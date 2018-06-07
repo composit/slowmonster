@@ -87,6 +87,11 @@ func (r *Returner) ReadPassword() (string, error) {
 	return r.readPwd, nil
 }
 
+//SetLocation sets the location
+func (r *Returner) SetLocation(l *time.Location) {
+	r.loc = l
+}
+
 //Location returns the stored loc
 func (r *Returner) Location() *time.Location {
 	return r.loc

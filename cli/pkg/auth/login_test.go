@@ -7,18 +7,23 @@ import (
 
 	"github.com/composit/slowmo/api"
 	"github.com/composit/slowmo/cli/pkg/auth"
+	"github.com/composit/slowmo/cli/testhelper"
 )
 
 const testTokenFile = "/tmp/.test-slowmo-token"
 
 func TestLoginSuccessfully(t *testing.T) {
+	token := "some-old-token"
 	c := &TestSessionClient{
 		Session: &api.Session{
-			Token: "test token",
+			Token: token,
 		},
+		TokenFile: testTokenFile,
 	}
 
-	if err := auth.Login(c, "this", "that"); err != nil {
+	u := testhelper.NewReturner()
+
+	if err := auth.Login(c, u, "this", "that"); err != nil {
 		t.Error(err)
 	}
 
@@ -27,7 +32,7 @@ func TestLoginSuccessfully(t *testing.T) {
 		t.Error(err)
 	}
 
-	if tbs, expected := string(tb), "some-old-token"; tbs != expected {
+	if tbs, expected := string(tb), token; tbs != expected {
 		t.Errorf("unexpected token: '%s' is not equal to '%s'", tbs, expected)
 	}
 }
@@ -37,7 +42,9 @@ func TestBadUsername(t *testing.T) {
 		Error: fmt.Errorf("bad login"),
 	}
 
-	if err := auth.Login(c, "incorrect", "one"); err == nil {
+	u := testhelper.NewReturner()
+
+	if err := auth.Login(c, u, "incorrect", "one"); err == nil {
 		t.Error("bad login should produce an error")
 	}
 }

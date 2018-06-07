@@ -6,6 +6,7 @@ import (
 
 	"github.com/composit/slowmo/api"
 	"github.com/composit/slowmo/cli/pkg/reports"
+	"github.com/composit/slowmo/cli/testhelper"
 )
 
 func TestReport(t *testing.T) {
@@ -13,7 +14,9 @@ func TestReport(t *testing.T) {
 		Reports: []api.TotalReport{},
 	}
 
-	if err := reports.TicketTotals(c, []int64{1, 2}, time.Now().UTC(), time.Now().UTC(), "total"); err != nil {
+	u := testhelper.NewReturner()
+
+	if err := reports.TicketTotals(c, u, []int64{1, 2}, time.Now().UTC(), time.Now().UTC(), "total"); err != nil {
 		t.Error(err)
 	}
 }

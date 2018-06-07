@@ -2,9 +2,6 @@ package ui
 
 import "time"
 
-//UI is the user interface
-var UI Interactor
-
 //Interactor is the interface that allows input/output from/to the user
 type Interactor interface {
 	Wait() error

@@ -18,7 +18,6 @@ import (
 	"os"
 
 	"github.com/composit/slowmo/cli/pkg/tickets"
-	"github.com/composit/slowmo/cli/pkg/ui"
 	"github.com/spf13/cobra"
 )
 
@@ -28,8 +27,8 @@ var listCmd = &cobra.Command{
 	Short: "list open tickets",
 	Long:  `list open tickets`,
 	Run: func(cmd *cobra.Command, args []string) {
-		if err := tickets.ListTickets(apiClient); err != nil {
-			ui.UI.Displayln(err)
+		if err := tickets.ListTickets(apiClient, u); err != nil {
+			u.Displayln(err)
 			os.Exit(1)
 		}
 	},

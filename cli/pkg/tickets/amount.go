@@ -19,7 +19,7 @@ type Amount struct {
 }
 
 //Add adds a new amount to a ticket
-func Add(c client.AmountClient, ticketID int64, a float64, amountedAt time.Time) error {
+func Add(c client.AmountClient, u ui.Interactor, ticketID int64, a float64, amountedAt time.Time) error {
 	am := api.Amount{
 		TicketId:   ticketID,
 		Amount:     a,
@@ -30,7 +30,7 @@ func Add(c client.AmountClient, ticketID int64, a float64, amountedAt time.Time)
 		return errors.Wrap(err, "API error")
 	}
 
-	ui.UI.Displayf("%f added to ticket\n", a)
+	u.Displayf("%f added to ticket\n", a)
 
 	return nil
 }

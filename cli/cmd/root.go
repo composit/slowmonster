@@ -32,7 +32,7 @@ const editor = "vim"
 var (
 	cfgFile   string
 	apiClient *client.Session
-	inter     ui.Interactor
+	u         ui.Interactor
 )
 
 // RootCmd represents the base command when called without any subcommands
@@ -52,13 +52,13 @@ var RootCmd = &cobra.Command{
 func Execute() {
 	defer func() {
 		if err := apiClient.CloseConn(); err != nil {
-			inter.Displayln(err)
+			u.Displayln(err)
 			os.Exit(1)
 		}
 	}()
 
 	if err := RootCmd.Execute(); err != nil {
-		ui.UI.Displayln(err)
+		u.Displayln(err)
 		os.Exit(1)
 	}
 }
@@ -78,7 +78,7 @@ func init() {
 
 // initConfig reads in config file and ENV variables if set.
 func initConfig() {
-	inter = ui.NewTerminal(editor, time.Local)
+	u = ui.NewTerminal(editor, time.Local)
 
 	if cfgFile != "" {
 		// Use config file from the flag.
@@ -87,7 +87,7 @@ func initConfig() {
 		// Find home directory.
 		home, err := homedir.Dir()
 		if err != nil {
-			inter.Displayln(err)
+			u.Displayln(err)
 			os.Exit(1)
 		}
 
@@ -101,21 +101,21 @@ func initConfig() {
 
 	// If a config file is found, read it in.
 	if err := viper.ReadInConfig(); err == nil {
-		inter.Displayln("Using config file:", viper.ConfigFileUsed())
+		u.Displayln("Using config file:", viper.ConfigFileUsed())
 	}
 
 	if err := setClient(); err != nil {
-		inter.Displayln("Error setting up API connection: %s", err)
+		u.Displayln("Error setting up API connection: %s", err)
 		os.Exit(1)
 	}
 
 	locStr := viper.GetString("local.location")
 	location, err := getLocation(locStr)
 	if err != nil {
-		inter.Displayf("bad time zone location given: %s\n", locStr)
+		u.Displayf("bad time zone location given: %s\n", locStr)
 		os.Exit(1)
 	}
-	inter.SetLocation(location)
+	u.SetLocation(location)
 }
 
 func getLocation(locStr string) (*time.Location, error) {

@@ -19,7 +19,6 @@ import (
 	"time"
 
 	"github.com/composit/slowmo/cli/pkg/tickets"
-	"github.com/composit/slowmo/cli/pkg/ui"
 	"github.com/spf13/cobra"
 )
 
@@ -33,8 +32,8 @@ var addCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		amountedAt := time.Now().UTC()
 
-		if err := tickets.Add(apiClient, ticketID, amount, amountedAt); err != nil {
-			ui.UI.Displayln(err)
+		if err := tickets.Add(apiClient, u, ticketID, amount, amountedAt); err != nil {
+			u.Displayln(err)
 			os.Exit(1)
 		}
 	},

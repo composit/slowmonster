@@ -9,12 +9,14 @@ import (
 
 	"github.com/composit/slowmo/api"
 	"github.com/composit/slowmo/cli/pkg/tickets"
+	"github.com/composit/slowmo/cli/testhelper"
 )
 
 func TestCreateTicket(t *testing.T) {
 	s := &TestTicketClient{}
+	u := testhelper.NewReturner()
 
-	if err := tickets.Create(s, "good ole ticket"); err != nil {
+	if err := tickets.Create(s, u, "good ole ticket"); err != nil {
 		t.Error(err)
 	}
 }
@@ -23,8 +25,9 @@ func TestCreateBadTicket(t *testing.T) {
 	s := &TestTicketClient{
 		Error: fmt.Errorf("bad ticket"),
 	}
+	u := testhelper.NewReturner()
 
-	err := tickets.Create(s, "")
+	err := tickets.Create(s, u, "")
 	if err == nil {
 		t.Error("should have failed to create bad ticket")
 	}
@@ -56,8 +59,9 @@ func TestListTickets(t *testing.T) {
 			Priority:    456,
 		}},
 	}
+	u := testhelper.NewReturner()
 
-	if err := tickets.ListTickets(s); err != nil {
+	if err := tickets.ListTickets(s, u); err != nil {
 		t.Error(err)
 	}
 }

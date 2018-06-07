@@ -18,7 +18,6 @@ import (
 	"os"
 
 	"github.com/composit/slowmo/cli/pkg/tickets"
-	"github.com/composit/slowmo/cli/pkg/ui"
 	"github.com/spf13/cobra"
 )
 
@@ -30,24 +29,24 @@ var editAmountsCmd = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		ids, err := parseIDs(ticketIDs)
 		if err != nil {
-			ui.UI.Displayln(err)
+			u.Displayln(err)
 			os.Exit(1)
 		}
 
-		st, err := parseTime(startTime, ui.UI.Location())
+		st, err := parseTime(startTime, u.Location())
 		if err != nil {
-			ui.UI.Displayln(err)
+			u.Displayln(err)
 			os.Exit(1)
 		}
 
-		et, err := parseTime(endTime, ui.UI.Location())
+		et, err := parseTime(endTime, u.Location())
 		if err != nil {
-			ui.UI.Displayln(err)
+			u.Displayln(err)
 			os.Exit(1)
 		}
 
-		if err := tickets.EditAmounts(apiClient, ids, st, et); err != nil {
-			ui.UI.Displayln(err)
+		if err := tickets.EditAmounts(apiClient, u, ids, st, et); err != nil {
+			u.Displayln(err)
 			os.Exit(1)
 		}
 	},

@@ -19,7 +19,7 @@ import (
 
 //EditTimes opens an editor with the times returned by user-entered
 //query parameters and allows the user to edit the times
-func EditTimes(c client.TimeClient, tIDs []int64, start time.Time, end time.Time) error {
+func EditTimes(c client.TimeClient, u ui.Interactor, tIDs []int64, start time.Time, end time.Time) error {
 	q := api.TimesQuery{
 		TicketIds: tIDs,
 		Start:     start.UnixNano(),
@@ -35,24 +35,24 @@ func EditTimes(c client.TimeClient, tIDs []int64, start time.Time, end time.Time
 		times = append(times, aToTime(t))
 	}
 
-	b, err := byteifyTimes(times, ui.UI.Location())
+	b, err := byteifyTimes(times, u.Location())
 	if err != nil {
 		return errors.Wrap(err, "error converting times to bytes")
 	}
 
-	n, err := ui.UI.Edit(b)
+	n, err := u.Edit(b)
 	if err != nil {
 		return errors.Wrap(err, "error editing times")
 	}
 
-	newTimes, err := debyteifyTimes(n, ui.UI.Location())
+	newTimes, err := debyteifyTimes(n, u.Location())
 	if err != nil {
 		return errors.Wrap(err, "error converting bytes to times")
 	}
 
 	diff := diffTimes(times, newTimes)
-	displayTimeDiff(diff)
-	if err := ui.UI.Wait(); err != nil {
+	displayTimeDiff(u, diff)
+	if err := u.Wait(); err != nil {
 		return errors.Wrap(err, "error getting user input on diff")
 	}
 
@@ -304,23 +304,23 @@ OUTER:
 	return d
 }
 
-func displayTimeDiff(td timeDiff) {
+func displayTimeDiff(u ui.Interactor, td timeDiff) {
 	if len(td.Creates)+len(td.Updates)+len(td.Deletes) == 0 {
-		ui.UI.Displayln("No changes made")
+		u.Displayln("No changes made")
 		return
 	}
 
-	displayTimeLine(td.Creates, "create")
-	displayTimeLine(td.Updates, "update")
-	displayTimeLine(td.Deletes, "delete")
+	displayTimeLine(u, td.Creates, "create")
+	displayTimeLine(u, td.Updates, "update")
+	displayTimeLine(u, td.Deletes, "delete")
 }
 
-func displayTimeLine(t []Time, c string) {
+func displayTimeLine(u ui.Interactor, t []Time, c string) {
 	if l := len(t); l > 0 {
-		ui.UI.Displayf("This operation will %s %d time", c, l)
+		u.Displayf("This operation will %s %d time", c, l)
 		if l > 1 {
-			ui.UI.Displayf("s")
+			u.Displayf("s")
 		}
-		ui.UI.Displayln("")
+		u.Displayln("")
 	}
 }
