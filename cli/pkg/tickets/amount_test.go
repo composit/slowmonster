@@ -1,6 +1,7 @@
 package tickets_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -20,7 +21,9 @@ func TestAddAmount(t *testing.T) {
 }
 
 func TestAddBadAmount(t *testing.T) {
-	s := &testAmountClient{}
+	s := &testAmountClient{
+		Error: fmt.Errorf("test error"),
+	}
 	u := testhelper.NewReturner()
 
 	// a ticket id that the user does not have access to
@@ -29,7 +32,7 @@ func TestAddBadAmount(t *testing.T) {
 		t.Error("should have failed to add to the ticket")
 	}
 
-	if !strings.Contains(err.Error(), "there was an error adding to the ticket") {
+	if !strings.Contains(err.Error(), "test error") {
 		t.Errorf("bad error message: %s", err)
 	}
 }

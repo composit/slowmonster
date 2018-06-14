@@ -19,13 +19,22 @@ const (
 	"broke_at":"2017-01-01T00:01:02.000000Z",
 	"ended_at":"2017-01-01T00:01:03.000000Z"}]}`
 
+	startTime = 1483228861000000000 //2017-01-01 00:01:01
+
 	timeStr = "123 | 456 | good ticket | 2017-01-01 00:01:01 | 2017-01-01 00:01:02 | 2017-01-01 00:01:03 |\n"
 )
 
-var createCount, updateCount, deleteCount int
-
 func TestEditTimesNoChange(t *testing.T) {
-	s := &testTimeClient{}
+	s := &testTimeClient{
+		Times: []api.Time{{
+			Id:          123,
+			TicketId:    456,
+			Description: "good ticket",
+			StartedAt:   startTime,
+			BrokeAt:     startTime + 1000000000,
+			EndedAt:     startTime + 2000000000,
+		}},
+	}
 	r := testhelper.NewReturner()
 	r.SetEdits([]byte(timeStr), []byte(timeStr))
 
@@ -37,16 +46,25 @@ func TestEditTimesNoChange(t *testing.T) {
 func TestEditTimesCreate(t *testing.T) {
 	newTime := " | 012 | second ticket | 2017-01-02 00:01:01 | 2017-01-02 00:01:02 | 2017-01-02 00:01:03 |\n"
 
-	s := &testTimeClient{}
+	s := &testTimeClient{
+		Times: []api.Time{{
+			Id:          123,
+			TicketId:    456,
+			Description: "good ticket",
+			StartedAt:   startTime,
+			BrokeAt:     startTime + 1000000000,
+			EndedAt:     startTime + 2000000000,
+		}},
+	}
 	r := testhelper.NewReturner()
 	r.SetEdits([]byte(timeStr), []byte(timeStr+newTime))
 
-	ogCreateCount := createCount
+	ogCreateCount := s.createCount
 	if err := tickets.EditTimes(s, r, []int64{}, time.Time{}, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 
-	if createCount != ogCreateCount+1 {
+	if s.createCount != ogCreateCount+1 {
 		t.Error("the create endpoint was not called")
 	}
 }
@@ -54,31 +72,49 @@ func TestEditTimesCreate(t *testing.T) {
 func TestEditTimesUpdate(t *testing.T) {
 	updatedTime := "123 | 456 | good ticket | 2017-01-02 00:01:01 | 2017-01-02 00:01:02 | 2017-01-02 00:01:03 |\n"
 
-	s := &testTimeClient{}
+	s := &testTimeClient{
+		Times: []api.Time{{
+			Id:          123,
+			TicketId:    456,
+			Description: "good ticket",
+			StartedAt:   startTime,
+			BrokeAt:     startTime + 1000000000,
+			EndedAt:     startTime + 2000000000,
+		}},
+	}
 	r := testhelper.NewReturner()
 	r.SetEdits([]byte(timeStr), []byte(updatedTime))
 
-	ogUpdateCount := updateCount
+	ogUpdateCount := s.updateCount
 	if err := tickets.EditTimes(s, r, []int64{}, time.Time{}, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 
-	if updateCount != ogUpdateCount+1 {
+	if s.updateCount != ogUpdateCount+1 {
 		t.Error("the update endpoint was not called")
 	}
 }
 
 func TestEditTimesDelete(t *testing.T) {
-	s := &testTimeClient{}
+	s := &testTimeClient{
+		Times: []api.Time{{
+			Id:          123,
+			TicketId:    456,
+			Description: "good ticket",
+			StartedAt:   startTime,
+			BrokeAt:     startTime + 1000000000,
+			EndedAt:     startTime + 2000000000,
+		}},
+	}
 	r := testhelper.NewReturner()
 	r.SetEdits([]byte(timeStr), []byte(""))
 
-	ogDeleteCount := deleteCount
+	ogDeleteCount := s.deleteCount
 	if err := tickets.EditTimes(s, r, []int64{}, time.Time{}, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 
-	if deleteCount != ogDeleteCount+1 {
+	if s.deleteCount != ogDeleteCount+1 {
 		t.Error("the delete endpoint was not called")
 	}
 }
@@ -86,11 +122,20 @@ func TestEditTimesDelete(t *testing.T) {
 func TestLineErrs(t *testing.T) {
 	updatedTime := "abc | 456 | good ticket | 2017-01-02 00:01:01 | 2017-01-02 00:01:02 | 2017-01-02 00:01:03 |\n"
 
-	s := &testTimeClient{}
+	s := &testTimeClient{
+		Times: []api.Time{{
+			Id:          123,
+			TicketId:    456,
+			Description: "good ticket",
+			StartedAt:   startTime,
+			BrokeAt:     startTime + 1000000000,
+			EndedAt:     startTime + 2000000000,
+		}},
+	}
 	r := testhelper.NewReturner()
 	r.SetEdits([]byte(timeStr), []byte(updatedTime))
 
-	ogUpdateCount := updateCount
+	ogUpdateCount := s.updateCount
 	err := tickets.EditTimes(s, r, []int64{}, time.Time{}, time.Time{})
 	if err == nil {
 		t.Fatal("EditTimes should have returned an error")
@@ -100,7 +145,7 @@ func TestLineErrs(t *testing.T) {
 		t.Errorf("incorrect error returned: %s", err)
 	}
 
-	if updateCount != ogUpdateCount {
+	if s.updateCount != ogUpdateCount {
 		t.Error("the update endpoint was called when it shouldn't have been")
 	}
 }

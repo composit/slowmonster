@@ -32,7 +32,7 @@ func TestCreateBadTicket(t *testing.T) {
 		t.Error("should have failed to create bad ticket")
 	}
 
-	if !strings.Contains(err.Error(), "there was an error creating the ticket") {
+	if !strings.Contains(err.Error(), "bad ticket") {
 		t.Errorf("bad error message: %s", err)
 	}
 }

@@ -20,22 +20,6 @@ func TestStartTime(t *testing.T) {
 	}
 }
 
-func TestStartBadTime(t *testing.T) {
-	c := &testTimeClient{}
-	u := testhelper.NewReturner()
-
-	tm := time.Now().UTC()
-	// a ticket id that the user does not have access to
-	err := tickets.Start(c, u, 456, &tm)
-	if err == nil {
-		t.Error("should have failed to start the ticket")
-	}
-
-	if !strings.Contains(err.Error(), "there was an error starting the ticket") {
-		t.Errorf("bad error message: %c", err)
-	}
-}
-
 func TestStopTime(t *testing.T) {
 	c := &testTimeClient{}
 	u := testhelper.NewReturner()
