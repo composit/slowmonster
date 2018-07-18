@@ -2,7 +2,7 @@ syntax = "proto3";
 package api;
 
 service TicketServ {
-  rpc GetTickets(TicketQuery) returns (Ticket) {}
+  rpc GetTickets(TicketQuery) returns (stream Ticket) {}
 }
 
 message TicketQuery {

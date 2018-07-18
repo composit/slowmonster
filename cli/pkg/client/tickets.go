@@ -1,6 +1,12 @@
 package client
 
-import "github.com/composit/slowmo/api"
+import (
+	"context"
+	"io"
+
+	"github.com/composit/slowmo/api"
+	"github.com/pkg/errors"
+)
 
 //TicketClient is the interface to the tickets api
 type TicketClient interface {
@@ -12,8 +18,27 @@ type TicketClient interface {
 
 //GetTickets calls the API to get tickets for the current user
 func (s *Session) GetTickets() ([]api.Ticket, error) {
-	//TODO
-	return []api.Ticket{}, nil
+	c := api.NewTicketServClient(s.Conn)
+
+	stream, err := c.GetTickets(context.Background(), &api.TicketQuery{})
+	if err != nil {
+		return []api.Ticket{}, errors.Wrap(err, "there was an error connecting to the tickets API")
+	}
+
+	tickets := []api.Ticket{}
+	for {
+		t, err := stream.Recv()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return tickets, errors.Wrap(err, "there was an error receiving tickets from the API")
+		}
+
+		tickets = append(tickets, *t)
+	}
+
+	return tickets, nil
 }
 
 //CreateTicket calls the API to create an amount

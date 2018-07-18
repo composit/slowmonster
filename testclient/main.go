@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"log"
 
 	"github.com/composit/slowmo/api"
@@ -18,11 +20,19 @@ func main() {
 	defer conn.Close()
 
 	c := api.NewTicketServClient(conn)
-
-	response, err := c.GetTickets(context.Background(), &api.TicketQuery{UserId: 123})
+	stream, err := c.GetTickets(context.Background(), &api.TicketQuery{UserId: 123})
 	if err != nil {
-		log.Fatalf("Error when calling List: %v", err)
+		log.Fatalf("Error getting stream: %v", err)
 	}
+	for {
+		ticket, err := stream.Recv()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			log.Fatalf("failed receiving: %v", err)
+		}
 
-	log.Printf("Response from server: %#v", response)
+		fmt.Printf("Ticketz: %#v\n", ticket)
+	}
 }
