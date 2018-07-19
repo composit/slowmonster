@@ -1,0 +1,46 @@
+package database
+
+import (
+	"fmt"
+	"strings"
+)
+
+//Config contains values used to connect to the database
+type Config struct {
+	Driver   string
+	User     string
+	Password string
+	DBName   string
+	Host     string
+	Port     int
+}
+
+func (c *Config) connectStr() string {
+	s := []string{"sslmode=disable"}
+
+	if u := c.User; u != "" {
+		s = append(s, fmt.Sprintf("user=%s", u))
+	}
+
+	if p := c.Password; p != "" {
+		s = append(s, fmt.Sprintf("password=%s", p))
+	}
+
+	if n := c.DBName; n != "" {
+		s = append(s, fmt.Sprintf("dbname=%s", n))
+	}
+
+	if h, p := c.Host, c.Port; h != "" || p != 0 {
+		s = append(s, fmt.Sprintf("host=%s%s", h, portString(p)))
+	}
+
+	return strings.Join(s, " ")
+}
+
+func portString(p int) string {
+	if p == 0 {
+		return ""
+	}
+
+	return fmt.Sprintf(":%d", p)
+}

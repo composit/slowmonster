@@ -43,6 +43,15 @@
   version = "v1.0"
 
 [[projects]]
+  branch = "master"
+  name = "github.com/jmoiron/sqlx"
+  packages = [
+    ".",
+    "reflectx"
+  ]
+  revision = "0dae4fefe7c0e190f7b5a78dac28a1c82cc8d849"
+
+[[projects]]
   name = "github.com/magiconair/properties"
   packages = ["."]
   revision = "c3beff4c2358b44d0493c7dda585e7db7ff28ae6"
@@ -207,6 +216,6 @@
 [solve-meta]
   analyzer-name = "dep"
   analyzer-version = 1
-  inputs-digest = "9364d00e138416f0cc8467fbc5674a64cee1a67243fc3a38fc353d0caa8f1097"
+  inputs-digest = "e8a2126c23ff580570e3ba149de90f0ab2bb727599f4c873420f1986a8b6b55a"
   solver-name = "gps-cdcl"
   solver-version = 1
