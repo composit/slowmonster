@@ -44,3 +44,11 @@
 [[constraint]]
   branch = "master"
   name = "github.com/jmoiron/sqlx"
+
+[[constraint]]
+  name = "github.com/golang-migrate/migrate"
+  version = "3.3.1"
+
+[[constraint]]
+  name = "github.com/lib/pq"
+  version = "1.0.0"

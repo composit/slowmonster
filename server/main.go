@@ -49,7 +49,7 @@ func serve(port int) error {
 
 func dbConfig() (*database.Config, error) {
 	if err := getConfig(); err != nil {
-		return database.Config{}, err
+		return &database.Config{}, err
 	}
 
 	return &database.Config{

@@ -8,6 +8,17 @@
   version = "v1.4.7"
 
 [[projects]]
+  name = "github.com/golang-migrate/migrate"
+  packages = [
+    ".",
+    "database",
+    "database/postgres",
+    "source"
+  ]
+  revision = "6bb3e494e544a6bba307308388e641393e7b4767"
+  version = "v3.3.1"
+
+[[projects]]
   name = "github.com/golang/protobuf"
   packages = [
     "proto",
@@ -50,6 +61,15 @@
     "reflectx"
   ]
   revision = "0dae4fefe7c0e190f7b5a78dac28a1c82cc8d849"
+
+[[projects]]
+  name = "github.com/lib/pq"
+  packages = [
+    ".",
+    "oid"
+  ]
+  revision = "4ded0e9383f75c197b3a2aaa6d590ac52df6fd79"
+  version = "v1.0.0"
 
 [[projects]]
   name = "github.com/magiconair/properties"
@@ -216,6 +236,6 @@
 [solve-meta]
   analyzer-name = "dep"
   analyzer-version = 1
-  inputs-digest = "e8a2126c23ff580570e3ba149de90f0ab2bb727599f4c873420f1986a8b6b55a"
+  inputs-digest = "5da60c65830ac9597981e86d64b90dc8d7e0cb0219e91b0b393cfc13aa374c84"
   solver-name = "gps-cdcl"
   solver-version = 1

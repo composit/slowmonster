@@ -1,0 +1,85 @@
+package main
+
+import (
+	"fmt"
+	"log"
+	"os"
+	"path/filepath"
+
+	"github.com/composit/slowmo/server/database"
+	"github.com/golang-migrate/migrate"
+	"github.com/golang-migrate/migrate/database/postgres"
+	_ "github.com/golang-migrate/migrate/source/file"
+	_ "github.com/lib/pq"
+	homedir "github.com/mitchellh/go-homedir"
+	"github.com/pkg/errors"
+	"github.com/spf13/viper"
+)
+
+var dir = "migrate/migrations"
+
+func main() {
+	config, err := dbConfig()
+	if err != nil {
+		log.Fatalf("failed getting db config: %+v", err)
+	}
+
+	if err := database.SetDB(config); err != nil {
+		log.Fatalf("failed connecting to db: %+v", err)
+	}
+
+	driver, err := postgres.WithInstance(database.DB.DB, &postgres.Config{})
+	if err != nil {
+		log.Fatalf("failed creating db driver: %+v", err)
+	}
+
+	wd, err := os.Getwd()
+	if err != nil {
+		log.Fatalf("failed finding the current working directory: %+v", err)
+	}
+
+	m, err := migrate.NewWithDatabaseInstance(
+		filepath.Join("file://", wd, "migrate", "migrations"),
+		//filepath.Join("file://", "root", "code", "src", "github.com", "composit", "slowmo", "migrate", "migrations"),
+		"postgres", driver)
+	if err != nil {
+		log.Fatalf("failed creating db instance: %+v", err)
+	}
+
+	if err := m.Steps(2); err != nil {
+		log.Fatalf("failed migrating: %+v", err)
+	}
+}
+
+func dbConfig() (*database.Config, error) {
+	if err := getConfig(); err != nil {
+		return &database.Config{}, err
+	}
+
+	return &database.Config{
+		Driver:   viper.GetString("driver"),
+		User:     viper.GetString("user"),
+		Password: viper.GetString("password"),
+		DBName:   viper.GetString("dbname"),
+		Host:     viper.GetString("host"),
+		Port:     viper.GetInt("port"),
+	}, nil
+}
+
+func getConfig() error {
+	home, err := homedir.Dir()
+	if err != nil {
+		return errors.Wrap(err, "failed to get home dir")
+	}
+
+	viper.AddConfigPath(home)
+	viper.AddConfigPath(".")
+	viper.SetConfigName(".slowmosrv")
+	viper.AutomaticEnv()
+
+	if err := viper.ReadInConfig(); err == nil {
+		fmt.Println("Using config file:", viper.ConfigFileUsed())
+	}
+
+	return nil
+}

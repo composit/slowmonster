@@ -30,8 +30,12 @@ func (c *Config) connectStr() string {
 		s = append(s, fmt.Sprintf("dbname=%s", n))
 	}
 
-	if h, p := c.Host, c.Port; h != "" || p != 0 {
-		s = append(s, fmt.Sprintf("host=%s%s", h, portString(p)))
+	if h := c.Host; h != "" {
+		s = append(s, fmt.Sprintf("host=%s", h))
+	}
+
+	if p := c.Port; p != 0 {
+		s = append(s, fmt.Sprintf("port=%s", portString(p)))
 	}
 
 	return strings.Join(s, " ")
@@ -42,5 +46,5 @@ func portString(p int) string {
 		return ""
 	}
 
-	return fmt.Sprintf(":%d", p)
+	return fmt.Sprintf("%d", p)
 }
