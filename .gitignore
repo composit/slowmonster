@@ -1,9 +1,8 @@
-vendor/*
-slowmo
-
 # vim swap files
 *.swp
 
 .slowmosrv.yaml
 
 server/server
+
+devdata
