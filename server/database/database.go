@@ -2,6 +2,8 @@ package database
 
 import (
 	"github.com/jmoiron/sqlx"
+	//driver for sqlx
+	_ "github.com/lib/pq"
 	"github.com/pkg/errors"
 )
 
