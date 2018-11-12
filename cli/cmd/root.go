@@ -15,6 +15,7 @@
 package cmd
 
 import (
+	"fmt"
 	"os"
 	"time"
 
@@ -58,7 +59,13 @@ func Execute() {
 	}()
 
 	if err := RootCmd.Execute(); err != nil {
-		u.Displayln(err)
+		//TODO would it make sense to initialize u earlier?
+		if u == nil {
+			//u has not been initialized
+			fmt.Println(err)
+		} else {
+			u.Displayln(err)
+		}
 		os.Exit(1)
 	}
 }
@@ -95,9 +102,10 @@ func initConfig() {
 		viper.AddConfigPath(home)
 		viper.AddConfigPath(".")
 		viper.SetConfigName(".slowmo")
-	}
 
-	viper.AutomaticEnv() // read in environment variables that match
+		viper.SetEnvPrefix("slowmocli")
+		viper.AutomaticEnv() // read in environment variables that match
+	}
 
 	// If a config file is found, read it in.
 	if err := viper.ReadInConfig(); err == nil {
@@ -105,7 +113,7 @@ func initConfig() {
 	}
 
 	if err := setClient(); err != nil {
-		u.Displayln("Error setting up API connection: %s", err)
+		u.Displayf("Error setting up API connection: %s\n", err)
 		os.Exit(1)
 	}
 
@@ -115,6 +123,7 @@ func initConfig() {
 		u.Displayf("bad time zone location given: %s\n", locStr)
 		os.Exit(1)
 	}
+
 	u.SetLocation(location)
 }
 
@@ -127,17 +136,17 @@ func getLocation(locStr string) (*time.Location, error) {
 }
 
 func setClient() error {
-	baseURL := viper.GetString("api.url")
+	baseURL := viper.GetString("api_url")
 	if baseURL == "" {
 		return errors.New("API URL is required")
 	}
 
-	port := viper.GetInt("api.port")
+	port := viper.GetInt("api_port")
 	if port == 0 {
 		return errors.New("API Port is required")
 	}
 
-	tokenFile := viper.GetString("api.tokenfile")
+	tokenFile := viper.GetString("api_tokenfile")
 	if tokenFile == "" {
 		return errors.New("Token file is required")
 	}

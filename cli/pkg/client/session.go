@@ -28,6 +28,10 @@ func NewSession(baseURL string, port int, tokenFile string) (*Session, error) {
 
 //CloseConn closes the client connection to the API
 func (s *Session) CloseConn() error {
+	if s == nil || s.Conn == nil {
+		return nil
+	}
+
 	if err := s.Conn.Close(); err != nil {
 		return errors.Wrap(err, "error closing API connection")
 	}

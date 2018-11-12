@@ -23,7 +23,7 @@ func main() {
 		log.Fatalf("failed to set database connection: %+v", err)
 	}
 
-	if err := serve(7777); err != nil {
+	if err := serve(viper.GetInt("listen_port")); err != nil {
 		log.Fatalf("failed to serve: %+v", err)
 	}
 }
@@ -40,6 +40,8 @@ func serve(port int) error {
 
 	api.RegisterTicketServServer(grpcServer, &s)
 
+	fmt.Printf("starting GRPC server on port %d\n", port)
+
 	if err := grpcServer.Serve(lis); err != nil {
 		return errors.Wrap(err, "error starting GRPC server")
 	}
@@ -53,12 +55,12 @@ func dbConfig() (*database.Config, error) {
 	}
 
 	return &database.Config{
-		Driver:   viper.GetString("driver"),
-		User:     viper.GetString("user"),
-		Password: viper.GetString("password"),
-		DBName:   viper.GetString("dbname"),
-		Host:     viper.GetString("host"),
-		Port:     viper.GetInt("port"),
+		Driver:   viper.GetString("db_driver"),
+		User:     viper.GetString("db_user"),
+		Password: viper.GetString("db_password"),
+		DBName:   viper.GetString("db_dbname"),
+		Host:     viper.GetString("db_host"),
+		Port:     viper.GetInt("db_port"),
 	}, nil
 }
 
@@ -71,7 +73,7 @@ func getConfig() error {
 	viper.AddConfigPath(home)
 	viper.AddConfigPath(".")
 	viper.SetConfigName(".slowmosrv")
-	viper.SetEnvPrefix("slowmo")
+	viper.SetEnvPrefix("slowmosrv")
 	viper.AutomaticEnv()
 
 	//only use the config file if there was no error, otherwise, default to env vars

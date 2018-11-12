@@ -9,17 +9,18 @@ import (
 
 //Ticket is an activity that a user can log time or amounts against
 type Ticket struct {
-	ID          int64      `json:"id"`
-	Description string     `json:"description"`
-	ClosedAt    *time.Time `json:"closed_at"`
-	DaysInWeek  float32    `json:"days_in_week"`
-	Priority    int64      `json:"priority"`
+	ID          int64      `db:"id" json:"id"`
+	UserID      int64      `db:"user_id" json:"user_id"`
+	Description string     `db:"description" json:"description"`
+	ClosedAt    *time.Time `db:"closed_at" json:"closed_at"`
+	DaysInWeek  float32    `db:"days_in_week" json:"days_in_week"`
+	Priority    int64      `db:"priority" json:"priority"`
 }
 
 //GetTicketsByUserID returns all tickets in the database associated with a user id
 func GetTicketsByUserID(id int64) ([]Ticket, error) {
 	t := []Ticket{}
-	if err := database.DB.Select(&t, "SELECT * FROM tickets where user_id = ?", id); err != nil {
+	if err := database.DB.Select(&t, "SELECT * FROM tickets where user_id = $1", id); err != nil {
 		return []Ticket{}, errors.Wrap(err, "error fetching tickets by user id")
 	}
 

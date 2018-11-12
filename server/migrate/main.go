@@ -57,12 +57,12 @@ func dbConfig() (*database.Config, error) {
 	}
 
 	return &database.Config{
-		Driver:   viper.GetString("driver"),
-		User:     viper.GetString("user"),
-		Password: viper.GetString("password"),
-		DBName:   viper.GetString("dbname"),
-		Host:     viper.GetString("host"),
-		Port:     viper.GetInt("port"),
+		Driver:   viper.GetString("db_driver"),
+		User:     viper.GetString("db_user"),
+		Password: viper.GetString("db_password"),
+		DBName:   viper.GetString("db_dbname"),
+		Host:     viper.GetString("db_host"),
+		Port:     viper.GetInt("db_port"),
 	}, nil
 }
 
@@ -75,6 +75,7 @@ func getConfig() error {
 	viper.AddConfigPath(home)
 	viper.AddConfigPath(".")
 	viper.SetConfigName(".slowmosrv")
+	viper.SetEnvPrefix("slowmosrv")
 	viper.AutomaticEnv()
 
 	if err := viper.ReadInConfig(); err == nil {
