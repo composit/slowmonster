@@ -24,9 +24,9 @@ var _ = math.Inf
 const _ = proto.ProtoPackageIsVersion2 // please upgrade the proto package
 
 type TotalsQuery struct {
-	TicketIds            []int64  `protobuf:"varint,1,rep,packed,name=ticket_ids,json=ticketIds" json:"ticket_ids,omitempty"`
-	Start                int64    `protobuf:"varint,2,opt,name=start" json:"start,omitempty"`
-	End                  int64    `protobuf:"varint,3,opt,name=end" json:"end,omitempty"`
+	TicketIds            []int64  `protobuf:"varint,1,rep,packed,name=ticket_ids,json=ticketIds,proto3" json:"ticket_ids,omitempty"`
+	Start                int64    `protobuf:"varint,2,opt,name=start,proto3" json:"start,omitempty"`
+	End                  int64    `protobuf:"varint,3,opt,name=end,proto3" json:"end,omitempty"`
 	XXX_NoUnkeyedLiteral struct{} `json:"-"`
 	XXX_unrecognized     []byte   `json:"-"`
 	XXX_sizecache        int32    `json:"-"`
@@ -78,7 +78,7 @@ func (m *TotalsQuery) GetEnd() int64 {
 }
 
 type TotalReports struct {
-	Reports              []*TotalReport `protobuf:"bytes,1,rep,name=reports" json:"reports,omitempty"`
+	Reports              []*TotalReport `protobuf:"bytes,1,rep,name=reports,proto3" json:"reports,omitempty"`
 	XXX_NoUnkeyedLiteral struct{}       `json:"-"`
 	XXX_unrecognized     []byte         `json:"-"`
 	XXX_sizecache        int32          `json:"-"`
@@ -116,10 +116,10 @@ func (m *TotalReports) GetReports() []*TotalReport {
 }
 
 type TotalReport struct {
-	TicketId             int64    `protobuf:"varint,1,opt,name=ticket_id,json=ticketId" json:"ticket_id,omitempty"`
-	Description          string   `protobuf:"bytes,2,opt,name=description" json:"description,omitempty"`
-	Total                float64  `protobuf:"fixed64,3,opt,name=total" json:"total,omitempty"`
-	Totals               []*Total `protobuf:"bytes,4,rep,name=totals" json:"totals,omitempty"`
+	TicketId             int64    `protobuf:"varint,1,opt,name=ticket_id,json=ticketId,proto3" json:"ticket_id,omitempty"`
+	Description          string   `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
+	Total                float64  `protobuf:"fixed64,3,opt,name=total,proto3" json:"total,omitempty"`
+	Totals               []*Total `protobuf:"bytes,4,rep,name=totals,proto3" json:"totals,omitempty"`
 	XXX_NoUnkeyedLiteral struct{} `json:"-"`
 	XXX_unrecognized     []byte   `json:"-"`
 	XXX_sizecache        int32    `json:"-"`
@@ -178,9 +178,9 @@ func (m *TotalReport) GetTotals() []*Total {
 }
 
 type Total struct {
-	StartTime            int64    `protobuf:"varint,1,opt,name=start_time,json=startTime" json:"start_time,omitempty"`
-	EndTime              int64    `protobuf:"varint,2,opt,name=end_time,json=endTime" json:"end_time,omitempty"`
-	Total                float64  `protobuf:"fixed64,3,opt,name=total" json:"total,omitempty"`
+	StartTime            int64    `protobuf:"varint,1,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
+	EndTime              int64    `protobuf:"varint,2,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
+	Total                float64  `protobuf:"fixed64,3,opt,name=total,proto3" json:"total,omitempty"`
 	XXX_NoUnkeyedLiteral struct{} `json:"-"`
 	XXX_unrecognized     []byte   `json:"-"`
 	XXX_sizecache        int32    `json:"-"`

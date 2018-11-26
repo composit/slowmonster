@@ -24,7 +24,7 @@ var _ = math.Inf
 const _ = proto.ProtoPackageIsVersion2 // please upgrade the proto package
 
 type Amounts struct {
-	Amounts              []*Amount `protobuf:"bytes,1,rep,name=amounts" json:"amounts,omitempty"`
+	Amounts              []*Amount `protobuf:"bytes,1,rep,name=amounts,proto3" json:"amounts,omitempty"`
 	XXX_NoUnkeyedLiteral struct{}  `json:"-"`
 	XXX_unrecognized     []byte    `json:"-"`
 	XXX_sizecache        int32     `json:"-"`
@@ -62,11 +62,11 @@ func (m *Amounts) GetAmounts() []*Amount {
 }
 
 type Amount struct {
-	Id                   int64    `protobuf:"varint,1,opt,name=id" json:"id,omitempty"`
-	TicketId             int64    `protobuf:"varint,2,opt,name=ticket_id,json=ticketId" json:"ticket_id,omitempty"`
-	Description          string   `protobuf:"bytes,3,opt,name=description" json:"description,omitempty"`
-	Amount               float64  `protobuf:"fixed64,4,opt,name=amount" json:"amount,omitempty"`
-	AmountedAt           int64    `protobuf:"varint,5,opt,name=amounted_at,json=amountedAt" json:"amounted_at,omitempty"`
+	Id                   int64    `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	TicketId             int64    `protobuf:"varint,2,opt,name=ticket_id,json=ticketId,proto3" json:"ticket_id,omitempty"`
+	Description          string   `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	Amount               float64  `protobuf:"fixed64,4,opt,name=amount,proto3" json:"amount,omitempty"`
+	AmountedAt           int64    `protobuf:"varint,5,opt,name=amounted_at,json=amountedAt,proto3" json:"amounted_at,omitempty"`
 	XXX_NoUnkeyedLiteral struct{} `json:"-"`
 	XXX_unrecognized     []byte   `json:"-"`
 	XXX_sizecache        int32    `json:"-"`
@@ -162,9 +162,9 @@ func (m *Status) XXX_DiscardUnknown() {
 var xxx_messageInfo_Status proto.InternalMessageInfo
 
 type AmountsQuery struct {
-	TicketIds            []int64  `protobuf:"varint,1,rep,packed,name=ticket_ids,json=ticketIds" json:"ticket_ids,omitempty"`
-	Start                int64    `protobuf:"varint,2,opt,name=start" json:"start,omitempty"`
-	End                  int64    `protobuf:"varint,3,opt,name=end" json:"end,omitempty"`
+	TicketIds            []int64  `protobuf:"varint,1,rep,packed,name=ticket_ids,json=ticketIds,proto3" json:"ticket_ids,omitempty"`
+	Start                int64    `protobuf:"varint,2,opt,name=start,proto3" json:"start,omitempty"`
+	End                  int64    `protobuf:"varint,3,opt,name=end,proto3" json:"end,omitempty"`
 	XXX_NoUnkeyedLiteral struct{} `json:"-"`
 	XXX_unrecognized     []byte   `json:"-"`
 	XXX_sizecache        int32    `json:"-"`

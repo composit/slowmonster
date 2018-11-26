@@ -24,7 +24,7 @@ var _ = math.Inf
 const _ = proto.ProtoPackageIsVersion2 // please upgrade the proto package
 
 type TicketQuery struct {
-	UserId               int64    `protobuf:"varint,1,opt,name=user_id,json=userId" json:"user_id,omitempty"`
+	UserId               int64    `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	XXX_NoUnkeyedLiteral struct{} `json:"-"`
 	XXX_unrecognized     []byte   `json:"-"`
 	XXX_sizecache        int32    `json:"-"`
@@ -62,11 +62,11 @@ func (m *TicketQuery) GetUserId() int64 {
 }
 
 type Ticket struct {
-	Id                   int64    `protobuf:"varint,1,opt,name=id" json:"id,omitempty"`
-	Description          string   `protobuf:"bytes,2,opt,name=description" json:"description,omitempty"`
-	ClosedAt             int64    `protobuf:"varint,3,opt,name=closed_at,json=closedAt" json:"closed_at,omitempty"`
-	DaysInWeek           float64  `protobuf:"fixed64,4,opt,name=days_in_week,json=daysInWeek" json:"days_in_week,omitempty"`
-	Priority             int64    `protobuf:"varint,5,opt,name=priority" json:"priority,omitempty"`
+	Id                   int64    `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Description          string   `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
+	ClosedAt             int64    `protobuf:"varint,3,opt,name=closed_at,json=closedAt,proto3" json:"closed_at,omitempty"`
+	DaysInWeek           float64  `protobuf:"fixed64,4,opt,name=days_in_week,json=daysInWeek,proto3" json:"days_in_week,omitempty"`
+	Priority             int64    `protobuf:"varint,5,opt,name=priority,proto3" json:"priority,omitempty"`
 	XXX_NoUnkeyedLiteral struct{} `json:"-"`
 	XXX_unrecognized     []byte   `json:"-"`
 	XXX_sizecache        int32    `json:"-"`

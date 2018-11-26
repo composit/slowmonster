@@ -6,6 +6,7 @@ import (
 	"net"
 
 	"github.com/composit/slowmo/api"
+	"github.com/composit/slowmo/server/auth"
 	"github.com/composit/slowmo/server/database"
 	homedir "github.com/mitchellh/go-homedir"
 	"github.com/pkg/errors"
@@ -36,9 +37,14 @@ func serve(port int) error {
 
 	s := api.Server{}
 
-	grpcServer := grpc.NewServer()
+	grpcServer := grpc.NewServer(
+		grpc.UnaryInterceptor(auth.UnaryInterceptor),
+		grpc.StreamInterceptor(auth.StreamInterceptor),
+	)
 
 	api.RegisterTicketServServer(grpcServer, &s)
+	api.RegisterSessionServServer(grpcServer, &s)
+	api.RegisterUserServServer(grpcServer, &s)
 
 	fmt.Printf("starting GRPC server on port %d\n", port)
 

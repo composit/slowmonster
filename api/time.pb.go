@@ -24,7 +24,7 @@ var _ = math.Inf
 const _ = proto.ProtoPackageIsVersion2 // please upgrade the proto package
 
 type Times struct {
-	Times                []*Time  `protobuf:"bytes,1,rep,name=times" json:"times,omitempty"`
+	Times                []*Time  `protobuf:"bytes,1,rep,name=times,proto3" json:"times,omitempty"`
 	XXX_NoUnkeyedLiteral struct{} `json:"-"`
 	XXX_unrecognized     []byte   `json:"-"`
 	XXX_sizecache        int32    `json:"-"`
@@ -62,12 +62,12 @@ func (m *Times) GetTimes() []*Time {
 }
 
 type Time struct {
-	Id                   int64    `protobuf:"varint,1,opt,name=id" json:"id,omitempty"`
-	TicketId             int64    `protobuf:"varint,2,opt,name=ticket_id,json=ticketId" json:"ticket_id,omitempty"`
-	Description          string   `protobuf:"bytes,3,opt,name=description" json:"description,omitempty"`
-	StartedAt            int64    `protobuf:"varint,4,opt,name=started_at,json=startedAt" json:"started_at,omitempty"`
-	BrokeAt              int64    `protobuf:"varint,5,opt,name=broke_at,json=brokeAt" json:"broke_at,omitempty"`
-	EndedAt              int64    `protobuf:"varint,6,opt,name=ended_at,json=endedAt" json:"ended_at,omitempty"`
+	Id                   int64    `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	TicketId             int64    `protobuf:"varint,2,opt,name=ticket_id,json=ticketId,proto3" json:"ticket_id,omitempty"`
+	Description          string   `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	StartedAt            int64    `protobuf:"varint,4,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	BrokeAt              int64    `protobuf:"varint,5,opt,name=broke_at,json=brokeAt,proto3" json:"broke_at,omitempty"`
+	EndedAt              int64    `protobuf:"varint,6,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
 	XXX_NoUnkeyedLiteral struct{} `json:"-"`
 	XXX_unrecognized     []byte   `json:"-"`
 	XXX_sizecache        int32    `json:"-"`
@@ -140,9 +140,9 @@ func (m *Time) GetEndedAt() int64 {
 }
 
 type TimesQuery struct {
-	TicketIds            []int64  `protobuf:"varint,1,rep,packed,name=ticket_ids,json=ticketIds" json:"ticket_ids,omitempty"`
-	Start                int64    `protobuf:"varint,2,opt,name=start" json:"start,omitempty"`
-	End                  int64    `protobuf:"varint,3,opt,name=end" json:"end,omitempty"`
+	TicketIds            []int64  `protobuf:"varint,1,rep,packed,name=ticket_ids,json=ticketIds,proto3" json:"ticket_ids,omitempty"`
+	Start                int64    `protobuf:"varint,2,opt,name=start,proto3" json:"start,omitempty"`
+	End                  int64    `protobuf:"varint,3,opt,name=end,proto3" json:"end,omitempty"`
 	XXX_NoUnkeyedLiteral struct{} `json:"-"`
 	XXX_unrecognized     []byte   `json:"-"`
 	XXX_sizecache        int32    `json:"-"`

@@ -2,18 +2,20 @@ package api
 
 import (
 	"context"
+
+	"github.com/composit/slowmo/server/auth"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 )
 
 //Create authenticates a user and returns a session token
 func (s *Server) Create(ctx context.Context, l *Login) (*Session, error) {
-	/*
-		u, err := stored.User.Get(l.Username)
-		if err != nil {
-			return fmt.Errorf
-		}
-	*/
+	sess, err := auth.Login(l.Username, l.Password)
+	if err != nil {
+		return nil, grpc.Errorf(codes.PermissionDenied, "")
+	}
 
 	return &Session{
-		Token: "test token",
+		Token: sess.Token,
 	}, nil
 }
