@@ -13,7 +13,7 @@ func (s *Server) CreateUser(ctx context.Context, u *User) (*User, error) {
 	//here or somewhere else?
 	nu, err := auth.CreateUser(aToUser(u))
 	if err != nil {
-		return nil, grpc.Errorf(codes.Internal, "failed to create user")
+		return nil, grpc.Errorf(codes.Internal, "failed to create user: %s", err)
 	}
 
 	return userToA(nu), nil

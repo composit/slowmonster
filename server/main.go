@@ -24,18 +24,20 @@ func main() {
 		log.Fatalf("failed to set database connection: %+v", err)
 	}
 
-	if err := serve(viper.GetInt("listen_port")); err != nil {
+	if err := serve(viper.GetInt("listen_port"), viper.GetString("private_key_file")); err != nil {
 		log.Fatalf("failed to serve: %+v", err)
 	}
 }
 
-func serve(port int) error {
+func serve(port int, keyFile string) error {
 	lis, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
 	if err != nil {
 		return errors.Wrapf(err, "error listening on port %d", port)
 	}
 
-	s := api.Server{}
+	s := api.Server{
+		PrivateKeyFile: keyFile,
+	}
 
 	grpcServer := grpc.NewServer(
 		grpc.UnaryInterceptor(auth.UnaryInterceptor),

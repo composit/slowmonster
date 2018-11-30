@@ -10,9 +10,9 @@ import (
 
 //Create authenticates a user and returns a session token
 func (s *Server) Create(ctx context.Context, l *Login) (*Session, error) {
-	sess, err := auth.Login(l.Username, l.Password)
+	sess, err := auth.Login(l.Username, l.Password, s.PrivateKeyFile)
 	if err != nil {
-		return nil, grpc.Errorf(codes.PermissionDenied, "")
+		return nil, grpc.Errorf(codes.PermissionDenied, err.Error())
 	}
 
 	return &Session{

@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"io"
+	"io/ioutil"
 
 	"github.com/composit/slowmo/api"
 	"github.com/pkg/errors"
@@ -21,7 +22,13 @@ type TicketClient interface {
 func (s *Session) GetTickets() ([]api.Ticket, error) {
 	c := api.NewTicketServClient(s.Conn)
 
-	md := metadata.Pairs("token", "something")
+	token, err := ioutil.ReadFile(s.TokenFile)
+	if err != nil {
+		return []api.Ticket{}, errors.Wrap(err, "failed to read token file")
+	}
+
+	md := metadata.Pairs("token", string(token))
+
 	ctx := metadata.NewOutgoingContext(context.Background(), md)
 
 	stream, err := c.GetTickets(ctx, &api.TicketQuery{})

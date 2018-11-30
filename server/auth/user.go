@@ -31,8 +31,13 @@ func CreateUser(u *User) (*User, error) {
 		return &User{}, err
 	}
 
+	stmt, err := database.DB.PrepareNamed("INSERT INTO users (username, hashed_password) VALUES (:username, :hashed_password) RETURNING id")
+	if err != nil {
+		return &User{}, errors.Wrap(err, "failed preparing user statement")
+	}
+
 	var id int64
-	if err := database.DB.Get(&id, "INSERT INTO users (username, hashed_password) VALUES (:username, :hashed_password) RETURNING id", u); err != nil {
+	if err := stmt.Get(&id, u); err != nil {
 		return &User{}, errors.Wrap(err, "failed creating new user record")
 	}
 
