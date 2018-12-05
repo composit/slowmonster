@@ -44,7 +44,7 @@ func Login(username, password, privateKeyFile string) (Session, error) {
 	)
 
 	// create the key - remove this code
-	//createKey(privateKeyFile)
+	createKey(privateKeyFile)
 
 	certData, err := ioutil.ReadFile(privateKeyFile)
 	if err != nil {
@@ -91,12 +91,10 @@ func createKey(privateKeyFile string) {
 		log.Fatal(err)
 	}
 
-	/*
-		x509EncodedPub, _ := x509.MarshalPKIXPublicKey(privateKey.Public())
-		pemEncodedPub := pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: x509EncodedPub})
+	x509EncodedPub, _ := x509.MarshalPKIXPublicKey(privateKey.Public())
+	pemEncodedPub := pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: x509EncodedPub})
 
-		if err := ioutil.WriteFile(privateKeyFile+".pub", pemEncodedPub, 0600); err != nil {
-			log.Fatal(err)
-		}
-	*/
+	if err := ioutil.WriteFile(privateKeyFile+".pub", pemEncodedPub, 0600); err != nil {
+		log.Fatal(err)
+	}
 }

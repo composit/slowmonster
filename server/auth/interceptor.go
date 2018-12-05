@@ -16,7 +16,7 @@ import (
 )
 
 //TODO pass this value from server
-const privateKeyFile = "/root/.ssh/slowmo_id_ecdsa.pub"
+const publicKeyFile = "/root/.ssh/slowmo_id_ecdsa.pub"
 
 var noAuth = []string{"/api.SessionServ/Create", "/api.UserServ/CreateUser"}
 
@@ -59,7 +59,7 @@ func authenticate(ctx context.Context) error {
 			return nil, errors.Errorf("Unexpected signing method: %v", token.Header["alg"])
 		}
 
-		pemData, err := ioutil.ReadFile(privateKeyFile)
+		pemData, err := ioutil.ReadFile(publicKeyFile)
 		if err != nil {
 			return nil, errors.Wrap(err, "failed to read private key file")
 		}
