@@ -46,7 +46,7 @@ func main() {
 		log.Fatalf("failed creating db instance: %+v", err)
 	}
 
-	if err := m.Steps(2); err != nil {
+	if err := m.Migrate(3); err != nil {
 		log.Fatalf("failed migrating: %+v", err)
 	}
 }

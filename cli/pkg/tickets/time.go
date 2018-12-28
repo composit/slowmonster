@@ -71,7 +71,9 @@ func Break(c client.TimeClient, u ui.Interactor, timeID int64, t *time.Time) err
 //ListTimes lists the open times (without end time) associated with a user
 func ListTimes(c client.TimeClient, u ui.Interactor) error {
 	//TODO indicate if you are querying for times with _any_ end time or _no_ end time
-	q := api.TimesQuery{}
+	q := api.TimeQuery{
+		OmitEnded: true,
+	}
 	r, err := c.GetTimes(q)
 	if err != nil {
 		return errors.Wrap(err, "API error")
@@ -99,29 +101,51 @@ func ListTimes(c client.TimeClient, u ui.Interactor) error {
 }
 
 func aToTime(a api.Time) Time {
-	var (
-		s = time.Unix(0, a.StartedAt)
-		b = time.Unix(0, a.BrokeAt)
-		e = time.Unix(0, a.EndedAt)
-	)
-
-	return Time{
+	t := Time{
 		ID:          a.Id,
 		TicketID:    a.TicketId,
 		Description: a.Description,
-		StartedAt:   &s,
-		BrokeAt:     &b,
-		EndedAt:     &e,
 	}
+
+	if a.StartedAt > 0 {
+		s := time.Unix(0, a.StartedAt)
+		t.StartedAt = &s
+	}
+
+	if a.BrokeAt > 0 {
+		b := time.Unix(0, a.BrokeAt)
+		t.BrokeAt = &b
+	}
+
+	if a.EndedAt > 0 {
+		e := time.Unix(0, a.EndedAt)
+		t.EndedAt = &e
+	}
+
+	return t
 }
 
 func timeToA(t Time) api.Time {
-	return api.Time{
+	a := api.Time{
 		Id:          t.ID,
 		TicketId:    t.TicketID,
 		Description: t.Description,
-		StartedAt:   t.StartedAt.UnixNano(),
-		BrokeAt:     t.BrokeAt.UnixNano(),
-		EndedAt:     t.EndedAt.UnixNano(),
+		StartedAt:   0,
+		BrokeAt:     0,
+		EndedAt:     0,
 	}
+
+	if t.StartedAt != nil {
+		a.StartedAt = t.StartedAt.UnixNano()
+	}
+
+	if t.BrokeAt != nil {
+		a.BrokeAt = t.BrokeAt.UnixNano()
+	}
+
+	if t.EndedAt != nil {
+		a.EndedAt = t.EndedAt.UnixNano()
+	}
+
+	return a
 }

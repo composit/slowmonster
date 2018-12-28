@@ -23,44 +23,6 @@ var _ = math.Inf
 // proto package needs to be updated.
 const _ = proto.ProtoPackageIsVersion2 // please upgrade the proto package
 
-type Times struct {
-	Times                []*Time  `protobuf:"bytes,1,rep,name=times,proto3" json:"times,omitempty"`
-	XXX_NoUnkeyedLiteral struct{} `json:"-"`
-	XXX_unrecognized     []byte   `json:"-"`
-	XXX_sizecache        int32    `json:"-"`
-}
-
-func (m *Times) Reset()         { *m = Times{} }
-func (m *Times) String() string { return proto.CompactTextString(m) }
-func (*Times) ProtoMessage()    {}
-func (*Times) Descriptor() ([]byte, []int) {
-	return fileDescriptor_time_67e2f2c646aeb717, []int{0}
-}
-func (m *Times) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_Times.Unmarshal(m, b)
-}
-func (m *Times) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_Times.Marshal(b, m, deterministic)
-}
-func (dst *Times) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_Times.Merge(dst, src)
-}
-func (m *Times) XXX_Size() int {
-	return xxx_messageInfo_Times.Size(m)
-}
-func (m *Times) XXX_DiscardUnknown() {
-	xxx_messageInfo_Times.DiscardUnknown(m)
-}
-
-var xxx_messageInfo_Times proto.InternalMessageInfo
-
-func (m *Times) GetTimes() []*Time {
-	if m != nil {
-		return m.Times
-	}
-	return nil
-}
-
 type Time struct {
 	Id                   int64    `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
 	TicketId             int64    `protobuf:"varint,2,opt,name=ticket_id,json=ticketId,proto3" json:"ticket_id,omitempty"`
@@ -77,7 +39,7 @@ func (m *Time) Reset()         { *m = Time{} }
 func (m *Time) String() string { return proto.CompactTextString(m) }
 func (*Time) ProtoMessage()    {}
 func (*Time) Descriptor() ([]byte, []int) {
-	return fileDescriptor_time_67e2f2c646aeb717, []int{1}
+	return fileDescriptor_time_1c19d1ec0041cbaa, []int{0}
 }
 func (m *Time) XXX_Unmarshal(b []byte) error {
 	return xxx_messageInfo_Time.Unmarshal(m, b)
@@ -139,64 +101,71 @@ func (m *Time) GetEndedAt() int64 {
 	return 0
 }
 
-type TimesQuery struct {
+type TimeQuery struct {
 	TicketIds            []int64  `protobuf:"varint,1,rep,packed,name=ticket_ids,json=ticketIds,proto3" json:"ticket_ids,omitempty"`
-	Start                int64    `protobuf:"varint,2,opt,name=start,proto3" json:"start,omitempty"`
-	End                  int64    `protobuf:"varint,3,opt,name=end,proto3" json:"end,omitempty"`
+	StartedAfter         int64    `protobuf:"varint,2,opt,name=started_after,json=startedAfter,proto3" json:"started_after,omitempty"`
+	StartedBefore        int64    `protobuf:"varint,3,opt,name=started_before,json=startedBefore,proto3" json:"started_before,omitempty"`
+	OmitEnded            bool     `protobuf:"varint,4,opt,name=omit_ended,json=omitEnded,proto3" json:"omit_ended,omitempty"`
 	XXX_NoUnkeyedLiteral struct{} `json:"-"`
 	XXX_unrecognized     []byte   `json:"-"`
 	XXX_sizecache        int32    `json:"-"`
 }
 
-func (m *TimesQuery) Reset()         { *m = TimesQuery{} }
-func (m *TimesQuery) String() string { return proto.CompactTextString(m) }
-func (*TimesQuery) ProtoMessage()    {}
-func (*TimesQuery) Descriptor() ([]byte, []int) {
-	return fileDescriptor_time_67e2f2c646aeb717, []int{2}
+func (m *TimeQuery) Reset()         { *m = TimeQuery{} }
+func (m *TimeQuery) String() string { return proto.CompactTextString(m) }
+func (*TimeQuery) ProtoMessage()    {}
+func (*TimeQuery) Descriptor() ([]byte, []int) {
+	return fileDescriptor_time_1c19d1ec0041cbaa, []int{1}
 }
-func (m *TimesQuery) XXX_Unmarshal(b []byte) error {
-	return xxx_messageInfo_TimesQuery.Unmarshal(m, b)
+func (m *TimeQuery) XXX_Unmarshal(b []byte) error {
+	return xxx_messageInfo_TimeQuery.Unmarshal(m, b)
 }
-func (m *TimesQuery) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
-	return xxx_messageInfo_TimesQuery.Marshal(b, m, deterministic)
+func (m *TimeQuery) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	return xxx_messageInfo_TimeQuery.Marshal(b, m, deterministic)
 }
-func (dst *TimesQuery) XXX_Merge(src proto.Message) {
-	xxx_messageInfo_TimesQuery.Merge(dst, src)
+func (dst *TimeQuery) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_TimeQuery.Merge(dst, src)
 }
-func (m *TimesQuery) XXX_Size() int {
-	return xxx_messageInfo_TimesQuery.Size(m)
+func (m *TimeQuery) XXX_Size() int {
+	return xxx_messageInfo_TimeQuery.Size(m)
 }
-func (m *TimesQuery) XXX_DiscardUnknown() {
-	xxx_messageInfo_TimesQuery.DiscardUnknown(m)
+func (m *TimeQuery) XXX_DiscardUnknown() {
+	xxx_messageInfo_TimeQuery.DiscardUnknown(m)
 }
 
-var xxx_messageInfo_TimesQuery proto.InternalMessageInfo
+var xxx_messageInfo_TimeQuery proto.InternalMessageInfo
 
-func (m *TimesQuery) GetTicketIds() []int64 {
+func (m *TimeQuery) GetTicketIds() []int64 {
 	if m != nil {
 		return m.TicketIds
 	}
 	return nil
 }
 
-func (m *TimesQuery) GetStart() int64 {
+func (m *TimeQuery) GetStartedAfter() int64 {
 	if m != nil {
-		return m.Start
+		return m.StartedAfter
 	}
 	return 0
 }
 
-func (m *TimesQuery) GetEnd() int64 {
+func (m *TimeQuery) GetStartedBefore() int64 {
 	if m != nil {
-		return m.End
+		return m.StartedBefore
 	}
 	return 0
+}
+
+func (m *TimeQuery) GetOmitEnded() bool {
+	if m != nil {
+		return m.OmitEnded
+	}
+	return false
 }
 
 func init() {
-	proto.RegisterType((*Times)(nil), "api.Times")
 	proto.RegisterType((*Time)(nil), "api.Time")
-	proto.RegisterType((*TimesQuery)(nil), "api.TimesQuery")
+	proto.RegisterType((*TimeQuery)(nil), "api.TimeQuery")
 }
 
 // Reference imports to suppress errors if they are not otherwise used.
@@ -211,8 +180,9 @@ const _ = grpc.SupportPackageIsVersion4
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://godoc.org/google.golang.org/grpc#ClientConn.NewStream.
 type TimeServClient interface {
-	List(ctx context.Context, in *TimesQuery, opts ...grpc.CallOption) (*Times, error)
-	Create(ctx context.Context, in *Time, opts ...grpc.CallOption) (*Status, error)
+	GetTimes(ctx context.Context, in *TimeQuery, opts ...grpc.CallOption) (TimeServ_GetTimesClient, error)
+	CreateTime(ctx context.Context, in *Time, opts ...grpc.CallOption) (*Time, error)
+	UpdateTime(ctx context.Context, in *Time, opts ...grpc.CallOption) (*Time, error)
 }
 
 type timeServClient struct {
@@ -223,18 +193,50 @@ func NewTimeServClient(cc *grpc.ClientConn) TimeServClient {
 	return &timeServClient{cc}
 }
 
-func (c *timeServClient) List(ctx context.Context, in *TimesQuery, opts ...grpc.CallOption) (*Times, error) {
-	out := new(Times)
-	err := c.cc.Invoke(ctx, "/api.TimeServ/List", in, out, opts...)
+func (c *timeServClient) GetTimes(ctx context.Context, in *TimeQuery, opts ...grpc.CallOption) (TimeServ_GetTimesClient, error) {
+	stream, err := c.cc.NewStream(ctx, &_TimeServ_serviceDesc.Streams[0], "/api.TimeServ/GetTimes", opts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &timeServGetTimesClient{stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+type TimeServ_GetTimesClient interface {
+	Recv() (*Time, error)
+	grpc.ClientStream
+}
+
+type timeServGetTimesClient struct {
+	grpc.ClientStream
+}
+
+func (x *timeServGetTimesClient) Recv() (*Time, error) {
+	m := new(Time)
+	if err := x.ClientStream.RecvMsg(m); err != nil {
+		return nil, err
+	}
+	return m, nil
+}
+
+func (c *timeServClient) CreateTime(ctx context.Context, in *Time, opts ...grpc.CallOption) (*Time, error) {
+	out := new(Time)
+	err := c.cc.Invoke(ctx, "/api.TimeServ/CreateTime", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *timeServClient) Create(ctx context.Context, in *Time, opts ...grpc.CallOption) (*Status, error) {
-	out := new(Status)
-	err := c.cc.Invoke(ctx, "/api.TimeServ/Create", in, out, opts...)
+func (c *timeServClient) UpdateTime(ctx context.Context, in *Time, opts ...grpc.CallOption) (*Time, error) {
+	out := new(Time)
+	err := c.cc.Invoke(ctx, "/api.TimeServ/UpdateTime", in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -243,46 +245,68 @@ func (c *timeServClient) Create(ctx context.Context, in *Time, opts ...grpc.Call
 
 // TimeServServer is the server API for TimeServ service.
 type TimeServServer interface {
-	List(context.Context, *TimesQuery) (*Times, error)
-	Create(context.Context, *Time) (*Status, error)
+	GetTimes(*TimeQuery, TimeServ_GetTimesServer) error
+	CreateTime(context.Context, *Time) (*Time, error)
+	UpdateTime(context.Context, *Time) (*Time, error)
 }
 
 func RegisterTimeServServer(s *grpc.Server, srv TimeServServer) {
 	s.RegisterService(&_TimeServ_serviceDesc, srv)
 }
 
-func _TimeServ_List_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(TimesQuery)
-	if err := dec(in); err != nil {
-		return nil, err
+func _TimeServ_GetTimes_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(TimeQuery)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
 	}
-	if interceptor == nil {
-		return srv.(TimeServServer).List(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: "/api.TimeServ/List",
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(TimeServServer).List(ctx, req.(*TimesQuery))
-	}
-	return interceptor(ctx, in, info, handler)
+	return srv.(TimeServServer).GetTimes(m, &timeServGetTimesServer{stream})
 }
 
-func _TimeServ_Create_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+type TimeServ_GetTimesServer interface {
+	Send(*Time) error
+	grpc.ServerStream
+}
+
+type timeServGetTimesServer struct {
+	grpc.ServerStream
+}
+
+func (x *timeServGetTimesServer) Send(m *Time) error {
+	return x.ServerStream.SendMsg(m)
+}
+
+func _TimeServ_CreateTime_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(Time)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(TimeServServer).Create(ctx, in)
+		return srv.(TimeServServer).CreateTime(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: "/api.TimeServ/Create",
+		FullMethod: "/api.TimeServ/CreateTime",
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(TimeServServer).Create(ctx, req.(*Time))
+		return srv.(TimeServServer).CreateTime(ctx, req.(*Time))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TimeServ_UpdateTime_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(Time)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TimeServServer).UpdateTime(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/api.TimeServ/UpdateTime",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TimeServServer).UpdateTime(ctx, req.(*Time))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -292,39 +316,45 @@ var _TimeServ_serviceDesc = grpc.ServiceDesc{
 	HandlerType: (*TimeServServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
-			MethodName: "List",
-			Handler:    _TimeServ_List_Handler,
+			MethodName: "CreateTime",
+			Handler:    _TimeServ_CreateTime_Handler,
 		},
 		{
-			MethodName: "Create",
-			Handler:    _TimeServ_Create_Handler,
+			MethodName: "UpdateTime",
+			Handler:    _TimeServ_UpdateTime_Handler,
 		},
 	},
-	Streams:  []grpc.StreamDesc{},
+	Streams: []grpc.StreamDesc{
+		{
+			StreamName:    "GetTimes",
+			Handler:       _TimeServ_GetTimes_Handler,
+			ServerStreams: true,
+		},
+	},
 	Metadata: "api/time.proto",
 }
 
-func init() { proto.RegisterFile("api/time.proto", fileDescriptor_time_67e2f2c646aeb717) }
+func init() { proto.RegisterFile("api/time.proto", fileDescriptor_time_1c19d1ec0041cbaa) }
 
-var fileDescriptor_time_67e2f2c646aeb717 = []byte{
-	// 293 bytes of a gzipped FileDescriptorProto
-	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0x4c, 0x91, 0xc1, 0x4a, 0xc3, 0x40,
-	0x10, 0x86, 0x9b, 0x6e, 0x53, 0x9b, 0x29, 0xd4, 0x32, 0x78, 0x88, 0x15, 0x31, 0x04, 0x84, 0x9c,
-	0x2a, 0xd4, 0x27, 0x28, 0x9e, 0x04, 0x2f, 0xa6, 0x7a, 0x2e, 0xdb, 0xee, 0x1c, 0x86, 0xd2, 0x24,
-	0xec, 0x4e, 0x04, 0x5f, 0xc9, 0xa7, 0x94, 0xdd, 0xad, 0xad, 0xb7, 0xf9, 0xbf, 0x3f, 0x93, 0xf9,
-	0x67, 0x16, 0x66, 0xba, 0xe3, 0x27, 0xe1, 0x23, 0x2d, 0x3b, 0xdb, 0x4a, 0x8b, 0x4a, 0x77, 0xbc,
-	0x98, 0x7b, 0xa8, 0x8f, 0x6d, 0xdf, 0x48, 0xc4, 0x65, 0x05, 0xe9, 0x07, 0x1f, 0xc9, 0xe1, 0x03,
-	0xa4, 0xfe, 0x6b, 0x97, 0x27, 0x85, 0xaa, 0xa6, 0xab, 0x6c, 0xa9, 0x3b, 0x5e, 0x7a, 0xab, 0x8e,
-	0xbc, 0xfc, 0x49, 0x60, 0xe4, 0x35, 0xce, 0x60, 0xc8, 0x26, 0x4f, 0x8a, 0xa4, 0x52, 0xf5, 0x90,
-	0x0d, 0xde, 0x41, 0x26, 0xbc, 0x3f, 0x90, 0x6c, 0xd9, 0xe4, 0xc3, 0x80, 0x27, 0x11, 0xbc, 0x1a,
-	0x2c, 0x60, 0x6a, 0xc8, 0xed, 0x2d, 0x77, 0xc2, 0x6d, 0x93, 0xab, 0x22, 0xa9, 0xb2, 0xfa, 0x3f,
-	0xc2, 0x7b, 0x00, 0x27, 0xda, 0x0a, 0x99, 0xad, 0x96, 0x7c, 0x14, 0xfa, 0xb3, 0x13, 0x59, 0x0b,
-	0xde, 0xc2, 0x64, 0x67, 0xdb, 0x03, 0x79, 0x33, 0x0d, 0xe6, 0x55, 0xd0, 0xd1, 0xa2, 0xc6, 0xc4,
-	0xbe, 0x71, 0xb4, 0x82, 0x5e, 0x4b, 0xb9, 0x01, 0x08, 0x6b, 0xbd, 0xf7, 0x64, 0xbf, 0xfd, 0x88,
-	0x73, 0xc2, 0xb8, 0xa0, 0xaa, 0xb3, 0xbf, 0x88, 0x0e, 0x6f, 0x20, 0x0d, 0xf3, 0x4e, 0xe1, 0xa3,
-	0xc0, 0x39, 0x28, 0x6a, 0x4c, 0x48, 0xac, 0x6a, 0x5f, 0xae, 0x3e, 0x61, 0xe2, 0x7f, 0xba, 0x21,
-	0xfb, 0x85, 0x8f, 0x30, 0x7a, 0x63, 0x27, 0x78, 0x7d, 0xbe, 0x53, 0x9c, 0xb5, 0x80, 0x0b, 0x28,
-	0x07, 0x58, 0xc2, 0xf8, 0xc5, 0x92, 0x16, 0xc2, 0xcb, 0x41, 0x17, 0xd3, 0x50, 0x6e, 0x44, 0x4b,
-	0xef, 0xca, 0xc1, 0x6e, 0x1c, 0x5e, 0xe2, 0xf9, 0x37, 0x00, 0x00, 0xff, 0xff, 0x86, 0x98, 0xb5,
-	0x76, 0xb2, 0x01, 0x00, 0x00,
+var fileDescriptor_time_1c19d1ec0041cbaa = []byte{
+	// 298 bytes of a gzipped FileDescriptorProto
+	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0x84, 0x91, 0xc1, 0x4a, 0xc3, 0x40,
+	0x10, 0x86, 0xdd, 0xa6, 0xd6, 0xec, 0xa8, 0x39, 0xec, 0x29, 0x2a, 0x42, 0xa8, 0x0a, 0xf5, 0x52,
+	0x45, 0x9f, 0xa0, 0x8a, 0x88, 0x47, 0xa3, 0x9e, 0xcb, 0xa6, 0x3b, 0x85, 0xa1, 0xa4, 0xbb, 0x6c,
+	0x46, 0xc1, 0xa3, 0x0f, 0xe1, 0x4b, 0xf8, 0x94, 0xb2, 0x9b, 0x26, 0xea, 0xc9, 0xe3, 0x7c, 0xff,
+	0x0c, 0xf3, 0x0d, 0x03, 0x99, 0x76, 0x74, 0xc1, 0x54, 0xe3, 0xd4, 0x79, 0xcb, 0x56, 0x25, 0xda,
+	0xd1, 0xf8, 0x4b, 0xc0, 0xf0, 0x99, 0x6a, 0x54, 0x19, 0x0c, 0xc8, 0xe4, 0xa2, 0x10, 0x93, 0xa4,
+	0x1c, 0x90, 0x51, 0x47, 0x20, 0x99, 0x16, 0x2b, 0xe4, 0x39, 0x99, 0x7c, 0x10, 0x71, 0xda, 0x82,
+	0x07, 0xa3, 0x0a, 0xd8, 0x35, 0xd8, 0x2c, 0x3c, 0x39, 0x26, 0xbb, 0xce, 0x93, 0x42, 0x4c, 0x64,
+	0xf9, 0x1b, 0xa9, 0x63, 0x80, 0x86, 0xb5, 0x67, 0x34, 0x73, 0xcd, 0xf9, 0x30, 0xce, 0xcb, 0x0d,
+	0x99, 0xb1, 0x3a, 0x80, 0xb4, 0xf2, 0x76, 0x85, 0x21, 0xdc, 0x8e, 0xe1, 0x4e, 0xac, 0xdb, 0x08,
+	0xd7, 0xa6, 0x9d, 0x1b, 0xb5, 0x51, 0xac, 0x67, 0x3c, 0xfe, 0x14, 0x20, 0x83, 0xec, 0xe3, 0x2b,
+	0xfa, 0xf7, 0xb0, 0xa2, 0x37, 0x6c, 0x72, 0x51, 0x24, 0x61, 0x45, 0xa7, 0xd8, 0xa8, 0x13, 0xd8,
+	0xef, 0x0d, 0x96, 0x8c, 0x7e, 0x73, 0xc4, 0x5e, 0x27, 0x11, 0x98, 0x3a, 0x83, 0xac, 0x6b, 0xaa,
+	0x70, 0x69, 0x3d, 0xc6, 0x5b, 0x92, 0xb2, 0x1b, 0xbd, 0x89, 0x30, 0xac, 0xb2, 0x35, 0xf1, 0x3c,
+	0x8a, 0xc4, 0x6b, 0xd2, 0x52, 0x06, 0x72, 0x17, 0xc0, 0xd5, 0x87, 0x80, 0x34, 0x78, 0x3d, 0xa1,
+	0x7f, 0x53, 0xe7, 0x90, 0xde, 0x23, 0x87, 0xb2, 0x51, 0xd9, 0x54, 0x3b, 0x9a, 0xf6, 0xca, 0x87,
+	0xb2, 0xaf, 0xc7, 0x5b, 0x97, 0x42, 0x9d, 0x02, 0xdc, 0x7a, 0xd4, 0x8c, 0xf1, 0x03, 0x3f, 0xe1,
+	0x9f, 0xbe, 0xd0, 0xf5, 0xe2, 0xcc, 0x3f, 0x5d, 0xd5, 0x28, 0x3e, 0xf5, 0xfa, 0x3b, 0x00, 0x00,
+	0xff, 0xff, 0x6a, 0x60, 0x71, 0x81, 0xe6, 0x01, 0x00, 0x00,
 }

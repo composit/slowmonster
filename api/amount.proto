@@ -3,7 +3,7 @@ package api;
 
 service AmountServ {
   rpc List(AmountsQuery) returns (Amounts) {}
-  rpc Create(Amount) returns (Status) {}
+  rpc Create(Amount) returns (Amount) {}
 }
 
 message Amounts {
@@ -16,9 +16,6 @@ message Amount {
   string description = 3;
   double amount = 4;
   int64 amounted_at = 5;
-}
-
-message Status {
 }
 
 message AmountsQuery {

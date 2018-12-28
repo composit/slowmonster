@@ -1,14 +1,10 @@
 syntax = "proto3";
 package api;
-import "api/amount.proto";
 
 service TimeServ {
-  rpc List(TimesQuery) returns (Times) {}
-  rpc Create(Time) returns (Status) {}
-}
-
-message Times {
-  repeated Time times = 1;
+  rpc GetTimes(TimeQuery) returns (stream Time) {}
+  rpc CreateTime(Time) returns (Time) {}
+  rpc UpdateTime(Time) returns (Time) {}
 }
 
 message Time {
@@ -20,8 +16,9 @@ message Time {
   int64 ended_at = 6;
 }
 
-message TimesQuery {
+message TimeQuery {
   repeated int64 ticket_ids = 1;
-  int64 start = 2;
-  int64 end = 3;
+  int64 started_after = 2;
+  int64 started_before = 3;
+  bool omit_ended = 4;
 }

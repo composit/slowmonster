@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"fmt"
 	"io"
 
 	"github.com/composit/slowmo/api"
@@ -42,8 +43,15 @@ func (s *Session) GetTickets() ([]api.Ticket, error) {
 }
 
 //CreateTicket calls the API to create an amount
-func (s *Session) CreateTicket(api.Ticket) error {
-	//TODO
+func (s *Session) CreateTicket(t api.Ticket) error {
+	c := api.NewTicketServClient(s.Conn)
+
+	ticket, err := c.CreateTicket(context.Background(), &t)
+	if err != nil {
+		return err
+	}
+
+	fmt.Printf("###### created ticket: %#v\n", ticket)
 	return nil
 }
 

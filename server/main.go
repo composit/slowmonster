@@ -8,6 +8,7 @@ import (
 	"github.com/composit/slowmo/api"
 	"github.com/composit/slowmo/server/auth"
 	"github.com/composit/slowmo/server/database"
+	"github.com/composit/slowmo/server/tickets"
 	homedir "github.com/mitchellh/go-homedir"
 	"github.com/pkg/errors"
 	"github.com/spf13/viper"
@@ -22,6 +23,10 @@ func main() {
 
 	if err := database.SetDB(c); err != nil {
 		log.Fatalf("failed to set database connection: %+v", err)
+	}
+
+	if err := tickets.SetNamedStmts(); err != nil {
+		log.Fatalf("failed to set named statements: %+v", err)
 	}
 
 	if err := serve(viper.GetInt("listen_port"), viper.GetString("private_key_file")); err != nil {
@@ -44,8 +49,9 @@ func serve(port int, keyFile string) error {
 		grpc.StreamInterceptor(auth.StreamInterceptor),
 	)
 
-	api.RegisterTicketServServer(grpcServer, &s)
 	api.RegisterSessionServServer(grpcServer, &s)
+	api.RegisterTicketServServer(grpcServer, &s)
+	api.RegisterTimeServServer(grpcServer, &s)
 	api.RegisterUserServServer(grpcServer, &s)
 
 	fmt.Printf("starting GRPC server on port %d\n", port)

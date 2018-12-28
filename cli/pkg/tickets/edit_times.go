@@ -20,10 +20,10 @@ import (
 //EditTimes opens an editor with the times returned by user-entered
 //query parameters and allows the user to edit the times
 func EditTimes(c client.TimeClient, u ui.Interactor, tIDs []int64, start time.Time, end time.Time) error {
-	q := api.TimesQuery{
-		TicketIds: tIDs,
-		Start:     start.UnixNano(),
-		End:       end.UnixNano(),
+	q := api.TimeQuery{
+		TicketIds:     tIDs,
+		StartedAfter:  start.UnixNano(),
+		StartedBefore: end.UnixNano(),
 	}
 	r, err := c.GetTimes(q)
 	if err != nil {

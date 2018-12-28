@@ -26,3 +26,14 @@ func GetTicketsByUserID(id int64) ([]Ticket, error) {
 
 	return t, nil
 }
+
+//CreateTicket adds a ticket record to the database
+func CreateTicket(userID int64, t *Ticket) (*Ticket, error) {
+	t.UserID = userID
+
+	if err := ticketInserter.Get(&t.ID, t); err != nil {
+		return &Ticket{}, errors.Wrap(err, "failed to insert new ticket record")
+	}
+
+	return t, nil
+}
