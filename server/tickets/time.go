@@ -32,7 +32,7 @@ type TimeQuery struct {
 func GetTimesByUserID(userID int64, tq *TimeQuery) ([]Time, error) {
 	tq.UserID = userID
 
-	q := []string{"SELECT * FROM times where user_id = :user_id"}
+	q := []string{"SELECT times.id, times.user_id, ticket_id, description, started_at, broke_at, ended_at FROM times LEFT OUTER JOIN tickets ON times.ticket_id = tickets.id where times.user_id = :user_id"}
 
 	if tq.StartedAfter != nil {
 		q = append(q, "started_at >= :started_after")
@@ -47,7 +47,6 @@ func GetTimesByUserID(userID int64, tq *TimeQuery) ([]Time, error) {
 	}
 
 	s := strings.Join(q, " AND ")
-	fmt.Printf("###### query: %s\n", s)
 	stmt, err := database.DB.PrepareNamed(s)
 	if err != nil {
 		return []Time{}, errors.Wrap(err, "failed to create the time lister named statement")

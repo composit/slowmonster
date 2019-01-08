@@ -40,7 +40,6 @@ func (s *Session) GetTimes(q api.TimeQuery) ([]api.Time, error) {
 		times = append(times, *t)
 	}
 
-	fmt.Printf("###### got times: %#v\n", times)
 	return times, nil
 }
 

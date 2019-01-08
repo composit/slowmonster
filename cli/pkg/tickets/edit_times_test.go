@@ -158,7 +158,7 @@ type testTimeClient struct {
 	deleteCount int
 }
 
-func (c *testTimeClient) GetTimes(api.TimesQuery) ([]api.Time, error) {
+func (c *testTimeClient) GetTimes(api.TimeQuery) ([]api.Time, error) {
 	return c.Times, c.Error
 }
 

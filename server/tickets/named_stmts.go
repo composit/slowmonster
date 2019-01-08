@@ -22,7 +22,7 @@ func SetNamedStmts() error {
 		return errors.Wrap(err, "failed to create ticket inserter named statement")
 	}
 
-	timeInserter, err = database.DB.PrepareNamed("INSERT INTO times (user_id, ticket_id, description, started_at, broke_at, ended_at) VALUES (:user_id, :ticket_id, :description, :started_at, :broke_at, :ended_at) RETURNING id")
+	timeInserter, err = database.DB.PrepareNamed("INSERT INTO times (user_id, ticket_id, started_at, broke_at, ended_at) VALUES (:user_id, :ticket_id, :started_at, :broke_at, :ended_at) RETURNING id")
 	if err != nil {
 		return errors.Wrap(err, "failed to create time inserter named statement")
 	}
@@ -32,7 +32,7 @@ func SetNamedStmts() error {
 		return errors.Wrap(err, "failed to create time finder named statement")
 	}
 
-	timeUpdater, err = database.DB.PrepareNamed("UPDATE times SET description = :description, started_at = :started_at, broke_at = :broke_at, ended_at = :ended_at WHERE user_id = :user_id AND id = :id")
+	timeUpdater, err = database.DB.PrepareNamed("UPDATE times SET started_at = :started_at, broke_at = :broke_at, ended_at = :ended_at WHERE user_id = :user_id AND id = :id")
 	if err != nil {
 		return errors.Wrap(err, "failed to create time getter named statement")
 	}

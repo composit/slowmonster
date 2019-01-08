@@ -26,7 +26,7 @@ require (
 	github.com/lib/pq v1.0.0
 	github.com/magiconair/properties v1.7.6
 	github.com/mattn/go-isatty v0.0.4 // indirect
-	github.com/mdempsky/gocode v0.0.0-20181212191131-9c77a290fde2 // indirect
+	github.com/mdempsky/gocode v0.0.0-20181226182234-be056ad32a5e // indirect
 	github.com/mitchellh/go-homedir v0.0.0-20161203194507-b8bc1bf76747
 	github.com/mitchellh/mapstructure v0.0.0-20180220230111-00c29f56e238
 	github.com/nicksnyder/go-i18n v1.10.0 // indirect
@@ -49,7 +49,7 @@ require (
 	golang.org/x/net v0.0.0-20180509002218-f73e4c9ed3b7
 	golang.org/x/sys v0.0.0-20180905080454-ebe1bf3edb33
 	golang.org/x/text v0.3.0
-	golang.org/x/tools v0.0.0-20181218204010-d4971274fe38 // indirect
+	golang.org/x/tools v0.0.0-20181221235234-d00ac6d27372 // indirect
 	google.golang.org/genproto v0.0.0-20180427144745-86e600f69ee4
 	google.golang.org/grpc v1.12.0
 	gopkg.in/alecthomas/kingpin.v3-unstable v3.0.0-20180810215634-df19058c872c // indirect

@@ -5,7 +5,6 @@ import (
 	"crypto/ecdsa"
 	"crypto/x509"
 	"encoding/pem"
-	"fmt"
 	"io/ioutil"
 
 	"github.com/composit/slowmo/server/keys"
@@ -97,7 +96,6 @@ func authenticate(ctx context.Context) (context.Context, error) {
 		return ctx, errors.New("failed to process token")
 	}
 
-	fmt.Printf("###### claims: %#v\n", claims)
 	idX, ok := claims["user_id"]
 	if !ok {
 		return ctx, errors.New("missing user ID in token")
@@ -105,7 +103,7 @@ func authenticate(ctx context.Context) (context.Context, error) {
 
 	idF, ok := idX.(float64)
 	if !ok {
-		return ctx, errors.Errorf("error parsing user ID as an float64: %v", idX)
+		return ctx, errors.Errorf("error parsing user ID as a float64: %v", idX)
 	}
 
 	return context.WithValue(ctx, keys.UserID{}, int64(idF)), nil

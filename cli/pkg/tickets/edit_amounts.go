@@ -70,7 +70,7 @@ func submitAmountUpdates(c client.AmountClient, d amountDiff) error {
 
 		go func(a Amount) {
 			if err := c.CreateAmount(amountToA(a)); err != nil {
-				ec <- errors.Wrapf(err, "failed creating amount of %d for ticket %d at %v", a.Amount, a.TicketID, a.AmountedAt)
+				ec <- errors.Wrapf(err, "failed creating amount of %g for ticket %d at %v", a.Amount, a.TicketID, a.AmountedAt)
 			}
 
 			wg.Done()
