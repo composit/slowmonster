@@ -49,6 +49,7 @@ func serve(port int, keyFile string) error {
 		grpc.StreamInterceptor(auth.StreamInterceptor),
 	)
 
+	api.RegisterAmountServServer(grpcServer, &s)
 	api.RegisterSessionServServer(grpcServer, &s)
 	api.RegisterTicketServServer(grpcServer, &s)
 	api.RegisterTimeServServer(grpcServer, &s)

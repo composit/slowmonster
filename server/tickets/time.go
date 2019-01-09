@@ -101,10 +101,6 @@ func UpdateTime(userID int64, t *Time) (*Time, error) {
 }
 
 func updateTime(o, n *Time) *Time {
-	if n.Description != "" {
-		o.Description = n.Description
-	}
-
 	if n.StartedAt != nil {
 		o.StartedAt = n.StartedAt
 	}

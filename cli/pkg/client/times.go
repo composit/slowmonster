@@ -47,12 +47,11 @@ func (s *Session) GetTimes(q api.TimeQuery) ([]api.Time, error) {
 func (s *Session) CreateTime(t api.Time) error {
 	c := api.NewTimeServClient(s.Conn)
 
-	newT, err := c.CreateTime(context.Background(), &t)
+	_, err := c.CreateTime(context.Background(), &t)
 	if err != nil {
 		return err
 	}
 
-	fmt.Printf("###### created time: %#v\n", newT)
 	return nil
 }
 

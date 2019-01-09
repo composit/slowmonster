@@ -7,6 +7,9 @@ import (
 )
 
 var (
+	amountInserter *sqlx.NamedStmt
+	amountFinder   *sqlx.NamedStmt
+	amountUpdater  *sqlx.NamedStmt
 	ticketInserter *sqlx.NamedStmt
 	timeInserter   *sqlx.NamedStmt
 	timeFinder     *sqlx.NamedStmt
@@ -16,6 +19,21 @@ var (
 //SetNamedStmts initializes named statements
 func SetNamedStmts() error {
 	var err error
+
+	amountInserter, err = database.DB.PrepareNamed("INSERT INTO amounts (user_id, ticket_id, amount, amounted_at) VALUES (:user_id, :ticket_id, :amount, :amounted_at) RETURNING id")
+	if err != nil {
+		return errors.Wrap(err, "failed to create amount inserter named statement")
+	}
+
+	amountFinder, err = database.DB.PrepareNamed("SELECT * FROM amounts WHERE id = :id and user_id = :user_id")
+	if err != nil {
+		return errors.Wrap(err, "failed to create amount finder named statement")
+	}
+
+	amountUpdater, err = database.DB.PrepareNamed("UPDATE amounts SET amount = :amount, amounted_at = :amounted_at WHERE user_id = :user_id AND id = :id")
+	if err != nil {
+		return errors.Wrap(err, "failed to create amount updater named statement")
+	}
 
 	ticketInserter, err = database.DB.PrepareNamed("INSERT INTO tickets (user_id, description, closed_at, days_in_week, priority) VALUES (:user_id, :description, :closed_at, :days_in_week, :priority) RETURNING id")
 	if err != nil {
@@ -34,7 +52,7 @@ func SetNamedStmts() error {
 
 	timeUpdater, err = database.DB.PrepareNamed("UPDATE times SET started_at = :started_at, broke_at = :broke_at, ended_at = :ended_at WHERE user_id = :user_id AND id = :id")
 	if err != nil {
-		return errors.Wrap(err, "failed to create time getter named statement")
+		return errors.Wrap(err, "failed to create time updater named statement")
 	}
 
 	return nil

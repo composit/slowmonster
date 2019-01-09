@@ -42,7 +42,7 @@ type testAmountClient struct {
 	Error   error
 }
 
-func (c *testAmountClient) GetAmounts(q api.AmountsQuery) ([]api.Amount, error) {
+func (c *testAmountClient) GetAmounts(q api.AmountQuery) ([]api.Amount, error) {
 	return c.Amounts, c.Error
 }
 

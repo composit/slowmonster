@@ -19,11 +19,11 @@ import (
 
 //EditAmounts opens an editor with the amounts returned by user-entered
 //query parameters and allows the user to edit the amounts
-func EditAmounts(c client.AmountClient, u ui.Interactor, tIDs []int64, start time.Time, end time.Time) error {
-	q := api.AmountsQuery{
-		TicketIds: tIDs,
-		Start:     start.UnixNano(),
-		End:       end.UnixNano(),
+func EditAmounts(c client.AmountClient, u ui.Interactor, tIDs []int64, amountedAfter time.Time, amountedBefore time.Time) error {
+	q := api.AmountQuery{
+		TicketIds:      tIDs,
+		AmountedAfter:  amountedAfter.UnixNano(),
+		AmountedBefore: amountedBefore.UnixNano(),
 	}
 
 	r, err := c.GetAmounts(q)

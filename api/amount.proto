@@ -2,12 +2,9 @@ syntax = "proto3";
 package api;
 
 service AmountServ {
-  rpc List(AmountsQuery) returns (Amounts) {}
-  rpc Create(Amount) returns (Amount) {}
-}
-
-message Amounts {
-  repeated Amount amounts = 1;
+  rpc GetAmounts(AmountQuery) returns (stream Amount) {}
+  rpc CreateAmount(Amount) returns (Amount) {}
+  rpc UpdateAmount(Amount) returns (Amount) {}
 }
 
 message Amount {
@@ -18,8 +15,8 @@ message Amount {
   int64 amounted_at = 5;
 }
 
-message AmountsQuery {
+message AmountQuery {
   repeated int64 ticket_ids = 1;
-  int64 start = 2;
-  int64 end = 3;
+  int64 amounted_after = 2;
+  int64 amounted_before = 3;
 }

@@ -1,10 +1,14 @@
 package client
 
-import "github.com/composit/slowmo/api"
+import (
+	"context"
+
+	"github.com/composit/slowmo/api"
+)
 
 //AmountClient is the interface to the amounts API
 type AmountClient interface {
-	GetAmounts(api.AmountsQuery) ([]api.Amount, error)
+	GetAmounts(api.AmountQuery) ([]api.Amount, error)
 	CreateAmount(api.Amount) error
 	UpdateAmount(api.Amount) error
 	DeleteAmount(api.Amount) error
@@ -12,14 +16,20 @@ type AmountClient interface {
 
 //GetAmounts calls the API to get amounts according
 //to query params
-func (s *Session) GetAmounts(api.AmountsQuery) ([]api.Amount, error) {
+func (s *Session) GetAmounts(api.AmountQuery) ([]api.Amount, error) {
 	//TODO
 	return []api.Amount{}, nil
 }
 
 //CreateAmount calls the API to create an amount
-func (s *Session) CreateAmount(api.Amount) error {
-	//TODO
+func (s *Session) CreateAmount(a api.Amount) error {
+	c := api.NewAmountServClient(s.Conn)
+
+	_, err := c.CreateAmount(context.Background(), &a)
+	if err != nil {
+		return err
+	}
+
 	return nil
 }
 
