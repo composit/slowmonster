@@ -58,7 +58,7 @@ func (t *Terminal) Edit(og []byte) ([]byte, error) {
 		return []byte{}, errors.Wrap(err, "error editing file")
 	}
 
-	return loadNewContents(fileName)
+	return ioutil.ReadFile(fileName)
 }
 
 func setupFile(contents []byte) (string, error) {
@@ -89,21 +89,6 @@ func editFile(fileName string, editor string) error {
 	}
 
 	return nil
-}
-
-func loadNewContents(fileName string) ([]byte, error) {
-	file, err := os.Open(fileName)
-	if err != nil {
-		return []byte{}, errors.Wrap(err, "error opening edit file")
-	}
-	defer file.Close()
-
-	n := []byte{}
-	if _, err := file.Read(n); err != nil {
-		return []byte{}, errors.Wrap(err, "error reading contents from temp file")
-	}
-
-	return n, nil
 }
 
 //Display displays a string

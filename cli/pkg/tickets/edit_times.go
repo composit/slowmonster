@@ -35,6 +35,11 @@ func EditTimes(c client.TimeClient, u ui.Interactor, tIDs []int64, start time.Ti
 		times = append(times, aToTime(t))
 	}
 
+	if len(times) < 1 {
+		u.Displayln("no times found")
+		return nil
+	}
+
 	b, err := byteifyTimes(times, u.Location())
 	if err != nil {
 		return errors.Wrap(err, "error converting times to bytes")
@@ -124,7 +129,30 @@ func submitTimeUpdates(c client.TimeClient, d timeDiff) error {
 
 func byteifyTimes(times []Time, loc *time.Location) ([]byte, error) {
 	sort.Slice(times, func(i, j int) bool {
-		return times[i].StartedAt.Before(*(times[j].StartedAt))
+		var (
+			t1Start = timeOrZero(times[i].StartedAt)
+			t2Start = timeOrZero(times[j].StartedAt)
+			t1End   = timeOrZero(times[i].EndedAt)
+			t2End   = timeOrZero(times[j].EndedAt)
+		)
+
+		if t1Start.Before(t2Start) {
+			return true
+		}
+
+		if t1Start.Equal(t2Start) {
+			if t1End.Before(t2End) {
+				return true
+			}
+
+			if t1End.Equal(t2End) {
+				if times[i].ID < times[j].ID {
+					return true
+				}
+			}
+		}
+
+		return false
 	})
 
 	b := bytes.NewBuffer([]byte{})
@@ -142,6 +170,14 @@ func byteifyTimes(times []Time, loc *time.Location) ([]byte, error) {
 	}
 
 	return b.Bytes(), nil
+}
+
+func timeOrZero(t *time.Time) time.Time {
+	if t != nil {
+		return *t
+	}
+
+	return time.Time{}
 }
 
 func debyteifyTimes(raw []byte, loc *time.Location) ([]Time, error) {
