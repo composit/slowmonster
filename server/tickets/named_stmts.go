@@ -14,6 +14,7 @@ var (
 	timeInserter   *sqlx.NamedStmt
 	timeFinder     *sqlx.NamedStmt
 	timeUpdater    *sqlx.NamedStmt
+	timeDeleter    *sqlx.NamedStmt
 )
 
 //SetNamedStmts initializes named statements
@@ -53,6 +54,11 @@ func SetNamedStmts() error {
 	timeUpdater, err = database.DB.PrepareNamed("UPDATE times SET started_at = :started_at, broke_at = :broke_at, ended_at = :ended_at WHERE user_id = :user_id AND id = :id")
 	if err != nil {
 		return errors.Wrap(err, "failed to create time updater named statement")
+	}
+
+	timeDeleter, err = database.DB.PrepareNamed("DELETE FROM times WHERE user_id = :user_id AND id = :id")
+	if err != nil {
+		return errors.Wrap(err, "failed to create time deleter named statement")
 	}
 
 	return nil

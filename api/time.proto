@@ -5,6 +5,7 @@ service TimeServ {
   rpc GetTimes(TimeQuery) returns (stream Time) {}
   rpc CreateTime(Time) returns (Time) {}
   rpc UpdateTime(Time) returns (Time) {}
+  rpc DeleteTime(Time) returns (Time) {}
 }
 
 message Time {

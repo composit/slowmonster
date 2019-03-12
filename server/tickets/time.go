@@ -100,6 +100,22 @@ func UpdateTime(userID int64, t *Time) (*Time, error) {
 	return newT, nil
 }
 
+//DeleteTime deletes a time record from the database
+func DeleteTime(userID int64, t *Time) (*Time, error) {
+	//ensures users can only find and return values from their own times
+	t.UserID = userID
+
+	res, err := timeDeleter.Exec(t)
+	if err != nil {
+		return &Time{}, errors.Wrap(err, "failed to delete time record")
+	}
+
+	//TODO handle the result
+	fmt.Printf("###### delete results: %#v\n", res)
+
+	return t, nil
+}
+
 func updateTime(o, n *Time) *Time {
 	if n.StartedAt != nil {
 		o.StartedAt = n.StartedAt

@@ -69,7 +69,12 @@ func (s *Session) UpdateTime(t api.Time) error {
 }
 
 //DeleteTime calls the API to delete a time
-func (s *Session) DeleteTime(api.Time) error {
-	//TODO
+func (s *Session) DeleteTime(t api.Time) error {
+	c := api.NewTimeServClient(s.Conn)
+
+	if _, err := c.DeleteTime(context.Background(), &t); err != nil {
+		return err
+	}
+
 	return nil
 }

@@ -1,7 +1,6 @@
 package api
 
 import (
-	fmt "fmt"
 	"time"
 
 	"github.com/composit/slowmo/server/tickets"
@@ -50,7 +49,6 @@ func (s *Server) UpdateTime(ctx context.Context, t *Time) (*Time, error) {
 	if err != nil {
 		return &Time{}, err
 	}
-	fmt.Printf("###### at: %#v\n", t)
 
 	updT, err := tickets.UpdateTime(userID, aToTime(t))
 	if err != nil {
@@ -58,6 +56,21 @@ func (s *Server) UpdateTime(ctx context.Context, t *Time) (*Time, error) {
 	}
 
 	return timeToA(updT), nil
+}
+
+//DeleteTime updates an existing time record
+func (s *Server) DeleteTime(ctx context.Context, t *Time) (*Time, error) {
+	userID, err := getUserIDFromContext(ctx)
+	if err != nil {
+		return &Time{}, err
+	}
+
+	delT, err := tickets.DeleteTime(userID, aToTime(t))
+	if err != nil {
+		return &Time{}, err
+	}
+
+	return timeToA(delT), nil
 }
 
 func aToTime(a *Time) *tickets.Time {
