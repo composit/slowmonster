@@ -1,9 +1,8 @@
-pipeline:
-  build:
-    image: golang:1.8.3
-    commands:
-      - curl -o dep https://github.com/golang/dep/releases/download/v0.3.2/dep-linux-amd64
-      - chmod +x dep
-      - ./dep ensure
-      - go test ./cmd/... ./pkg/...
+kind: pipeline
+name: default
 
+steps:
+- name: test
+  image: golang:1.13.8
+  commands:
+  - go test ./cmd/... ./pkg/...

@@ -11,12 +11,12 @@ RUN echo "export PATH=$PATH:/usr/local/go/bin:/root/go/bin" >> ~/.bashrc
 COPY docker/keys /root/.ssh
 
 WORKDIR /root/code/cli
-#RUN /usr/local/go/bin/go install
-#
-#WORKDIR /root/code/server
-#RUN /usr/local/go/bin/go install
-#
-#RUN /usr/local/go/bin/go get -u github.com/spf13/cobra/cobra
-#
-#WORKDIR /root/code
-#CMD /bin/bash
+RUN /usr/local/go/bin/go install
+
+WORKDIR /root/code/server
+RUN /usr/local/go/bin/go install
+
+RUN /usr/local/go/bin/go get -u github.com/spf13/cobra/cobra
+
+WORKDIR /root/code
+CMD /bin/bash
