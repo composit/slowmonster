@@ -1,8 +1,10 @@
 kind: pipeline
+type: kubernetes
 name: default
 
 steps:
-- name: test
-  image: golang:1.13.8
+- name: greeting
+  image: alpine
   commands:
-  - go test ./cmd/... ./pkg/...
+  - echo hello
+  - echo world
