@@ -1,4 +1,4 @@
-[![Build Status](http://drone.faceslide.com/api/badges/composit/slowmo/status.svg)](http://drone.faceslide.com/composit/slowmo)
+[![Build Status](https://drone.faceslide.com/api/badges/composit/slowmo/status.svg)](https://drone.faceslide.com/composit/slowmo)
 
 
 
