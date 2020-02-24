@@ -3,13 +3,8 @@ type: kubernetes
 name: default
 
 steps:
-- name: greeting
-  image: alpine
-  commands:
-  - echo hello
-  - echo world
-
 - name: test
-  image: golang:1.13.8
+  image: golang:1
   commands:
+  - cd cli
   - go test ./cmd/... ./pkg/...
