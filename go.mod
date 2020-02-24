@@ -65,4 +65,6 @@ require (
 	gopkg.in/yaml.v2 v2.2.8
 )
 
+replace github.com/go-critic/go-critic@v0.0.0-20181204210945-ee9bf5809ead => github.com/go-critic/go-critic v0.3.5-0.20190210220443-ee9bf5809ead
+
 go 1.13
