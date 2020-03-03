@@ -12,20 +12,13 @@ steps:
   image: docker:dind
   volumes:
   - name: dockersock
-    path: /var/run
+    path: /var/run/docker.sock
   commands:
   - sleep 5
   - docker build -t reg.faceslide.com/github-composit-slowmo:testest .
   - docker push reg.faceslide.com/github-composit-slowmo:testest
 
-services:
-- name: docker
-  image: docker:dind
-  privileged: true
-  volumes:
-  - name: dockersock
-    path: /var/run
-
 volumes:
-  - name: dockersock
-    temp: {}
+- name: dockersock
+  host:
+    path: /var/run/docker.sock
