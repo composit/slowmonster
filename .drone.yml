@@ -9,16 +9,10 @@ steps:
   - go test ./cli/cmd/... ./cli/pkg/...
 
 - name: build
-  image: docker:dind
-  volumes:
-  - name: dockersock
-    path: /var/run/docker.sock
-  commands:
-  - sleep 5
-  - docker build -t reg.faceslide.com/github-composit-slowmo:testest .
-  - docker push reg.faceslide.com/github-composit-slowmo:testest
-
-volumes:
-- name: dockersock
-  host:
-    path: /var/run/docker.sock
+  image: plugins/docker
+  settings:
+    repo: reg.faceslide.com/github-composit-slowmo
+    username: mr_mattr
+    password:
+      from_secret: regcred
+    tags: testest
