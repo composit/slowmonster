@@ -9,7 +9,23 @@ steps:
   - go test ./cli/cmd/... ./cli/pkg/...
 
 - name: build
-  image: golang:1
+  image: docker:dind
+  volumes:
+  - name: dockersock
+    path: /var/run
   commands:
-  - docker built -t reg.faceslide.com/github-composit-slowmo:testest .
+  - sleep 5
+  - docker build -t reg.faceslide.com/github-composit-slowmo:testest .
   - docker push reg.faceslide.com/github-composit-slowmo:testest
+
+services:
+- name: docker
+  image: docker:dind
+  privileged: true
+  volumes:
+  - name: dockersock
+    path: /var/run
+
+volumes:
+  - name: dockersock
+    temp: {}
