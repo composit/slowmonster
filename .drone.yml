@@ -7,3 +7,9 @@ steps:
   image: golang:1
   commands:
   - go test ./cli/cmd/... ./cli/pkg/...
+
+- name: build
+  image: golang:1
+  commands:
+  - docker built -t reg.faceslide.com/github-composit-slowmo:testest .
+  - docker push reg.faceslide.com/github-composit-slowmo:testest
