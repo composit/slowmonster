@@ -13,6 +13,5 @@ steps:
   settings:
     repo: reg.faceslide.com/github-composit-slowmo
     username: mr_mattr
-    password:
-      from_secret: regcred
+    password: ***REMOVED***
     tags: testest
