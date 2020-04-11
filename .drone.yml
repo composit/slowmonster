@@ -16,4 +16,5 @@ steps:
     username: mr_mattr
     password:
       from_secret: reg_password
+    storage_driver: overlay
     tags: testest
