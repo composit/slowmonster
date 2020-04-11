@@ -11,6 +11,7 @@ steps:
 - name: build
   image: plugins/docker
   settings:
+    registry: reg.faceslide.com
     repo: reg.faceslide.com/github-composit-slowmo
     username: mr_mattr
     password:
