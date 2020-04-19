@@ -8,8 +8,6 @@ RUN curl -SL https://dl.google.com/go/go1.13.5.linux-amd64.tar.gz | tar -xzC /us
 COPY . /root/code
 RUN echo "export PATH=$PATH:/usr/local/go/bin:/root/go/bin" >> ~/.bashrc
 
-COPY docker/keys /root/.ssh
-
 WORKDIR /root/code/cli
 RUN /usr/local/go/bin/go install
 
