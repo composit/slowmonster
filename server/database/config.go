@@ -17,7 +17,7 @@ type Config struct {
 }
 
 func (c *Config) connectStr() string {
-	s := []String{}
+	s := []string{}
 
 	if u := c.User; u != "" {
 		s = append(s, fmt.Sprintf("user=%s", u))
