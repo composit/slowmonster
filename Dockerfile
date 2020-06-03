@@ -16,5 +16,4 @@ RUN /usr/local/go/bin/go install
 
 RUN /usr/local/go/bin/go get -u github.com/spf13/cobra/cobra
 
-WORKDIR /root/code
-CMD /bin/bash
+CMD server
