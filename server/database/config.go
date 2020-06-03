@@ -13,10 +13,11 @@ type Config struct {
 	DBName   string
 	Host     string
 	Port     int
+	SSLMode  string
 }
 
 func (c *Config) connectStr() string {
-	s := []string{"sslmode=disable"}
+	s := []String{}
 
 	if u := c.User; u != "" {
 		s = append(s, fmt.Sprintf("user=%s", u))
@@ -36,6 +37,10 @@ func (c *Config) connectStr() string {
 
 	if p := c.Port; p != 0 {
 		s = append(s, fmt.Sprintf("port=%s", portString(p)))
+	}
+
+	if s := c.SSLMode; s != "" {
+		s = append(s, fmt.Sprintf("sslmode=%s", u))
 	}
 
 	return strings.Join(s, " ")

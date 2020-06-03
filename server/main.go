@@ -76,6 +76,7 @@ func dbConfig() (*database.Config, error) {
 		DBName:   viper.GetString("db_dbname"),
 		Host:     viper.GetString("db_host"),
 		Port:     viper.GetInt("db_port"),
+		SSLMode:  viper.GetString("db_sslmode"),
 	}, nil
 }
 
