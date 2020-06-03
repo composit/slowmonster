@@ -39,8 +39,8 @@ func (c *Config) connectStr() string {
 		s = append(s, fmt.Sprintf("port=%s", portString(p)))
 	}
 
-	if s := c.SSLMode; s != "" {
-		s = append(s, fmt.Sprintf("sslmode=%s", u))
+	if m := c.SSLMode; m != "" {
+		s = append(s, fmt.Sprintf("sslmode=%s", m))
 	}
 
 	return strings.Join(s, " ")
