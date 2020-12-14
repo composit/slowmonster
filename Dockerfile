@@ -11,6 +11,9 @@ RUN echo "export PATH=$PATH:/usr/local/go/bin:/root/go/bin" >> ~/.bashrc
 WORKDIR /root/code/cli
 RUN /usr/local/go/bin/go install
 
+WORKDIR /root/code/server/migrate
+RUN /usr/local/go/bin/go install
+
 WORKDIR /root/code/server
 RUN /usr/local/go/bin/go install
 
