@@ -1,13 +1,9 @@
 package auth
 
 import (
-	"crypto/ecdsa"
-	"crypto/elliptic"
-	"crypto/rand"
 	"crypto/x509"
 	"encoding/pem"
 	"io/ioutil"
-	"log"
 	"time"
 
 	jwt "github.com/dgrijalva/jwt-go"
@@ -43,9 +39,6 @@ func Login(username, password, privateKeyFile string) (Session, error) {
 		},
 	)
 
-	// create the key - remove this code
-	createKey(privateKeyFile)
-
 	certData, err := ioutil.ReadFile(privateKeyFile)
 	if err != nil {
 		err := errors.Wrap(err, "failed to read private key file")
@@ -73,28 +66,4 @@ func Login(username, password, privateKeyFile string) (Session, error) {
 	}
 
 	return Session{tokenString}, nil
-}
-
-func createKey(privateKeyFile string) {
-	privateKey, err := ecdsa.GenerateKey(elliptic.P521(), rand.Reader)
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	x509Encoded, err := x509.MarshalECPrivateKey(privateKey)
-	if err != nil {
-		log.Fatal(err)
-	}
-	pemEncoded := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: x509Encoded})
-
-	if err := ioutil.WriteFile(privateKeyFile, pemEncoded, 0600); err != nil {
-		log.Fatal(err)
-	}
-
-	x509EncodedPub, _ := x509.MarshalPKIXPublicKey(privateKey.Public())
-	pemEncodedPub := pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: x509EncodedPub})
-
-	if err := ioutil.WriteFile(privateKeyFile+".pub", pemEncodedPub, 0600); err != nil {
-		log.Fatal(err)
-	}
 }
