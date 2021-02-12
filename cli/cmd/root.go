@@ -151,8 +151,10 @@ func setClient() error {
 		return errors.New("Token file is required")
 	}
 
+	insecure := viper.GetBool("api_insecure")
+
 	var err error
-	if apiClient, err = client.NewSession(baseURL, port, tokenFile); err != nil {
+	if apiClient, err = client.NewSession(baseURL, port, tokenFile, insecure); err != nil {
 		return errors.Wrapf(err, "error setting up API connection")
 	}
 

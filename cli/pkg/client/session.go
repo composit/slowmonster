@@ -2,12 +2,14 @@ package client
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"io/ioutil"
 	"log"
 
 	"github.com/pkg/errors"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/metadata"
 )
 
@@ -18,13 +20,24 @@ type Session struct {
 }
 
 //NewSession opens a connection to the API and returns a populated session
-func NewSession(baseURL string, port int, tokenFile string) (*Session, error) {
+func NewSession(baseURL string, port int, tokenFile string, insecure bool) (*Session, error) {
 	s := &Session{
 		TokenFile: tokenFile,
 	}
 
+	opts := []grpc.DialOption{
+		grpc.WithUnaryInterceptor(s.UnaryInterceptor),
+		grpc.WithStreamInterceptor(s.StreamInterceptor),
+	}
+
+	if insecure {
+		opts = append(opts, grpc.WithInsecure())
+	} else {
+		opts = append(opts, grpc.WithTransportCredentials(credentials.NewTLS(&tls.Config{})))
+	}
+
 	var err error
-	s.Conn, err = grpc.Dial(fmt.Sprintf("%s:%d", baseURL, port), grpc.WithInsecure(), grpc.WithUnaryInterceptor(s.UnaryInterceptor), grpc.WithStreamInterceptor(s.StreamInterceptor))
+	s.Conn, err = grpc.Dial(fmt.Sprintf("%s:%d", baseURL, port), opts...)
 	if err != nil {
 		return &Session{}, errors.Wrap(err, "failed to dial server")
 	}
