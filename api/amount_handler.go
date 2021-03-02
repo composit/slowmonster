@@ -4,7 +4,7 @@ import (
 	fmt "fmt"
 	"time"
 
-	"github.com/composit/slowmo/server/tickets"
+	"gitlab.com/mr_mattr/slowmonster/server/tickets"
 	context "golang.org/x/net/context"
 )
 

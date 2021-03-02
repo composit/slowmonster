@@ -16,8 +16,8 @@ package cmd
 import (
 	"os"
 
-	"github.com/composit/slowmo/cli/pkg/auth"
 	"github.com/spf13/cobra"
+	"gitlab.com/mr_mattr/slowmonster/slowmo/pkg/auth"
 )
 
 // signupCmd represents the signup command

@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/composit/slowmo/api"
+	"gitlab.com/mr_mattr/slowmonster/api"
 )
 
 func TestSessionCreateSuccess(t *testing.T) {

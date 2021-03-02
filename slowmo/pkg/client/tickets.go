@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/composit/slowmo/api"
 	"github.com/pkg/errors"
+	"gitlab.com/mr_mattr/slowmonster/api"
 )
 
 //TicketClient is the interface to the tickets api

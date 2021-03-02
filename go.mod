@@ -1,9 +1,10 @@
-module gitlab.com/mr_mattr/slowmo
+module gitlab.com/mr_mattr/slowmonster
 
 require (
 	github.com/alexbrainman/sspi v0.0.0-20180613141037-e580b900e9f5 // indirect
 	github.com/apache/thrift v0.12.0 // indirect
 	github.com/armon/consul-api v0.0.0-20180202201655-eb2c6b5be1b6 // indirect
+	github.com/composit/slowmo v0.0.0-20201216155830-6be9b1df59fd
 	github.com/dgrijalva/jwt-go v3.2.0+incompatible
 	github.com/fsnotify/fsnotify v1.4.9 // indirect
 	github.com/go-delve/delve v1.5.0 // indirect

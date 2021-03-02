@@ -1,7 +1,7 @@
 package api
 
 import (
-	"github.com/composit/slowmo/server/auth"
+	"gitlab.com/mr_mattr/slowmonster/server/auth"
 	"golang.org/x/net/context"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"

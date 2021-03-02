@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/composit/slowmo/cli/pkg/tickets"
-	"github.com/composit/slowmo/cli/testhelper"
+	"gitlab.com/mr_mattr/slowmonster/slowmo/pkg/tickets"
+	"gitlab.com/mr_mattr/slowmonster/slowmo/testhelper"
 )
 
 func TestStartTime(t *testing.T) {

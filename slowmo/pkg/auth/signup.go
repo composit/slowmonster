@@ -1,10 +1,10 @@
 package auth
 
 import (
-	"github.com/composit/slowmo/api"
-	"github.com/composit/slowmo/cli/pkg/client"
-	"github.com/composit/slowmo/cli/pkg/ui"
 	"github.com/pkg/errors"
+	"gitlab.com/mr_mattr/slowmonster/api"
+	"gitlab.com/mr_mattr/slowmonster/slowmo/pkg/client"
+	"gitlab.com/mr_mattr/slowmonster/slowmo/pkg/ui"
 )
 
 //Signup calls the API to create a new user record

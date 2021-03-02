@@ -5,13 +5,13 @@ import (
 	"log"
 	"net"
 
-	"github.com/composit/slowmo/api"
-	"github.com/composit/slowmo/server/auth"
-	"github.com/composit/slowmo/server/database"
-	"github.com/composit/slowmo/server/tickets"
 	homedir "github.com/mitchellh/go-homedir"
 	"github.com/pkg/errors"
 	"github.com/spf13/viper"
+	"gitlab.com/mr_mattr/slowmonster/api"
+	"gitlab.com/mr_mattr/slowmonster/server/auth"
+	"gitlab.com/mr_mattr/slowmonster/server/database"
+	"gitlab.com/mr_mattr/slowmonster/server/tickets"
 	"google.golang.org/grpc"
 )
 

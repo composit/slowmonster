@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/composit/slowmo/api"
 	"github.com/pkg/errors"
+	"gitlab.com/mr_mattr/slowmonster/api"
 )
 
 //TimeClient is the interfacee to the time API

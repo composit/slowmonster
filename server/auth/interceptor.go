@@ -7,9 +7,9 @@ import (
 	"encoding/pem"
 	"io/ioutil"
 
-	"github.com/composit/slowmo/server/keys"
 	jwt "github.com/dgrijalva/jwt-go"
 	"github.com/pkg/errors"
+	"gitlab.com/mr_mattr/slowmonster/server/keys"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"

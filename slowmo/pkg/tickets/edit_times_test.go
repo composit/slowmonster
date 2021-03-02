@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/composit/slowmo/api"
-	"github.com/composit/slowmo/cli/pkg/tickets"
-	"github.com/composit/slowmo/cli/testhelper"
+	"gitlab.com/mr_mattr/slowmonster/api"
+	"gitlab.com/mr_mattr/slowmonster/slowmo/pkg/tickets"
+	"gitlab.com/mr_mattr/slowmonster/slowmo/testhelper"
 )
 
 const (

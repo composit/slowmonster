@@ -21,9 +21,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/composit/slowmo/cli/pkg/tickets"
 	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
+	"gitlab.com/mr_mattr/slowmonster/slowmo/pkg/tickets"
 )
 
 // editTimesCmd represents the edit-times command

@@ -3,11 +3,11 @@ package reports
 import (
 	"time"
 
-	"github.com/composit/slowmo/api"
-	"github.com/composit/slowmo/cli/pkg/client"
-	"github.com/composit/slowmo/cli/pkg/display"
-	"github.com/composit/slowmo/cli/pkg/ui"
 	"github.com/pkg/errors"
+	"gitlab.com/mr_mattr/slowmonster/api"
+	"gitlab.com/mr_mattr/slowmonster/slowmo/pkg/client"
+	"gitlab.com/mr_mattr/slowmonster/slowmo/pkg/display"
+	"gitlab.com/mr_mattr/slowmonster/slowmo/pkg/ui"
 )
 
 //TicketReport represents represents ticket data given some parameters

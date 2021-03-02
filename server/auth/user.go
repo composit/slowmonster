@@ -1,8 +1,8 @@
 package auth
 
 import (
-	"github.com/composit/slowmo/server/database"
 	"github.com/pkg/errors"
+	"gitlab.com/mr_mattr/slowmonster/server/database"
 	"golang.org/x/crypto/bcrypt"
 )
 

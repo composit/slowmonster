@@ -17,8 +17,8 @@ package cmd
 import (
 	"os"
 
-	"github.com/composit/slowmo/cli/pkg/tickets"
 	"github.com/spf13/cobra"
+	"gitlab.com/mr_mattr/slowmonster/slowmo/pkg/tickets"
 )
 
 // editAmountsCmd represents the edit-amounts command

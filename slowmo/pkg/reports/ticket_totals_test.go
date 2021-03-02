@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/composit/slowmo/api"
-	"github.com/composit/slowmo/cli/pkg/reports"
-	"github.com/composit/slowmo/cli/testhelper"
+	"gitlab.com/mr_mattr/slowmonster/api"
+	"gitlab.com/mr_mattr/slowmonster/slowmo/pkg/reports"
+	"gitlab.com/mr_mattr/slowmonster/slowmo/testhelper"
 )
 
 func TestReport(t *testing.T) {

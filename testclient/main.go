@@ -6,7 +6,7 @@ import (
 	"io"
 	"log"
 
-	"github.com/composit/slowmo/api"
+	"gitlab.com/mr_mattr/slowmonster/api"
 	"google.golang.org/grpc"
 )
 

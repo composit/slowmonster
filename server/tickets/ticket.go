@@ -3,8 +3,8 @@ package tickets
 import (
 	"time"
 
-	"github.com/composit/slowmo/server/database"
 	"github.com/pkg/errors"
+	"gitlab.com/mr_mattr/slowmonster/server/database"
 )
 
 //Ticket is an activity that a user can log time or amounts against

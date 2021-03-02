@@ -3,7 +3,7 @@ package api
 import (
 	"time"
 
-	"github.com/composit/slowmo/server/tickets"
+	"gitlab.com/mr_mattr/slowmonster/server/tickets"
 	"golang.org/x/net/context"
 )
 

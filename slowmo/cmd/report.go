@@ -17,8 +17,8 @@ package cmd
 import (
 	"os"
 
-	"github.com/composit/slowmo/cli/pkg/reports"
 	"github.com/spf13/cobra"
+	"gitlab.com/mr_mattr/slowmonster/slowmo/pkg/reports"
 )
 
 var ticketIDs, startTime, endTime, reportType string

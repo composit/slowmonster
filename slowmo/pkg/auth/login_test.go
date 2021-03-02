@@ -5,9 +5,9 @@ import (
 	"io/ioutil"
 	"testing"
 
-	"github.com/composit/slowmo/api"
-	"github.com/composit/slowmo/cli/pkg/auth"
-	"github.com/composit/slowmo/cli/testhelper"
+	"gitlab.com/mr_mattr/slowmonster/api"
+	"gitlab.com/mr_mattr/slowmonster/slowmo/pkg/auth"
+	"gitlab.com/mr_mattr/slowmonster/slowmo/testhelper"
 )
 
 const testTokenFile = "/tmp/.test-slowmo-token"
