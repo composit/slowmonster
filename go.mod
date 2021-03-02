@@ -1,4 +1,4 @@
-module github.com/composit/slowmo
+module gitlab.com/mr_mattr/slowmo
 
 require (
 	github.com/alexbrainman/sspi v0.0.0-20180613141037-e580b900e9f5 // indirect
