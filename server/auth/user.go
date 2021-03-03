@@ -6,7 +6,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-//User represents a single system user
+// User represents a single system user.
 type User struct {
 	ID             int64  `db:"id" json:"id"`
 	Username       string `db:"username" json:"username"`
@@ -14,7 +14,11 @@ type User struct {
 	HashedPassword []byte `db:"hashed_password"`
 }
 
-//GetUserByUsername returns a persisted user given a username
+const userInsertStmt = `INSERT INTO users (username, hashed_password)
+	VALUES (:username, :hashed_password)
+	RETURNING id`
+
+// GetUserByUsername returns a persisted user given a username.
 func GetUserByUsername(username string) (User, error) {
 	u := User{}
 	if err := database.DB.Get(&u, "SELECT * FROM users WHERE username = $1", username); err != nil {
@@ -24,14 +28,14 @@ func GetUserByUsername(username string) (User, error) {
 	return u, nil
 }
 
-//CreateUser adds a new user record to the database
-//and populates the new ID
+// CreateUser adds a new user record to the database
+// and populates the new ID.
 func CreateUser(u *User) (*User, error) {
 	if err := u.hashPassword(); err != nil {
 		return &User{}, err
 	}
 
-	stmt, err := database.DB.PrepareNamed("INSERT INTO users (username, hashed_password) VALUES (:username, :hashed_password) RETURNING id")
+	stmt, err := database.DB.PrepareNamed(userInsertStmt)
 	if err != nil {
 		return &User{}, errors.Wrap(err, "failed preparing user statement")
 	}
@@ -42,6 +46,7 @@ func CreateUser(u *User) (*User, error) {
 	}
 
 	u.ID = id
+
 	return u, nil
 }
 
@@ -50,6 +55,7 @@ func (u *User) hashPassword() error {
 	if err != nil {
 		return errors.Wrap(err, "failed to hash password")
 	}
+
 	u.HashedPassword = h
 
 	return nil
