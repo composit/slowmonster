@@ -22,7 +22,9 @@ func (s *Server) GetTimes(q *TimeQuery, stream TimeServ_GetTimesServer) error {
 	}
 
 	for _, n := range t {
-		stream.Send(timeToA(&n))
+		if err := stream.Send(timeToA(&n)); err != nil {
+			return err
+		}
 	}
 
 	return nil

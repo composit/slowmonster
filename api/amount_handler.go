@@ -24,7 +24,9 @@ func (s *Server) GetAmounts(q *AmountQuery, stream AmountServ_GetAmountsServer) 
 	}
 
 	for _, n := range a {
-		stream.Send(amountToA(&n))
+		if err := stream.Send(amountToA(&n)); err != nil {
+			return err
+		}
 	}
 
 	return nil

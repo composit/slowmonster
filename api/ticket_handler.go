@@ -22,7 +22,9 @@ func (s *Server) GetTickets(q *TicketQuery, stream TicketServ_GetTicketsServer) 
 	}
 
 	for _, n := range t {
-		stream.Send(ticketToA(&n))
+		if err := stream.Send(ticketToA(&n)); err != nil {
+			return err
+		}
 	}
 
 	return nil
