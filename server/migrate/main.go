@@ -16,8 +16,6 @@ import (
 	"gitlab.com/mr_mattr/slowmonster/server/database"
 )
 
-var dir = "migrate/migrations"
-
 func main() {
 	config, err := dbConfig()
 	if err != nil {
@@ -40,13 +38,12 @@ func main() {
 
 	m, err := migrate.NewWithDatabaseInstance(
 		filepath.Join("file://", wd, "migrate", "migrations"),
-		//filepath.Join("file://", "root", "code", "src", "github.com", "composit", "slowmo", "migrate", "migrations"),
 		"postgres", driver)
 	if err != nil {
 		log.Fatalf("failed creating db instance: %+v", err)
 	}
 
-	if err := m.Migrate(5); err != nil {
+	if err := m.Up(); err != nil {
 		log.Fatalf("failed migrating: %+v", err)
 	}
 }
