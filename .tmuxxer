@@ -26,5 +26,5 @@ send-keys "sleep 5" C-m
 send-keys "docker exec -it $(docker ps --quiet --latest --filter name=slowmo_db) psql -U postgres slowmo_dev" C-m
 
 new-window -n compose
-send-keys "cd /home/matt/deploys/slowmo" C-m
+send-keys "cd /home/matt/deploys/slowmonster" C-m
 send-keys "docker-compose up" C-m
