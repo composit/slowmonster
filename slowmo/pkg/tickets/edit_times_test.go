@@ -11,20 +11,13 @@ import (
 )
 
 const (
-	timeJSON = `{"data":
-	[{"id":123,
-	"ticket_id":456,
-	"ticket_description": "good ticket",
-	"started_at":"2017-01-01T00:01:01.000000Z",
-	"broke_at":"2017-01-01T00:01:02.000000Z",
-	"ended_at":"2017-01-01T00:01:03.000000Z"}]}`
-
-	startTime = 1483228861000000000 //2017-01-01 00:01:01
-
-	timeStr = "123 | 456 | good ticket | 2017-01-01 00:01:01 | 2017-01-01 00:01:02 | 2017-01-01 00:01:03 |\n"
+	startTime = 1483228861000000000 // 2017-01-01 00:01:01
+	timeStr   = "123 | 456 | good ticket | 2017-01-01 00:01:01 | 2017-01-01 00:01:02 | 2017-01-01 00:01:03 |\n"
 )
 
 func TestEditTimesNoChange(t *testing.T) {
+	t.Parallel()
+
 	s := &testTimeClient{
 		Times: []api.Time{{
 			Id:          123,
@@ -34,6 +27,7 @@ func TestEditTimesNoChange(t *testing.T) {
 			BrokeAt:     startTime + 1000000000,
 			EndedAt:     startTime + 2000000000,
 		}},
+		Error: nil,
 	}
 	r := testhelper.NewReturner()
 	r.SetEdits([]byte(timeStr), []byte(timeStr))
@@ -44,6 +38,8 @@ func TestEditTimesNoChange(t *testing.T) {
 }
 
 func TestEditTimesCreate(t *testing.T) {
+	t.Parallel()
+
 	newTime := " | 012 | second ticket | 2017-01-02 00:01:01 | 2017-01-02 00:01:02 | 2017-01-02 00:01:03 |\n"
 
 	s := &testTimeClient{
@@ -55,11 +51,13 @@ func TestEditTimesCreate(t *testing.T) {
 			BrokeAt:     startTime + 1000000000,
 			EndedAt:     startTime + 2000000000,
 		}},
+		Error: nil,
 	}
 	r := testhelper.NewReturner()
 	r.SetEdits([]byte(timeStr), []byte(timeStr+newTime))
 
 	ogCreateCount := s.createCount
+
 	if err := tickets.EditTimes(s, r, []int64{}, time.Time{}, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
@@ -70,6 +68,8 @@ func TestEditTimesCreate(t *testing.T) {
 }
 
 func TestEditTimesUpdate(t *testing.T) {
+	t.Parallel()
+
 	updatedTime := "123 | 456 | good ticket | 2017-01-02 00:01:01 | 2017-01-02 00:01:02 | 2017-01-02 00:01:03 |\n"
 
 	s := &testTimeClient{
@@ -81,11 +81,13 @@ func TestEditTimesUpdate(t *testing.T) {
 			BrokeAt:     startTime + 1000000000,
 			EndedAt:     startTime + 2000000000,
 		}},
+		Error: nil,
 	}
 	r := testhelper.NewReturner()
 	r.SetEdits([]byte(timeStr), []byte(updatedTime))
 
 	ogUpdateCount := s.updateCount
+
 	if err := tickets.EditTimes(s, r, []int64{}, time.Time{}, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
@@ -96,6 +98,8 @@ func TestEditTimesUpdate(t *testing.T) {
 }
 
 func TestEditTimesDelete(t *testing.T) {
+	t.Parallel()
+
 	s := &testTimeClient{
 		Times: []api.Time{{
 			Id:          123,
@@ -105,11 +109,13 @@ func TestEditTimesDelete(t *testing.T) {
 			BrokeAt:     startTime + 1000000000,
 			EndedAt:     startTime + 2000000000,
 		}},
+		Error: nil,
 	}
 	r := testhelper.NewReturner()
 	r.SetEdits([]byte(timeStr), []byte(""))
 
 	ogDeleteCount := s.deleteCount
+
 	if err := tickets.EditTimes(s, r, []int64{}, time.Time{}, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
@@ -120,6 +126,8 @@ func TestEditTimesDelete(t *testing.T) {
 }
 
 func TestLineErrs(t *testing.T) {
+	t.Parallel()
+
 	updatedTime := "abc | 456 | good ticket | 2017-01-02 00:01:01 | 2017-01-02 00:01:02 | 2017-01-02 00:01:03 |\n"
 
 	s := &testTimeClient{
@@ -131,12 +139,14 @@ func TestLineErrs(t *testing.T) {
 			BrokeAt:     startTime + 1000000000,
 			EndedAt:     startTime + 2000000000,
 		}},
+		Error: nil,
 	}
 	r := testhelper.NewReturner()
 	r.SetEdits([]byte(timeStr), []byte(updatedTime))
 
 	ogUpdateCount := s.updateCount
 	err := tickets.EditTimes(s, r, []int64{}, time.Time{}, time.Time{})
+
 	if err == nil {
 		t.Fatal("EditTimes should have returned an error")
 	}
@@ -164,15 +174,18 @@ func (c *testTimeClient) GetTimes(api.TimeQuery) ([]api.Time, error) {
 
 func (c *testTimeClient) CreateTime(api.Time) error {
 	c.createCount++
+
 	return c.Error
 }
 
 func (c *testTimeClient) UpdateTime(api.Time) error {
 	c.updateCount++
+
 	return c.Error
 }
 
 func (c *testTimeClient) DeleteTime(api.Time) error {
 	c.deleteCount++
+
 	return c.Error
 }

@@ -205,15 +205,6 @@ func debyteifyTimes(raw []byte, loc *time.Location) ([]Time, error) {
 	return newTimes, nil
 }
 
-func idStr(ids []int64) string {
-	strs := make([]string, 0, len(ids))
-	for _, id := range ids {
-		strs = append(strs, strconv.FormatInt(id, 10))
-	}
-
-	return strings.Join(strs, ",")
-}
-
 const (
 	idIndex = iota
 	ticketIDIndex
