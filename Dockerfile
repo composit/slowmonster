@@ -8,7 +8,7 @@ RUN curl -SL https://golang.org/dl/go1.15.5.linux-amd64.tar.gz | tar -xzC /usr/l
 COPY . /root/code
 RUN echo "export PATH=$PATH:/usr/local/go/bin:/root/go/bin" >> ~/.bashrc
 
-WORKDIR /root/code/cli
+WORKDIR /root/code/slowmo
 RUN /usr/local/go/bin/go install
 
 WORKDIR /root/code/server/migrate
