@@ -3,10 +3,10 @@ package tickets
 import (
 	"time"
 
+	"git.sr.ht/~mr_mattr/slowmonster/api"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/client"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/ui"
 	"github.com/pkg/errors"
-	"gitlab.com/mr_mattr/slowmonster/api"
-	"gitlab.com/mr_mattr/slowmonster/slowmo/pkg/client"
-	"gitlab.com/mr_mattr/slowmonster/slowmo/pkg/ui"
 )
 
 //Amount is numerical value tied to a ticket at a specific time

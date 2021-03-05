@@ -4,7 +4,7 @@ import (
 	fmt "fmt"
 	"time"
 
-	"gitlab.com/mr_mattr/slowmonster/server/tickets"
+	"git.sr.ht/~mr_mattr/slowmonster/server/tickets"
 	context "golang.org/x/net/context"
 )
 

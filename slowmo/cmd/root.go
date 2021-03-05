@@ -19,12 +19,12 @@ import (
 	"os"
 	"time"
 
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/client"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/ui"
 	homedir "github.com/mitchellh/go-homedir"
 	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
-	"gitlab.com/mr_mattr/slowmonster/slowmo/pkg/client"
-	"gitlab.com/mr_mattr/slowmonster/slowmo/pkg/ui"
 )
 
 //TODO make this configurable

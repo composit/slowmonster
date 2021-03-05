@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
+	"git.sr.ht/~mr_mattr/slowmonster/server/database"
 	"github.com/pkg/errors"
-	"gitlab.com/mr_mattr/slowmonster/server/database"
 )
 
 //Amount represents an amount logged against a ticket

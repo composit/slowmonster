@@ -14,7 +14,7 @@
 
 package main
 
-import "gitlab.com/mr_mattr/slowmonster/slowmo/cmd"
+import "git.sr.ht/~mr_mattr/slowmonster/slowmo/cmd"
 
 func main() {
 	cmd.Execute()

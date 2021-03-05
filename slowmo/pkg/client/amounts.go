@@ -3,7 +3,7 @@ package client
 import (
 	"context"
 
-	"gitlab.com/mr_mattr/slowmonster/api"
+	"git.sr.ht/~mr_mattr/slowmonster/api"
 )
 
 //AmountClient is the interface to the amounts API

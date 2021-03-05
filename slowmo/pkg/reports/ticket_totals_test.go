@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"gitlab.com/mr_mattr/slowmonster/api"
-	"gitlab.com/mr_mattr/slowmonster/slowmo/pkg/reports"
-	"gitlab.com/mr_mattr/slowmonster/slowmo/testhelper"
+	"git.sr.ht/~mr_mattr/slowmonster/api"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/reports"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/testhelper"
 )
 
 func TestReport(t *testing.T) {

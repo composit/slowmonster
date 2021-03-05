@@ -10,11 +10,11 @@ import (
 	"sync"
 	"time"
 
+	"git.sr.ht/~mr_mattr/slowmonster/api"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/client"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/display"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/ui"
 	"github.com/pkg/errors"
-	"gitlab.com/mr_mattr/slowmonster/api"
-	"gitlab.com/mr_mattr/slowmonster/slowmo/pkg/client"
-	"gitlab.com/mr_mattr/slowmonster/slowmo/pkg/display"
-	"gitlab.com/mr_mattr/slowmonster/slowmo/pkg/ui"
 )
 
 //EditTimes opens an editor with the times returned by user-entered

@@ -3,9 +3,9 @@ package api
 import (
 	"time"
 
+	"git.sr.ht/~mr_mattr/slowmonster/server/keys"
+	"git.sr.ht/~mr_mattr/slowmonster/server/tickets"
 	"github.com/pkg/errors"
-	"gitlab.com/mr_mattr/slowmonster/server/keys"
-	"gitlab.com/mr_mattr/slowmonster/server/tickets"
 	"golang.org/x/net/context"
 )
 

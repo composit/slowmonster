@@ -17,8 +17,8 @@ package cmd
 import (
 	"os"
 
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/tickets"
 	"github.com/spf13/cobra"
-	"gitlab.com/mr_mattr/slowmonster/slowmo/pkg/tickets"
 )
 
 // listCmd represents the list command

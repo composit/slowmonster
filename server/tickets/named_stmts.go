@@ -1,9 +1,9 @@
 package tickets
 
 import (
+	"git.sr.ht/~mr_mattr/slowmonster/server/database"
 	"github.com/jmoiron/sqlx"
 	"github.com/pkg/errors"
-	"gitlab.com/mr_mattr/slowmonster/server/database"
 )
 
 var (

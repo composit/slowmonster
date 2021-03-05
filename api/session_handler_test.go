@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"gitlab.com/mr_mattr/slowmonster/api"
+	"git.sr.ht/~mr_mattr/slowmonster/api"
 )
 
 func TestSessionCreateSuccess(t *testing.T) {

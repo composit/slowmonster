@@ -1,6 +1,6 @@
 package client
 
-import "gitlab.com/mr_mattr/slowmonster/api"
+import "git.sr.ht/~mr_mattr/slowmonster/api"
 
 //ReportClient is the interface to the reports API
 type ReportClient interface {

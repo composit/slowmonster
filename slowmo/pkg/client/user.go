@@ -3,8 +3,8 @@ package client
 import (
 	"context"
 
+	"git.sr.ht/~mr_mattr/slowmonster/api"
 	"github.com/pkg/errors"
-	"gitlab.com/mr_mattr/slowmonster/api"
 )
 
 //UserClient is the interface to the user api

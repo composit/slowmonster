@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"gitlab.com/mr_mattr/slowmonster/api"
-	"gitlab.com/mr_mattr/slowmonster/slowmo/pkg/tickets"
-	"gitlab.com/mr_mattr/slowmonster/slowmo/testhelper"
+	"git.sr.ht/~mr_mattr/slowmonster/api"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/tickets"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/testhelper"
 )
 
 func TestAddAmount(t *testing.T) {

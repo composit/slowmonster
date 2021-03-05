@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"gitlab.com/mr_mattr/slowmonster/slowmo/pkg/tickets"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/tickets"
 )
 
 func TestLineErrsError(t *testing.T) {
