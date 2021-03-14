@@ -103,7 +103,7 @@ func initConfig() {
 		viper.AddConfigPath(".")
 		viper.SetConfigName(".slowmo")
 
-		viper.SetEnvPrefix("slowmocli")
+		viper.SetEnvPrefix("slowmo")
 		viper.AutomaticEnv() // read in environment variables that match
 	}
 

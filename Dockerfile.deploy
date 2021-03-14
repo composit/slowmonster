@@ -1,8 +1,6 @@
-FROM golang:1.16-alpine as serverbuild
-WORKDIR /go/src/server
-COPY . .
-# Static build required so that we can safely copy the binary over.
-RUN CGO_ENABLED=0 go install -ldflags '-extldflags "-static"'
+# Takes the standard dockerfile and puts it in a scratch container
+# borrowed heavily from https://github.com/jeremyhuiskamp/golang-docker-scratch
+FROM slowmonster:build as serverbuild
 
 FROM alpine:3.13 as certsandzones
 RUN apk --no-cache add tzdata zip ca-certificates
@@ -12,7 +10,7 @@ WORKDIR /usr/share/zoneinfo
 RUN zip -q -r -0 /zoneinfo.zip .
 
 FROM scratch
-# the test program:
+# the server program:
 COPY --from=serverbuild /go/bin/server /server
 # the timezone data:
 ENV ZONEINFO /zoneinfo.zip

@@ -1,8 +1,8 @@
 module git.sr.ht/~mr_mattr/slowmonster/slowmo
 
-replace git.sr.ht/~mr_mattr/slowmonster/api => ../api
-
 go 1.15
+
+replace git.sr.ht/~mr_mattr/slowmonster/api => ../api
 
 require (
 	git.sr.ht/~mr_mattr/slowmonster/api v0.0.0-00010101000000-000000000000

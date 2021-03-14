@@ -1,0 +1,9 @@
+FROM golang:1.16-alpine
+COPY server /go/src/server
+COPY api /go/src/api
+WORKDIR /go/src/server/migrate
+RUN go install
+WORKDIR /go/src/server
+RUN CGO_ENABLED=0 go install -ldflags '-extldflags "-static"'
+
+CMD ["/go/bin/server"]

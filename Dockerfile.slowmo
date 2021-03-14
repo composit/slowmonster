@@ -1,0 +1,7 @@
+FROM golang:1.16-alpine
+COPY  slowmo /go/src/slowmo
+COPY api /go/src/api
+WORKDIR /go/src/slowmo
+RUN go install
+
+CMD ["/go/bin/slowmo"]

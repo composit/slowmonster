@@ -2,6 +2,8 @@ module git.sr.ht/~mr_mattr/slowmonster/server
 
 go 1.15
 
+replace git.sr.ht/~mr_mattr/slowmonster/api => ../api
+
 require (
 	git.sr.ht/~mr_mattr/slowmonster/api v0.0.0-20210305031101-e7fb1a786485
 	github.com/dgrijalva/jwt-go v3.2.0+incompatible
