@@ -13,7 +13,8 @@ tasks:
       COMMIT=$(git rev-parse HEAD)
       sleep 1
       sudo cp -r ~/.docker /root/
-      sudo docker build -t registry.digitalocean.com/drunkship/slowmonster:$COMMIT .
+      sudo docker build --file Dockerfile.server --tag slowmonster:build .
+      sudo docker build --file Dockerfile.deploy --tag registry.digitalocean.com/drunkship/slowmonster:$COMMIT .
       sudo docker push registry.digitalocean.com/drunkship/slowmonster:$COMMIT
-      sudo docker build -t registry.digitalocean.com/drunkship/slowmonster:latest .
+      sudo docker build --file Dockerfile.deploy --tag registry.digitalocean.com/drunkship/slowmonster:latest .
       sudo docker push registry.digitalocean.com/drunkship/slowmonster:latest
