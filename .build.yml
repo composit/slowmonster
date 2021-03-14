@@ -1,0 +1,19 @@
+image: alpine/edge
+packages:
+  - docker
+secrets:
+  - 41399742-ee6c-47a8-ba58-6eba82d48f74
+  - 8d84d4e8-f159-4c51-87f7-bfdb4052a108
+sources:
+  - git@git.sr.ht:~mr_mattr/slowmonster
+tasks:
+  - publish: |
+      cd slowmonster/server
+      sudo service docker start
+      COMMIT=$(git rev-parse HEAD)
+      sleep 1
+      sudo cp -r ~/.docker /root/
+      sudo docker build -t registry.digitalocean.com/drunkship/slowmonster:$COMMIT .
+      sudo docker push registry.digitalocean.com/drunkship/slowmonster:$COMMIT
+      sudo docker build -t registry.digitalocean.com/drunkship/slowmonster:latest .
+      sudo docker push registry.digitalocean.com/drunkship/slowmonster:latest
