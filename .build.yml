@@ -8,7 +8,7 @@ sources:
   - git@git.sr.ht:~mr_mattr/slowmonster
 tasks:
   - publish: |
-      cd slowmonster/server
+      cd slowmonster
       sudo service docker start
       COMMIT=$(git rev-parse HEAD)
       sleep 1
