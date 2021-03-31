@@ -10,8 +10,11 @@ import (
 )
 
 func TestReport(t *testing.T) {
+	t.Parallel()
+
 	c := &TestReportClient{
 		Reports: []api.TotalReport{},
+		Error:   nil,
 	}
 
 	u := testhelper.NewReturner()

@@ -45,9 +45,9 @@ func TicketTotals(
 		return errors.Wrap(err, "error getting report from the API")
 	}
 
-	var reports []TicketReport
-	for _, r := range rs {
-		reports = append(reports, aToTicketReport(r))
+	reports := make([]TicketReport, len(rs))
+	for i, r := range rs {
+		reports[i] = aToTicketReport(r)
 	}
 
 	for _, t := range reports {

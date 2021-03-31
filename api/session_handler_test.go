@@ -8,9 +8,12 @@ import (
 )
 
 func TestSessionCreateSuccess(t *testing.T) {
+	t.Parallel()
+
 	s := api.Server{}
 
 	l := &api.Login{}
+
 	resp, err := s.Create(context.Background(), l)
 	if err != nil {
 		t.Fatal(err)
