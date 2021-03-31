@@ -10,7 +10,7 @@ import (
 	"github.com/pkg/errors"
 )
 
-//TicketReport represents represents ticket data given some parameters
+// TicketReport represents represents ticket data given some parameters.
 type TicketReport struct {
 	TicketID    int64   `json:"id"`
 	Description string  `json:"description"`
@@ -18,15 +18,22 @@ type TicketReport struct {
 	Totals      []Total `json:"totals"`
 }
 
-//Total is the total time/amount between two times
+// Total is the total time/amount between two times.
 type Total struct {
 	StartTime time.Time `json:"start_time"`
 	EndTime   time.Time `json:"end_time"`
 	Total     float64   `json:"total"`
 }
 
-//TicketTotals retrieves and displays the report information
-func TicketTotals(c client.ReportClient, u ui.Interactor, tIDs []int64, start time.Time, end time.Time, reportType string) error {
+// TicketTotals retrieves and displays the report information.
+func TicketTotals(
+	c client.ReportClient,
+	u ui.Interactor,
+	tIDs []int64,
+	start time.Time,
+	end time.Time,
+	reportType string,
+) error {
 	q := api.TotalsQuery{
 		TicketIds: tIDs,
 		Start:     start.UnixNano(),
@@ -51,7 +58,11 @@ func TicketTotals(c client.ReportClient, u ui.Interactor, tIDs []int64, start ti
 		}
 
 		for _, total := range t.Totals {
-			u.Displayf("%s - %s: %f\n", display.TimeStr(&total.StartTime, u.Location()), display.TimeStr(&total.EndTime, u.Location()), total.Total)
+			u.Displayf(
+				"%s - %s: %f\n", display.TimeStr(&total.StartTime, u.Location()),
+				display.TimeStr(&total.EndTime, u.Location()),
+				total.Total,
+			)
 		}
 
 		u.Displayln("#################")
