@@ -1,12 +1,12 @@
 package tickets
 
 import (
+	"fmt"
 	"time"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/client"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/ui"
-	"github.com/pkg/errors"
 )
 
 //Amount is numerical value tied to a ticket at a specific time
@@ -27,7 +27,7 @@ func Add(c client.AmountClient, u ui.Interactor, ticketID int64, a float64, amou
 	}
 
 	if err := c.CreateAmount(am); err != nil {
-		return errors.Wrap(err, "API error")
+		return fmt.Errorf("API error: %w", err)
 	}
 
 	u.Displayf("%f added to ticket\n", a)

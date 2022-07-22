@@ -22,7 +22,6 @@ import (
 	"time"
 
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/tickets"
-	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
 )
 
@@ -80,7 +79,7 @@ func parseIDs(tIDs string) ([]int64, error) {
 	for idx, idStr := range idStrs {
 		i, err := strconv.ParseInt(idStr, 10, 64)
 		if err != nil {
-			return ids, errors.Wrap(err, fmt.Sprintf("ticket ID is not an integer: %s", idStr))
+			return ids, fmt.Errorf("ticket ID is not an integer: %s: %w", idStr, err)
 		}
 
 		ids[idx] = i

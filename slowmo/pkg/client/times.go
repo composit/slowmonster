@@ -6,7 +6,6 @@ import (
 	"io"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
-	"github.com/pkg/errors"
 )
 
 //TimeClient is the interfacee to the time API
@@ -34,7 +33,7 @@ func (s *Session) GetTimes(q api.TimeQuery) ([]api.Time, error) {
 			break
 		}
 		if err != nil {
-			return times, errors.Wrap(err, "there was an error receiving times from the API")
+			return times, fmt.Errorf("there was an error receiving times from the API: %w", err)
 		}
 
 		times = append(times, *t)

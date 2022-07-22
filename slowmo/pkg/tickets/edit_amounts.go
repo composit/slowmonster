@@ -14,7 +14,6 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/client"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/display"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/ui"
-	"github.com/pkg/errors"
 )
 
 //EditAmounts opens an editor with the amounts returned by user-entered
@@ -28,7 +27,7 @@ func EditAmounts(c client.AmountClient, u ui.Interactor, tIDs []int64, amountedA
 
 	r, err := c.GetAmounts(q)
 	if err != nil {
-		return errors.Wrap(err, "error getting amounts to edit")
+		return fmt.Errorf("error getting amounts to edit: %w", err)
 	}
 
 	amounts := []Amount{}
@@ -38,23 +37,23 @@ func EditAmounts(c client.AmountClient, u ui.Interactor, tIDs []int64, amountedA
 
 	b, err := byteifyAmounts(amounts, u.Location())
 	if err != nil {
-		return errors.Wrap(err, "error converting amounts to bytes")
+		return fmt.Errorf("error converting amounts to bytes: %w", err)
 	}
 
 	n, err := u.Edit(b)
 	if err != nil {
-		return errors.Wrap(err, "error editing amounts")
+		return fmt.Errorf("error editing amounts: %w", err)
 	}
 
 	newAmounts, err := debyteifyAmounts(n, u.Location())
 	if err != nil {
-		return errors.Wrap(err, "error converting bytes to amounts")
+		return fmt.Errorf("error converting bytes to amounts: %w", err)
 	}
 
 	diff := diffAmounts(amounts, newAmounts)
 	displayAmountDiff(u, diff)
 	if err := u.Wait(); err != nil {
-		return errors.Wrap(err, "error getting user input on diff")
+		return fmt.Errorf("error getting user input on diff: %w", err)
 	}
 
 	return submitAmountUpdates(c, diff)
@@ -70,7 +69,7 @@ func submitAmountUpdates(c client.AmountClient, d amountDiff) error {
 
 		go func(a Amount) {
 			if err := c.CreateAmount(amountToA(a)); err != nil {
-				ec <- errors.Wrapf(err, "failed creating amount of %g for ticket %d at %v", a.Amount, a.TicketID, a.AmountedAt)
+				ec <- fmt.Errorf("failed creating amount of %g for ticket %d at %v: %w", a.Amount, a.TicketID, a.AmountedAt, err)
 			}
 
 			wg.Done()
@@ -82,7 +81,7 @@ func submitAmountUpdates(c client.AmountClient, d amountDiff) error {
 
 		go func(a Amount) {
 			if err := c.UpdateAmount(amountToA(a)); err != nil {
-				ec <- errors.Wrapf(err, "failed updating amount %d", a.ID)
+				ec <- fmt.Errorf("failed updating amount %d: %w", a.ID, err)
 			}
 			wg.Done()
 		}(a)
@@ -93,7 +92,7 @@ func submitAmountUpdates(c client.AmountClient, d amountDiff) error {
 
 		go func(a Amount) {
 			if err := c.DeleteAmount(amountToA(a)); err != nil {
-				ec <- errors.Wrapf(err, "failed deleting amount %d", a.ID)
+				ec <- fmt.Errorf("failed deleting amount %d: %w", a.ID, err)
 			}
 			wg.Done()
 		}(a)
@@ -156,11 +155,11 @@ func debyteifyAmounts(raw []byte, loc *time.Location) ([]Amount, error) {
 	}
 
 	if err := scanner.Err(); err != nil {
-		return []Amount{}, errors.Wrap(err, "error scanning edit file")
+		return []Amount{}, fmt.Errorf("error scanning edit file: %w", err)
 	}
 
 	if err := le.Err(); err != nil {
-		return []Amount{}, errors.Wrap(err, "error parsing edit file")
+		return []Amount{}, fmt.Errorf("error parsing edit file: %w", err)
 	}
 
 	return newAmounts, nil
@@ -185,21 +184,21 @@ func lineToAmount(line string, loc *time.Location) (Amount, error) {
 	if id := strings.TrimSpace(parts[idIndex]); id != "" {
 		a.ID, err = strconv.ParseInt(id, 10, 64)
 		if err != nil {
-			return Amount{}, errors.Wrap(err, "error parsing ID")
+			return Amount{}, fmt.Errorf("error parsing ID: %w", err)
 		}
 	}
 
 	if a.TicketID, err = strconv.ParseInt(strings.TrimSpace(parts[ticketIDIndex]), 10, 64); err != nil {
-		return Amount{}, errors.Wrap(err, "error parsing ticket ID")
+		return Amount{}, fmt.Errorf("error parsing ticket ID: %w", err)
 	}
 
 	if a.Amount, err = strconv.ParseFloat(strings.TrimSpace(parts[amountIndex]), 64); err != nil {
-		return Amount{}, errors.Wrap(err, "error parsing amount")
+		return Amount{}, fmt.Errorf("error parsing amount: %w", err)
 	}
 
 	aa, err := getTime(parts[amountedAtIndex], loc)
 	if err != nil {
-		return Amount{}, errors.Wrap(err, "error parsing start time")
+		return Amount{}, fmt.Errorf("error parsing start time: %w", err)
 	}
 	a.AmountedAt = *aa
 

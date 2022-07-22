@@ -7,7 +7,6 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/client"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/display"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/ui"
-	"github.com/pkg/errors"
 )
 
 // TicketReport represents represents ticket data given some parameters.
@@ -42,7 +41,7 @@ func TicketTotals(
 
 	rs, err := c.TicketTotals(q)
 	if err != nil {
-		return errors.Wrap(err, "error getting report from the API")
+		return fmt.Errorf("error getting report from the API: %w", err)
 	}
 
 	reports := make([]TicketReport, len(rs))

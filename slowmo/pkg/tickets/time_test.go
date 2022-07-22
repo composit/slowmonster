@@ -30,16 +30,6 @@ func TestStopTime(t *testing.T) {
 	}
 }
 
-func TestBreakTime(t *testing.T) {
-	c := &testTimeClient{}
-	u := testhelper.NewReturner()
-
-	tm := time.Now().UTC()
-	if err := tickets.Break(c, u, 234, &tm); err != nil {
-		t.Error(err)
-	}
-}
-
 // make sure the json doesn't include time "zero values"
 func TestTimeValuesAreNullInJSON(t *testing.T) {
 	tm := tickets.Time{}

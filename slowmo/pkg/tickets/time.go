@@ -1,26 +1,25 @@
 package tickets
 
 import (
+	"fmt"
 	"time"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/client"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/display"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/ui"
-	"github.com/pkg/errors"
 )
 
-//Time is a block of time assigned to a ticket
+// Time is a block of time assigned to a ticket.
 type Time struct {
 	ID          int64      `json:"id,omitempty"`
 	TicketID    int64      `json:"ticket_id,omitempty"`
 	Description string     `json:"ticket_description,omitempty"`
 	StartedAt   *time.Time `json:"started_at,omitempty"`
-	BrokeAt     *time.Time `json:"broke_at,omitempty"`
 	EndedAt     *time.Time `json:"ended_at,omitempty"`
 }
 
-//Start creates a new time with a StartedAt value of the current time
+// Start creates a new time with a StartedAt value of the current time.
 func Start(c client.TimeClient, u ui.Interactor, ticketID int64, t *time.Time) error {
 	tm := api.Time{
 		TicketId:  ticketID,
@@ -28,7 +27,7 @@ func Start(c client.TimeClient, u ui.Interactor, ticketID int64, t *time.Time) e
 	}
 
 	if err := c.CreateTime(tm); err != nil {
-		return errors.Wrap(err, "API error")
+		return fmt.Errorf("API error: %w", err)
 	}
 
 	u.Displayf("Ticket started at %s\n", display.TimeStr(t, u.Location()))
@@ -36,7 +35,7 @@ func Start(c client.TimeClient, u ui.Interactor, ticketID int64, t *time.Time) e
 	return nil
 }
 
-//Stop sets a time's EndedAt value to the current time
+// Stop sets a time's EndedAt value to the current time.
 func Stop(c client.TimeClient, u ui.Interactor, timeID int64, t *time.Time) error {
 	tm := api.Time{
 		Id:      timeID,
@@ -44,7 +43,7 @@ func Stop(c client.TimeClient, u ui.Interactor, timeID int64, t *time.Time) erro
 	}
 
 	if err := c.UpdateTime(tm); err != nil {
-		return errors.Wrap(err, "failed updating time")
+		return fmt.Errorf("failed updating time: %w", err)
 	}
 
 	u.Displayf("Time stopped at %s\n", display.TimeStr(t, u.Location()))
@@ -52,31 +51,16 @@ func Stop(c client.TimeClient, u ui.Interactor, timeID int64, t *time.Time) erro
 	return nil
 }
 
-//Break sets a time's BrokeAt value to the current time
-func Break(c client.TimeClient, u ui.Interactor, timeID int64, t *time.Time) error {
-	tm := api.Time{
-		Id:      timeID,
-		BrokeAt: t.UnixNano(),
-	}
-
-	if err := c.UpdateTime(tm); err != nil {
-		return errors.Wrap(err, "API error")
-	}
-
-	u.Displayf("Time broke at %s\n", display.TimeStr(t, u.Location()))
-
-	return nil
-}
-
-//ListTimes lists the open times (without end time) associated with a user
+// ListTimes lists the open times (without end time) associated with a user.
 func ListTimes(c client.TimeClient, u ui.Interactor) error {
-	//TODO indicate if you are querying for times with _any_ end time or _no_ end time
+	// TODO indicate if you are querying for times with _any_ end time or _no_ end time
 	q := api.TimeQuery{
 		OmitEnded: true,
 	}
+
 	r, err := c.GetTimes(q)
 	if err != nil {
-		return errors.Wrap(err, "API error")
+		return fmt.Errorf("API error: %w", err)
 	}
 
 	times := []Time{}
@@ -86,12 +70,11 @@ func ListTimes(c client.TimeClient, u ui.Interactor) error {
 
 	for _, t := range times {
 		u.Displayf("%d - %d - %s\n", t.ID, t.TicketID, t.Description)
+
 		if t.StartedAt != nil {
 			u.Displayf("Started: %s\n", display.TimeStr(t.StartedAt, u.Location()))
 		}
-		if t.BrokeAt != nil {
-			u.Displayf("Broke: %s\n", display.TimeStr(t.BrokeAt, u.Location()))
-		}
+
 		if t.EndedAt != nil {
 			u.Displayf("Ended: %s\n", display.TimeStr(t.EndedAt, u.Location()))
 		}
@@ -112,11 +95,6 @@ func aToTime(a api.Time) Time {
 		t.StartedAt = &s
 	}
 
-	if a.BrokeAt > 0 {
-		b := time.Unix(0, a.BrokeAt)
-		t.BrokeAt = &b
-	}
-
 	if a.EndedAt > 0 {
 		e := time.Unix(0, a.EndedAt)
 		t.EndedAt = &e
@@ -131,16 +109,11 @@ func timeToA(t Time) api.Time {
 		TicketId:    t.TicketID,
 		Description: t.Description,
 		StartedAt:   0,
-		BrokeAt:     0,
 		EndedAt:     0,
 	}
 
 	if t.StartedAt != nil {
 		a.StartedAt = t.StartedAt.UnixNano()
-	}
-
-	if t.BrokeAt != nil {
-		a.BrokeAt = t.BrokeAt.UnixNano()
 	}
 
 	if t.EndedAt != nil {

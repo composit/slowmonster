@@ -6,7 +6,6 @@ import (
 	"io"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
-	"github.com/pkg/errors"
 )
 
 //TicketClient is the interface to the tickets api
@@ -23,7 +22,7 @@ func (s *Session) GetTickets() ([]api.Ticket, error) {
 
 	stream, err := c.GetTickets(context.Background(), &api.TicketQuery{})
 	if err != nil {
-		return []api.Ticket{}, errors.Wrap(err, "there was an error connecting to the tickets API")
+		return []api.Ticket{}, fmt.Errorf("there was an error connecting to the tickets API: %w", err)
 	}
 
 	tickets := []api.Ticket{}
@@ -33,7 +32,7 @@ func (s *Session) GetTickets() ([]api.Ticket, error) {
 			break
 		}
 		if err != nil {
-			return tickets, errors.Wrap(err, "there was an error receiving tickets from the API")
+			return tickets, fmt.Errorf("there was an error receiving tickets from the API: %w", err)
 		}
 
 		tickets = append(tickets, *t)

@@ -14,7 +14,6 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/client"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/display"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/ui"
-	"github.com/pkg/errors"
 )
 
 //EditTimes opens an editor with the times returned by user-entered
@@ -27,7 +26,7 @@ func EditTimes(c client.TimeClient, u ui.Interactor, tIDs []int64, start time.Ti
 	}
 	r, err := c.GetTimes(q)
 	if err != nil {
-		return errors.Wrap(err, "error getting times to edit")
+		return fmt.Errorf("error getting times to edit: %w", err)
 	}
 
 	times := []Time{}
@@ -42,23 +41,23 @@ func EditTimes(c client.TimeClient, u ui.Interactor, tIDs []int64, start time.Ti
 
 	b, err := byteifyTimes(times, u.Location())
 	if err != nil {
-		return errors.Wrap(err, "error converting times to bytes")
+		return fmt.Errorf("error converting times to bytes: %w", err)
 	}
 
 	n, err := u.Edit(b)
 	if err != nil {
-		return errors.Wrap(err, "error editing times")
+		return fmt.Errorf("error editing times: %w", err)
 	}
 
 	newTimes, err := debyteifyTimes(n, u.Location())
 	if err != nil {
-		return errors.Wrap(err, "error converting bytes to times")
+		return fmt.Errorf("error converting bytes to times: %w", err)
 	}
 
 	diff := diffTimes(times, newTimes)
 	displayTimeDiff(u, diff)
 	if err := u.Wait(); err != nil {
-		return errors.Wrap(err, "error getting user input on diff")
+		return fmt.Errorf("error getting user input on diff: %w", err)
 	}
 
 	return submitTimeUpdates(c, diff)
@@ -74,7 +73,7 @@ func submitTimeUpdates(c client.TimeClient, d timeDiff) error {
 
 		go func(t Time) {
 			if err := c.CreateTime(timeToA(t)); err != nil {
-				ec <- errors.Wrapf(err, "failed creating time for ticket %d starting %v and ending %v", t.TicketID, t.StartedAt, t.EndedAt)
+				ec <- fmt.Errorf("failed creating time for ticket %d starting %v and ending %v: %w", t.TicketID, t.StartedAt, t.EndedAt, err)
 			}
 
 			wg.Done()
@@ -86,7 +85,7 @@ func submitTimeUpdates(c client.TimeClient, d timeDiff) error {
 
 		go func(t Time) {
 			if err := c.UpdateTime(timeToA(t)); err != nil {
-				ec <- errors.Wrapf(err, "failed updating time %d", t.ID)
+				ec <- fmt.Errorf("failed updating time %d: %w", t.ID, err)
 			}
 			wg.Done()
 		}(t)
@@ -97,7 +96,7 @@ func submitTimeUpdates(c client.TimeClient, d timeDiff) error {
 
 		go func(t Time) {
 			if err := c.DeleteTime(timeToA(t)); err != nil {
-				ec <- errors.Wrapf(err, "failed deleting time %d", t.ID)
+				ec <- fmt.Errorf("failed deleting time %d: %w", t.ID, err)
 			}
 			wg.Done()
 		}(t)
@@ -159,12 +158,11 @@ func byteifyTimes(times []Time, loc *time.Location) ([]byte, error) {
 	for _, t := range times {
 		//TODO write bytes
 		b.WriteString(fmt.Sprintf(
-			"%d | %d | %s | %s | %s | %s |\n",
+			"%d | %d | %s | %s | %s |\n",
 			t.ID,
 			t.TicketID,
 			t.Description,
 			display.EditTimeStr(t.StartedAt, loc),
-			display.EditTimeStr(t.BrokeAt, loc),
 			display.EditTimeStr(t.EndedAt, loc),
 		))
 	}
@@ -195,11 +193,11 @@ func debyteifyTimes(raw []byte, loc *time.Location) ([]Time, error) {
 	}
 
 	if err := scanner.Err(); err != nil {
-		return []Time{}, errors.Wrap(err, "error scanning times")
+		return []Time{}, fmt.Errorf("error scanning times: %w", err)
 	}
 
 	if err := le.Err(); err != nil {
-		return []Time{}, errors.Wrap(err, "error parsing times")
+		return []Time{}, fmt.Errorf("error parsing times: %w", err)
 	}
 
 	return newTimes, nil
@@ -225,25 +223,21 @@ func lineToTime(line string, loc *time.Location) (Time, error) {
 	if id := strings.TrimSpace(parts[idIndex]); id != "" {
 		t.ID, err = strconv.ParseInt(id, 10, 64)
 		if err != nil {
-			return Time{}, errors.Wrap(err, "error parsing ID")
+			return Time{}, fmt.Errorf("error parsing ID: %w", err)
 		}
 	}
 
 	t.TicketID, err = strconv.ParseInt(strings.TrimSpace(parts[ticketIDIndex]), 10, 64)
 	if err != nil {
-		return Time{}, errors.Wrap(err, "error parsing ticket ID")
+		return Time{}, fmt.Errorf("error parsing ticket ID: %w", err)
 	}
 
 	if t.StartedAt, err = getTime(parts[startedAtIndex], loc); err != nil {
-		return Time{}, errors.Wrap(err, "error parsing start time")
-	}
-
-	if t.BrokeAt, err = getTime(parts[brokeAtIndex], loc); err != nil {
-		return Time{}, errors.Wrap(err, "error parsing break time")
+		return Time{}, fmt.Errorf("error parsing start time: %w", err)
 	}
 
 	if t.EndedAt, err = getTime(parts[endedAtIndex], loc); err != nil {
-		return Time{}, errors.Wrap(err, "error parsing end time")
+		return Time{}, fmt.Errorf("error parsing end time: %w", err)
 	}
 
 	return t, nil
@@ -257,7 +251,7 @@ func getTime(str string, loc *time.Location) (*time.Time, error) {
 
 	t, err := time.ParseInLocation(display.EditFormat, str, loc)
 	if err != nil {
-		return nil, errors.Wrap(err, "error parsing time")
+		return nil, fmt.Errorf("error parsing time: %w", err)
 	}
 
 	t = t.UTC()
@@ -295,7 +289,6 @@ OUTER:
 //timeUpdated compares only the fields that a user is allowed to update
 func timeUpdated(t1, t2 Time) bool {
 	same := compareTimes(t1.StartedAt, t2.StartedAt) &&
-		compareTimes(t1.BrokeAt, t2.BrokeAt) &&
 		compareTimes(t1.EndedAt, t2.EndedAt)
 
 	return !same

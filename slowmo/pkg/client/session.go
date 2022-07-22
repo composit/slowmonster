@@ -7,7 +7,6 @@ import (
 	"io/ioutil"
 	"log"
 
-	"github.com/pkg/errors"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/metadata"
@@ -39,7 +38,7 @@ func NewSession(baseURL string, port int, tokenFile string, insecure bool) (*Ses
 	var err error
 	s.Conn, err = grpc.Dial(fmt.Sprintf("%s:%d", baseURL, port), opts...)
 	if err != nil {
-		return &Session{}, errors.Wrap(err, "failed to dial server")
+		return &Session{}, fmt.Errorf("failed to dial server: %w", err)
 	}
 
 	return s, nil
@@ -52,7 +51,7 @@ func (s *Session) CloseConn() error {
 	}
 
 	if err := s.Conn.Close(); err != nil {
-		return errors.Wrap(err, "error closing API connection")
+		return fmt.Errorf("error closing API connection: %w", err)
 	}
 
 	return nil
@@ -63,7 +62,7 @@ func (s *Session) SetToken(ctx context.Context) (context.Context, error) {
 	token, err := ioutil.ReadFile(s.TokenFile)
 	if err != nil {
 		// return original context in case of error
-		return ctx, errors.Wrap(err, "failed to read token file")
+		return ctx, fmt.Errorf("failed to read token file: %w", err)
 	}
 
 	md := metadata.Pairs("token", string(token))

@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"fmt"
 	"time"
-
-	"github.com/pkg/errors"
 )
 
 // Returner implements interactor and allows a test to determine the inputs and outputs of an edit.
@@ -51,7 +49,7 @@ func (r *Returner) Wait() error {
 // Edit checks that input matches expected and returns output.
 func (r *Returner) Edit(og []byte) ([]byte, error) {
 	if string(og) != string(r.editIn) {
-		return []byte{}, errors.Errorf("unexpected input\ngot:      '%s'\nexpected: '%s'", og, r.editIn)
+		return []byte{}, fmt.Errorf("unexpected input\ngot:      '%s'\nexpected: '%s'", og, r.editIn)
 	}
 
 	return r.editOut, nil

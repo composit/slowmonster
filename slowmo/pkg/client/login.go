@@ -2,9 +2,9 @@ package client
 
 import (
 	"context"
+	"fmt"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
-	"github.com/pkg/errors"
 )
 
 //SessionClient is the interface to the session api
@@ -19,7 +19,7 @@ func (s *Session) Login(l *api.Login) (*api.Session, error) {
 
 	resp, err := c.Create(context.Background(), l)
 	if err != nil {
-		return &api.Session{}, errors.Wrap(err, "failed logging in to the server")
+		return &api.Session{}, fmt.Errorf("failed logging in to the server: %w", err)
 	}
 
 	return resp, nil

@@ -22,7 +22,6 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/client"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/ui"
 	homedir "github.com/mitchellh/go-homedir"
-	"github.com/pkg/errors"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
@@ -138,24 +137,24 @@ func getLocation(locStr string) (*time.Location, error) {
 func setClient() error {
 	baseURL := viper.GetString("api_url")
 	if baseURL == "" {
-		return errors.New("API URL is required")
+		return fmt.Errorf("API URL is required")
 	}
 
 	port := viper.GetInt("api_port")
 	if port == 0 {
-		return errors.New("API Port is required")
+		return fmt.Errorf("API Port is required")
 	}
 
 	tokenFile := viper.GetString("api_tokenfile")
 	if tokenFile == "" {
-		return errors.New("Token file is required")
+		return fmt.Errorf("Token file is required")
 	}
 
 	insecure := viper.GetBool("api_insecure")
 
 	var err error
 	if apiClient, err = client.NewSession(baseURL, port, tokenFile, insecure); err != nil {
-		return errors.Wrapf(err, "error setting up API connection")
+		return fmt.Errorf("error setting up API connection: %w", err)
 	}
 
 	return nil

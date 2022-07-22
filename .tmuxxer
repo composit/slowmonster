@@ -1,12 +1,12 @@
 rename-session slowmo
 
 rename-window editor
-send-keys "vim" C-m
+send-keys "cd slowmo" C-m
+send-keys "e" C-m
 
 new-window -n tests
 send-keys "sleep 5" C-m
 send-keys "docker exec -it $(docker ps --quiet --latest --filter name=slowmonster_slowmo) /bin/ash" C-m
-send-keys "cd /root/code/slowmo" C-m
 
 new-window -n slowmo
 send-keys "sleep 5" C-m

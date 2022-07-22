@@ -10,8 +10,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/pkg/errors"
-
 	"golang.org/x/crypto/ssh/terminal"
 )
 
@@ -51,11 +49,11 @@ func (t *Terminal) Wait() error {
 func (t *Terminal) Edit(og []byte) ([]byte, error) {
 	fileName, err := setupFile(og)
 	if err != nil {
-		return []byte{}, errors.Wrap(err, "error setting up a file to edit")
+		return []byte{}, fmt.Errorf("error setting up a file to edit: %w", err)
 	}
 
 	if err := editFile(fileName, t.editor); err != nil {
-		return []byte{}, errors.Wrap(err, "error editing file")
+		return []byte{}, fmt.Errorf("error editing file: %w", err)
 	}
 
 	return ioutil.ReadFile(fileName)
@@ -64,11 +62,11 @@ func (t *Terminal) Edit(og []byte) ([]byte, error) {
 func setupFile(contents []byte) (string, error) {
 	f, err := ioutil.TempFile("", "slowmo-times")
 	if err != nil {
-		return "", errors.Wrap(err, "error opening temporary file to edit")
+		return "", fmt.Errorf("error opening temporary file to edit: %w", err)
 	}
 
 	if _, err := f.Write(contents); err != nil {
-		return "", errors.Wrap(err, "error writing contents to temporary file")
+		return "", fmt.Errorf("error writing contents to temporary file: %w", err)
 	}
 
 	return f.Name(), nil
@@ -81,11 +79,11 @@ func editFile(fileName string, editor string) error {
 	cmd.Stderr = os.Stderr
 
 	if err := cmd.Start(); err != nil {
-		return errors.Wrap(err, "error starting editor")
+		return fmt.Errorf("error starting editor: %w", err)
 	}
 
 	if err := cmd.Wait(); err != nil {
-		return errors.Wrap(err, "error waiting for editor")
+		return fmt.Errorf("error waiting for editor: %w", err)
 	}
 
 	return nil
@@ -112,7 +110,7 @@ func (t *Terminal) Read() (string, error) {
 
 	e, err := reader.ReadString('\n')
 	if err != nil {
-		return "", errors.Wrap(err, "Username broke a thing")
+		return "", fmt.Errorf("Username broke a thing: %w", err)
 	}
 
 	return strings.TrimSpace(e), nil
@@ -123,7 +121,7 @@ func (t *Terminal) ReadPassword() (string, error) {
 	bytePassword, err := terminal.ReadPassword(int(syscall.Stdin))
 	fmt.Println("") // otherwise later prints start on this line
 	if err != nil {
-		return "", errors.Wrap(err, "Password broke a thing")
+		return "", fmt.Errorf("Password broke a thing: %w", err)
 	}
 
 	return strings.TrimSpace(string(bytePassword)), nil

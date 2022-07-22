@@ -1,12 +1,12 @@
 package tickets
 
 import (
+	"fmt"
 	"time"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/client"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/ui"
-	"github.com/pkg/errors"
 )
 
 //Ticket is an activity that a user can log time or amounts against
@@ -25,7 +25,7 @@ func Create(c client.TicketClient, u ui.Interactor, description string) error {
 	}
 
 	if err := c.CreateTicket(t); err != nil {
-		return errors.Wrap(err, "API error")
+		return fmt.Errorf("API error: %w", err)
 	}
 
 	u.Displayf("Ticket created: %s\n", description)
@@ -36,7 +36,7 @@ func Create(c client.TicketClient, u ui.Interactor, description string) error {
 func ListTickets(c client.TicketClient, u ui.Interactor) error {
 	r, err := c.GetTickets()
 	if err != nil {
-		return errors.Wrap(err, "API error")
+		return fmt.Errorf("API error: %w", err)
 	}
 
 	tickets := []Ticket{}

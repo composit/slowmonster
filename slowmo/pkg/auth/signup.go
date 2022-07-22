@@ -1,10 +1,11 @@
 package auth
 
 import (
+	"fmt"
+
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/client"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/ui"
-	"github.com/pkg/errors"
 )
 
 //Signup calls the API to create a new user record
@@ -13,7 +14,7 @@ func Signup(c client.UserClient, u ui.Interactor, name, pwd string) error {
 		var err error
 		name, err = getName(u)
 		if err != nil {
-			return errors.Wrap(err, "failed to get username")
+			return fmt.Errorf("failed to get username: %w", err)
 		}
 	}
 
@@ -21,7 +22,7 @@ func Signup(c client.UserClient, u ui.Interactor, name, pwd string) error {
 		var err error
 		pwd, err = getPwd(u)
 		if err != nil {
-			return errors.Wrap(err, "failed to get password")
+			return fmt.Errorf("failed to get password: %w", err)
 		}
 	}
 
@@ -31,7 +32,7 @@ func Signup(c client.UserClient, u ui.Interactor, name, pwd string) error {
 	}
 	_, err := c.Signup(&q)
 	if err != nil {
-		return errors.Wrap(err, "failed to create the new user record")
+		return fmt.Errorf("failed to create the new user record: %w", err)
 	}
 
 	u.Displayf("Created user %s. You can now log in as your new user.\n", name)

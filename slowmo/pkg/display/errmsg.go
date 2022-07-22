@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"io"
 	"io/ioutil"
-
-	"github.com/pkg/errors"
 )
 
 //BodyErrs returns an error returned in the body of an API request
@@ -14,7 +12,7 @@ func BodyErrs(body io.ReadCloser, event string) error {
 
 	rBody, err := ioutil.ReadAll(body)
 	if err != nil {
-		return errors.Wrap(err, "failed reading error response from the server")
+		return fmt.Errorf("failed reading error response from the server: %w", err)
 	}
 
 	return fmt.Errorf("there was an error %s: %s", event, string(rBody))

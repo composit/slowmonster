@@ -2,9 +2,9 @@ package client
 
 import (
 	"context"
+	"fmt"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
-	"github.com/pkg/errors"
 )
 
 //UserClient is the interface to the user api
@@ -18,7 +18,7 @@ func (s *Session) Signup(u *api.User) (*api.User, error) {
 
 	resp, err := c.CreateUser(context.Background(), u)
 	if err != nil {
-		return &api.User{}, errors.Wrap(err, "failed creating user")
+		return &api.User{}, fmt.Errorf("failed creating user: %w", err)
 	}
 
 	return resp, nil

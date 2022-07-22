@@ -12,7 +12,7 @@ import (
 
 const (
 	startTime = 1483228861000000000 // 2017-01-01 00:01:01 UTC
-	timeStr   = "123 | 456 | good ticket | 2017-01-01 00:01:01 | 2017-01-01 00:01:02 | 2017-01-01 00:01:03 |\n"
+	timeStr   = "123 | 456 | good ticket | 2017-01-01 00:01:01 | 2017-01-01 00:01:03 |\n"
 )
 
 func TestEditTimesNoChange(t *testing.T) {
@@ -24,7 +24,6 @@ func TestEditTimesNoChange(t *testing.T) {
 			TicketId:    456,
 			Description: "good ticket",
 			StartedAt:   startTime,
-			BrokeAt:     startTime + 1000000000,
 			EndedAt:     startTime + 2000000000,
 		}},
 		Error: nil,
@@ -40,7 +39,7 @@ func TestEditTimesNoChange(t *testing.T) {
 func TestEditTimesCreate(t *testing.T) {
 	t.Parallel()
 
-	newTime := " | 012 | second ticket | 2017-01-02 00:01:01 | 2017-01-02 00:01:02 | 2017-01-02 00:01:03 |\n"
+	newTime := " | 012 | second ticket | 2017-01-02 00:01:01 | 2017-01-02 00:01:03 |\n"
 
 	s := &testTimeClient{
 		Times: []api.Time{{
@@ -48,7 +47,6 @@ func TestEditTimesCreate(t *testing.T) {
 			TicketId:    456,
 			Description: "good ticket",
 			StartedAt:   startTime,
-			BrokeAt:     startTime + 1000000000,
 			EndedAt:     startTime + 2000000000,
 		}},
 		Error: nil,
@@ -70,7 +68,7 @@ func TestEditTimesCreate(t *testing.T) {
 func TestEditTimesUpdate(t *testing.T) {
 	t.Parallel()
 
-	updatedTime := "123 | 456 | good ticket | 2017-01-02 00:01:01 | 2017-01-02 00:01:02 | 2017-01-02 00:01:03 |\n"
+	updatedTime := "123 | 456 | good ticket | 2017-01-02 00:01:01 | 2017-01-02 00:01:03 |\n"
 
 	s := &testTimeClient{
 		Times: []api.Time{{
@@ -78,7 +76,6 @@ func TestEditTimesUpdate(t *testing.T) {
 			TicketId:    456,
 			Description: "good ticket",
 			StartedAt:   startTime,
-			BrokeAt:     startTime + 1000000000,
 			EndedAt:     startTime + 2000000000,
 		}},
 		Error: nil,
@@ -106,7 +103,6 @@ func TestEditTimesDelete(t *testing.T) {
 			TicketId:    456,
 			Description: "good ticket",
 			StartedAt:   startTime,
-			BrokeAt:     startTime + 1000000000,
 			EndedAt:     startTime + 2000000000,
 		}},
 		Error: nil,
@@ -128,7 +124,7 @@ func TestEditTimesDelete(t *testing.T) {
 func TestLineErrs(t *testing.T) {
 	t.Parallel()
 
-	updatedTime := "abc | 456 | good ticket | 2017-01-02 00:01:01 | 2017-01-02 00:01:02 | 2017-01-02 00:01:03 |\n"
+	updatedTime := "abc | 456 | good ticket | 2017-01-02 00:01:01 | 2017-01-02 00:01:03 |\n"
 
 	s := &testTimeClient{
 		Times: []api.Time{{
@@ -136,7 +132,6 @@ func TestLineErrs(t *testing.T) {
 			TicketId:    456,
 			Description: "good ticket",
 			StartedAt:   startTime,
-			BrokeAt:     startTime + 1000000000,
 			EndedAt:     startTime + 2000000000,
 		}},
 		Error: nil,
