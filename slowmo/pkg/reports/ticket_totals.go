@@ -1,6 +1,7 @@
 package reports
 
 import (
+	"fmt"
 	"time"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"

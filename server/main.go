@@ -2,8 +2,9 @@ package main
 
 import (
 	"fmt"
-	"log"
+	"log/slog"
 	"net"
+	"os"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 	"git.sr.ht/~mr_mattr/slowmonster/server/auth"
@@ -18,19 +19,23 @@ import (
 func main() {
 	c, err := dbConfig()
 	if err != nil {
-		log.Fatalf("failed to build database configuration: %+v", err)
+		slog.Error("failed to build database configuration", "error", err)
+		os.Exit(1)
 	}
 
 	if err := database.SetDB(c); err != nil {
-		log.Fatalf("failed to set database connection: %+v", err)
+		slog.Error("failed to set database connection", "error", err)
+		os.Exit(1)
 	}
 
 	if err := tickets.SetNamedStmts(); err != nil {
-		log.Fatalf("failed to set named statements: %+v", err)
+		slog.Error("failed to set named statements", "error", err)
+		os.Exit(1)
 	}
 
 	if err := serve(viper.GetInt("listen_port"), viper.GetString("private_key_file")); err != nil {
-		log.Fatalf("failed to serve: %+v", err)
+		slog.Error("failed to serve", "error", err)
+		os.Exit(1)
 	}
 }
 
@@ -55,7 +60,7 @@ func serve(port int, keyFile string) error {
 	api.RegisterTimeServServer(grpcServer, &s)
 	api.RegisterUserServServer(grpcServer, &s)
 
-	fmt.Printf("starting GRPC server on port %d\n", port)
+	slog.Info("starting gRPC server", "port", port)
 
 	if err := grpcServer.Serve(lis); err != nil {
 		return errors.Wrap(err, "error starting GRPC server")
@@ -94,7 +99,7 @@ func getConfig() error {
 
 	//only use the config file if there was no error, otherwise, default to env vars
 	if err := viper.ReadInConfig(); err == nil {
-		fmt.Println("Using config file:", viper.ConfigFileUsed())
+		slog.Info("using config file", "path", viper.ConfigFileUsed())
 	}
 
 	return nil

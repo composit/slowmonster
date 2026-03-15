@@ -1,7 +1,7 @@
 package tickets
 
 import (
-	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -9,7 +9,7 @@ import (
 	"github.com/pkg/errors"
 )
 
-//Time represents time logged against a ticket
+// Time represents time logged against a ticket
 type Time struct {
 	ID          int64      `db:"id" json:"id"`
 	UserID      int64      `db:"user_id" json:"user_id"`
@@ -20,7 +20,7 @@ type Time struct {
 	EndedAt     *time.Time `db:"ended_at" json:"ended_at"`
 }
 
-//TimeQuery defines the parameters for listing times
+// TimeQuery defines the parameters for listing times
 type TimeQuery struct {
 	UserID        int64      `db:"user_id"`
 	StartedAfter  *time.Time `db:"started_after"`
@@ -28,7 +28,7 @@ type TimeQuery struct {
 	OmitEnded     bool
 }
 
-//GetTimesByUserID returns all times in the database associated with a user id
+// GetTimesByUserID returns all times in the database associated with a user id
 func GetTimesByUserID(userID int64, tq *TimeQuery) ([]Time, error) {
 	tq.UserID = userID
 
@@ -56,11 +56,10 @@ func GetTimesByUserID(userID int64, tq *TimeQuery) ([]Time, error) {
 	if err := stmt.Select(&t, tq); err != nil {
 		return []Time{}, errors.Wrap(err, "error fetching times by user id")
 	}
-
 	return t, nil
 }
 
-//CreateTime adds a new time record to the database
+// CreateTime adds a new time record to the database
 func CreateTime(userID int64, t *Time) (*Time, error) {
 	t.UserID = userID
 
@@ -71,9 +70,9 @@ func CreateTime(userID int64, t *Time) (*Time, error) {
 	return t, nil
 }
 
-//UpdateTime updates a time record in the database
+// UpdateTime updates a time record in the database
 func UpdateTime(userID int64, t *Time) (*Time, error) {
-	//ensures users can only find and return values from their own times
+	// ensures users can only find and return values from their own times
 	t.UserID = userID
 
 	var oldT Time
@@ -81,12 +80,12 @@ func UpdateTime(userID int64, t *Time) (*Time, error) {
 		return &Time{}, errors.Wrap(err, "failed to find time record to update")
 	}
 
-	//it would be more efficient to update the time in one query by building up the
-	//sql query string, but this seems more straightforward, returning the full updated
-	//time object
+	// it would be more efficient to update the time in one query by building up the
+	// sql query string, but this seems more straightforward, returning the full updated
+	// time object
 	newT := updateTime(&oldT, t)
 
-	//ensures users can only update their own times
+	// ensures users can only update their own times
 	newT.UserID = userID
 
 	res, err := timeUpdater.Exec(newT)
@@ -94,15 +93,14 @@ func UpdateTime(userID int64, t *Time) (*Time, error) {
 		return &Time{}, errors.Wrap(err, "failed to update time record")
 	}
 
-	//TODO check the result for something?
-	fmt.Printf("###### update result: %#v\n", res)
+	slog.Debug("time update result", "result", res)
 
 	return newT, nil
 }
 
-//DeleteTime deletes a time record from the database
+// DeleteTime deletes a time record from the database
 func DeleteTime(userID int64, t *Time) (*Time, error) {
-	//ensures users can only find and return values from their own times
+	// ensures users can only find and return values from their own times
 	t.UserID = userID
 
 	res, err := timeDeleter.Exec(t)
@@ -110,8 +108,7 @@ func DeleteTime(userID int64, t *Time) (*Time, error) {
 		return &Time{}, errors.Wrap(err, "failed to delete time record")
 	}
 
-	//TODO handle the result
-	fmt.Printf("###### delete results: %#v\n", res)
+	slog.Debug("time delete result", "result", res)
 
 	return t, nil
 }

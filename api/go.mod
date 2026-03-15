@@ -1,6 +1,6 @@
 module git.sr.ht/~mr_mattr/slowmonster/api
 
-go 1.15
+go 1.26
 
 require (
 	git.sr.ht/~mr_mattr/slowmonster/server v0.0.0-20210305013406-556672b016cd

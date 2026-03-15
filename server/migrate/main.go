@@ -1,8 +1,7 @@
 package main
 
 import (
-	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"path/filepath"
 
@@ -19,32 +18,38 @@ import (
 func main() {
 	config, err := dbConfig()
 	if err != nil {
-		log.Fatalf("failed getting db config: %+v", err)
+		slog.Error("failed getting db config", "error", err)
+		os.Exit(1)
 	}
 
 	if err := database.SetDB(config); err != nil {
-		log.Fatalf("failed connecting to db: %+v", err)
+		slog.Error("failed connecting to db", "error", err)
+		os.Exit(1)
 	}
 
 	driver, err := postgres.WithInstance(database.DB.DB, &postgres.Config{})
 	if err != nil {
-		log.Fatalf("failed creating db driver: %+v", err)
+		slog.Error("failed creating db driver", "error", err)
+		os.Exit(1)
 	}
 
 	wd, err := os.Getwd()
 	if err != nil {
-		log.Fatalf("failed finding the current working directory: %+v", err)
+		slog.Error("failed finding the current working directory", "error", err)
+		os.Exit(1)
 	}
 
 	m, err := migrate.NewWithDatabaseInstance(
 		filepath.Join("file://", wd, "migrate", "migrations"),
 		"postgres", driver)
 	if err != nil {
-		log.Fatalf("failed creating db instance: %+v", err)
+		slog.Error("failed creating db instance", "error", err)
+		os.Exit(1)
 	}
 
 	if err := m.Up(); err != nil {
-		log.Fatalf("failed migrating: %+v", err)
+		slog.Error("failed migrating", "error", err)
+		os.Exit(1)
 	}
 }
 
@@ -77,7 +82,7 @@ func getConfig() error {
 	viper.AutomaticEnv()
 
 	if err := viper.ReadInConfig(); err == nil {
-		fmt.Println("Using config file:", viper.ConfigFileUsed())
+		slog.Info("using config file", "path", viper.ConfigFileUsed())
 	}
 
 	return nil

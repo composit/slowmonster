@@ -1,7 +1,7 @@
 package tickets
 
 import (
-	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -88,8 +88,7 @@ func UpdateAmount(userID int64, m *Amount) (*Amount, error) {
 		return &Amount{}, errors.Wrap(err, "failed to update amount record")
 	}
 
-	//TODO check the result for something?
-	fmt.Printf("###### update result: %#v\n", res)
+	slog.Debug("amount update result", "result", res)
 
 	return newM, nil
 }

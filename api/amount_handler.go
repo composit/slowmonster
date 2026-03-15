@@ -1,15 +1,15 @@
 package api
 
 import (
-	fmt "fmt"
+	"log/slog"
 	"time"
 
 	"git.sr.ht/~mr_mattr/slowmonster/server/tickets"
 	context "golang.org/x/net/context"
 )
 
-//GetAmounts calls the API to get all amounts based
-//on query parameters
+// GetAmounts calls the API to get all amounts based
+// on query parameters
 func (s *Server) GetAmounts(q *AmountQuery, stream AmountServ_GetAmountsServer) error {
 	id, err := getUserIDFromContext(stream.Context())
 	if err != nil {
@@ -32,7 +32,7 @@ func (s *Server) GetAmounts(q *AmountQuery, stream AmountServ_GetAmountsServer) 
 	return nil
 }
 
-//CreateAmount creates a new amount against a ticket
+// CreateAmount creates a new amount against a ticket
 func (s *Server) CreateAmount(ctx context.Context, m *Amount) (*Amount, error) {
 	userID, err := getUserIDFromContext(ctx)
 	if err != nil {
@@ -47,13 +47,13 @@ func (s *Server) CreateAmount(ctx context.Context, m *Amount) (*Amount, error) {
 	return amountToA(newT), nil
 }
 
-//UpdateAmount updates an existing amount record
+// UpdateAmount updates an existing amount record
 func (s *Server) UpdateAmount(ctx context.Context, m *Amount) (*Amount, error) {
 	userID, err := getUserIDFromContext(ctx)
 	if err != nil {
 		return &Amount{}, err
 	}
-	fmt.Printf("###### at: %#v\n", m)
+	slog.Debug("updating amount", "amount", m)
 
 	updT, err := tickets.UpdateAmount(userID, aToAmount(m))
 	if err != nil {

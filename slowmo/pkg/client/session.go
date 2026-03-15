@@ -4,8 +4,8 @@ import (
 	"context"
 	"crypto/tls"
 	"fmt"
-	"io/ioutil"
-	"log"
+	"log/slog"
+	"os"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
@@ -59,7 +59,7 @@ func (s *Session) CloseConn() error {
 
 //SetToken sets the auth token in a context
 func (s *Session) SetToken(ctx context.Context) (context.Context, error) {
-	token, err := ioutil.ReadFile(s.TokenFile)
+	token, err := os.ReadFile(s.TokenFile)
 	if err != nil {
 		// return original context in case of error
 		return ctx, fmt.Errorf("failed to read token file: %w", err)
@@ -82,7 +82,7 @@ func (s *Session) UnaryInterceptor(
 ) error {
 	t, err := s.SetToken(ctx)
 	if err != nil {
-		log.Printf("there was an error setting the auth token (no token set in request): %s", err)
+		slog.Warn("error setting auth token, no token set in request", "error", err)
 	}
 	return invoker(t, method, req, reply, cc, opts...)
 }
@@ -100,7 +100,7 @@ func (s *Session) StreamInterceptor(
 	if err != nil {
 		//TODO don't show an error in certain circumstances, for example:
 		//when they haven't logged in yet and there's no tokenfile
-		log.Printf("there was an error setting the auth token (no token set in request): %s", err)
+		slog.Warn("error setting auth token, no token set in request", "error", err)
 	}
 	return streamer(t, desc, cc, method, opts...)
 }

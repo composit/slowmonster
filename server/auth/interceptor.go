@@ -3,9 +3,12 @@ package auth
 import (
 	"context"
 	"crypto/ecdsa"
+	"crypto/rand"
 	"crypto/x509"
+	"encoding/hex"
 	"encoding/pem"
-	"io/ioutil"
+	"log/slog"
+	"os"
 
 	"git.sr.ht/~mr_mattr/slowmonster/server/keys"
 	jwt "github.com/dgrijalva/jwt-go"
@@ -20,38 +23,73 @@ const publicKeyFile = "/root/.ssh/slowmo_id_ecdsa.pub"
 
 var noAuth = []string{"/api.SessionServ/Create", "/api.UserServ/CreateUser"}
 
+func generateRequestID() string {
+	b := make([]byte, 8)
+	if _, err := rand.Read(b); err != nil {
+		return "unknown"
+	}
+	return hex.EncodeToString(b)
+}
+
 //UnaryInterceptor is the unary middleware that checks authentication
 func UnaryInterceptor(ctx context.Context, req interface{}, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (interface{}, error) {
+	reqID := generateRequestID()
+	ctx = context.WithValue(ctx, keys.RequestID{}, reqID)
+	log := slog.With("request_id", reqID, "method", info.FullMethod)
+
+	log.Info("request started")
+
 	if isAuthRoute(info.FullMethod) {
 		var err error
 		ctx, err = authenticate(ctx)
 		if err != nil {
+			log.Warn("authentication failed", "error", err)
 			return nil, err
 		}
 	}
 
-	return handler(ctx, req)
+	resp, err := handler(ctx, req)
+	if err != nil {
+		log.Error("request failed", "error", err)
+	} else {
+		log.Info("request completed")
+	}
+
+	return resp, err
 }
 
 //StreamInterceptor is the stream middleware that checks authentication
 func StreamInterceptor(srv interface{}, ss grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
+	reqID := generateRequestID()
+	ctx := context.WithValue(ss.Context(), keys.RequestID{}, reqID)
+	log := slog.With("request_id", reqID, "method", info.FullMethod)
+
+	log.Info("stream started")
+
 	//TODO how secure is this? is the info.FullMethod actually
 	//used for routing, or can it be specified by the client?
 	if isAuthRoute(info.FullMethod) {
-		ctx := ss.Context()
-
 		aCtx, err := authenticate(ctx)
 		if err != nil {
+			log.Warn("authentication failed", "error", err)
 			return err
 		}
-
-		ss = serverStreamWrapper{
-			ServerStream: ss,
-			ctx:          aCtx,
-		}
+		ctx = aCtx
 	}
 
-	return handler(srv, ss)
+	ss = serverStreamWrapper{
+		ServerStream: ss,
+		ctx:          ctx,
+	}
+
+	err := handler(srv, ss)
+	if err != nil {
+		log.Error("stream failed", "error", err)
+	} else {
+		log.Info("stream completed")
+	}
+
+	return err
 }
 
 func authenticate(ctx context.Context) (context.Context, error) {
@@ -69,7 +107,7 @@ func authenticate(ctx context.Context) (context.Context, error) {
 			return nil, errors.Errorf("Unexpected signing method: %v", token.Header["alg"])
 		}
 
-		pemData, err := ioutil.ReadFile(publicKeyFile)
+		pemData, err := os.ReadFile(publicKeyFile)
 		if err != nil {
 			return nil, errors.Wrap(err, "failed to read private key file")
 		}
