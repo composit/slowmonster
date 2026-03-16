@@ -3,7 +3,7 @@ package auth
 import (
 	"crypto/x509"
 	"encoding/pem"
-	"io/ioutil"
+	"os"
 	"time"
 
 	jwt "github.com/dgrijalva/jwt-go"
@@ -39,10 +39,10 @@ func Login(username, password, privateKeyFile string) (Session, error) {
 		},
 	)
 
-	certData, err := ioutil.ReadFile(privateKeyFile)
+	certData, err := os.ReadFile(privateKeyFile)
 	if err != nil {
 		err := errors.Wrap(err, "failed to read private key file")
-		return Session{}, grpc.Errorf(codes.Internal, err.Error())
+		return Session{}, grpc.Errorf(codes.Internal, "%s", err.Error())
 	}
 
 	block, _ := pem.Decode(certData)
@@ -56,13 +56,13 @@ func Login(username, password, privateKeyFile string) (Session, error) {
 	key, err := x509.ParseECPrivateKey(block.Bytes)
 	if err != nil {
 		err := errors.Wrap(err, "failed to parse private key file")
-		return Session{}, grpc.Errorf(codes.Internal, err.Error())
+		return Session{}, grpc.Errorf(codes.Internal, "%s", err.Error())
 	}
 
 	tokenString, err := token.SignedString(key)
 	if err != nil {
 		err := errors.Wrap(err, "error signing JWT")
-		return Session{}, grpc.Errorf(codes.Internal, err.Error())
+		return Session{}, grpc.Errorf(codes.Internal, "%s", err.Error())
 	}
 
 	return Session{tokenString}, nil

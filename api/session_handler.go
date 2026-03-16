@@ -12,7 +12,7 @@ import (
 func (s *Server) Create(ctx context.Context, l *Login) (*Session, error) {
 	sess, err := auth.Login(l.Username, l.Password, s.PrivateKeyFile)
 	if err != nil {
-		return nil, grpc.Errorf(codes.PermissionDenied, err.Error())
+		return nil, grpc.Errorf(codes.PermissionDenied, "%s", err.Error())
 	}
 
 	return &Session{
