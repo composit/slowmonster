@@ -24,7 +24,7 @@ func TestUserHashPassword(t *testing.T) {
 		},
 		{
 			name:          "very long password",
-			password:      string(make([]byte, 100)),
+			password:      string(make([]byte, 72)),
 			expectedError: false,
 		},
 		{
@@ -45,7 +45,7 @@ func TestUserHashPassword(t *testing.T) {
 		{
 			name:          "password too long for bcrypt",
 			password:      string(make([]byte, 73)), // bcrypt has a 72 byte limit
-			expectedError: false,                    // bcrypt will truncate, not error
+			expectedError: true,
 		},
 	}
 

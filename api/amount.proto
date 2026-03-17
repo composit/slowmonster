@@ -1,5 +1,6 @@
 syntax = "proto3";
 package api;
+option go_package = "git.sr.ht/~mr_mattr/slowmonster/api";
 
 service AmountServ {
   rpc GetAmounts(AmountQuery) returns (stream Amount) {}
