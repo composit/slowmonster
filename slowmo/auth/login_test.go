@@ -1,8 +1,8 @@
 package auth_test
 
 import (
-	"fmt"
-	"io/ioutil"
+	"errors"
+	"os"
 	"testing"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
@@ -10,9 +10,11 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/testhelper"
 )
 
-const testTokenFile = "/tmp/.test-slowmo-token"
+const testTokenFile = "/tmp/.test-slowmo-token" //nolint:gosec // test credential path
 
 func TestLoginSuccessfully(t *testing.T) {
+	t.Parallel()
+
 	token := "some-old-token"
 	c := &TestSessionClient{
 		Session: &api.Session{
@@ -27,7 +29,7 @@ func TestLoginSuccessfully(t *testing.T) {
 		t.Error(err)
 	}
 
-	tb, err := ioutil.ReadFile(c.TokenFile)
+	tb, err := os.ReadFile(c.TokenFile)
 	if err != nil {
 		t.Error(err)
 	}
@@ -38,8 +40,10 @@ func TestLoginSuccessfully(t *testing.T) {
 }
 
 func TestBadUsername(t *testing.T) {
+	t.Parallel()
+
 	c := &TestSessionClient{
-		Error: fmt.Errorf("bad login"),
+		Error: errors.New("bad login"),
 	}
 
 	u := testhelper.NewReturner()
@@ -49,16 +53,19 @@ func TestBadUsername(t *testing.T) {
 	}
 }
 
+// TestSessionClient is a test double for client.SessionClient.
 type TestSessionClient struct {
 	Session   *api.Session
 	Error     error
 	TokenFile string
 }
 
-func (s *TestSessionClient) Login(l *api.Login) (*api.Session, error) {
+// Login implements client.SessionClient.
+func (s *TestSessionClient) Login(_ *api.Login) (*api.Session, error) {
 	return s.Session, s.Error
 }
 
+// GetTokenFile implements client.SessionClient.
 func (s *TestSessionClient) GetTokenFile() string {
 	return s.TokenFile
 }

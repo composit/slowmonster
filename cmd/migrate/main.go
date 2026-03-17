@@ -1,3 +1,4 @@
+// Package main provides the database migration command for slowmonster.
 package main
 
 import (
@@ -23,8 +24,8 @@ func main() {
 		os.Exit(1)
 	}
 
-	if err := database.SetDB(config); err != nil {
-		slog.Error("failed connecting to db", "error", err)
+	if errSet := database.SetDB(config); errSet != nil {
+		slog.Error("failed connecting to db", "error", errSet)
 		os.Exit(1)
 	}
 
@@ -41,15 +42,15 @@ func main() {
 	}
 
 	m, err := migrate.NewWithDatabaseInstance(
-		filepath.Join("file://", wd, "internal", "migrations"),
+		"file://"+filepath.Join(wd, "internal", "migrations"),
 		"postgres", driver)
 	if err != nil {
 		slog.Error("failed creating db instance", "error", err)
 		os.Exit(1)
 	}
 
-	if err := m.Up(); err != nil {
-		slog.Error("failed migrating", "error", err)
+	if errUp := m.Up(); errUp != nil {
+		slog.Error("failed migrating", "error", errUp)
 		os.Exit(1)
 	}
 }
@@ -82,7 +83,7 @@ func getConfig() error {
 	viper.SetEnvPrefix("slowmosrv")
 	viper.AutomaticEnv()
 
-	if err := viper.ReadInConfig(); err == nil {
+	if errRead := viper.ReadInConfig(); errRead == nil {
 		slog.Info("using config file", "path", viper.ConfigFileUsed())
 	}
 

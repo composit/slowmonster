@@ -1,4 +1,4 @@
-package api
+package api //nolint:testpackage // tests need access to unexported conversion functions
 
 import (
 	"context"
@@ -9,30 +9,13 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
 
-// Mock stream for testing GetTickets
-type mockTicketStream struct {
-	ctx     context.Context
-	tickets []*Ticket
-	sendErr error
-}
+func TestAToTicket(t *testing.T) { //nolint:funlen // table-driven test
+	t.Parallel()
 
-func (m *mockTicketStream) Send(t *Ticket) error {
-	if m.sendErr != nil {
-		return m.sendErr
-	}
-	m.tickets = append(m.tickets, t)
-	return nil
-}
-
-func (m *mockTicketStream) Context() context.Context {
-	return m.ctx
-}
-
-func TestAToTicket(t *testing.T) {
 	tests := []struct {
-		name     string
 		input    *Ticket
 		expected *tickets.Ticket
+		name     string
 	}{
 		{
 			name: "complete ticket",
@@ -86,20 +69,10 @@ func TestAToTicket(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := aToTicket(tt.input)
+			t.Parallel()
 
-			if result.ID != tt.expected.ID {
-				t.Errorf("ID mismatch: got %d, want %d", result.ID, tt.expected.ID)
-			}
-			if result.Description != tt.expected.Description {
-				t.Errorf("Description mismatch: got %s, want %s", result.Description, tt.expected.Description)
-			}
-			if result.DaysInWeek != tt.expected.DaysInWeek {
-				t.Errorf("DaysInWeek mismatch: got %f, want %f", result.DaysInWeek, tt.expected.DaysInWeek)
-			}
-			if result.Priority != tt.expected.Priority {
-				t.Errorf("Priority mismatch: got %d, want %d", result.Priority, tt.expected.Priority)
-			}
+			result := aToTicket(tt.input)
+			assertTicketFieldsMatch(t, result, tt.expected)
 
 			// Check ClosedAt is always set (even if to Unix epoch)
 			if result.ClosedAt == nil {
@@ -109,14 +82,36 @@ func TestAToTicket(t *testing.T) {
 	}
 }
 
-func TestTicketToA(t *testing.T) {
+func assertTicketFieldsMatch(t *testing.T, result, expected *tickets.Ticket) {
+	t.Helper()
+
+	if result.ID != expected.ID {
+		t.Errorf("ID mismatch: got %d, want %d", result.ID, expected.ID)
+	}
+
+	if result.Description != expected.Description {
+		t.Errorf("Description mismatch: got %s, want %s", result.Description, expected.Description)
+	}
+
+	if result.DaysInWeek != expected.DaysInWeek {
+		t.Errorf("DaysInWeek mismatch: got %f, want %f", result.DaysInWeek, expected.DaysInWeek)
+	}
+
+	if result.Priority != expected.Priority {
+		t.Errorf("Priority mismatch: got %d, want %d", result.Priority, expected.Priority)
+	}
+}
+
+func TestTicketToA(t *testing.T) { //nolint:funlen // table-driven test
+	t.Parallel()
+
 	closedTime := time.Date(2021, 1, 1, 0, 0, 0, 0, time.UTC)
 	epochTime := time.Unix(0, 0)
 
 	tests := []struct {
-		name     string
 		input    *tickets.Ticket
 		expected *Ticket
+		name     string
 	}{
 		{
 			name: "complete ticket",
@@ -173,31 +168,44 @@ func TestTicketToA(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := ticketToA(tt.input)
+			t.Parallel()
 
-			if result.Id != tt.expected.Id {
-				t.Errorf("Id mismatch: got %d, want %d", result.Id, tt.expected.Id)
-			}
-			if result.Description != tt.expected.Description {
-				t.Errorf("Description mismatch: got %s, want %s", result.Description, tt.expected.Description)
-			}
-			if result.ClosedAt != tt.expected.ClosedAt {
-				t.Errorf("ClosedAt mismatch: got %d, want %d", result.ClosedAt, tt.expected.ClosedAt)
-			}
-			if result.DaysInWeek != tt.expected.DaysInWeek {
-				t.Errorf("DaysInWeek mismatch: got %f, want %f", result.DaysInWeek, tt.expected.DaysInWeek)
-			}
-			if result.Priority != tt.expected.Priority {
-				t.Errorf("Priority mismatch: got %d, want %d", result.Priority, tt.expected.Priority)
-			}
+			result := ticketToA(tt.input)
+			assertTicketToAFieldsMatch(t, result, tt.expected)
 		})
 	}
 }
 
+func assertTicketToAFieldsMatch(t *testing.T, result, expected *Ticket) {
+	t.Helper()
+
+	if result.GetId() != expected.GetId() {
+		t.Errorf("Id mismatch: got %d, want %d", result.GetId(), expected.GetId())
+	}
+
+	if result.GetDescription() != expected.GetDescription() {
+		t.Errorf("Description mismatch: got %s, want %s", result.GetDescription(), expected.GetDescription())
+	}
+
+	if result.GetClosedAt() != expected.GetClosedAt() {
+		t.Errorf("ClosedAt mismatch: got %d, want %d", result.GetClosedAt(), expected.GetClosedAt())
+	}
+
+	if result.GetDaysInWeek() != expected.GetDaysInWeek() {
+		t.Errorf("DaysInWeek mismatch: got %f, want %f", result.GetDaysInWeek(), expected.GetDaysInWeek())
+	}
+
+	if result.GetPriority() != expected.GetPriority() {
+		t.Errorf("Priority mismatch: got %d, want %d", result.GetPriority(), expected.GetPriority())
+	}
+}
+
 func TestGetUserIDFromContext(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
-		name          string
 		setupContext  func() context.Context
+		name          string
 		expectedID    int64
 		expectedError bool
 	}{
@@ -210,10 +218,8 @@ func TestGetUserIDFromContext(t *testing.T) {
 			expectedError: false,
 		},
 		{
-			name: "missing user ID",
-			setupContext: func() context.Context {
-				return context.Background()
-			},
+			name:          "missing user ID",
+			setupContext:  context.Background,
 			expectedError: true,
 		},
 		{
@@ -235,15 +241,19 @@ func TestGetUserIDFromContext(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			ctx := tt.setupContext()
 			id, err := getUserIDFromContext(ctx)
 
 			if tt.expectedError && err == nil {
 				t.Error("Expected error but got none")
 			}
+
 			if !tt.expectedError && err != nil {
 				t.Errorf("Unexpected error: %v", err)
 			}
+
 			if !tt.expectedError && id != tt.expectedID {
 				t.Errorf("ID mismatch: got %d, want %d", id, tt.expectedID)
 			}
@@ -252,7 +262,11 @@ func TestGetUserIDFromContext(t *testing.T) {
 }
 
 func TestTicketHandlerEdgeCases(t *testing.T) {
+	t.Parallel()
+
 	t.Run("float32 to float64 conversion", func(t *testing.T) {
+		t.Parallel()
+
 		// Test precision handling in DaysInWeek conversion
 		ticket := &Ticket{
 			Id:         1,
@@ -261,13 +275,15 @@ func TestTicketHandlerEdgeCases(t *testing.T) {
 
 		result := aToTicket(ticket)
 		// float32 will lose some precision
-		if result.DaysInWeek != float32(ticket.DaysInWeek) {
+		if result.DaysInWeek != float32(ticket.GetDaysInWeek()) {
 			t.Errorf("DaysInWeek conversion mismatch: got %f, want %f",
-				result.DaysInWeek, float32(ticket.DaysInWeek))
+				result.DaysInWeek, float32(ticket.GetDaysInWeek()))
 		}
 	})
 
 	t.Run("negative priority", func(t *testing.T) {
+		t.Parallel()
+
 		ticket := &Ticket{
 			Id:       1,
 			Priority: -1,
@@ -280,6 +296,8 @@ func TestTicketHandlerEdgeCases(t *testing.T) {
 	})
 
 	t.Run("very long description", func(t *testing.T) {
+		t.Parallel()
+
 		longDesc := make([]byte, 10000)
 		for i := range longDesc {
 			longDesc[i] = 'a'
@@ -291,9 +309,9 @@ func TestTicketHandlerEdgeCases(t *testing.T) {
 		}
 
 		result := aToTicket(ticket)
-		if len(result.Description) != len(ticket.Description) {
+		if len(result.Description) != len(ticket.GetDescription()) {
 			t.Errorf("Description length mismatch: got %d, want %d",
-				len(result.Description), len(ticket.Description))
+				len(result.Description), len(ticket.GetDescription()))
 		}
 	})
 }

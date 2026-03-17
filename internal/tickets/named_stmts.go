@@ -7,6 +7,7 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
 )
 
+//nolint:gochecknoglobals // named statements are pre-compiled DB queries needed at package level
 var (
 	amountInserter *sqlx.NamedStmt
 	amountFinder   *sqlx.NamedStmt
@@ -18,7 +19,7 @@ var (
 	timeDeleter    *sqlx.NamedStmt
 )
 
-// SetNamedStmts initializes named statements
+// SetNamedStmts initializes named statements.
 func SetNamedStmts() error {
 	var err error
 
@@ -27,7 +28,7 @@ func SetNamedStmts() error {
 		return errors.Wrap(err, "failed to create amount inserter named statement")
 	}
 
-	amountFinder, err = database.DB.PrepareNamed("SELECT * FROM amounts WHERE id = :id and user_id = :user_id")
+	amountFinder, err = database.DB.PrepareNamed("SELECT id, user_id, ticket_id, description, amount, amounted_at FROM amounts WHERE id = :id and user_id = :user_id")
 	if err != nil {
 		return errors.Wrap(err, "failed to create amount finder named statement")
 	}
@@ -47,7 +48,7 @@ func SetNamedStmts() error {
 		return errors.Wrap(err, "failed to create time inserter named statement")
 	}
 
-	timeFinder, err = database.DB.PrepareNamed("SELECT * FROM times WHERE id = :id and user_id = :user_id")
+	timeFinder, err = database.DB.PrepareNamed("SELECT id, user_id, ticket_id, description, started_at, broke_at, ended_at FROM times WHERE id = :id and user_id = :user_id")
 	if err != nil {
 		return errors.Wrap(err, "failed to create time finder named statement")
 	}

@@ -2,15 +2,16 @@ package testhelper
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"time"
 )
 
 // Returner implements interactor and allows a test to determine the inputs and outputs of an edit.
 type Returner struct {
+	printOut *bytes.Buffer
 	editIn   []byte
 	editOut  []byte
-	printOut *bytes.Buffer
 	readStr  string
 	readPwd  string
 	loc      *time.Location
@@ -48,31 +49,29 @@ func (r *Returner) Wait() error {
 
 // Edit checks that input matches expected and returns output.
 func (r *Returner) Edit(og []byte) ([]byte, error) {
-	if string(og) != string(r.editIn) {
-		return []byte{}, fmt.Errorf("unexpected input\ngot:      '%s'\nexpected: '%s'", og, r.editIn)
+	if !bytes.Equal(og, r.editIn) {
+		return []byte{}, fmt.Errorf("unexpected input\ngot:      '%s'\nexpected: '%s': %w", og, r.editIn, errors.New("edit mismatch"))
 	}
 
 	return r.editOut, nil
 }
 
 // Display adds a string to the printOut buffer.
-func (r *Returner) Display(a ...interface{}) {
-	fmt.Print()
-
+func (r *Returner) Display(a ...any) {
 	if _, err := fmt.Fprint(r.printOut, a...); err != nil {
 		panic(err)
 	}
 }
 
 // Displayf adds a formatted string to the printOut buffer.
-func (r *Returner) Displayf(c string, a ...interface{}) {
+func (r *Returner) Displayf(c string, a ...any) {
 	if _, err := fmt.Fprintf(r.printOut, c, a...); err != nil {
 		panic(err)
 	}
 }
 
 // Displayln adds a string plus newline to the printOut buffer.
-func (r *Returner) Displayln(a ...interface{}) {
+func (r *Returner) Displayln(a ...any) {
 	if _, err := fmt.Fprintln(r.printOut, a...); err != nil {
 		panic(err)
 	}

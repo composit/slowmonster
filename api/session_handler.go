@@ -7,9 +7,9 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// Create authenticates a user and returns a session token
+// Create authenticates a user and returns a session token.
 func (s *Server) Create(_ context.Context, l *Login) (*Session, error) {
-	sess, err := s.Auth.Login(l.Username, l.Password, s.PrivateKeyFile)
+	sess, err := s.Auth.Login(l.GetUsername(), l.GetPassword(), s.PrivateKeyFile)
 	if err != nil {
 		return nil, status.Errorf(codes.PermissionDenied, "%s", err.Error())
 	}

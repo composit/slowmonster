@@ -11,6 +11,7 @@ func TimeStr(t *time.Time, loc *time.Location) string {
 	if lt.YearDay() == time.Now().In(loc).YearDay() {
 		return t.In(loc).Format("03:04:05 PM")
 	}
+
 	return lt.Format("Mon, Jan 2, 2006, at 03:04:05 PM")
 }
 
@@ -19,6 +20,8 @@ func EditTimeStr(t *time.Time, loc *time.Location) string {
 	if t == nil {
 		return "                   "
 	}
+
 	lt := t.In(loc)
+
 	return lt.Format(EditFormat)
 }

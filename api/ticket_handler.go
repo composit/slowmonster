@@ -1,17 +1,17 @@
 package api
 
 import (
+	"context"
+	"fmt"
 	"time"
-
-	"github.com/pkg/errors"
-	"golang.org/x/net/context"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/keys"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
+	"github.com/pkg/errors"
 )
 
-// GetTickets lists a user's tickets
-func (s *Server) GetTickets(q *TicketQuery, stream TicketServ_GetTicketsServer) error {
+// GetTickets lists a user's tickets.
+func (s *Server) GetTickets(_ *TicketQuery, stream TicketServ_GetTicketsServer) error {
 	id, err := getUserIDFromContext(stream.Context())
 	if err != nil {
 		return err
@@ -19,19 +19,19 @@ func (s *Server) GetTickets(q *TicketQuery, stream TicketServ_GetTicketsServer) 
 
 	t, err := tickets.GetTicketsByUserID(id)
 	if err != nil {
-		return err
+		return fmt.Errorf("getting tickets by user ID: %w", err)
 	}
 
 	for _, n := range t {
-		if err := stream.Send(ticketToA(&n)); err != nil {
-			return err
+		if sendErr := stream.Send(ticketToA(&n)); sendErr != nil {
+			return fmt.Errorf("sending ticket: %w", sendErr)
 		}
 	}
 
 	return nil
 }
 
-// CreateTicket creates a new ticket
+// CreateTicket creates a new ticket.
 func (s *Server) CreateTicket(ctx context.Context, t *Ticket) (*Ticket, error) {
 	userID, err := getUserIDFromContext(ctx)
 	if err != nil {
@@ -40,20 +40,21 @@ func (s *Server) CreateTicket(ctx context.Context, t *Ticket) (*Ticket, error) {
 
 	newT, err := tickets.CreateTicket(userID, aToTicket(t))
 	if err != nil {
-		return &Ticket{}, err
+		return &Ticket{}, fmt.Errorf("creating ticket: %w", err)
 	}
 
 	return ticketToA(newT), nil
 }
 
 func aToTicket(a *Ticket) *tickets.Ticket {
-	c := time.Unix(0, a.ClosedAt)
+	c := time.Unix(0, a.GetClosedAt())
+
 	return &tickets.Ticket{
-		ID:          a.Id,
-		Description: a.Description,
+		ID:          a.GetId(),
+		Description: a.GetDescription(),
 		ClosedAt:    &c,
-		DaysInWeek:  float32(a.DaysInWeek),
-		Priority:    a.Priority,
+		DaysInWeek:  float32(a.GetDaysInWeek()),
+		Priority:    a.GetPriority(),
 	}
 }
 

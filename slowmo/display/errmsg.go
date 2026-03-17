@@ -1,19 +1,22 @@
+// Package display provides formatting utilities for CLI output.
 package display
 
 import (
+	"errors"
 	"fmt"
 	"io"
-	"io/ioutil"
 )
 
 // BodyErrs returns an error returned in the body of an API request
 func BodyErrs(body io.ReadCloser, event string) error {
-	defer body.Close()
+	defer func() {
+		_ = body.Close()
+	}()
 
-	rBody, err := ioutil.ReadAll(body)
+	rBody, err := io.ReadAll(body)
 	if err != nil {
 		return fmt.Errorf("failed reading error response from the server: %w", err)
 	}
 
-	return fmt.Errorf("there was an error %s: %s", event, string(rBody))
+	return fmt.Errorf("there was an error %s: %w", event, errors.New(string(rBody)))
 }

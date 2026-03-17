@@ -12,6 +12,7 @@ import (
 func Login(c client.SessionClient, u ui.Interactor, name, pwd string) error {
 	if name == "" {
 		var err error
+
 		name, err = getName(u)
 		if err != nil {
 			return fmt.Errorf("failed to get username: %w", err)
@@ -20,6 +21,7 @@ func Login(c client.SessionClient, u ui.Interactor, name, pwd string) error {
 
 	if pwd == "" {
 		var err error
+
 		pwd, err = getPwd(u)
 		if err != nil {
 			return fmt.Errorf("failed to get password: %w", err)
@@ -30,6 +32,7 @@ func Login(c client.SessionClient, u ui.Interactor, name, pwd string) error {
 		Username: name,
 		Password: pwd,
 	}
+
 	resp, err := c.Login(&q)
 	if err != nil {
 		return fmt.Errorf("failed to authenticate with the API: %w", err)
@@ -37,8 +40,8 @@ func Login(c client.SessionClient, u ui.Interactor, name, pwd string) error {
 
 	u.Displayf("Logged in as %s\n", name)
 
-	if err := writeToken(c.GetTokenFile(), resp.Token); err != nil {
-		return fmt.Errorf("failed to write token: %w", err)
+	if writeErr := writeToken(c.GetTokenFile(), resp.Token); writeErr != nil {
+		return fmt.Errorf("failed to write token: %w", writeErr)
 	}
 
 	return nil
@@ -47,11 +50,21 @@ func Login(c client.SessionClient, u ui.Interactor, name, pwd string) error {
 func getName(u ui.Interactor) (string, error) {
 	u.Display("Username, please: ")
 
-	return u.Read()
+	result, err := u.Read()
+	if err != nil {
+		return "", fmt.Errorf("failed to read username: %w", err)
+	}
+
+	return result, nil
 }
 
 func getPwd(u ui.Interactor) (string, error) {
 	u.Display("Password, please: ")
 
-	return u.ReadPassword()
+	result, err := u.ReadPassword()
+	if err != nil {
+		return "", fmt.Errorf("failed to read password: %w", err)
+	}
+
+	return result, nil
 }

@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+// Package main provides the slowmo CLI client.
 package main
 
 import "git.sr.ht/~mr_mattr/slowmonster/slowmo/cmd"

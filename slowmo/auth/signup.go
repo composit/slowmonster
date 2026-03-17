@@ -12,6 +12,7 @@ import (
 func Signup(c client.UserClient, u ui.Interactor, name, pwd string) error {
 	if name == "" {
 		var err error
+
 		name, err = getName(u)
 		if err != nil {
 			return fmt.Errorf("failed to get username: %w", err)
@@ -20,6 +21,7 @@ func Signup(c client.UserClient, u ui.Interactor, name, pwd string) error {
 
 	if pwd == "" {
 		var err error
+
 		pwd, err = getPwd(u)
 		if err != nil {
 			return fmt.Errorf("failed to get password: %w", err)
@@ -30,6 +32,7 @@ func Signup(c client.UserClient, u ui.Interactor, name, pwd string) error {
 		Username: name,
 		Password: pwd,
 	}
+
 	_, err := c.Signup(&q)
 	if err != nil {
 		return fmt.Errorf("failed to create the new user record: %w", err)

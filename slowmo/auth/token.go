@@ -1,14 +1,13 @@
+// Package auth provides authentication functionality for the slowmo CLI.
 package auth
 
 import (
-	"io/ioutil"
+	"os"
 )
 
-func writeToken(f string, token string) error {
-	return ioutil.WriteFile(f, []byte(token), 0o600)
-}
+// tokenFilePermissions is the file permission mode for the token file.
+const tokenFilePermissions = 0o600
 
-func readToken(f string) (string, error) {
-	tb, err := ioutil.ReadFile(f)
-	return string(tb), err
+func writeToken(f, token string) error {
+	return os.WriteFile(f, []byte(token), tokenFilePermissions)
 }

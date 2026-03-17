@@ -1,14 +1,14 @@
 package api
 
 import (
+	"context"
+	"fmt"
 	"time"
-
-	"golang.org/x/net/context"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
 
-// GetTimes lists the recorded times according to a query
+// GetTimes lists the recorded times according to a query.
 func (s *Server) GetTimes(q *TimeQuery, stream TimeServ_GetTimesServer) error {
 	id, err := getUserIDFromContext(stream.Context())
 	if err != nil {
@@ -19,19 +19,19 @@ func (s *Server) GetTimes(q *TimeQuery, stream TimeServ_GetTimesServer) error {
 
 	t, err := tickets.GetTimesByUserID(id, tq)
 	if err != nil {
-		return err
+		return fmt.Errorf("getting times by user ID: %w", err)
 	}
 
 	for _, n := range t {
-		if err := stream.Send(timeToA(&n)); err != nil {
-			return err
+		if sendErr := stream.Send(timeToA(&n)); sendErr != nil {
+			return fmt.Errorf("sending time: %w", sendErr)
 		}
 	}
 
 	return nil
 }
 
-// CreateTime creates a new time against a ticket
+// CreateTime creates a new time against a ticket.
 func (s *Server) CreateTime(ctx context.Context, t *Time) (*Time, error) {
 	userID, err := getUserIDFromContext(ctx)
 	if err != nil {
@@ -40,13 +40,13 @@ func (s *Server) CreateTime(ctx context.Context, t *Time) (*Time, error) {
 
 	newT, err := tickets.CreateTime(userID, aToTime(t))
 	if err != nil {
-		return &Time{}, err
+		return &Time{}, fmt.Errorf("creating time: %w", err)
 	}
 
 	return timeToA(newT), nil
 }
 
-// UpdateTime updates an existing time record
+// UpdateTime updates an existing time record.
 func (s *Server) UpdateTime(ctx context.Context, t *Time) (*Time, error) {
 	userID, err := getUserIDFromContext(ctx)
 	if err != nil {
@@ -55,13 +55,13 @@ func (s *Server) UpdateTime(ctx context.Context, t *Time) (*Time, error) {
 
 	updT, err := tickets.UpdateTime(userID, aToTime(t))
 	if err != nil {
-		return &Time{}, err
+		return &Time{}, fmt.Errorf("updating time: %w", err)
 	}
 
 	return timeToA(updT), nil
 }
 
-// DeleteTime updates an existing time record
+// DeleteTime deletes an existing time record.
 func (s *Server) DeleteTime(ctx context.Context, t *Time) (*Time, error) {
 	userID, err := getUserIDFromContext(ctx)
 	if err != nil {
@@ -70,7 +70,7 @@ func (s *Server) DeleteTime(ctx context.Context, t *Time) (*Time, error) {
 
 	delT, err := tickets.DeleteTime(userID, aToTime(t))
 	if err != nil {
-		return &Time{}, err
+		return &Time{}, fmt.Errorf("deleting time: %w", err)
 	}
 
 	return timeToA(delT), nil
@@ -78,23 +78,23 @@ func (s *Server) DeleteTime(ctx context.Context, t *Time) (*Time, error) {
 
 func aToTime(a *Time) *tickets.Time {
 	t := &tickets.Time{
-		ID:          a.Id,
-		TicketID:    a.TicketId,
-		Description: a.Description,
+		ID:          a.GetId(),
+		TicketID:    a.GetTicketId(),
+		Description: a.GetDescription(),
 	}
 
-	if a.StartedAt > 0 {
-		s := time.Unix(0, a.StartedAt)
+	if a.GetStartedAt() > 0 {
+		s := time.Unix(0, a.GetStartedAt())
 		t.StartedAt = &s
 	}
 
-	if a.BrokeAt > 0 {
-		b := time.Unix(0, a.BrokeAt)
+	if a.GetBrokeAt() > 0 {
+		b := time.Unix(0, a.GetBrokeAt())
 		t.BrokeAt = &b
 	}
 
-	if a.EndedAt > 0 {
-		e := time.Unix(0, a.EndedAt)
+	if a.GetEndedAt() > 0 {
+		e := time.Unix(0, a.GetEndedAt())
 		t.EndedAt = &e
 	}
 
@@ -128,16 +128,16 @@ func timeToA(t *tickets.Time) *Time {
 
 func aToTimeQuery(a *TimeQuery) *tickets.TimeQuery {
 	t := &tickets.TimeQuery{
-		OmitEnded: a.OmitEnded,
+		OmitEnded: a.GetOmitEnded(),
 	}
 
-	if a.StartedAfter > 0 {
-		sa := time.Unix(0, a.StartedAfter)
+	if a.GetStartedAfter() > 0 {
+		sa := time.Unix(0, a.GetStartedAfter())
 		t.StartedAfter = &sa
 	}
 
-	if a.StartedBefore > 0 {
-		sb := time.Unix(0, a.StartedBefore)
+	if a.GetStartedBefore() > 0 {
+		sb := time.Unix(0, a.GetStartedBefore())
 		t.StartedBefore = &sb
 	}
 

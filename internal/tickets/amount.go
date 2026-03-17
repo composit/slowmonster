@@ -1,3 +1,4 @@
+// Package tickets provides ticket, time, and amount management.
 package tickets
 
 import (
@@ -10,97 +11,98 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
 )
 
-// Amount represents an amount logged against a ticket
+// Amount represents an amount logged against a ticket.
 type Amount struct {
+	AmountedAt  *time.Time `db:"amounted_at" json:"amounted_at"`
+	Description string     `db:"description" json:"description"`
+	Amount      float64    `db:"amount" json:"amount"`
 	ID          int64      `db:"id" json:"id"`
 	UserID      int64      `db:"user_id" json:"user_id"`
 	TicketID    int64      `db:"ticket_id" json:"ticket_id"`
-	Description string     `db:"description" json:"description"`
-	Amount      float64    `db:"amount" json:"amount"`
-	AmountedAt  *time.Time `db:"amounted_at" json:"amounted_at"`
 }
 
-// AmountQuery defines the parameters for listing times
+// AmountQuery defines the parameters for listing times.
 type AmountQuery struct {
-	UserID         int64      `db:"user_id"`
 	AmountedAfter  *time.Time `db:"amounted_after"`
 	AmountedBefore *time.Time `db:"amounted_before"`
+	UserID         int64      `db:"user_id"`
 }
 
-// GetAmountsByUserID returns all amounts in the database associated with a user id
-func GetAmountsByUserID(userID int64, aq *AmountQuery) ([]Amount, error) {
-	aq.UserID = userID
+// GetAmountsByUserID returns all amounts in the database associated with a user id.
+func GetAmountsByUserID(userID int64, query *AmountQuery) ([]Amount, error) {
+	query.UserID = userID
 
-	q := []string{"SELECT amounts.id, amounts.user_id, ticket_id, description, amount, amounted_at FROM amounts LEFT OUTER JOIN tickets ON amounts.ticket_id = tickets.id where amounts.user_id = :user_id"}
+	queryParts := []string{"SELECT amounts.id, amounts.user_id, ticket_id, description, amount, amounted_at FROM amounts LEFT OUTER JOIN tickets ON amounts.ticket_id = tickets.id where amounts.user_id = :user_id"}
 
-	if aq.AmountedAfter != nil {
-		q = append(q, "amounted_at >= :amounted_after")
+	if query.AmountedAfter != nil {
+		queryParts = append(queryParts, "amounted_at >= :amounted_after")
 	}
 
-	if aq.AmountedBefore != nil {
-		q = append(q, "amounted_at < :amounted_before")
+	if query.AmountedBefore != nil {
+		queryParts = append(queryParts, "amounted_at < :amounted_before")
 	}
 
-	s := strings.Join(q, " AND ")
-	stmt, err := database.DB.PrepareNamed(s)
+	queryStr := strings.Join(queryParts, " AND ")
+
+	stmt, err := database.DB.PrepareNamed(queryStr)
 	if err != nil {
 		return []Amount{}, errors.Wrap(err, "failed to create the amount lister named statement")
 	}
 
-	a := []Amount{}
-	if err := stmt.Select(&a, aq); err != nil {
-		return []Amount{}, errors.Wrap(err, "error fetching amounts by user id")
+	amounts := []Amount{}
+
+	if selectErr := stmt.Select(&amounts, query); selectErr != nil {
+		return []Amount{}, errors.Wrap(selectErr, "error fetching amounts by user id")
 	}
 
-	return a, nil
+	return amounts, nil
 }
 
-// CreateAmount adds a new amount record to the database
-func CreateAmount(userID int64, a *Amount) (*Amount, error) {
-	a.UserID = userID
+// CreateAmount adds a new amount record to the database.
+func CreateAmount(userID int64, amount *Amount) (*Amount, error) {
+	amount.UserID = userID
 
-	if err := amountInserter.Get(&a.ID, a); err != nil {
+	if err := amountInserter.Get(&amount.ID, amount); err != nil {
 		return &Amount{}, errors.Wrap(err, "failed to insert new amount record")
 	}
 
-	return a, nil
+	return amount, nil
 }
 
-// UpdateAmount updates a amount record in the database
-func UpdateAmount(userID int64, m *Amount) (*Amount, error) {
+// UpdateAmount updates a amount record in the database.
+func UpdateAmount(userID int64, amount *Amount) (*Amount, error) {
 	// ensures users can only find and return values from their own amounts
-	m.UserID = userID
+	amount.UserID = userID
 
-	var oldM Amount
-	if err := amountFinder.Get(&oldM, m); err != nil {
+	var oldAmount Amount
+	if err := amountFinder.Get(&oldAmount, amount); err != nil {
 		return &Amount{}, errors.Wrap(err, "failed to find amount record to update")
 	}
 
 	// it would be more efficient to update the amount in one query by building up the
 	// sql query string, but this seems more straightforward, returning the full updated
 	// amount object
-	newM := updateAmount(&oldM, m)
+	newAmount := mergeAmount(&oldAmount, amount)
 
 	// ensures users can only update their own amounts
-	newM.UserID = userID
+	newAmount.UserID = userID
 
-	res, err := amountUpdater.Exec(newM)
+	res, err := amountUpdater.Exec(newAmount)
 	if err != nil {
 		return &Amount{}, errors.Wrap(err, "failed to update amount record")
 	}
 
 	slog.Debug("amount update result", "result", res)
 
-	return newM, nil
+	return newAmount, nil
 }
 
-func updateAmount(o, n *Amount) *Amount {
-	if n.AmountedAt != nil {
-		o.AmountedAt = n.AmountedAt
+func mergeAmount(old, updated *Amount) *Amount {
+	if updated.AmountedAt != nil {
+		old.AmountedAt = updated.AmountedAt
 	}
 
-	// TODO should a user be able to update an amount record without updating the amount?
-	o.Amount = n.Amount
+	old.Amount = updated.Amount
 
-	return o
+	return old
 }

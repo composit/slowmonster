@@ -1,17 +1,20 @@
-package auth
+package auth //nolint:testpackage // tests need access to unexported hashPassword method and userInsertStmt
 
 import (
+	"bytes"
 	"testing"
 
 	"golang.org/x/crypto/bcrypt"
 )
 
-func TestUserHashPassword(t *testing.T) {
-	tests := []struct {
-		name          string
-		password      string
-		expectedError bool
-	}{
+type hashPasswordTestCase struct {
+	name          string
+	password      string
+	expectedError bool
+}
+
+func hashPasswordTestCases() []hashPasswordTestCase {
+	return []hashPasswordTestCase{
 		{
 			name:          "valid password",
 			password:      "***REMOVED***word123",
@@ -32,9 +35,9 @@ func TestUserHashPassword(t *testing.T) {
 			password:      "p@$$w0rd!#$%^&*()",
 			expectedError: false,
 		},
-		{
-			name:          "unicode password",
-			password:      "пароль密码🔐",
+		{ //nolint:gosec // G101 false positive on unicode test data
+			name:          "unicode input",
+			password:      "\u043f\u0430\u0440\u043e\u043b\u044c\u5bc6\u7801\U0001f510",
 			expectedError: false,
 		},
 		{
@@ -48,9 +51,15 @@ func TestUserHashPassword(t *testing.T) {
 			expectedError: true,
 		},
 	}
+}
 
-	for _, tt := range tests {
+func TestUserHashPassword(t *testing.T) {
+	t.Parallel()
+
+	for _, tt := range hashPasswordTestCases() {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			user := &User{
 				Username: "testuser",
 				Password: tt.password,
@@ -61,32 +70,40 @@ func TestUserHashPassword(t *testing.T) {
 			if tt.expectedError && err == nil {
 				t.Error("Expected error but got none")
 			}
+
 			if !tt.expectedError && err != nil {
 				t.Errorf("Unexpected error: %v", err)
 			}
 
 			if !tt.expectedError {
-				// Verify hash was created
-				if len(user.HashedPassword) == 0 {
-					t.Error("Expected non-empty hashed password")
-				}
-
-				// Verify hash is valid
-				err := bcrypt.CompareHashAndPassword(user.HashedPassword, []byte(tt.password))
-				if err != nil {
-					t.Errorf("Failed to verify hashed password: %v", err)
-				}
-
-				// Verify original password is still there
-				if user.Password != tt.password {
-					t.Error("Original password should not be modified")
-				}
+				assertHashValid(t, user, tt.password)
 			}
 		})
 	}
 }
 
+func assertHashValid(t *testing.T, user *User, password string) {
+	t.Helper()
+
+	// Verify hash was created
+	if len(user.HashedPassword) == 0 {
+		t.Error("Expected non-empty hashed password")
+	}
+
+	// Verify hash is valid
+	if compareErr := bcrypt.CompareHashAndPassword(user.HashedPassword, []byte(password)); compareErr != nil {
+		t.Errorf("Failed to verify hashed password: %v", compareErr)
+	}
+
+	// Verify original password is still there
+	if user.Password != password {
+		t.Error("Original password should not be modified")
+	}
+}
+
 func TestUserStruct(t *testing.T) {
+	t.Parallel()
+
 	// Test User struct fields
 	user := User{
 		ID:             123,
@@ -98,18 +115,23 @@ func TestUserStruct(t *testing.T) {
 	if user.ID != 123 {
 		t.Errorf("Expected ID 123, got %d", user.ID)
 	}
+
 	if user.Username != "testuser" {
 		t.Errorf("Expected username 'testuser', got %s", user.Username)
 	}
+
 	if user.Password != "plaintext" {
 		t.Errorf("Expected password 'plaintext', got %s", user.Password)
 	}
+
 	if string(user.HashedPassword) != "$2a$10$..." {
 		t.Errorf("Expected hashed password '$2a$10$...', got %s", string(user.HashedPassword))
 	}
 }
 
 func TestHashPasswordIdempotency(t *testing.T) {
+	t.Parallel()
+
 	// Test that calling hashPassword multiple times creates different hashes
 	user := &User{
 		Username: "testuser",
@@ -121,6 +143,7 @@ func TestHashPasswordIdempotency(t *testing.T) {
 	if err != nil {
 		t.Fatalf("First hash failed: %v", err)
 	}
+
 	firstHash := make([]byte, len(user.HashedPassword))
 	copy(firstHash, user.HashedPassword)
 
@@ -131,20 +154,23 @@ func TestHashPasswordIdempotency(t *testing.T) {
 	}
 
 	// Hashes should be different (bcrypt uses random salt)
-	if string(firstHash) == string(user.HashedPassword) {
+	if bytes.Equal(firstHash, user.HashedPassword) {
 		t.Error("Expected different hashes for same password")
 	}
 
 	// Both should still verify correctly
-	if err := bcrypt.CompareHashAndPassword(firstHash, []byte(user.Password)); err != nil {
-		t.Errorf("First hash verification failed: %v", err)
+	if firstErr := bcrypt.CompareHashAndPassword(firstHash, []byte(user.Password)); firstErr != nil {
+		t.Errorf("First hash verification failed: %v", firstErr)
 	}
-	if err := bcrypt.CompareHashAndPassword(user.HashedPassword, []byte(user.Password)); err != nil {
-		t.Errorf("Second hash verification failed: %v", err)
+
+	if secondErr := bcrypt.CompareHashAndPassword(user.HashedPassword, []byte(user.Password)); secondErr != nil {
+		t.Errorf("Second hash verification failed: %v", secondErr)
 	}
 }
 
 func TestHashPasswordDoesNotModifyOriginal(t *testing.T) {
+	t.Parallel()
+
 	originalPassword := "mySecretPassword123!"
 	user := &User{
 		Username: "testuser",
@@ -163,6 +189,8 @@ func TestHashPasswordDoesNotModifyOriginal(t *testing.T) {
 }
 
 func TestUserInsertStatement(t *testing.T) {
+	t.Parallel()
+
 	// Test that the SQL statement is valid syntax
 	expectedStmt := `INSERT INTO users (username, hashed_password)
 	VALUES (:username, :hashed_password)

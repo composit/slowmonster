@@ -1,6 +1,8 @@
+// Package main provides the gRPC server for slowmonster.
 package main
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"net"
@@ -24,24 +26,26 @@ func main() {
 		os.Exit(1)
 	}
 
-	if err := database.SetDB(c); err != nil {
-		slog.Error("failed to set database connection", "error", err)
+	if errDB := database.SetDB(c); errDB != nil {
+		slog.Error("failed to set database connection", "error", errDB)
 		os.Exit(1)
 	}
 
-	if err := tickets.SetNamedStmts(); err != nil {
-		slog.Error("failed to set named statements", "error", err)
+	if errStmts := tickets.SetNamedStmts(); errStmts != nil {
+		slog.Error("failed to set named statements", "error", errStmts)
 		os.Exit(1)
 	}
 
-	if err := serve(viper.GetInt("listen_port"), viper.GetString("private_key_file")); err != nil {
-		slog.Error("failed to serve", "error", err)
+	if errServe := serve(viper.GetInt("listen_port"), viper.GetString("private_key_file")); errServe != nil {
+		slog.Error("failed to serve", "error", errServe)
 		os.Exit(1)
 	}
 }
 
 func serve(port int, keyFile string) error {
-	lis, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
+	lc := net.ListenConfig{}
+
+	lis, err := lc.Listen(context.Background(), "tcp", fmt.Sprintf(":%d", port))
 	if err != nil {
 		return errors.Wrapf(err, "error listening on port %d", port)
 	}
@@ -64,8 +68,8 @@ func serve(port int, keyFile string) error {
 
 	slog.Info("starting gRPC server", "port", port)
 
-	if err := grpcServer.Serve(lis); err != nil {
-		return errors.Wrap(err, "error starting GRPC server")
+	if errGRPC := grpcServer.Serve(lis); errGRPC != nil {
+		return errors.Wrap(errGRPC, "error starting GRPC server")
 	}
 
 	return nil
@@ -100,7 +104,7 @@ func getConfig() error {
 	viper.AutomaticEnv()
 
 	// only use the config file if there was no error, otherwise, default to env vars
-	if err := viper.ReadInConfig(); err == nil {
+	if errRead := viper.ReadInConfig(); errRead == nil {
 		slog.Info("using config file", "path", viper.ConfigFileUsed())
 	}
 

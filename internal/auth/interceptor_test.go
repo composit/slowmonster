@@ -1,4 +1,4 @@
-package auth
+package auth //nolint:testpackage // tests need access to unexported authenticate and isAuthRoute
 
 import (
 	"context"
@@ -11,6 +11,8 @@ import (
 )
 
 func TestIsAuthRoute(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name     string
 		route    string
@@ -50,6 +52,8 @@ func TestIsAuthRoute(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			result := isAuthRoute(tt.route)
 			if result != tt.expected {
 				t.Errorf("isAuthRoute(%s) = %v, want %v", tt.route, result, tt.expected)
@@ -58,32 +62,25 @@ func TestIsAuthRoute(t *testing.T) {
 	}
 }
 
-func TestUnaryInterceptor(t *testing.T) {
-	// Mock handler that returns success
-	mockHandler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return "success", nil
-	}
+type unaryTestCase struct {
+	name          string
+	setupContext  func() context.Context
+	method        string
+	expectedError bool
+	expectedCode  codes.Code
+}
 
-	tests := []struct {
-		name          string
-		setupContext  func() context.Context
-		method        string
-		expectedError bool
-		expectedCode  codes.Code
-	}{
+func unaryInterceptorTestCases() []unaryTestCase {
+	return []unaryTestCase{
 		{
-			name: "no auth required route",
-			setupContext: func() context.Context {
-				return context.Background()
-			},
+			name:          "no auth required route",
+			setupContext:  context.Background,
 			method:        "/api.SessionServ/Create",
 			expectedError: false,
 		},
 		{
-			name: "protected route without metadata",
-			setupContext: func() context.Context {
-				return context.Background()
-			},
+			name:          "protected route without metadata",
+			setupContext:  context.Background,
 			method:        "/api.TicketServ/GetTickets",
 			expectedError: true,
 			expectedCode:  codes.Unauthenticated,
@@ -92,6 +89,7 @@ func TestUnaryInterceptor(t *testing.T) {
 			name: "protected route with empty metadata",
 			setupContext: func() context.Context {
 				md := metadata.New(map[string]string{})
+
 				return metadata.NewIncomingContext(context.Background(), md)
 			},
 			method:        "/api.TicketServ/GetTickets",
@@ -102,6 +100,7 @@ func TestUnaryInterceptor(t *testing.T) {
 			name: "protected route with invalid token",
 			setupContext: func() context.Context {
 				md := metadata.New(map[string]string{"token": "invalid-token"})
+
 				return metadata.NewIncomingContext(context.Background(), md)
 			},
 			method:        "/api.TicketServ/GetTickets",
@@ -113,6 +112,7 @@ func TestUnaryInterceptor(t *testing.T) {
 				md := metadata.MD{
 					"token": []string{"token1", "token2"},
 				}
+
 				return metadata.NewIncomingContext(context.Background(), md)
 			},
 			method:        "/api.TicketServ/GetTickets",
@@ -120,40 +120,68 @@ func TestUnaryInterceptor(t *testing.T) {
 			expectedCode:  codes.Unauthenticated,
 		},
 	}
+}
 
-	for _, tt := range tests {
+func TestUnaryInterceptor(t *testing.T) {
+	t.Parallel()
+
+	// Mock handler that returns success
+	mockHandler := func(_ context.Context, _ any) (any, error) {
+		return "success", nil
+	}
+
+	for _, tt := range unaryInterceptorTestCases() {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			ctx := tt.setupContext()
 			info := &grpc.UnaryServerInfo{
 				FullMethod: tt.method,
 			}
 
 			result, err := UnaryInterceptor(ctx, "request", info, mockHandler)
+			assertUnaryError(t, tt, err)
 
-			if tt.expectedError && err == nil {
-				t.Error("Expected error but got none")
-			}
-			if !tt.expectedError && err != nil {
-				t.Errorf("Unexpected error: %v", err)
-			}
-			if tt.expectedError && tt.expectedCode != codes.Unknown {
-				if s, ok := status.FromError(err); ok {
-					if s.Code() != tt.expectedCode {
-						t.Errorf("Expected code %v, got %v", tt.expectedCode, s.Code())
-					}
-				}
-			}
-			if !tt.expectedError && result != "success" {
-				t.Errorf("Expected result 'success', got %v", result)
+			if !tt.expectedError {
+				assertUnarySuccess(t, result)
 			}
 		})
 	}
 }
 
-// Mock ServerStream for testing
+func assertUnaryError(t *testing.T, tt unaryTestCase, err error) {
+	t.Helper()
+
+	if tt.expectedError && err == nil {
+		t.Error("Expected error but got none")
+	}
+
+	if !tt.expectedError && err != nil {
+		t.Errorf("Unexpected error: %v", err)
+	}
+
+	if tt.expectedError && tt.expectedCode != codes.Unknown {
+		if statusErr, ok := status.FromError(err); ok {
+			if statusErr.Code() != tt.expectedCode {
+				t.Errorf("Expected code %v, got %v", tt.expectedCode, statusErr.Code())
+			}
+		}
+	}
+}
+
+func assertUnarySuccess(t *testing.T, result any) {
+	t.Helper()
+
+	if result != "success" {
+		t.Errorf("Expected result 'success', got %v", result)
+	}
+}
+
+// Mock ServerStream for testing.
 type mockServerStream struct {
 	grpc.ServerStream
-	ctx context.Context
+
+	ctx context.Context //nolint:containedctx // required for mock to implement ServerStream interface
 }
 
 func (m *mockServerStream) Context() context.Context {
@@ -161,8 +189,10 @@ func (m *mockServerStream) Context() context.Context {
 }
 
 func TestStreamInterceptor(t *testing.T) {
+	t.Parallel()
+
 	// Mock handler that returns success
-	mockHandler := func(srv interface{}, stream grpc.ServerStream) error {
+	mockHandler := func(_ any, _ grpc.ServerStream) error {
 		return nil
 	}
 
@@ -173,18 +203,14 @@ func TestStreamInterceptor(t *testing.T) {
 		expectedError bool
 	}{
 		{
-			name: "no auth required route",
-			setupContext: func() context.Context {
-				return context.Background()
-			},
+			name:          "no auth required route",
+			setupContext:  context.Background,
 			method:        "/api.SessionServ/Create",
 			expectedError: false,
 		},
 		{
-			name: "protected route without metadata",
-			setupContext: func() context.Context {
-				return context.Background()
-			},
+			name:          "protected route without metadata",
+			setupContext:  context.Background,
 			method:        "/api.TicketServ/GetTickets",
 			expectedError: true,
 		},
@@ -192,6 +218,7 @@ func TestStreamInterceptor(t *testing.T) {
 			name: "protected route with empty metadata",
 			setupContext: func() context.Context {
 				md := metadata.New(map[string]string{})
+
 				return metadata.NewIncomingContext(context.Background(), md)
 			},
 			method:        "/api.TimeServ/GetTimes",
@@ -201,6 +228,8 @@ func TestStreamInterceptor(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			ctx := tt.setupContext()
 			stream := &mockServerStream{ctx: ctx}
 			info := &grpc.StreamServerInfo{
@@ -212,6 +241,7 @@ func TestStreamInterceptor(t *testing.T) {
 			if tt.expectedError && err == nil {
 				t.Error("Expected error but got none")
 			}
+
 			if !tt.expectedError && err != nil {
 				t.Errorf("Unexpected error: %v", err)
 			}
@@ -219,9 +249,14 @@ func TestStreamInterceptor(t *testing.T) {
 	}
 }
 
+type contextKey string
+
 func TestServerStreamWrapper(t *testing.T) {
+	t.Parallel()
+
 	originalCtx := context.Background()
-	newCtx := context.WithValue(originalCtx, "key", "value")
+	key := contextKey("key")
+	newCtx := context.WithValue(originalCtx, key, "value")
 
 	mockStream := &mockServerStream{ctx: originalCtx}
 	wrapper := serverStreamWrapper{
@@ -235,14 +270,19 @@ func TestServerStreamWrapper(t *testing.T) {
 	}
 
 	// Verify the context has the expected value
-	if val := wrapper.Context().Value("key"); val != "value" {
+	if val := wrapper.Context().Value(key); val != "value" {
 		t.Errorf("Expected context value 'value', got %v", val)
 	}
 }
 
 func TestAuthenticateEdgeCases(t *testing.T) {
+	t.Parallel()
+
 	t.Run("context without metadata", func(t *testing.T) {
+		t.Parallel()
+
 		ctx := context.Background()
+
 		_, err := authenticate(ctx)
 		if err == nil {
 			t.Error("Expected error for context without metadata")
@@ -250,8 +290,11 @@ func TestAuthenticateEdgeCases(t *testing.T) {
 	})
 
 	t.Run("metadata without token", func(t *testing.T) {
+		t.Parallel()
+
 		md := metadata.New(map[string]string{"other": "value"})
 		ctx := metadata.NewIncomingContext(context.Background(), md)
+
 		_, err := authenticate(ctx)
 		if err == nil {
 			t.Error("Expected error for metadata without token")
@@ -259,10 +302,13 @@ func TestAuthenticateEdgeCases(t *testing.T) {
 	})
 
 	t.Run("empty token array", func(t *testing.T) {
+		t.Parallel()
+
 		md := metadata.MD{
 			"token": []string{},
 		}
 		ctx := metadata.NewIncomingContext(context.Background(), md)
+
 		_, err := authenticate(ctx)
 		if err == nil {
 			t.Error("Expected error for empty token array")

@@ -1,37 +1,19 @@
-package api
+package api //nolint:testpackage // tests need access to unexported conversion functions
 
 import (
-	"context"
 	"testing"
 	"time"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
 
-// Mock stream for testing GetAmounts
-type mockAmountStream struct {
-	ctx     context.Context
-	amounts []*Amount
-	sendErr error
-}
-
-func (m *mockAmountStream) Send(a *Amount) error {
-	if m.sendErr != nil {
-		return m.sendErr
-	}
-	m.amounts = append(m.amounts, a)
-	return nil
-}
-
-func (m *mockAmountStream) Context() context.Context {
-	return m.ctx
-}
-
 func TestAToAmount(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
-		name     string
 		input    *Amount
 		expected *tickets.Amount
+		name     string
 	}{
 		{
 			name: "with timestamp",
@@ -70,39 +52,52 @@ func TestAToAmount(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := aToAmount(tt.input)
+			t.Parallel()
 
-			if result.ID != tt.expected.ID {
-				t.Errorf("ID mismatch: got %d, want %d", result.ID, tt.expected.ID)
-			}
-			if result.TicketID != tt.expected.TicketID {
-				t.Errorf("TicketID mismatch: got %d, want %d", result.TicketID, tt.expected.TicketID)
-			}
-			if result.Description != tt.expected.Description {
-				t.Errorf("Description mismatch: got %s, want %s", result.Description, tt.expected.Description)
-			}
-			if result.Amount != tt.expected.Amount {
-				t.Errorf("Amount mismatch: got %f, want %f", result.Amount, tt.expected.Amount)
-			}
+			result := aToAmount(tt.input)
+			assertAmountFieldsMatch(t, result, tt.expected)
 
 			// Check timestamp conversion
-			if tt.input.AmountedAt > 0 && result.AmountedAt == nil {
+			if tt.input.GetAmountedAt() > 0 && result.AmountedAt == nil {
 				t.Error("Expected non-nil AmountedAt")
 			}
-			if tt.input.AmountedAt == 0 && result.AmountedAt != nil {
+
+			if tt.input.GetAmountedAt() == 0 && result.AmountedAt != nil {
 				t.Error("Expected nil AmountedAt")
 			}
 		})
 	}
 }
 
+func assertAmountFieldsMatch(t *testing.T, result, expected *tickets.Amount) {
+	t.Helper()
+
+	if result.ID != expected.ID {
+		t.Errorf("ID mismatch: got %d, want %d", result.ID, expected.ID)
+	}
+
+	if result.TicketID != expected.TicketID {
+		t.Errorf("TicketID mismatch: got %d, want %d", result.TicketID, expected.TicketID)
+	}
+
+	if result.Description != expected.Description {
+		t.Errorf("Description mismatch: got %s, want %s", result.Description, expected.Description)
+	}
+
+	if result.Amount != expected.Amount {
+		t.Errorf("Amount mismatch: got %f, want %f", result.Amount, expected.Amount)
+	}
+}
+
 func TestAmountToA(t *testing.T) {
+	t.Parallel()
+
 	now := time.Date(2021, 1, 1, 0, 0, 0, 0, time.UTC)
 
 	tests := []struct {
-		name     string
 		input    *tickets.Amount
 		expected *Amount
+		name     string
 	}{
 		{
 			name: "with timestamp",
@@ -142,32 +137,45 @@ func TestAmountToA(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := amountToA(tt.input)
+			t.Parallel()
 
-			if result.Id != tt.expected.Id {
-				t.Errorf("Id mismatch: got %d, want %d", result.Id, tt.expected.Id)
-			}
-			if result.TicketId != tt.expected.TicketId {
-				t.Errorf("TicketId mismatch: got %d, want %d", result.TicketId, tt.expected.TicketId)
-			}
-			if result.Description != tt.expected.Description {
-				t.Errorf("Description mismatch: got %s, want %s", result.Description, tt.expected.Description)
-			}
-			if result.Amount != tt.expected.Amount {
-				t.Errorf("Amount mismatch: got %f, want %f", result.Amount, tt.expected.Amount)
-			}
-			if result.AmountedAt != tt.expected.AmountedAt {
-				t.Errorf("AmountedAt mismatch: got %d, want %d", result.AmountedAt, tt.expected.AmountedAt)
-			}
+			result := amountToA(tt.input)
+			assertAmountToAFieldsMatch(t, result, tt.expected)
 		})
 	}
 }
 
+func assertAmountToAFieldsMatch(t *testing.T, result, expected *Amount) {
+	t.Helper()
+
+	if result.GetId() != expected.GetId() {
+		t.Errorf("Id mismatch: got %d, want %d", result.GetId(), expected.GetId())
+	}
+
+	if result.GetTicketId() != expected.GetTicketId() {
+		t.Errorf("TicketId mismatch: got %d, want %d", result.GetTicketId(), expected.GetTicketId())
+	}
+
+	if result.GetDescription() != expected.GetDescription() {
+		t.Errorf("Description mismatch: got %s, want %s", result.GetDescription(), expected.GetDescription())
+	}
+
+	if result.GetAmount() != expected.GetAmount() {
+		t.Errorf("Amount mismatch: got %f, want %f", result.GetAmount(), expected.GetAmount())
+	}
+
+	if result.GetAmountedAt() != expected.GetAmountedAt() {
+		t.Errorf("AmountedAt mismatch: got %d, want %d", result.GetAmountedAt(), expected.GetAmountedAt())
+	}
+}
+
 func TestAToAmountQuery(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
-		name     string
 		input    *AmountQuery
 		expected *tickets.AmountQuery
+		name     string
 	}{
 		{
 			name: "with both timestamps",
@@ -197,22 +205,30 @@ func TestAToAmountQuery(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			result := aToAmountQuery(tt.input)
-
-			// Check if timestamps are properly converted
-			if tt.input.AmountedAfter > 0 && result.AmountedAfter == nil {
-				t.Error("Expected non-nil AmountedAfter")
-			}
-			if tt.input.AmountedAfter == 0 && result.AmountedAfter != nil {
-				t.Error("Expected nil AmountedAfter")
-			}
-
-			if tt.input.AmountedBefore > 0 && result.AmountedBefore == nil {
-				t.Error("Expected non-nil AmountedBefore")
-			}
-			if tt.input.AmountedBefore == 0 && result.AmountedBefore != nil {
-				t.Error("Expected nil AmountedBefore")
-			}
+			assertAmountQueryTimestamps(t, tt.input, result)
 		})
+	}
+}
+
+func assertAmountQueryTimestamps(t *testing.T, input *AmountQuery, result *tickets.AmountQuery) {
+	t.Helper()
+
+	if input.GetAmountedAfter() > 0 && result.AmountedAfter == nil {
+		t.Error("Expected non-nil AmountedAfter")
+	}
+
+	if input.GetAmountedAfter() == 0 && result.AmountedAfter != nil {
+		t.Error("Expected nil AmountedAfter")
+	}
+
+	if input.GetAmountedBefore() > 0 && result.AmountedBefore == nil {
+		t.Error("Expected non-nil AmountedBefore")
+	}
+
+	if input.GetAmountedBefore() == 0 && result.AmountedBefore != nil {
+		t.Error("Expected nil AmountedBefore")
 	}
 }

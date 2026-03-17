@@ -9,10 +9,10 @@ import (
 
 // User represents a single system user.
 type User struct {
-	ID             int64  `db:"id" json:"id"`
 	Username       string `db:"username" json:"username"`
-	Password       string `json:"password"`
+	Password       string `db:"-" json:"password"`
 	HashedPassword []byte `db:"hashed_password"`
+	ID             int64  `db:"id" json:"id"`
 }
 
 const userInsertStmt = `INSERT INTO users (username, hashed_password)
@@ -21,43 +21,43 @@ const userInsertStmt = `INSERT INTO users (username, hashed_password)
 
 // GetUserByUsername returns a persisted user given a username.
 func GetUserByUsername(username string) (User, error) {
-	u := User{}
-	if err := database.DB.Get(&u, "SELECT * FROM users WHERE username = $1", username); err != nil {
+	user := User{}
+	if err := database.DB.Get(&user, "SELECT id, username, hashed_password FROM users WHERE username = $1", username); err != nil {
 		return User{}, errors.Wrap(err, "error fetching user by username")
 	}
 
-	return u, nil
+	return user, nil
 }
 
 // CreateUser adds a new user record to the database
 // and populates the new ID.
-func CreateUser(u *User) (*User, error) {
-	if err := u.hashPassword(); err != nil {
+func CreateUser(user *User) (*User, error) {
+	if err := user.hashPassword(); err != nil {
 		return &User{}, err
 	}
 
-	stmt, err := database.DB.PrepareNamed(userInsertStmt)
-	if err != nil {
-		return &User{}, errors.Wrap(err, "failed preparing user statement")
+	stmt, prepErr := database.DB.PrepareNamed(userInsertStmt)
+	if prepErr != nil {
+		return &User{}, errors.Wrap(prepErr, "failed preparing user statement")
 	}
 
 	var id int64
-	if err := stmt.Get(&id, u); err != nil {
-		return &User{}, errors.Wrap(err, "failed creating new user record")
+	if getErr := stmt.Get(&id, user); getErr != nil {
+		return &User{}, errors.Wrap(getErr, "failed creating new user record")
 	}
 
-	u.ID = id
+	user.ID = id
 
-	return u, nil
+	return user, nil
 }
 
-func (u *User) hashPassword() error {
-	h, err := bcrypt.GenerateFromPassword([]byte(u.Password), bcrypt.DefaultCost)
+func (user *User) hashPassword() error {
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(user.Password), bcrypt.DefaultCost)
 	if err != nil {
 		return errors.Wrap(err, "failed to hash password")
 	}
 
-	u.HashedPassword = h
+	user.HashedPassword = hashedPassword
 
 	return nil
 }
