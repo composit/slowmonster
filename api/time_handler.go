@@ -3,11 +3,12 @@ package api
 import (
 	"time"
 
-	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 	"golang.org/x/net/context"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
 
-//GetTimes lists the recorded times according to a query
+// GetTimes lists the recorded times according to a query
 func (s *Server) GetTimes(q *TimeQuery, stream TimeServ_GetTimesServer) error {
 	id, err := getUserIDFromContext(stream.Context())
 	if err != nil {
@@ -30,7 +31,7 @@ func (s *Server) GetTimes(q *TimeQuery, stream TimeServ_GetTimesServer) error {
 	return nil
 }
 
-//CreateTime creates a new time against a ticket
+// CreateTime creates a new time against a ticket
 func (s *Server) CreateTime(ctx context.Context, t *Time) (*Time, error) {
 	userID, err := getUserIDFromContext(ctx)
 	if err != nil {
@@ -45,7 +46,7 @@ func (s *Server) CreateTime(ctx context.Context, t *Time) (*Time, error) {
 	return timeToA(newT), nil
 }
 
-//UpdateTime updates an existing time record
+// UpdateTime updates an existing time record
 func (s *Server) UpdateTime(ctx context.Context, t *Time) (*Time, error) {
 	userID, err := getUserIDFromContext(ctx)
 	if err != nil {
@@ -60,7 +61,7 @@ func (s *Server) UpdateTime(ctx context.Context, t *Time) (*Time, error) {
 	return timeToA(updT), nil
 }
 
-//DeleteTime updates an existing time record
+// DeleteTime updates an existing time record
 func (s *Server) DeleteTime(ctx context.Context, t *Time) (*Time, error) {
 	userID, err := getUserIDFromContext(ctx)
 	if err != nil {

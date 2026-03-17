@@ -8,7 +8,7 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 )
 
-//TimeClient is the interfacee to the time API
+// TimeClient is the interfacee to the time API
 type TimeClient interface {
 	GetTimes(api.TimeQuery) ([]api.Time, error)
 	CreateTime(api.Time) error
@@ -16,8 +16,8 @@ type TimeClient interface {
 	DeleteTime(api.Time) error
 }
 
-//GetTimes calls the API to get times according
-//to query results
+// GetTimes calls the API to get times according
+// to query results
 func (s *Session) GetTimes(q api.TimeQuery) ([]api.Time, error) {
 	c := api.NewTimeServClient(s.Conn)
 
@@ -42,7 +42,7 @@ func (s *Session) GetTimes(q api.TimeQuery) ([]api.Time, error) {
 	return times, nil
 }
 
-//CreateTime calls the API to create a time
+// CreateTime calls the API to create a time
 func (s *Session) CreateTime(t api.Time) error {
 	c := api.NewTimeServClient(s.Conn)
 
@@ -54,7 +54,7 @@ func (s *Session) CreateTime(t api.Time) error {
 	return nil
 }
 
-//UpdateTime calls the API to update a time
+// UpdateTime calls the API to update a time
 func (s *Session) UpdateTime(t api.Time) error {
 	c := api.NewTimeServClient(s.Conn)
 
@@ -67,7 +67,7 @@ func (s *Session) UpdateTime(t api.Time) error {
 	return nil
 }
 
-//DeleteTime calls the API to delete a time
+// DeleteTime calls the API to delete a time
 func (s *Session) DeleteTime(t api.Time) error {
 	c := api.NewTimeServClient(s.Conn)
 

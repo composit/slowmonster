@@ -2,7 +2,7 @@ package ui
 
 import "time"
 
-//Interactor is the interface that allows input/output from/to the user
+// Interactor is the interface that allows input/output from/to the user
 type Interactor interface {
 	Wait() error
 	Edit([]byte) ([]byte, error)

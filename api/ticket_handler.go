@@ -3,13 +3,14 @@ package api
 import (
 	"time"
 
-	"git.sr.ht/~mr_mattr/slowmonster/internal/keys"
-	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 	"github.com/pkg/errors"
 	"golang.org/x/net/context"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/keys"
+	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
 
-//GetTickets lists a user's tickets
+// GetTickets lists a user's tickets
 func (s *Server) GetTickets(q *TicketQuery, stream TicketServ_GetTicketsServer) error {
 	id, err := getUserIDFromContext(stream.Context())
 	if err != nil {
@@ -30,7 +31,7 @@ func (s *Server) GetTickets(q *TicketQuery, stream TicketServ_GetTicketsServer) 
 	return nil
 }
 
-//CreateTicket creates a new ticket
+// CreateTicket creates a new ticket
 func (s *Server) CreateTicket(ctx context.Context, t *Ticket) (*Ticket, error) {
 	userID, err := getUserIDFromContext(ctx)
 	if err != nil {

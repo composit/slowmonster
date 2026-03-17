@@ -6,7 +6,7 @@ import (
 	"io/ioutil"
 )
 
-//BodyErrs returns an error returned in the body of an API request
+// BodyErrs returns an error returned in the body of an API request
 func BodyErrs(body io.ReadCloser, event string) error {
 	defer body.Close()
 

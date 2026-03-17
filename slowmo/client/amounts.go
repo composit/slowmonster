@@ -6,7 +6,7 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 )
 
-//AmountClient is the interface to the amounts API
+// AmountClient is the interface to the amounts API
 type AmountClient interface {
 	GetAmounts(api.AmountQuery) ([]api.Amount, error)
 	CreateAmount(api.Amount) error
@@ -14,14 +14,14 @@ type AmountClient interface {
 	DeleteAmount(api.Amount) error
 }
 
-//GetAmounts calls the API to get amounts according
-//to query params
+// GetAmounts calls the API to get amounts according
+// to query params
 func (s *Session) GetAmounts(api.AmountQuery) ([]api.Amount, error) {
-	//TODO
+	// TODO
 	return []api.Amount{}, nil
 }
 
-//CreateAmount calls the API to create an amount
+// CreateAmount calls the API to create an amount
 func (s *Session) CreateAmount(a api.Amount) error {
 	c := api.NewAmountServClient(s.Conn)
 
@@ -33,14 +33,14 @@ func (s *Session) CreateAmount(a api.Amount) error {
 	return nil
 }
 
-//UpdateAmount calls the API to update an amount
+// UpdateAmount calls the API to update an amount
 func (s *Session) UpdateAmount(api.Amount) error {
-	//TODO
+	// TODO
 	return nil
 }
 
-//DeleteAmount calls the API to delete an amount
+// DeleteAmount calls the API to delete an amount
 func (s *Session) DeleteAmount(api.Amount) error {
-	//TODO
+	// TODO
 	return nil
 }

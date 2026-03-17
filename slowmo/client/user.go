@@ -7,12 +7,12 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 )
 
-//UserClient is the interface to the user api
+// UserClient is the interface to the user api
 type UserClient interface {
 	Signup(u *api.User) (*api.User, error)
 }
 
-//Signup calls the signup method on the API
+// Signup calls the signup method on the API
 func (s *Session) Signup(u *api.User) (*api.User, error) {
 	c := api.NewUserServClient(s.Conn)
 

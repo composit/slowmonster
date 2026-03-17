@@ -16,8 +16,8 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
 )
 
-//EditAmounts opens an editor with the amounts returned by user-entered
-//query parameters and allows the user to edit the amounts
+// EditAmounts opens an editor with the amounts returned by user-entered
+// query parameters and allows the user to edit the amounts
 func EditAmounts(c client.AmountClient, u ui.Interactor, tIDs []int64, amountedAfter time.Time, amountedBefore time.Time) error {
 	q := api.AmountQuery{
 		TicketIds:      tIDs,
@@ -60,7 +60,7 @@ func EditAmounts(c client.AmountClient, u ui.Interactor, tIDs []int64, amountedA
 }
 
 func submitAmountUpdates(c client.AmountClient, d amountDiff) error {
-	//TODO combine all this into one call
+	// TODO combine all this into one call
 	wg := &sync.WaitGroup{}
 	ec := make(chan error)
 
@@ -126,7 +126,7 @@ func byteifyAmounts(amounts []Amount, loc *time.Location) ([]byte, error) {
 
 	b := bytes.NewBuffer([]byte{})
 	for _, a := range amounts {
-		//TODO write bytes
+		// TODO write bytes
 		b.WriteString(fmt.Sprintf(
 			"%d | %d | %s | %f | %s |\n",
 			a.ID,
@@ -167,8 +167,8 @@ func debyteifyAmounts(raw []byte, loc *time.Location) ([]Amount, error) {
 
 const (
 	_idIndex = iota
-	_        //ticketIDIndex
-	_        //descriptionIndex
+	_        // ticketIDIndex
+	_        // descriptionIndex
 	amountIndex
 	amountedAtIndex
 )
@@ -180,7 +180,7 @@ func lineToAmount(line string, loc *time.Location) (Amount, error) {
 	a := Amount{Description: parts[descriptionIndex]}
 	var err error
 
-	//if the id is blank, it's a new record
+	// if the id is blank, it's a new record
 	if id := strings.TrimSpace(parts[idIndex]); id != "" {
 		a.ID, err = strconv.ParseInt(id, 10, 64)
 		if err != nil {
@@ -233,7 +233,7 @@ OUTER:
 	return ad
 }
 
-//amountUpdated compares only the fields that a user is allowed to update
+// amountUpdated compares only the fields that a user is allowed to update
 func amountUpdated(t1, t2 Amount) bool {
 	same := t1.Amount == t2.Amount &&
 		compareTimes(&t1.AmountedAt, &t2.AmountedAt)

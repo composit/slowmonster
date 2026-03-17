@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-//Config contains values used to connect to the database
+// Config contains values used to connect to the database
 type Config struct {
 	Driver   string
 	User     string

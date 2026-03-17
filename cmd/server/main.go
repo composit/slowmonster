@@ -6,14 +6,15 @@ import (
 	"net"
 	"os"
 
-	"git.sr.ht/~mr_mattr/slowmonster/api"
-	"git.sr.ht/~mr_mattr/slowmonster/internal/auth"
-	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
-	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 	homedir "github.com/mitchellh/go-homedir"
 	"github.com/pkg/errors"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"
+
+	"git.sr.ht/~mr_mattr/slowmonster/api"
+	"git.sr.ht/~mr_mattr/slowmonster/internal/auth"
+	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
+	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
 
 func main() {
@@ -97,7 +98,7 @@ func getConfig() error {
 	viper.SetEnvPrefix("slowmosrv")
 	viper.AutomaticEnv()
 
-	//only use the config file if there was no error, otherwise, default to env vars
+	// only use the config file if there was no error, otherwise, default to env vars
 	if err := viper.ReadInConfig(); err == nil {
 		slog.Info("using config file", "path", viper.ConfigFileUsed())
 	}

@@ -18,8 +18,9 @@ import (
 	"os"
 	"time"
 
-	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 	"github.com/spf13/cobra"
+
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 )
 
 var ticketID int64

@@ -222,18 +222,18 @@ func TestStreamInterceptor(t *testing.T) {
 func TestServerStreamWrapper(t *testing.T) {
 	originalCtx := context.Background()
 	newCtx := context.WithValue(originalCtx, "key", "value")
-	
+
 	mockStream := &mockServerStream{ctx: originalCtx}
 	wrapper := serverStreamWrapper{
 		ServerStream: mockStream,
 		ctx:          newCtx,
 	}
-	
+
 	// Test that wrapper returns the new context
 	if wrapper.Context() != newCtx {
 		t.Error("Expected wrapper to return the new context")
 	}
-	
+
 	// Verify the context has the expected value
 	if val := wrapper.Context().Value("key"); val != "value" {
 		t.Errorf("Expected context value 'value', got %v", val)
@@ -248,7 +248,7 @@ func TestAuthenticateEdgeCases(t *testing.T) {
 			t.Error("Expected error for context without metadata")
 		}
 	})
-	
+
 	t.Run("metadata without token", func(t *testing.T) {
 		md := metadata.New(map[string]string{"other": "value"})
 		ctx := metadata.NewIncomingContext(context.Background(), md)
@@ -257,7 +257,7 @@ func TestAuthenticateEdgeCases(t *testing.T) {
 			t.Error("Expected error for metadata without token")
 		}
 	})
-	
+
 	t.Run("empty token array", func(t *testing.T) {
 		md := metadata.MD{
 			"token": []string{},

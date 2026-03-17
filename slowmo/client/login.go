@@ -7,13 +7,13 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 )
 
-//SessionClient is the interface to the session api
+// SessionClient is the interface to the session api
 type SessionClient interface {
 	Login(l *api.Login) (*api.Session, error)
 	GetTokenFile() string
 }
 
-//Login calls the login method on the API
+// Login calls the login method on the API
 func (s *Session) Login(l *api.Login) (*api.Session, error) {
 	c := api.NewSessionServClient(s.Conn)
 
@@ -25,7 +25,7 @@ func (s *Session) Login(l *api.Login) (*api.Session, error) {
 	return resp, nil
 }
 
-//GetTokenFile returns the token filename
+// GetTokenFile returns the token filename
 func (s *Session) GetTokenFile() string {
 	return s.TokenFile
 }

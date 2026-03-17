@@ -5,7 +5,7 @@ import (
 )
 
 func writeToken(f string, token string) error {
-	return ioutil.WriteFile(f, []byte(token), 0600)
+	return ioutil.WriteFile(f, []byte(token), 0o600)
 }
 
 func readToken(f string) (string, error) {

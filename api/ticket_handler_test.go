@@ -87,7 +87,7 @@ func TestAToTicket(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result := aToTicket(tt.input)
-			
+
 			if result.ID != tt.expected.ID {
 				t.Errorf("ID mismatch: got %d, want %d", result.ID, tt.expected.ID)
 			}
@@ -100,7 +100,7 @@ func TestAToTicket(t *testing.T) {
 			if result.Priority != tt.expected.Priority {
 				t.Errorf("Priority mismatch: got %d, want %d", result.Priority, tt.expected.Priority)
 			}
-			
+
 			// Check ClosedAt is always set (even if to Unix epoch)
 			if result.ClosedAt == nil {
 				t.Error("Expected ClosedAt to be non-nil")
@@ -112,7 +112,7 @@ func TestAToTicket(t *testing.T) {
 func TestTicketToA(t *testing.T) {
 	closedTime := time.Date(2021, 1, 1, 0, 0, 0, 0, time.UTC)
 	epochTime := time.Unix(0, 0)
-	
+
 	tests := []struct {
 		name     string
 		input    *tickets.Ticket
@@ -174,7 +174,7 @@ func TestTicketToA(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result := ticketToA(tt.input)
-			
+
 			if result.Id != tt.expected.Id {
 				t.Errorf("Id mismatch: got %d, want %d", result.Id, tt.expected.Id)
 			}
@@ -237,7 +237,7 @@ func TestGetUserIDFromContext(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx := tt.setupContext()
 			id, err := getUserIDFromContext(ctx)
-			
+
 			if tt.expectedError && err == nil {
 				t.Error("Expected error but got none")
 			}
@@ -258,41 +258,41 @@ func TestTicketHandlerEdgeCases(t *testing.T) {
 			Id:         1,
 			DaysInWeek: 5.123456789, // High precision
 		}
-		
+
 		result := aToTicket(ticket)
 		// float32 will lose some precision
 		if result.DaysInWeek != float32(ticket.DaysInWeek) {
-			t.Errorf("DaysInWeek conversion mismatch: got %f, want %f", 
+			t.Errorf("DaysInWeek conversion mismatch: got %f, want %f",
 				result.DaysInWeek, float32(ticket.DaysInWeek))
 		}
 	})
-	
+
 	t.Run("negative priority", func(t *testing.T) {
 		ticket := &Ticket{
 			Id:       1,
 			Priority: -1,
 		}
-		
+
 		result := aToTicket(ticket)
 		if result.Priority != -1 {
 			t.Errorf("Expected negative priority to be preserved, got %d", result.Priority)
 		}
 	})
-	
+
 	t.Run("very long description", func(t *testing.T) {
 		longDesc := make([]byte, 10000)
 		for i := range longDesc {
 			longDesc[i] = 'a'
 		}
-		
+
 		ticket := &Ticket{
 			Id:          1,
 			Description: string(longDesc),
 		}
-		
+
 		result := aToTicket(ticket)
 		if len(result.Description) != len(ticket.Description) {
-			t.Errorf("Description length mismatch: got %d, want %d", 
+			t.Errorf("Description length mismatch: got %d, want %d",
 				len(result.Description), len(ticket.Description))
 		}
 	})

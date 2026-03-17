@@ -16,8 +16,8 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
 )
 
-//EditTimes opens an editor with the times returned by user-entered
-//query parameters and allows the user to edit the times
+// EditTimes opens an editor with the times returned by user-entered
+// query parameters and allows the user to edit the times
 func EditTimes(c client.TimeClient, u ui.Interactor, tIDs []int64, start time.Time, end time.Time) error {
 	q := api.TimeQuery{
 		TicketIds:     tIDs,
@@ -64,7 +64,7 @@ func EditTimes(c client.TimeClient, u ui.Interactor, tIDs []int64, start time.Ti
 }
 
 func submitTimeUpdates(c client.TimeClient, d timeDiff) error {
-	//TODO combine all this into one call
+	// TODO combine all this into one call
 	wg := &sync.WaitGroup{}
 	ec := make(chan error)
 
@@ -156,7 +156,7 @@ func byteifyTimes(times []Time, loc *time.Location) ([]byte, error) {
 
 	b := bytes.NewBuffer([]byte{})
 	for _, t := range times {
-		//TODO write bytes
+		// TODO write bytes
 		b.WriteString(fmt.Sprintf(
 			"%d | %d | %s | %s | %s |\n",
 			t.ID,
@@ -219,7 +219,7 @@ func lineToTime(line string, loc *time.Location) (Time, error) {
 	t := Time{Description: parts[descriptionIndex]}
 	var err error
 
-	//if the id is blank, it's a new record
+	// if the id is blank, it's a new record
 	if id := strings.TrimSpace(parts[idIndex]); id != "" {
 		t.ID, err = strconv.ParseInt(id, 10, 64)
 		if err != nil {
@@ -286,7 +286,7 @@ OUTER:
 	return td
 }
 
-//timeUpdated compares only the fields that a user is allowed to update
+// timeUpdated compares only the fields that a user is allowed to update
 func timeUpdated(t1, t2 Time) bool {
 	same := compareTimes(t1.StartedAt, t2.StartedAt) &&
 		compareTimes(t1.EndedAt, t2.EndedAt)
@@ -294,14 +294,14 @@ func timeUpdated(t1, t2 Time) bool {
 	return !same
 }
 
-//compareTimes compares by truncating off sub-second values, which
-//are not available to edit on the edit page
+// compareTimes compares by truncating off sub-second values, which
+// are not available to edit on the edit page
 func compareTimes(t1, t2 *time.Time) bool {
 	if t1 == nil && t2 == nil {
 		return true
 	}
 
-	//if either, but not both, are nil
+	// if either, but not both, are nil
 	if t1 == nil || t2 == nil {
 		return false
 	}

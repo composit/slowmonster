@@ -45,7 +45,7 @@ func TestUserHashPassword(t *testing.T) {
 		{
 			name:          "password too long for bcrypt",
 			password:      string(make([]byte, 73)), // bcrypt has a 72 byte limit
-			expectedError: false, // bcrypt will truncate, not error
+			expectedError: false,                    // bcrypt will truncate, not error
 		},
 	}
 
@@ -167,7 +167,7 @@ func TestUserInsertStatement(t *testing.T) {
 	expectedStmt := `INSERT INTO users (username, hashed_password)
 	VALUES (:username, :hashed_password)
 	RETURNING id`
-	
+
 	if userInsertStmt != expectedStmt {
 		t.Errorf("Unexpected insert statement:\nGot: %s\nWant: %s", userInsertStmt, expectedStmt)
 	}

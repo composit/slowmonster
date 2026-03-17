@@ -21,8 +21,9 @@ import (
 	"strings"
 	"time"
 
-	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 	"github.com/spf13/cobra"
+
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 )
 
 // editTimesCmd represents the edit-times command

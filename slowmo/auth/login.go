@@ -8,7 +8,7 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
 )
 
-//Login calls the API to log a user in and writes the token to the tokenfile
+// Login calls the API to log a user in and writes the token to the tokenfile
 func Login(c client.SessionClient, u ui.Interactor, name, pwd string) error {
 	if name == "" {
 		var err error

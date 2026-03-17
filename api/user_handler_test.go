@@ -56,7 +56,7 @@ func TestUserToA(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result := userToA(tt.input)
-			
+
 			if result.Id != tt.expected.Id {
 				t.Errorf("Id mismatch: got %d, want %d", result.Id, tt.expected.Id)
 			}
@@ -134,7 +134,7 @@ func TestAToUser(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result := aToUser(tt.input)
-			
+
 			if result.ID != tt.expected.ID {
 				t.Errorf("ID mismatch: got %d, want %d", result.ID, tt.expected.ID)
 			}
@@ -211,54 +211,54 @@ func TestUserHandlerEdgeCases(t *testing.T) {
 		for i := range longUsername {
 			longUsername[i] = 'a'
 		}
-		
+
 		user := &User{
 			Id:       1,
 			Username: string(longUsername),
 			Password: "password",
 		}
-		
+
 		result := aToUser(user)
 		if len(result.Username) != len(user.Username) {
-			t.Errorf("Username length mismatch: got %d, want %d", 
+			t.Errorf("Username length mismatch: got %d, want %d",
 				len(result.Username), len(user.Username))
 		}
 	})
-	
+
 	t.Run("unicode username", func(t *testing.T) {
 		user := &User{
 			Id:       1,
 			Username: "用户名🎉",
 			Password: "password",
 		}
-		
+
 		result := aToUser(user)
 		if result.Username != user.Username {
-			t.Errorf("Unicode username mismatch: got %s, want %s", 
+			t.Errorf("Unicode username mismatch: got %s, want %s",
 				result.Username, user.Username)
 		}
 	})
-	
+
 	t.Run("negative user ID", func(t *testing.T) {
 		user := &User{
 			Id:       -1,
 			Username: "testuser",
 			Password: "password",
 		}
-		
+
 		result := aToUser(user)
 		if result.ID != -1 {
 			t.Errorf("Expected negative ID to be preserved, got %d", result.ID)
 		}
 	})
-	
+
 	t.Run("password security check", func(t *testing.T) {
 		authUser := &auth.User{
 			ID:       1,
 			Username: "testuser",
 			Password: "supersecretpassword",
 		}
-		
+
 		apiUser := userToA(authUser)
 		if apiUser.Password != "" {
 			t.Error("Password must not be exposed through userToA conversion")

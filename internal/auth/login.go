@@ -13,13 +13,13 @@ import (
 	"google.golang.org/grpc/codes"
 )
 
-//Session contains a session token
+// Session contains a session token
 type Session struct {
 	Token string
 }
 
-//Login takes a username and password, authenticates the user,
-//and returns a session object
+// Login takes a username and password, authenticates the user,
+// and returns a session object
 func Login(username, password, privateKeyFile string) (Session, error) {
 	user, err := GetUserByUsername(username)
 	if err != nil {

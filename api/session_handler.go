@@ -3,12 +3,13 @@ package api
 import (
 	"context"
 
-	"git.sr.ht/~mr_mattr/slowmonster/internal/auth"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/auth"
 )
 
-//Create authenticates a user and returns a session token
+// Create authenticates a user and returns a session token
 func (s *Server) Create(ctx context.Context, l *Login) (*Session, error) {
 	sess, err := auth.Login(l.Username, l.Password, s.PrivateKeyFile)
 	if err != nil {

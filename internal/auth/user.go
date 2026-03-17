@@ -1,9 +1,10 @@
 package auth
 
 import (
-	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
 	"github.com/pkg/errors"
 	"golang.org/x/crypto/bcrypt"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
 )
 
 // User represents a single system user.

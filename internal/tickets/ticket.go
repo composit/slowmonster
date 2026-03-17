@@ -3,11 +3,12 @@ package tickets
 import (
 	"time"
 
-	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
 	"github.com/pkg/errors"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
 )
 
-//Ticket is an activity that a user can log time or amounts against
+// Ticket is an activity that a user can log time or amounts against
 type Ticket struct {
 	ID          int64      `db:"id" json:"id"`
 	UserID      int64      `db:"user_id" json:"user_id"`
@@ -17,7 +18,7 @@ type Ticket struct {
 	Priority    int64      `db:"priority" json:"priority"`
 }
 
-//GetTicketsByUserID returns all tickets in the database associated with a user id
+// GetTicketsByUserID returns all tickets in the database associated with a user id
 func GetTicketsByUserID(id int64) ([]Ticket, error) {
 	t := []Ticket{}
 	if err := database.DB.Select(&t, "SELECT * FROM tickets where user_id = $1", id); err != nil {
@@ -27,7 +28,7 @@ func GetTicketsByUserID(id int64) ([]Ticket, error) {
 	return t, nil
 }
 
-//CreateTicket adds a ticket record to the database
+// CreateTicket adds a ticket record to the database
 func CreateTicket(userID int64, t *Ticket) (*Ticket, error) {
 	t.UserID = userID
 

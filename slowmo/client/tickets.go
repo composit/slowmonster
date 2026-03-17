@@ -8,7 +8,7 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 )
 
-//TicketClient is the interface to the tickets api
+// TicketClient is the interface to the tickets api
 type TicketClient interface {
 	GetTickets() ([]api.Ticket, error)
 	CreateTicket(api.Ticket) error
@@ -16,7 +16,7 @@ type TicketClient interface {
 	DeleteTicket(api.Ticket) error
 }
 
-//GetTickets calls the API to get tickets for the current user
+// GetTickets calls the API to get tickets for the current user
 func (s *Session) GetTickets() ([]api.Ticket, error) {
 	c := api.NewTicketServClient(s.Conn)
 
@@ -41,7 +41,7 @@ func (s *Session) GetTickets() ([]api.Ticket, error) {
 	return tickets, nil
 }
 
-//CreateTicket calls the API to create an amount
+// CreateTicket calls the API to create an amount
 func (s *Session) CreateTicket(t api.Ticket) error {
 	c := api.NewTicketServClient(s.Conn)
 
@@ -54,14 +54,14 @@ func (s *Session) CreateTicket(t api.Ticket) error {
 	return nil
 }
 
-//UpdateTicket calls the API to update an amount
+// UpdateTicket calls the API to update an amount
 func (s *Session) UpdateTicket(api.Ticket) error {
-	//TODO
+	// TODO
 	return nil
 }
 
-//DeleteTicket calls the API to delete an amount
+// DeleteTicket calls the API to delete an amount
 func (s *Session) DeleteTicket(api.Ticket) error {
-	//TODO
+	// TODO
 	return nil
 }

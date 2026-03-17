@@ -5,11 +5,12 @@ import (
 	"strings"
 	"time"
 
-	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
 	"github.com/pkg/errors"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
 )
 
-//Amount represents an amount logged against a ticket
+// Amount represents an amount logged against a ticket
 type Amount struct {
 	ID          int64      `db:"id" json:"id"`
 	UserID      int64      `db:"user_id" json:"user_id"`
@@ -19,14 +20,14 @@ type Amount struct {
 	AmountedAt  *time.Time `db:"amounted_at" json:"amounted_at"`
 }
 
-//AmountQuery defines the parameters for listing times
+// AmountQuery defines the parameters for listing times
 type AmountQuery struct {
 	UserID         int64      `db:"user_id"`
 	AmountedAfter  *time.Time `db:"amounted_after"`
 	AmountedBefore *time.Time `db:"amounted_before"`
 }
 
-//GetAmountsByUserID returns all amounts in the database associated with a user id
+// GetAmountsByUserID returns all amounts in the database associated with a user id
 func GetAmountsByUserID(userID int64, aq *AmountQuery) ([]Amount, error) {
 	aq.UserID = userID
 
@@ -54,7 +55,7 @@ func GetAmountsByUserID(userID int64, aq *AmountQuery) ([]Amount, error) {
 	return a, nil
 }
 
-//CreateAmount adds a new amount record to the database
+// CreateAmount adds a new amount record to the database
 func CreateAmount(userID int64, a *Amount) (*Amount, error) {
 	a.UserID = userID
 
@@ -65,9 +66,9 @@ func CreateAmount(userID int64, a *Amount) (*Amount, error) {
 	return a, nil
 }
 
-//UpdateAmount updates a amount record in the database
+// UpdateAmount updates a amount record in the database
 func UpdateAmount(userID int64, m *Amount) (*Amount, error) {
-	//ensures users can only find and return values from their own amounts
+	// ensures users can only find and return values from their own amounts
 	m.UserID = userID
 
 	var oldM Amount
@@ -75,12 +76,12 @@ func UpdateAmount(userID int64, m *Amount) (*Amount, error) {
 		return &Amount{}, errors.Wrap(err, "failed to find amount record to update")
 	}
 
-	//it would be more efficient to update the amount in one query by building up the
-	//sql query string, but this seems more straightforward, returning the full updated
-	//amount object
+	// it would be more efficient to update the amount in one query by building up the
+	// sql query string, but this seems more straightforward, returning the full updated
+	// amount object
 	newM := updateAmount(&oldM, m)
 
-	//ensures users can only update their own amounts
+	// ensures users can only update their own amounts
 	newM.UserID = userID
 
 	res, err := amountUpdater.Exec(newM)
@@ -98,7 +99,7 @@ func updateAmount(o, n *Amount) *Amount {
 		o.AmountedAt = n.AmountedAt
 	}
 
-	//TODO should a user be able to update an amount record without updating the amount?
+	// TODO should a user be able to update an amount record without updating the amount?
 	o.Amount = n.Amount
 
 	return o

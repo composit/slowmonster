@@ -10,11 +10,11 @@ import (
 func TestLineErrsError(t *testing.T) {
 	l := tickets.LineErrs{
 		LineErrors: []tickets.LineErr{
-			tickets.LineErr{
+			{
 				Line:  "line one",
 				Error: fmt.Errorf("error one"),
 			},
-			tickets.LineErr{
+			{
 				Line:  "line two",
 				Error: fmt.Errorf("error two"),
 			},
@@ -39,7 +39,7 @@ line two
 func TestLineErrsAppendErr(t *testing.T) {
 	l := tickets.LineErrs{
 		LineErrors: []tickets.LineErr{
-			tickets.LineErr{
+			{
 				Line:  "line one",
 				Error: fmt.Errorf("error one"),
 			},

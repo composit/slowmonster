@@ -5,8 +5,9 @@ import (
 	"strings"
 	"time"
 
-	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
 	"github.com/pkg/errors"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
 )
 
 // Time represents time logged against a ticket

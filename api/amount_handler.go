@@ -4,8 +4,9 @@ import (
 	"log/slog"
 	"time"
 
-	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 	context "golang.org/x/net/context"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
 
 // GetAmounts calls the API to get all amounts based

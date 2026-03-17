@@ -9,7 +9,7 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
 )
 
-//Ticket is an activity that a user can log time or amounts against
+// Ticket is an activity that a user can log time or amounts against
 type Ticket struct {
 	ID          int64      `json:"id"`
 	Description string     `json:"description"`
@@ -18,7 +18,7 @@ type Ticket struct {
 	Priority    int64      `json:"priority"`
 }
 
-//Create adds a new ticket to the user's list of tickets
+// Create adds a new ticket to the user's list of tickets
 func Create(c client.TicketClient, u ui.Interactor, description string) error {
 	t := api.Ticket{
 		Description: description,
@@ -32,7 +32,7 @@ func Create(c client.TicketClient, u ui.Interactor, description string) error {
 	return nil
 }
 
-//ListTickets displays the tickets assigned to a user
+// ListTickets displays the tickets assigned to a user
 func ListTickets(c client.TicketClient, u ui.Interactor) error {
 	r, err := c.GetTickets()
 	if err != nil {

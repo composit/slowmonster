@@ -1,9 +1,10 @@
 package tickets
 
 import (
-	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
 	"github.com/jmoiron/sqlx"
 	"github.com/pkg/errors"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
 )
 
 var (
@@ -17,7 +18,7 @@ var (
 	timeDeleter    *sqlx.NamedStmt
 )
 
-//SetNamedStmts initializes named statements
+// SetNamedStmts initializes named statements
 func SetNamedStmts() error {
 	var err error
 

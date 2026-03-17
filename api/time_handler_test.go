@@ -89,7 +89,7 @@ func TestAToTime(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result := aToTime(tt.input)
-			
+
 			if result.ID != tt.expected.ID {
 				t.Errorf("ID mismatch: got %d, want %d", result.ID, tt.expected.ID)
 			}
@@ -99,7 +99,7 @@ func TestAToTime(t *testing.T) {
 			if result.Description != tt.expected.Description {
 				t.Errorf("Description mismatch: got %s, want %s", result.Description, tt.expected.Description)
 			}
-			
+
 			// Check timestamp conversions
 			if tt.input.StartedAt > 0 && result.StartedAt == nil {
 				t.Error("Expected non-nil StartedAt")
@@ -107,14 +107,14 @@ func TestAToTime(t *testing.T) {
 			if tt.input.StartedAt == 0 && result.StartedAt != nil {
 				t.Error("Expected nil StartedAt")
 			}
-			
+
 			if tt.input.BrokeAt > 0 && result.BrokeAt == nil {
 				t.Error("Expected non-nil BrokeAt")
 			}
 			if tt.input.BrokeAt == 0 && result.BrokeAt != nil {
 				t.Error("Expected nil BrokeAt")
 			}
-			
+
 			if tt.input.EndedAt > 0 && result.EndedAt == nil {
 				t.Error("Expected non-nil EndedAt")
 			}
@@ -129,7 +129,7 @@ func TestTimeToA(t *testing.T) {
 	startTime := time.Date(2021, 1, 1, 10, 0, 0, 0, time.UTC)
 	brokeTime := time.Date(2021, 1, 1, 12, 0, 0, 0, time.UTC)
 	endTime := time.Date(2021, 1, 1, 14, 0, 0, 0, time.UTC)
-	
+
 	tests := []struct {
 		name     string
 		input    *tickets.Time
@@ -197,7 +197,7 @@ func TestTimeToA(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result := timeToA(tt.input)
-			
+
 			if result.Id != tt.expected.Id {
 				t.Errorf("Id mismatch: got %d, want %d", result.Id, tt.expected.Id)
 			}
@@ -264,7 +264,7 @@ func TestAToTimeQuery(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result := aToTimeQuery(tt.input)
-			
+
 			// Check if timestamps are properly converted
 			if tt.input.StartedAfter > 0 && result.StartedAfter == nil {
 				t.Error("Expected non-nil StartedAfter")
@@ -272,14 +272,14 @@ func TestAToTimeQuery(t *testing.T) {
 			if tt.input.StartedAfter == 0 && result.StartedAfter != nil {
 				t.Error("Expected nil StartedAfter")
 			}
-			
+
 			if tt.input.StartedBefore > 0 && result.StartedBefore == nil {
 				t.Error("Expected non-nil StartedBefore")
 			}
 			if tt.input.StartedBefore == 0 && result.StartedBefore != nil {
 				t.Error("Expected nil StartedBefore")
 			}
-			
+
 			if result.OmitEnded != tt.expected.OmitEnded {
 				t.Errorf("OmitEnded mismatch: got %v, want %v", result.OmitEnded, tt.expected.OmitEnded)
 			}
@@ -297,7 +297,7 @@ func TestTimeHandlerEdgeCases(t *testing.T) {
 			BrokeAt:   0,
 			EndedAt:   0,
 		}
-		
+
 		result := aToTime(zeroTime)
 		if result.StartedAt != nil {
 			t.Error("Expected StartedAt to be nil for zero timestamp")
@@ -309,7 +309,7 @@ func TestTimeHandlerEdgeCases(t *testing.T) {
 			t.Error("Expected EndedAt to be nil for zero timestamp")
 		}
 	})
-	
+
 	t.Run("very large timestamps", func(t *testing.T) {
 		// Test handling of very large timestamps
 		largeTime := &Time{
@@ -317,13 +317,13 @@ func TestTimeHandlerEdgeCases(t *testing.T) {
 			TicketId:  1,
 			StartedAt: 9223372036854775807, // Max int64 value
 		}
-		
+
 		result := aToTime(largeTime)
 		if result.StartedAt == nil {
 			t.Error("Expected StartedAt to be set for large timestamp")
 		}
 	})
-	
+
 	t.Run("empty description", func(t *testing.T) {
 		emptyDesc := &Time{
 			Id:          1,
@@ -331,7 +331,7 @@ func TestTimeHandlerEdgeCases(t *testing.T) {
 			Description: "",
 			StartedAt:   time.Now().UnixNano(),
 		}
-		
+
 		result := aToTime(emptyDesc)
 		if result.Description != "" {
 			t.Errorf("Expected empty description, got %s", result.Description)

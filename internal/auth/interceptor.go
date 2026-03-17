@@ -10,15 +10,16 @@ import (
 	"log/slog"
 	"os"
 
-	"git.sr.ht/~mr_mattr/slowmonster/internal/keys"
 	jwt "github.com/dgrijalva/jwt-go"
 	"github.com/pkg/errors"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/keys"
 )
 
-//TODO pass this value from server
+// TODO pass this value from server
 const publicKeyFile = "/root/.ssh/slowmo_id_ecdsa.pub"
 
 var noAuth = []string{"/api.SessionServ/Create", "/api.UserServ/CreateUser"}
@@ -31,7 +32,7 @@ func generateRequestID() string {
 	return hex.EncodeToString(b)
 }
 
-//UnaryInterceptor is the unary middleware that checks authentication
+// UnaryInterceptor is the unary middleware that checks authentication
 func UnaryInterceptor(ctx context.Context, req interface{}, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (interface{}, error) {
 	reqID := generateRequestID()
 	ctx = context.WithValue(ctx, keys.RequestID{}, reqID)
@@ -58,7 +59,7 @@ func UnaryInterceptor(ctx context.Context, req interface{}, info *grpc.UnaryServ
 	return resp, err
 }
 
-//StreamInterceptor is the stream middleware that checks authentication
+// StreamInterceptor is the stream middleware that checks authentication
 func StreamInterceptor(srv interface{}, ss grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
 	reqID := generateRequestID()
 	ctx := context.WithValue(ss.Context(), keys.RequestID{}, reqID)
@@ -66,8 +67,8 @@ func StreamInterceptor(srv interface{}, ss grpc.ServerStream, info *grpc.StreamS
 
 	log.Info("stream started")
 
-	//TODO how secure is this? is the info.FullMethod actually
-	//used for routing, or can it be specified by the client?
+	// TODO how secure is this? is the info.FullMethod actually
+	// used for routing, or can it be specified by the client?
 	if isAuthRoute(info.FullMethod) {
 		aCtx, err := authenticate(ctx)
 		if err != nil {

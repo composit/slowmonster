@@ -19,14 +19,15 @@ import (
 	"os"
 	"time"
 
-	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
-	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
 	homedir "github.com/mitchellh/go-homedir"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
+
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
 )
 
-//TODO make this configurable
+// TODO make this configurable
 const editor = "vim"
 
 var (
@@ -58,9 +59,9 @@ func Execute() {
 	}()
 
 	if err := RootCmd.Execute(); err != nil {
-		//TODO would it make sense to initialize u earlier?
+		// TODO would it make sense to initialize u earlier?
 		if u == nil {
-			//u has not been initialized
+			// u has not been initialized
 			fmt.Println(err)
 		} else {
 			u.Displayln(err)

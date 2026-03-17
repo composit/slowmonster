@@ -13,13 +13,13 @@ import (
 	"golang.org/x/crypto/ssh/terminal"
 )
 
-//Terminal allows command-line interaction with the user
+// Terminal allows command-line interaction with the user
 type Terminal struct {
 	editor string
 	loc    *time.Location
 }
 
-//NewTerminal returns a new terminal instance with the provided editor
+// NewTerminal returns a new terminal instance with the provided editor
 func NewTerminal(e string, l *time.Location) *Terminal {
 	return &Terminal{
 		editor: e,
@@ -27,17 +27,17 @@ func NewTerminal(e string, l *time.Location) *Terminal {
 	}
 }
 
-//SetLocation sets the client's local location
+// SetLocation sets the client's local location
 func (t *Terminal) SetLocation(l *time.Location) {
 	t.loc = l
 }
 
-//Location returns the user's location (to determine timezone)
+// Location returns the user's location (to determine timezone)
 func (t *Terminal) Location() *time.Location {
 	return t.loc
 }
 
-//Wait displays a message and waits for the user to press enter
+// Wait displays a message and waits for the user to press enter
 func (t *Terminal) Wait() error {
 	fmt.Println("Press enter to continue, Ctrl-c to exit")
 	reader := bufio.NewReader(os.Stdin)
@@ -45,7 +45,7 @@ func (t *Terminal) Wait() error {
 	return err
 }
 
-//Edit opens contents in an editor and allows the user to edit them
+// Edit opens contents in an editor and allows the user to edit them
 func (t *Terminal) Edit(og []byte) ([]byte, error) {
 	fileName, err := setupFile(og)
 	if err != nil {
@@ -89,22 +89,22 @@ func editFile(fileName string, editor string) error {
 	return nil
 }
 
-//Display displays a string
+// Display displays a string
 func (t *Terminal) Display(a ...interface{}) {
 	fmt.Print(a...)
 }
 
-//Displayf displays an interpolated string
+// Displayf displays an interpolated string
 func (t *Terminal) Displayf(c string, a ...interface{}) {
 	fmt.Printf(c, a...)
 }
 
-//Displayln displays a string followed by a carriage return
+// Displayln displays a string followed by a carriage return
 func (t *Terminal) Displayln(a ...interface{}) {
 	fmt.Println(a...)
 }
 
-//Read reads from stdin until a carriage return, then trims any whitespace
+// Read reads from stdin until a carriage return, then trims any whitespace
 func (t *Terminal) Read() (string, error) {
 	reader := bufio.NewReader(os.Stdin)
 
@@ -116,7 +116,7 @@ func (t *Terminal) Read() (string, error) {
 	return strings.TrimSpace(e), nil
 }
 
-//ReadPassword reads from stdin, not displaying the results to the terminal, until a carriage return, then trims any whitespace
+// ReadPassword reads from stdin, not displaying the results to the terminal, until a carriage return, then trims any whitespace
 func (t *Terminal) ReadPassword() (string, error) {
 	bytePassword, err := terminal.ReadPassword(int(syscall.Stdin))
 	fmt.Println("") // otherwise later prints start on this line

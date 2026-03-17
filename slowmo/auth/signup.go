@@ -8,7 +8,7 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
 )
 
-//Signup calls the API to create a new user record
+// Signup calls the API to create a new user record
 func Signup(c client.UserClient, u ui.Interactor, name, pwd string) error {
 	if name == "" {
 		var err error

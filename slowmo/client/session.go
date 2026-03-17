@@ -12,13 +12,13 @@ import (
 	"google.golang.org/grpc/metadata"
 )
 
-//Session represents a session with the API endpoint
+// Session represents a session with the API endpoint
 type Session struct {
 	Conn      *grpc.ClientConn
 	TokenFile string
 }
 
-//NewSession opens a connection to the API and returns a populated session
+// NewSession opens a connection to the API and returns a populated session
 func NewSession(baseURL string, port int, tokenFile string, insecure bool) (*Session, error) {
 	s := &Session{
 		TokenFile: tokenFile,
@@ -44,7 +44,7 @@ func NewSession(baseURL string, port int, tokenFile string, insecure bool) (*Ses
 	return s, nil
 }
 
-//CloseConn closes the client connection to the API
+// CloseConn closes the client connection to the API
 func (s *Session) CloseConn() error {
 	if s == nil || s.Conn == nil {
 		return nil
@@ -57,7 +57,7 @@ func (s *Session) CloseConn() error {
 	return nil
 }
 
-//SetToken sets the auth token in a context
+// SetToken sets the auth token in a context
 func (s *Session) SetToken(ctx context.Context) (context.Context, error) {
 	token, err := os.ReadFile(s.TokenFile)
 	if err != nil {
@@ -70,7 +70,7 @@ func (s *Session) SetToken(ctx context.Context) (context.Context, error) {
 	return metadata.NewOutgoingContext(ctx, md), nil
 }
 
-//UnaryInterceptor adds the authentication token to the unary request
+// UnaryInterceptor adds the authentication token to the unary request
 func (s *Session) UnaryInterceptor(
 	ctx context.Context,
 	method string,
@@ -87,7 +87,7 @@ func (s *Session) UnaryInterceptor(
 	return invoker(t, method, req, reply, cc, opts...)
 }
 
-//StreamInterceptor adds the authentication token to the streaming request
+// StreamInterceptor adds the authentication token to the streaming request
 func (s *Session) StreamInterceptor(
 	ctx context.Context,
 	desc *grpc.StreamDesc,
@@ -98,8 +98,8 @@ func (s *Session) StreamInterceptor(
 ) (grpc.ClientStream, error) {
 	t, err := s.SetToken(ctx)
 	if err != nil {
-		//TODO don't show an error in certain circumstances, for example:
-		//when they haven't logged in yet and there's no tokenfile
+		// TODO don't show an error in certain circumstances, for example:
+		// when they haven't logged in yet and there's no tokenfile
 		slog.Warn("error setting auth token, no token set in request", "error", err)
 	}
 	return streamer(t, desc, cc, method, opts...)
