@@ -1,3 +1,4 @@
+// Package testhelper provides test doubles for the slowmo UI interfaces.
 package testhelper
 
 import (
@@ -6,6 +7,9 @@ import (
 	"fmt"
 	"time"
 )
+
+// ErrEditMismatch is returned when the edit input does not match the expected value.
+var ErrEditMismatch = errors.New("edit mismatch")
 
 // Returner implements interactor and allows a test to determine the inputs and outputs of an edit.
 type Returner struct {
@@ -50,7 +54,7 @@ func (r *Returner) Wait() error {
 // Edit checks that input matches expected and returns output.
 func (r *Returner) Edit(og []byte) ([]byte, error) {
 	if !bytes.Equal(og, r.editIn) {
-		return []byte{}, fmt.Errorf("unexpected input\ngot:      '%s'\nexpected: '%s': %w", og, r.editIn, errors.New("edit mismatch"))
+		return []byte{}, fmt.Errorf("unexpected input\ngot:      '%s'\nexpected: '%s': %w", og, r.editIn, ErrEditMismatch)
 	}
 
 	return r.editOut, nil

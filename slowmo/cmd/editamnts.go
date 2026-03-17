@@ -23,11 +23,13 @@ import (
 )
 
 // editAmountsCmd represents the edit-amounts command
+//
+//nolint:gochecknoglobals // cobra command infrastructure
 var editAmountsCmd = &cobra.Command{
 	Use:   "edit-amounts",
 	Short: "edits amounts",
 	Long:  `edits amounts`,
-	Run: func(cmd *cobra.Command, args []string) {
+	Run: func(_ *cobra.Command, _ []string) {
 		ids, err := parseIDs(ticketIDs)
 		if err != nil {
 			u.Displayln(err)
@@ -46,25 +48,17 @@ var editAmountsCmd = &cobra.Command{
 			os.Exit(1)
 		}
 
-		if err := tickets.EditAmounts(apiClient, u, ids, st, et); err != nil {
-			u.Displayln(err)
+		if editErr := tickets.EditAmounts(apiClient, u, ids, st, et); editErr != nil {
+			u.Displayln(editErr)
 			os.Exit(1)
 		}
 	},
 }
 
+//nolint:gochecknoinits // cobra command registration
 func init() {
 	RootCmd.AddCommand(editAmountsCmd)
 
-	// Here you will define your flags and configuration settings.
-
-	// Cobra supports Persistent Flags which will work for this command
-	// and all subcommands, e.g.:
-	// currentCmd.PersistentFlags().String("foo", "", "A help for foo")
-
-	// Cobra supports local flags which will only run when this command
-	// is called directly, e.g.:
-	// currentCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
 	editAmountsCmd.Flags().StringVar(&ticketIDs, "ticket-ids", "", "comma-separated IDs of the tickets to include")
 	editAmountsCmd.Flags().StringVar(&startTime, "start", "", "start time")
 	editAmountsCmd.Flags().StringVar(&endTime, "end", "", "end time")

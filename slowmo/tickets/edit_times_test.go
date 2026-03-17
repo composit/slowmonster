@@ -11,8 +11,8 @@ import (
 )
 
 const (
-	startTime = 1483228861000000000 // 2017-01-01 00:01:01 UTC
-	timeStr   = "123 | 456 | good ticket | 2017-01-01 00:01:01 | 2017-01-01 00:01:03 |\n"
+	startTimeNano = 1483228861000000000 // 2017-01-01 00:01:01 UTC
+	timeStr       = "123 | 456 | good ticket | 2017-01-01 00:01:01 | 2017-01-01 00:01:03 |\n"
 )
 
 func TestEditTimesNoChange(t *testing.T) {
@@ -23,8 +23,8 @@ func TestEditTimesNoChange(t *testing.T) {
 			Id:          123,
 			TicketId:    456,
 			Description: "good ticket",
-			StartedAt:   startTime,
-			EndedAt:     startTime + 2000000000,
+			StartedAt:   startTimeNano,
+			EndedAt:     startTimeNano + 2000000000,
 		}},
 		Error: nil,
 	}
@@ -46,8 +46,8 @@ func TestEditTimesCreate(t *testing.T) {
 			Id:          123,
 			TicketId:    456,
 			Description: "good ticket",
-			StartedAt:   startTime,
-			EndedAt:     startTime + 2000000000,
+			StartedAt:   startTimeNano,
+			EndedAt:     startTimeNano + 2000000000,
 		}},
 		Error: nil,
 	}
@@ -75,8 +75,8 @@ func TestEditTimesUpdate(t *testing.T) {
 			Id:          123,
 			TicketId:    456,
 			Description: "good ticket",
-			StartedAt:   startTime,
-			EndedAt:     startTime + 2000000000,
+			StartedAt:   startTimeNano,
+			EndedAt:     startTimeNano + 2000000000,
 		}},
 		Error: nil,
 	}
@@ -102,8 +102,8 @@ func TestEditTimesDelete(t *testing.T) {
 			Id:          123,
 			TicketId:    456,
 			Description: "good ticket",
-			StartedAt:   startTime,
-			EndedAt:     startTime + 2000000000,
+			StartedAt:   startTimeNano,
+			EndedAt:     startTimeNano + 2000000000,
 		}},
 		Error: nil,
 	}
@@ -121,7 +121,7 @@ func TestEditTimesDelete(t *testing.T) {
 	}
 }
 
-func TestLineErrs(t *testing.T) {
+func TestLineErrors(t *testing.T) {
 	t.Parallel()
 
 	updatedTime := "abc | 456 | good ticket | 2017-01-02 00:01:01 | 2017-01-02 00:01:03 |\n"
@@ -131,8 +131,8 @@ func TestLineErrs(t *testing.T) {
 			Id:          123,
 			TicketId:    456,
 			Description: "good ticket",
-			StartedAt:   startTime,
-			EndedAt:     startTime + 2000000000,
+			StartedAt:   startTimeNano,
+			EndedAt:     startTimeNano + 2000000000,
 		}},
 		Error: nil,
 	}
@@ -141,7 +141,6 @@ func TestLineErrs(t *testing.T) {
 
 	ogUpdateCount := s.updateCount
 	err := tickets.EditTimes(s, r, []int64{}, time.Time{}, time.Time{})
-
 	if err == nil {
 		t.Fatal("EditTimes should have returned an error")
 	}
@@ -156,30 +155,30 @@ func TestLineErrs(t *testing.T) {
 }
 
 type testTimeClient struct {
-	Times       []api.Time
 	Error       error
+	Times       []api.Time
 	createCount int
 	updateCount int
 	deleteCount int
 }
 
-func (c *testTimeClient) GetTimes(api.TimeQuery) ([]api.Time, error) {
+func (c *testTimeClient) GetTimes(_ api.TimeQuery) ([]api.Time, error) {
 	return c.Times, c.Error
 }
 
-func (c *testTimeClient) CreateTime(api.Time) error {
+func (c *testTimeClient) CreateTime(_ api.Time) error {
 	c.createCount++
 
 	return c.Error
 }
 
-func (c *testTimeClient) UpdateTime(api.Time) error {
+func (c *testTimeClient) UpdateTime(_ api.Time) error {
 	c.updateCount++
 
 	return c.Error
 }
 
-func (c *testTimeClient) DeleteTime(api.Time) error {
+func (c *testTimeClient) DeleteTime(_ api.Time) error {
 	c.deleteCount++
 
 	return c.Error

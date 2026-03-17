@@ -1,3 +1,4 @@
+// Package client provides gRPC client functionality for communicating with the slowmonster API.
 package client
 
 import (
@@ -9,6 +10,7 @@ import (
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
+	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 )
 
@@ -19,7 +21,7 @@ type Session struct {
 }
 
 // NewSession opens a connection to the API and returns a populated session
-func NewSession(baseURL string, port int, tokenFile string, insecure bool) (*Session, error) {
+func NewSession(baseURL string, port int, tokenFile string, insecureConn bool) (*Session, error) {
 	s := &Session{
 		TokenFile: tokenFile,
 	}
@@ -29,14 +31,15 @@ func NewSession(baseURL string, port int, tokenFile string, insecure bool) (*Ses
 		grpc.WithStreamInterceptor(s.StreamInterceptor),
 	}
 
-	if insecure {
-		opts = append(opts, grpc.WithInsecure())
+	if insecureConn {
+		opts = append(opts, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	} else {
 		opts = append(opts, grpc.WithTransportCredentials(credentials.NewTLS(&tls.Config{})))
 	}
 
 	var err error
-	s.Conn, err = grpc.Dial(fmt.Sprintf("%s:%d", baseURL, port), opts...)
+
+	s.Conn, err = grpc.NewClient(fmt.Sprintf("%s:%d", baseURL, port), opts...)
 	if err != nil {
 		return &Session{}, fmt.Errorf("failed to dial server: %w", err)
 	}
@@ -84,10 +87,13 @@ func (s *Session) UnaryInterceptor(
 	if err != nil {
 		slog.Warn("error setting auth token, no token set in request", "error", err)
 	}
+
 	return invoker(t, method, req, reply, cc, opts...)
 }
 
 // StreamInterceptor adds the authentication token to the streaming request
+//
+//nolint:ireturn // required by gRPC streamer interface
 func (s *Session) StreamInterceptor(
 	ctx context.Context,
 	desc *grpc.StreamDesc,
@@ -98,9 +104,11 @@ func (s *Session) StreamInterceptor(
 ) (grpc.ClientStream, error) {
 	t, err := s.SetToken(ctx)
 	if err != nil {
+		//nolint:godox // known improvement
 		// TODO don't show an error in certain circumstances, for example:
 		// when they haven't logged in yet and there's no tokenfile
 		slog.Warn("error setting auth token, no token set in request", "error", err)
 	}
+
 	return streamer(t, desc, cc, method, opts...)
 }

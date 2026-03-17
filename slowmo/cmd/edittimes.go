@@ -27,11 +27,13 @@ import (
 )
 
 // editTimesCmd represents the edit-times command
+//
+//nolint:gochecknoglobals // cobra command infrastructure
 var editTimesCmd = &cobra.Command{
 	Use:   "edit-times",
 	Short: "edits times",
 	Long:  `edits times`,
-	Run: func(cmd *cobra.Command, args []string) {
+	Run: func(_ *cobra.Command, _ []string) {
 		ids, err := parseIDs(ticketIDs)
 		if err != nil {
 			u.Displayln(err)
@@ -50,25 +52,17 @@ var editTimesCmd = &cobra.Command{
 			os.Exit(1)
 		}
 
-		if err := tickets.EditTimes(apiClient, u, ids, st, et); err != nil {
-			u.Displayln(err)
+		if editErr := tickets.EditTimes(apiClient, u, ids, st, et); editErr != nil {
+			u.Displayln(editErr)
 			os.Exit(1)
 		}
 	},
 }
 
+//nolint:gochecknoinits // cobra command registration
 func init() {
 	RootCmd.AddCommand(editTimesCmd)
 
-	// Here you will define your flags and configuration settings.
-
-	// Cobra supports Persistent Flags which will work for this command
-	// and all subcommands, e.g.:
-	// currentCmd.PersistentFlags().String("foo", "", "A help for foo")
-
-	// Cobra supports local flags which will only run when this command
-	// is called directly, e.g.:
-	// currentCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
 	editTimesCmd.Flags().StringVar(&ticketIDs, "ticket-ids", "", "comma-separated IDs of the tickets to include")
 	editTimesCmd.Flags().StringVar(&startTime, "start", "", "start time")
 	editTimesCmd.Flags().StringVar(&endTime, "end", "", "end time")
@@ -76,7 +70,9 @@ func init() {
 
 func parseIDs(tIDs string) ([]int64, error) {
 	idStrs := strings.Split(tIDs, ",")
+
 	ids := make([]int64, len(idStrs))
+
 	for idx, idStr := range idStrs {
 		i, err := strconv.ParseInt(idStr, 10, 64)
 		if err != nil {
@@ -93,5 +89,6 @@ func parseTime(t string, l *time.Location) (time.Time, error) {
 	if t == "" {
 		return time.Time{}, nil
 	}
+
 	return time.ParseInLocation("2006-01-02T15:04:05", t, l)
 }

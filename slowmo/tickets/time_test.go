@@ -11,6 +11,8 @@ import (
 )
 
 func TestStartTime(t *testing.T) {
+	t.Parallel()
+
 	c := &testTimeClient{}
 	u := testhelper.NewReturner()
 
@@ -21,6 +23,8 @@ func TestStartTime(t *testing.T) {
 }
 
 func TestStopTime(t *testing.T) {
+	t.Parallel()
+
 	c := &testTimeClient{}
 	u := testhelper.NewReturner()
 
@@ -32,7 +36,10 @@ func TestStopTime(t *testing.T) {
 
 // make sure the json doesn't include time "zero values"
 func TestTimeValuesAreNullInJSON(t *testing.T) {
+	t.Parallel()
+
 	tm := tickets.Time{}
+
 	tj, err := json.Marshal(tm)
 	if err != nil {
 		t.Error(err)
@@ -60,6 +67,8 @@ func TestTimeValuesAreNullInJSON(t *testing.T) {
 }
 
 func TestListTimes(t *testing.T) {
+	t.Parallel()
+
 	c := &testTimeClient{}
 	u := testhelper.NewReturner()
 

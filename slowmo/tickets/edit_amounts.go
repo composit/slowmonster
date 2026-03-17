@@ -18,7 +18,7 @@ import (
 
 // EditAmounts opens an editor with the amounts returned by user-entered
 // query parameters and allows the user to edit the amounts
-func EditAmounts(c client.AmountClient, u ui.Interactor, tIDs []int64, amountedAfter time.Time, amountedBefore time.Time) error {
+func EditAmounts(c client.AmountClient, u ui.Interactor, tIDs []int64, amountedAfter, amountedBefore time.Time) error {
 	q := api.AmountQuery{
 		TicketIds:      tIDs,
 		AmountedAfter:  amountedAfter.UnixNano(),
@@ -32,13 +32,10 @@ func EditAmounts(c client.AmountClient, u ui.Interactor, tIDs []int64, amountedA
 
 	amounts := []Amount{}
 	for _, a := range r {
-		amounts = append(amounts, aToAmount(a))
+		amounts = append(amounts, aToAmount(&a))
 	}
 
-	b, err := byteifyAmounts(amounts, u.Location())
-	if err != nil {
-		return fmt.Errorf("error converting amounts to bytes: %w", err)
-	}
+	b := byteifyAmounts(amounts, u.Location())
 
 	n, err := u.Edit(b)
 	if err != nil {
@@ -52,60 +49,76 @@ func EditAmounts(c client.AmountClient, u ui.Interactor, tIDs []int64, amountedA
 
 	diff := diffAmounts(amounts, newAmounts)
 	displayAmountDiff(u, diff)
-	if err := u.Wait(); err != nil {
-		return fmt.Errorf("error getting user input on diff: %w", err)
+
+	if waitErr := u.Wait(); waitErr != nil {
+		return fmt.Errorf("error getting user input on diff: %w", waitErr)
 	}
 
 	return submitAmountUpdates(c, diff)
 }
 
+func submitAmountCreates(c client.AmountClient, wg *sync.WaitGroup, ec chan<- error, creates []Amount) {
+	for _, a := range creates {
+		wg.Add(1)
+
+		go func(a Amount) {
+			defer wg.Done()
+
+			if err := c.CreateAmount(amountToA(a)); err != nil {
+				ec <- fmt.Errorf("failed creating amount of %g for ticket %d at %v: %w", a.Amount, a.TicketID, a.AmountedAt, err)
+			}
+		}(a)
+	}
+}
+
+func submitAmountUpdatesAsync(c client.AmountClient, wg *sync.WaitGroup, ec chan<- error, updates []Amount) {
+	for _, a := range updates {
+		wg.Add(1)
+
+		go func(a Amount) {
+			defer wg.Done()
+
+			if err := c.UpdateAmount(amountToA(a)); err != nil {
+				ec <- fmt.Errorf("failed updating amount %d: %w", a.ID, err)
+			}
+		}(a)
+	}
+}
+
+func submitAmountDeletes(c client.AmountClient, wg *sync.WaitGroup, ec chan<- error, deletes []Amount) {
+	for _, a := range deletes {
+		wg.Add(1)
+
+		go func(a Amount) {
+			defer wg.Done()
+
+			if err := c.DeleteAmount(amountToA(a)); err != nil {
+				ec <- fmt.Errorf("failed deleting amount %d: %w", a.ID, err)
+			}
+		}(a)
+	}
+}
+
 func submitAmountUpdates(c client.AmountClient, d amountDiff) error {
+	//nolint:godox // known improvement
 	// TODO combine all this into one call
 	wg := &sync.WaitGroup{}
 	ec := make(chan error)
 
-	for _, a := range d.Creates {
-		wg.Add(1)
-
-		go func(a Amount) {
-			if err := c.CreateAmount(amountToA(a)); err != nil {
-				ec <- fmt.Errorf("failed creating amount of %g for ticket %d at %v: %w", a.Amount, a.TicketID, a.AmountedAt, err)
-			}
-
-			wg.Done()
-		}(a)
-	}
-
-	for _, a := range d.Updates {
-		wg.Add(1)
-
-		go func(a Amount) {
-			if err := c.UpdateAmount(amountToA(a)); err != nil {
-				ec <- fmt.Errorf("failed updating amount %d: %w", a.ID, err)
-			}
-			wg.Done()
-		}(a)
-	}
-
-	for _, a := range d.Deletes {
-		wg.Add(1)
-
-		go func(a Amount) {
-			if err := c.DeleteAmount(amountToA(a)); err != nil {
-				ec <- fmt.Errorf("failed deleting amount %d: %w", a.ID, err)
-			}
-			wg.Done()
-		}(a)
-	}
+	submitAmountCreates(c, wg, ec, d.Creates)
+	submitAmountUpdatesAsync(c, wg, ec, d.Updates)
+	submitAmountDeletes(c, wg, ec, d.Deletes)
 
 	done := make(chan struct{})
+
 	go func() {
 		wg.Wait()
 		close(done)
 		close(ec)
 	}()
 
-	errs := &editErrs{}
+	errs := &editError{}
+
 	for {
 		select {
 		case err := <-ec:
@@ -114,40 +127,45 @@ func submitAmountUpdates(c client.AmountClient, d amountDiff) error {
 			if len(errs.Errors) > 0 {
 				return errs
 			}
+
 			return nil
 		}
 	}
 }
 
-func byteifyAmounts(amounts []Amount, loc *time.Location) ([]byte, error) {
+func byteifyAmounts(amounts []Amount, loc *time.Location) []byte {
 	sort.Slice(amounts, func(i, j int) bool {
 		return amounts[i].AmountedAt.Before(amounts[j].AmountedAt)
 	})
 
 	b := bytes.NewBuffer([]byte{})
+
 	for _, a := range amounts {
+		//nolint:godox // known improvement
 		// TODO write bytes
-		b.WriteString(fmt.Sprintf(
+		fmt.Fprintf(b,
 			"%d | %d | %s | %f | %s |\n",
 			a.ID,
 			a.TicketID,
 			a.Description,
 			a.Amount,
 			display.EditTimeStr(&a.AmountedAt, loc),
-		))
+		)
 	}
 
-	return b.Bytes(), nil
+	return b.Bytes()
 }
 
 func debyteifyAmounts(raw []byte, loc *time.Location) ([]Amount, error) {
 	newAmounts := []Amount{}
-	le := &LineErrs{}
+	le := &LineError{}
+
 	scanner := bufio.NewScanner(bytes.NewReader(raw))
 	for scanner.Scan() {
 		amount, err := lineToAmount(scanner.Text(), loc)
 		if err != nil {
 			le.AppendErr(scanner.Text(), err)
+
 			continue
 		}
 
@@ -178,6 +196,7 @@ func lineToAmount(line string, loc *time.Location) (Amount, error) {
 	parts := strings.Split(line, "|")
 
 	a := Amount{Description: parts[descriptionIndex]}
+
 	var err error
 
 	// if the id is blank, it's a new record
@@ -200,6 +219,7 @@ func lineToAmount(line string, loc *time.Location) (Amount, error) {
 	if err != nil {
 		return Amount{}, fmt.Errorf("error parsing start time: %w", err)
 	}
+
 	a.AmountedAt = *aa
 
 	return a, nil
@@ -227,6 +247,7 @@ OUTER:
 				continue OUTER
 			}
 		}
+
 		ad.Creates = append(ad.Creates, n)
 	}
 
@@ -243,6 +264,7 @@ func amountUpdated(t1, t2 Amount) bool {
 
 func findAmountDeletes(oa, na []Amount) []Amount {
 	d := []Amount{}
+
 OUTER:
 	for _, o := range oa {
 		for _, n := range na {
@@ -250,6 +272,7 @@ OUTER:
 				continue OUTER
 			}
 		}
+
 		d = append(d, o)
 	}
 
@@ -259,6 +282,7 @@ OUTER:
 func displayAmountDiff(u ui.Interactor, ad amountDiff) {
 	if len(ad.Creates)+len(ad.Updates)+len(ad.Deletes) == 0 {
 		u.Displayln("No changes made")
+
 		return
 	}
 
@@ -270,9 +294,11 @@ func displayAmountDiff(u ui.Interactor, ad amountDiff) {
 func displayAmountLine(u ui.Interactor, a []Amount, c string) {
 	if l := len(a); l > 0 {
 		u.Displayf("This operation will %s %d amount", c, l)
+
 		if l > 1 {
 			u.Displayf("s")
 		}
+
 		u.Displayln("")
 	}
 }

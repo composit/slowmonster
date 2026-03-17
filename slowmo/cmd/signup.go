@@ -22,11 +22,13 @@ import (
 )
 
 // signupCmd represents the signup command
+//
+//nolint:gochecknoglobals // cobra command infrastructure
 var signupCmd = &cobra.Command{
 	Use:   "signup",
 	Short: "Sign up to slowmonster",
 	Long:  `Sign up to slowmonster with a new username and password.`,
-	Run: func(cmd *cobra.Command, args []string) {
+	Run: func(_ *cobra.Command, _ []string) {
 		if err := auth.Signup(apiClient, u, username, password); err != nil {
 			u.Displayln(err)
 			os.Exit(1)
@@ -34,18 +36,9 @@ var signupCmd = &cobra.Command{
 	},
 }
 
+//nolint:gochecknoinits // cobra command registration
 func init() {
 	RootCmd.AddCommand(signupCmd)
-
-	// Here you will define your flags and configuration settings.
-
-	// Cobra supports Persistent Flags which will work for this command
-	// and all subcommands, e.g.:
-	// signupCmd.PersistentFlags().String("foo", "", "A help for foo")
-
-	// Cobra supports local flags which will only run when this command
-	// is called directly, e.g.:
-	// signupCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
 
 	signupCmd.Flags().StringVar(&username, "username", "", "the username of the slowmonster user to create")
 }

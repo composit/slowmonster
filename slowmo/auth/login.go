@@ -40,7 +40,7 @@ func Login(c client.SessionClient, u ui.Interactor, name, pwd string) error {
 
 	u.Displayf("Logged in as %s\n", name)
 
-	if writeErr := writeToken(c.GetTokenFile(), resp.Token); writeErr != nil {
+	if writeErr := writeToken(c.GetTokenFile(), resp.GetToken()); writeErr != nil {
 		return fmt.Errorf("failed to write token: %w", writeErr)
 	}
 

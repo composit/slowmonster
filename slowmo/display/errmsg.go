@@ -7,10 +7,13 @@ import (
 	"io"
 )
 
+// ErrAPIResponse is the base error for API response errors.
+var ErrAPIResponse = errors.New("API response error")
+
 // BodyErrs returns an error returned in the body of an API request
 func BodyErrs(body io.ReadCloser, event string) error {
 	defer func() {
-		_ = body.Close()
+		_ = body.Close() //nolint:errcheck // best-effort close
 	}()
 
 	rBody, err := io.ReadAll(body)
@@ -18,5 +21,5 @@ func BodyErrs(body io.ReadCloser, event string) error {
 		return fmt.Errorf("failed reading error response from the server: %w", err)
 	}
 
-	return fmt.Errorf("there was an error %s: %w", event, errors.New(string(rBody)))
+	return fmt.Errorf("there was an error %s: %s: %w", event, string(rBody), ErrAPIResponse)
 }

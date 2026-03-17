@@ -1,3 +1,4 @@
+// Package reports provides report generation for the slowmo CLI.
 package reports
 
 import (
@@ -10,12 +11,12 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
 )
 
-// TicketReport represents represents ticket data given some parameters.
+// TicketReport represents ticket data given some parameters.
 type TicketReport struct {
-	TicketID    int64   `json:"id"`
 	Description string  `json:"description"`
-	Total       float64 `json:"total"`
 	Totals      []Total `json:"totals"`
+	TicketID    int64   `json:"id"`
+	Total       float64 `json:"total"`
 }
 
 // Total is the total time/amount between two times.
@@ -32,7 +33,7 @@ func TicketTotals(
 	tIDs []int64,
 	start time.Time,
 	end time.Time,
-	reportType string,
+	_ string,
 ) error {
 	q := api.TotalsQuery{
 		TicketIds: tIDs,
@@ -47,7 +48,7 @@ func TicketTotals(
 
 	reports := make([]TicketReport, len(rs))
 	for i, r := range rs {
-		reports[i] = aToTicketReport(r)
+		reports[i] = aToTicketReport(&r)
 	}
 
 	for _, t := range reports {
@@ -71,18 +72,18 @@ func TicketTotals(
 	return nil
 }
 
-func aToTicketReport(a api.TotalReport) TicketReport {
+func aToTicketReport(a *api.TotalReport) TicketReport {
 	r := TicketReport{
-		TicketID:    a.TicketId,
-		Description: a.Description,
-		Total:       a.Total,
+		TicketID:    a.GetTicketId(),
+		Description: a.GetDescription(),
+		Total:       a.GetTotal(),
 	}
 
-	for _, t := range a.Totals {
+	for _, t := range a.GetTotals() {
 		r.Totals = append(r.Totals, Total{
-			StartTime: time.Unix(0, t.StartTime),
-			EndTime:   time.Unix(0, t.EndTime),
-			Total:     t.Total,
+			StartTime: time.Unix(0, t.GetStartTime()),
+			EndTime:   time.Unix(0, t.GetEndTime()),
+			Total:     t.GetTotal(),
 		})
 	}
 

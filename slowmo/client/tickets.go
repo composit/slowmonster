@@ -2,8 +2,10 @@ package client
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 )
@@ -11,9 +13,9 @@ import (
 // TicketClient is the interface to the tickets api
 type TicketClient interface {
 	GetTickets() ([]api.Ticket, error)
-	CreateTicket(api.Ticket) error
-	UpdateTicket(api.Ticket) error
-	DeleteTicket(api.Ticket) error
+	CreateTicket(ticket api.Ticket) error
+	UpdateTicket(ticket api.Ticket) error
+	DeleteTicket(ticket api.Ticket) error
 }
 
 // GetTickets calls the API to get tickets for the current user
@@ -26,13 +28,15 @@ func (s *Session) GetTickets() ([]api.Ticket, error) {
 	}
 
 	tickets := []api.Ticket{}
+
 	for {
-		t, err := stream.Recv()
-		if err == io.EOF {
+		t, recvErr := stream.Recv()
+		if errors.Is(recvErr, io.EOF) {
 			break
 		}
-		if err != nil {
-			return tickets, fmt.Errorf("there was an error receiving tickets from the API: %w", err)
+
+		if recvErr != nil {
+			return tickets, fmt.Errorf("there was an error receiving tickets from the API: %w", recvErr)
 		}
 
 		tickets = append(tickets, *t)
@@ -47,21 +51,26 @@ func (s *Session) CreateTicket(t api.Ticket) error {
 
 	ticket, err := c.CreateTicket(context.Background(), &t)
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to create ticket: %w", err)
 	}
 
-	fmt.Printf("###### created ticket: %#v\n", ticket)
+	slog.Debug("created ticket", "ticket", ticket)
+
 	return nil
 }
 
 // UpdateTicket calls the API to update an amount
-func (s *Session) UpdateTicket(api.Ticket) error {
+//
+//nolint:godox // known improvement
+func (s *Session) UpdateTicket(_ api.Ticket) error {
 	// TODO
 	return nil
 }
 
 // DeleteTicket calls the API to delete an amount
-func (s *Session) DeleteTicket(api.Ticket) error {
+//
+//nolint:godox // known improvement
+func (s *Session) DeleteTicket(_ api.Ticket) error {
 	// TODO
 	return nil
 }

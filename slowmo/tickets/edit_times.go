@@ -3,6 +3,7 @@ package tickets
 import (
 	"bufio"
 	"bytes"
+	"errors"
 	"fmt"
 	"sort"
 	"strconv"
@@ -18,12 +19,13 @@ import (
 
 // EditTimes opens an editor with the times returned by user-entered
 // query parameters and allows the user to edit the times
-func EditTimes(c client.TimeClient, u ui.Interactor, tIDs []int64, start time.Time, end time.Time) error {
+func EditTimes(c client.TimeClient, u ui.Interactor, tIDs []int64, start, end time.Time) error {
 	q := api.TimeQuery{
 		TicketIds:     tIDs,
 		StartedAfter:  start.UnixNano(),
 		StartedBefore: end.UnixNano(),
 	}
+
 	r, err := c.GetTimes(q)
 	if err != nil {
 		return fmt.Errorf("error getting times to edit: %w", err)
@@ -36,13 +38,11 @@ func EditTimes(c client.TimeClient, u ui.Interactor, tIDs []int64, start time.Ti
 
 	if len(times) < 1 {
 		u.Displayln("no times found")
+
 		return nil
 	}
 
-	b, err := byteifyTimes(times, u.Location())
-	if err != nil {
-		return fmt.Errorf("error converting times to bytes: %w", err)
-	}
+	b := byteifyTimes(times, u.Location())
 
 	n, err := u.Edit(b)
 	if err != nil {
@@ -56,60 +56,76 @@ func EditTimes(c client.TimeClient, u ui.Interactor, tIDs []int64, start time.Ti
 
 	diff := diffTimes(times, newTimes)
 	displayTimeDiff(u, diff)
-	if err := u.Wait(); err != nil {
-		return fmt.Errorf("error getting user input on diff: %w", err)
+
+	if waitErr := u.Wait(); waitErr != nil {
+		return fmt.Errorf("error getting user input on diff: %w", waitErr)
 	}
 
 	return submitTimeUpdates(c, diff)
 }
 
+func submitTimeCreates(c client.TimeClient, wg *sync.WaitGroup, ec chan<- error, creates []Time) {
+	for _, t := range creates {
+		wg.Add(1)
+
+		go func(t Time) {
+			defer wg.Done()
+
+			if err := c.CreateTime(timeToA(t)); err != nil {
+				ec <- fmt.Errorf("failed creating time for ticket %d starting %v and ending %v: %w", t.TicketID, t.StartedAt, t.EndedAt, err)
+			}
+		}(t)
+	}
+}
+
+func submitTimeUpdatesAsync(c client.TimeClient, wg *sync.WaitGroup, ec chan<- error, updates []Time) {
+	for _, t := range updates {
+		wg.Add(1)
+
+		go func(t Time) {
+			defer wg.Done()
+
+			if err := c.UpdateTime(timeToA(t)); err != nil {
+				ec <- fmt.Errorf("failed updating time %d: %w", t.ID, err)
+			}
+		}(t)
+	}
+}
+
+func submitTimeDeletes(c client.TimeClient, wg *sync.WaitGroup, ec chan<- error, deletes []Time) {
+	for _, t := range deletes {
+		wg.Add(1)
+
+		go func(t Time) {
+			defer wg.Done()
+
+			if err := c.DeleteTime(timeToA(t)); err != nil {
+				ec <- fmt.Errorf("failed deleting time %d: %w", t.ID, err)
+			}
+		}(t)
+	}
+}
+
 func submitTimeUpdates(c client.TimeClient, d timeDiff) error {
+	//nolint:godox // known improvement
 	// TODO combine all this into one call
 	wg := &sync.WaitGroup{}
 	ec := make(chan error)
 
-	for _, t := range d.Creates {
-		wg.Add(1)
-
-		go func(t Time) {
-			if err := c.CreateTime(timeToA(t)); err != nil {
-				ec <- fmt.Errorf("failed creating time for ticket %d starting %v and ending %v: %w", t.TicketID, t.StartedAt, t.EndedAt, err)
-			}
-
-			wg.Done()
-		}(t)
-	}
-
-	for _, t := range d.Updates {
-		wg.Add(1)
-
-		go func(t Time) {
-			if err := c.UpdateTime(timeToA(t)); err != nil {
-				ec <- fmt.Errorf("failed updating time %d: %w", t.ID, err)
-			}
-			wg.Done()
-		}(t)
-	}
-
-	for _, t := range d.Deletes {
-		wg.Add(1)
-
-		go func(t Time) {
-			if err := c.DeleteTime(timeToA(t)); err != nil {
-				ec <- fmt.Errorf("failed deleting time %d: %w", t.ID, err)
-			}
-			wg.Done()
-		}(t)
-	}
+	submitTimeCreates(c, wg, ec, d.Creates)
+	submitTimeUpdatesAsync(c, wg, ec, d.Updates)
+	submitTimeDeletes(c, wg, ec, d.Deletes)
 
 	done := make(chan struct{})
+
 	go func() {
 		wg.Wait()
 		close(done)
 		close(ec)
 	}()
 
-	errs := &editErrs{}
+	errs := &editError{}
+
 	for {
 		select {
 		case err := <-ec:
@@ -126,7 +142,7 @@ func submitTimeUpdates(c client.TimeClient, d timeDiff) error {
 	}
 }
 
-func byteifyTimes(times []Time, loc *time.Location) ([]byte, error) {
+func byteifyTimes(times []Time, loc *time.Location) []byte {
 	sort.Slice(times, func(i, j int) bool {
 		var (
 			t1Start = timeOrZero(times[i].StartedAt)
@@ -155,19 +171,21 @@ func byteifyTimes(times []Time, loc *time.Location) ([]byte, error) {
 	})
 
 	b := bytes.NewBuffer([]byte{})
+
 	for _, t := range times {
+		//nolint:godox // known improvement
 		// TODO write bytes
-		b.WriteString(fmt.Sprintf(
+		fmt.Fprintf(b,
 			"%d | %d | %s | %s | %s |\n",
 			t.ID,
 			t.TicketID,
 			t.Description,
 			display.EditTimeStr(t.StartedAt, loc),
 			display.EditTimeStr(t.EndedAt, loc),
-		))
+		)
 	}
 
-	return b.Bytes(), nil
+	return b.Bytes()
 }
 
 func timeOrZero(t *time.Time) time.Time {
@@ -180,16 +198,18 @@ func timeOrZero(t *time.Time) time.Time {
 
 func debyteifyTimes(raw []byte, loc *time.Location) ([]Time, error) {
 	newTimes := []Time{}
-	le := &LineErrs{}
+	le := &LineError{}
+
 	scanner := bufio.NewScanner(bytes.NewReader(raw))
 	for scanner.Scan() {
-		time, err := lineToTime(scanner.Text(), loc)
+		parsedTime, err := lineToTime(scanner.Text(), loc)
 		if err != nil {
 			le.AppendErr(scanner.Text(), err)
+
 			continue
 		}
 
-		newTimes = append(newTimes, time)
+		newTimes = append(newTimes, parsedTime)
 	}
 
 	if err := scanner.Err(); err != nil {
@@ -217,6 +237,7 @@ func lineToTime(line string, loc *time.Location) (Time, error) {
 	parts := strings.Split(line, "|")
 
 	t := Time{Description: parts[descriptionIndex]}
+
 	var err error
 
 	// if the id is blank, it's a new record
@@ -232,21 +253,26 @@ func lineToTime(line string, loc *time.Location) (Time, error) {
 		return Time{}, fmt.Errorf("error parsing ticket ID: %w", err)
 	}
 
-	if t.StartedAt, err = getTime(parts[startedAtIndex], loc); err != nil {
+	t.StartedAt, err = getTime(parts[startedAtIndex], loc)
+	if err != nil && !errors.Is(err, errEmptyTimeString) {
 		return Time{}, fmt.Errorf("error parsing start time: %w", err)
 	}
 
-	if t.EndedAt, err = getTime(parts[endedAtIndex], loc); err != nil {
+	t.EndedAt, err = getTime(parts[endedAtIndex], loc)
+	if err != nil && !errors.Is(err, errEmptyTimeString) {
 		return Time{}, fmt.Errorf("error parsing end time: %w", err)
 	}
 
 	return t, nil
 }
 
+// errEmptyTimeString is a sentinel error for empty time strings.
+var errEmptyTimeString = errors.New("empty time string")
+
 func getTime(str string, loc *time.Location) (*time.Time, error) {
 	str = strings.TrimSpace(str)
 	if str == "" {
-		return nil, nil
+		return nil, errEmptyTimeString
 	}
 
 	t, err := time.ParseInLocation(display.EditFormat, str, loc)
@@ -255,6 +281,7 @@ func getTime(str string, loc *time.Location) (*time.Time, error) {
 	}
 
 	t = t.UTC()
+
 	return &t, nil
 }
 
@@ -280,6 +307,7 @@ OUTER:
 				continue OUTER
 			}
 		}
+
 		td.Creates = append(td.Creates, n)
 	}
 
@@ -311,6 +339,7 @@ func compareTimes(t1, t2 *time.Time) bool {
 
 func findTimeDeletes(ot, nt []Time) []Time {
 	d := []Time{}
+
 OUTER:
 	for _, o := range ot {
 		for _, n := range nt {
@@ -318,6 +347,7 @@ OUTER:
 				continue OUTER
 			}
 		}
+
 		d = append(d, o)
 	}
 
@@ -327,6 +357,7 @@ OUTER:
 func displayTimeDiff(u ui.Interactor, td timeDiff) {
 	if len(td.Creates)+len(td.Updates)+len(td.Deletes) == 0 {
 		u.Displayln("No changes made")
+
 		return
 	}
 
@@ -338,9 +369,11 @@ func displayTimeDiff(u ui.Interactor, td timeDiff) {
 func displayTimeLine(u ui.Interactor, t []Time, c string) {
 	if l := len(t); l > 0 {
 		u.Displayf("This operation will %s %d time", c, l)
+
 		if l > 1 {
 			u.Displayf("s")
 		}
+
 		u.Displayln("")
 	}
 }

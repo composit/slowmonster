@@ -11,11 +11,11 @@ import (
 
 // Ticket is an activity that a user can log time or amounts against
 type Ticket struct {
-	ID          int64      `json:"id"`
 	Description string     `json:"description"`
 	ClosedAt    *time.Time `json:"closed_at"`
-	DaysInWeek  float32    `json:"days_in_week"`
+	ID          int64      `json:"id"`
 	Priority    int64      `json:"priority"`
+	DaysInWeek  float32    `json:"days_in_week"`
 }
 
 // Create adds a new ticket to the user's list of tickets
@@ -24,11 +24,12 @@ func Create(c client.TicketClient, u ui.Interactor, description string) error {
 		Description: description,
 	}
 
-	if err := c.CreateTicket(t); err != nil {
+	if err := c.CreateTicket(&t); err != nil {
 		return fmt.Errorf("API error: %w", err)
 	}
 
 	u.Displayf("Ticket created: %s\n", description)
+
 	return nil
 }
 
@@ -41,7 +42,7 @@ func ListTickets(c client.TicketClient, u ui.Interactor) error {
 
 	tickets := []Ticket{}
 	for _, a := range r {
-		tickets = append(tickets, aToTicket(a))
+		tickets = append(tickets, aToTicket(&a))
 	}
 
 	for _, t := range tickets {
@@ -51,13 +52,14 @@ func ListTickets(c client.TicketClient, u ui.Interactor) error {
 	return nil
 }
 
-func aToTicket(a api.Ticket) Ticket {
-	c := time.Unix(0, a.ClosedAt)
+func aToTicket(a *api.Ticket) Ticket {
+	c := time.Unix(0, a.GetClosedAt())
+
 	return Ticket{
-		ID:          a.Id,
-		Description: a.Description,
+		ID:          a.GetId(),
+		Description: a.GetDescription(),
 		ClosedAt:    &c,
-		DaysInWeek:  float32(a.DaysInWeek),
-		Priority:    a.Priority,
+		DaysInWeek:  float32(a.GetDaysInWeek()),
+		Priority:    a.GetPriority(),
 	}
 }

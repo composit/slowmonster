@@ -23,14 +23,17 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 )
 
+//nolint:gochecknoglobals // cobra flag variable
 var amount float64
 
 // addCmd represents the add command
+//
+//nolint:gochecknoglobals // cobra command infrastructure
 var addCmd = &cobra.Command{
 	Use:   "add",
 	Short: "add an amount to a ticket",
 	Long:  `add an amount to a ticket`,
-	Run: func(cmd *cobra.Command, args []string) {
+	Run: func(_ *cobra.Command, _ []string) {
 		amountedAt := time.Now().UTC()
 
 		if err := tickets.Add(apiClient, u, ticketID, amount, amountedAt); err != nil {
@@ -40,18 +43,10 @@ var addCmd = &cobra.Command{
 	},
 }
 
+//nolint:gochecknoinits // cobra command registration
 func init() {
 	RootCmd.AddCommand(addCmd)
 
-	// Here you will define your flags and configuration settings.
-
-	// Cobra supports Persistent Flags which will work for this command
-	// and all subcommands, e.g.:
-	// addCmd.PersistentFlags().String("foo", "", "A help for foo")
-
-	// Cobra supports local flags which will only run when this command
-	// is called directly, e.g.:
-	// addCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
 	addCmd.Flags().Int64Var(&ticketID, "ticket-id", 0, "the ID of the ticket to add to")
 	addCmd.Flags().Float64Var(&amount, "amount", 0, "the amount to add")
 }

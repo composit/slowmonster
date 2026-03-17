@@ -12,11 +12,11 @@ import (
 
 // Time is a block of time assigned to a ticket.
 type Time struct {
-	ID          int64      `json:"id,omitempty"`
-	TicketID    int64      `json:"ticket_id,omitempty"`
 	Description string     `json:"ticket_description,omitempty"`
 	StartedAt   *time.Time `json:"started_at,omitempty"`
 	EndedAt     *time.Time `json:"ended_at,omitempty"`
+	ID          int64      `json:"id,omitempty"`
+	TicketID    int64      `json:"ticket_id,omitempty"`
 }
 
 // Start creates a new time with a StartedAt value of the current time.
@@ -26,7 +26,7 @@ func Start(c client.TimeClient, u ui.Interactor, ticketID int64, t *time.Time) e
 		StartedAt: t.UnixNano(),
 	}
 
-	if err := c.CreateTime(tm); err != nil {
+	if err := c.CreateTime(&tm); err != nil {
 		return fmt.Errorf("API error: %w", err)
 	}
 
@@ -42,7 +42,7 @@ func Stop(c client.TimeClient, u ui.Interactor, timeID int64, t *time.Time) erro
 		EndedAt: t.UnixNano(),
 	}
 
-	if err := c.UpdateTime(tm); err != nil {
+	if err := c.UpdateTime(&tm); err != nil {
 		return fmt.Errorf("failed updating time: %w", err)
 	}
 
@@ -53,6 +53,7 @@ func Stop(c client.TimeClient, u ui.Interactor, timeID int64, t *time.Time) erro
 
 // ListTimes lists the open times (without end time) associated with a user.
 func ListTimes(c client.TimeClient, u ui.Interactor) error {
+	//nolint:godox // known improvement
 	// TODO indicate if you are querying for times with _any_ end time or _no_ end time
 	q := api.TimeQuery{
 		OmitEnded: true,
@@ -65,7 +66,7 @@ func ListTimes(c client.TimeClient, u ui.Interactor) error {
 
 	times := []Time{}
 	for _, a := range r {
-		times = append(times, aToTime(a))
+		times = append(times, aToTime(&a))
 	}
 
 	for _, t := range times {
@@ -83,28 +84,28 @@ func ListTimes(c client.TimeClient, u ui.Interactor) error {
 	return nil
 }
 
-func aToTime(a api.Time) Time {
+func aToTime(a *api.Time) Time {
 	t := Time{
-		ID:          a.Id,
-		TicketID:    a.TicketId,
-		Description: a.Description,
+		ID:          a.GetId(),
+		TicketID:    a.GetTicketId(),
+		Description: a.GetDescription(),
 	}
 
-	if a.StartedAt > 0 {
-		s := time.Unix(0, a.StartedAt)
+	if a.GetStartedAt() > 0 {
+		s := time.Unix(0, a.GetStartedAt())
 		t.StartedAt = &s
 	}
 
-	if a.EndedAt > 0 {
-		e := time.Unix(0, a.EndedAt)
+	if a.GetEndedAt() > 0 {
+		e := time.Unix(0, a.GetEndedAt())
 		t.EndedAt = &e
 	}
 
 	return t
 }
 
-func timeToA(t Time) api.Time {
-	a := api.Time{
+func timeToA(t Time) *api.Time {
+	a := &api.Time{
 		Id:          t.ID,
 		TicketId:    t.TicketID,
 		Description: t.Description,

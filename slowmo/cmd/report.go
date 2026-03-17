@@ -22,14 +22,17 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/reports"
 )
 
+//nolint:gochecknoglobals // cobra flag variables
 var ticketIDs, startTime, endTime, reportType string
 
 // reportCmd represents the report command
+//
+//nolint:gochecknoglobals // cobra command infrastructure
 var reportCmd = &cobra.Command{
 	Use:   "report",
 	Short: "reports times and amounts logged against ticket(s)",
 	Long:  `reports times and amount logged against ticket(s)`,
-	Run: func(cmd *cobra.Command, args []string) {
+	Run: func(_ *cobra.Command, _ []string) {
 		ids, err := parseIDs(ticketIDs)
 		if err != nil {
 			u.Displayln(err)
@@ -48,25 +51,17 @@ var reportCmd = &cobra.Command{
 			os.Exit(1)
 		}
 
-		if err := reports.TicketTotals(apiClient, u, ids, st, et, reportType); err != nil {
-			u.Displayln(err)
+		if reportErr := reports.TicketTotals(apiClient, u, ids, st, et, reportType); reportErr != nil {
+			u.Displayln(reportErr)
 			os.Exit(1)
 		}
 	},
 }
 
+//nolint:gochecknoinits // cobra command registration
 func init() {
 	RootCmd.AddCommand(reportCmd)
 
-	// Here you will define your flags and configuration settings.
-
-	// Cobra supports Persistent Flags which will work for this command
-	// and all subcommands, e.g.:
-	// reportCmd.PersistentFlags().String("foo", "", "A help for foo")
-
-	// Cobra supports local flags which will only run when this command
-	// is called directly, e.g.:
-	// reportCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
 	reportCmd.Flags().StringVar(&ticketIDs, "ticket-ids", "", "comma-separated IDs of the tickets to include in the report")
 	reportCmd.Flags().StringVar(&startTime, "start", "", "start time")
 	reportCmd.Flags().StringVar(&endTime, "end", "", "end time")

@@ -12,9 +12,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+// Package cmd provides the cobra CLI commands for slowmo.
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"time"
@@ -27,9 +29,11 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
 )
 
+//nolint:godox // known improvement
 // TODO make this configurable
 const editor = "vim"
 
+//nolint:gochecknoglobals // cobra command infrastructure
 var (
 	cfgFile   string
 	apiClient *client.Session
@@ -37,6 +41,8 @@ var (
 )
 
 // RootCmd represents the base command when called without any subcommands
+//
+//nolint:gochecknoglobals // cobra command infrastructure
 var RootCmd = &cobra.Command{
 	Use:   "slowmo",
 	Short: "A tracker of times and things",
@@ -54,22 +60,24 @@ func Execute() {
 	defer func() {
 		if err := apiClient.CloseConn(); err != nil {
 			u.Displayln(err)
-			os.Exit(1)
 		}
 	}()
 
 	if err := RootCmd.Execute(); err != nil {
+		//nolint:godox // known improvement
 		// TODO would it make sense to initialize u earlier?
 		if u == nil {
 			// u has not been initialized
-			fmt.Println(err)
+			fmt.Println(err) //nolint:forbidigo // CLI output, u not initialized yet
 		} else {
 			u.Displayln(err)
 		}
+
 		os.Exit(1)
 	}
 }
 
+//nolint:gochecknoinits // cobra command registration
 func init() {
 	cobra.OnInitialize(initConfig)
 
@@ -85,7 +93,7 @@ func init() {
 
 // initConfig reads in config file and ENV variables if set.
 func initConfig() {
-	u = ui.NewTerminal(editor, time.Local)
+	u = ui.NewTerminal(editor, time.Local) //nolint:gosmopolitan // default to local timezone
 
 	if cfgFile != "" {
 		// Use config file from the flag.
@@ -118,6 +126,7 @@ func initConfig() {
 	}
 
 	locStr := viper.GetString("local.location")
+
 	location, err := getLocation(locStr)
 	if err != nil {
 		u.Displayf("bad time zone location given: %s\n", locStr)
@@ -129,26 +138,40 @@ func initConfig() {
 
 func getLocation(locStr string) (*time.Location, error) {
 	if locStr == "" {
-		return time.Local, nil
+		return time.Local, nil //nolint:gosmopolitan // default to local timezone
 	}
 
-	return time.LoadLocation(locStr)
+	loc, err := time.LoadLocation(locStr)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load location %q: %w", locStr, err)
+	}
+
+	return loc, nil
 }
+
+var (
+	// ErrAPIURLRequired is returned when the API URL is not configured.
+	ErrAPIURLRequired = errors.New("API URL is required")
+	// ErrAPIPortRequired is returned when the API port is not configured.
+	ErrAPIPortRequired = errors.New("API Port is required")
+	// ErrTokenFileRequired is returned when the token file is not configured.
+	ErrTokenFileRequired = errors.New("Token file is required")
+)
 
 func setClient() error {
 	baseURL := viper.GetString("api_url")
 	if baseURL == "" {
-		return fmt.Errorf("API URL is required")
+		return ErrAPIURLRequired
 	}
 
 	port := viper.GetInt("api_port")
 	if port == 0 {
-		return fmt.Errorf("API Port is required")
+		return ErrAPIPortRequired
 	}
 
 	tokenFile := viper.GetString("api_tokenfile")
 	if tokenFile == "" {
-		return fmt.Errorf("Token file is required")
+		return ErrTokenFileRequired
 	}
 
 	insecure := viper.GetBool("api_insecure")

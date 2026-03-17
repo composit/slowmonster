@@ -12,6 +12,8 @@ import (
 
 const testTokenFile = "/tmp/.test-slowmo-token" //nolint:gosec // test credential path
 
+var errBadLogin = errors.New("bad login")
+
 func TestLoginSuccessfully(t *testing.T) {
 	t.Parallel()
 
@@ -43,7 +45,7 @@ func TestBadUsername(t *testing.T) {
 	t.Parallel()
 
 	c := &TestSessionClient{
-		Error: errors.New("bad login"),
+		Error: errBadLogin,
 	}
 
 	u := testhelper.NewReturner()

@@ -23,14 +23,17 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 )
 
+//nolint:gochecknoglobals // cobra flag variable
 var ticketID int64
 
 // startCmd represents the start command
+//
+//nolint:gochecknoglobals // cobra command infrastructure
 var startCmd = &cobra.Command{
 	Use:   "start",
 	Short: "start a ticket",
 	Long:  `Start a ticket`,
-	Run: func(cmd *cobra.Command, args []string) {
+	Run: func(_ *cobra.Command, _ []string) {
 		startTime := time.Now().UTC()
 		if err := tickets.Start(apiClient, u, ticketID, &startTime); err != nil {
 			u.Displayln(err)
@@ -39,18 +42,9 @@ var startCmd = &cobra.Command{
 	},
 }
 
+//nolint:gochecknoinits // cobra command registration
 func init() {
 	RootCmd.AddCommand(startCmd)
-
-	// Here you will define your flags and configuration settings.
-
-	// Cobra supports Persistent Flags which will work for this command
-	// and all subcommands, e.g.:
-	// startCmd.PersistentFlags().String("foo", "", "A help for foo")
-
-	// Cobra supports local flags which will only run when this command
-	// is called directly, e.g.:
-	// startCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
 
 	startCmd.Flags().Int64Var(&ticketID, "ticket-id", 0, "the ID of the ticket to start")
 }

@@ -22,14 +22,17 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 )
 
+//nolint:gochecknoglobals // cobra flag variable
 var description string
 
 // createCmd represents the create command
+//
+//nolint:gochecknoglobals // cobra command infrastructure
 var createCmd = &cobra.Command{
 	Use:   "create",
 	Short: "Create a ticket",
 	Long:  `Create a new ticket`,
-	Run: func(cmd *cobra.Command, args []string) {
+	Run: func(_ *cobra.Command, _ []string) {
 		if err := tickets.Create(apiClient, u, description); err != nil {
 			u.Displayln(err)
 			os.Exit(1)
@@ -37,18 +40,9 @@ var createCmd = &cobra.Command{
 	},
 }
 
+//nolint:gochecknoinits // cobra command registration
 func init() {
 	RootCmd.AddCommand(createCmd)
-
-	// Here you will define your flags and configuration settings.
-
-	// Cobra supports Persistent Flags which will work for this command
-	// and all subcommands, e.g.:
-	// createCmd.PersistentFlags().String("foo", "", "A help for foo")
-
-	// Cobra supports local flags which will only run when this command
-	// is called directly, e.g.:
-	// createCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
 
 	createCmd.Flags().StringVar(&description, "description", "", "the description of the ticket to create")
 }

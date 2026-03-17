@@ -1,22 +1,30 @@
 package tickets_test
 
 import (
-	"fmt"
+	"errors"
 	"testing"
 
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 )
 
-func TestLineErrsError(t *testing.T) {
-	l := tickets.LineErrs{
+var (
+	errOne = errors.New("error one")
+	errTwo = errors.New("error two")
+	errNew = errors.New("new error")
+)
+
+func TestLineErrorsError(t *testing.T) {
+	t.Parallel()
+
+	l := tickets.LineError{
 		LineErrors: []tickets.LineErr{
 			{
 				Line:  "line one",
-				Error: fmt.Errorf("error one"),
+				Error: errOne,
 			},
 			{
 				Line:  "line two",
-				Error: fmt.Errorf("error two"),
+				Error: errTwo,
 			},
 		},
 	}
@@ -36,17 +44,19 @@ line two
 	}
 }
 
-func TestLineErrsAppendErr(t *testing.T) {
-	l := tickets.LineErrs{
+func TestLineErrorsAppendErr(t *testing.T) {
+	t.Parallel()
+
+	l := tickets.LineError{
 		LineErrors: []tickets.LineErr{
 			{
 				Line:  "line one",
-				Error: fmt.Errorf("error one"),
+				Error: errOne,
 			},
 		},
 	}
 
-	l.AppendErr("new line", fmt.Errorf("new error"))
+	l.AppendErr("new line", errNew)
 
 	if len(l.LineErrors) != 2 {
 		t.Error("wrong number of line errors")
@@ -58,7 +68,9 @@ func TestLineErrsAppendErr(t *testing.T) {
 }
 
 func TestErrWithoutLineErrors(t *testing.T) {
-	if le := &(tickets.LineErrs{}); le.Err() != nil {
+	t.Parallel()
+
+	if le := &(tickets.LineError{}); le.Err() != nil {
 		t.Errorf("empty LineErr should return nil, not %s", le.Err().Error())
 	}
 }

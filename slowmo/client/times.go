@@ -2,18 +2,20 @@ package client
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 )
 
-// TimeClient is the interfacee to the time API
+// TimeClient is the interface to the time API
 type TimeClient interface {
-	GetTimes(api.TimeQuery) ([]api.Time, error)
-	CreateTime(api.Time) error
-	UpdateTime(api.Time) error
-	DeleteTime(api.Time) error
+	GetTimes(query api.TimeQuery) ([]api.Time, error)
+	CreateTime(t api.Time) error
+	UpdateTime(t api.Time) error
+	DeleteTime(t api.Time) error
 }
 
 // GetTimes calls the API to get times according
@@ -23,17 +25,19 @@ func (s *Session) GetTimes(q api.TimeQuery) ([]api.Time, error) {
 
 	stream, err := c.GetTimes(context.Background(), &q)
 	if err != nil {
-		return []api.Time{}, err
+		return []api.Time{}, fmt.Errorf("there was an error connecting to the times API: %w", err)
 	}
 
 	times := []api.Time{}
+
 	for {
-		t, err := stream.Recv()
-		if err == io.EOF {
+		t, recvErr := stream.Recv()
+		if errors.Is(recvErr, io.EOF) {
 			break
 		}
-		if err != nil {
-			return times, fmt.Errorf("there was an error receiving times from the API: %w", err)
+
+		if recvErr != nil {
+			return times, fmt.Errorf("there was an error receiving times from the API: %w", recvErr)
 		}
 
 		times = append(times, *t)
@@ -48,7 +52,7 @@ func (s *Session) CreateTime(t api.Time) error {
 
 	_, err := c.CreateTime(context.Background(), &t)
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to create time: %w", err)
 	}
 
 	return nil
@@ -60,10 +64,11 @@ func (s *Session) UpdateTime(t api.Time) error {
 
 	newT, err := c.UpdateTime(context.Background(), &t)
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to update time: %w", err)
 	}
 
-	fmt.Printf("###### updated time: %#v\n", newT)
+	slog.Debug("updated time", "time", newT)
+
 	return nil
 }
 
@@ -72,7 +77,7 @@ func (s *Session) DeleteTime(t api.Time) error {
 	c := api.NewTimeServClient(s.Conn)
 
 	if _, err := c.DeleteTime(context.Background(), &t); err != nil {
-		return err
+		return fmt.Errorf("failed to delete time: %w", err)
 	}
 
 	return nil

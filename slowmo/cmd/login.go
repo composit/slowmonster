@@ -21,16 +21,19 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/auth"
 )
 
+//nolint:gochecknoglobals // cobra flag variables
 var username, password string
 
 // loginCmd represents the login command
+//
+//nolint:gochecknoglobals // cobra command infrastructure
 var loginCmd = &cobra.Command{
 	Use:   "login",
 	Short: "Log in to slowmonster",
 	Long: `Log in to slowmonster using the username and password of an existing user.
 Your session token is saved in ~/.slowmo-token.
 Currently, logged in sessions persist indefinitely.`,
-	Run: func(cmd *cobra.Command, args []string) {
+	Run: func(_ *cobra.Command, _ []string) {
 		if err := auth.Login(apiClient, u, username, password); err != nil {
 			u.Displayln(err)
 			os.Exit(1)
@@ -38,18 +41,9 @@ Currently, logged in sessions persist indefinitely.`,
 	},
 }
 
+//nolint:gochecknoinits // cobra command registration
 func init() {
 	RootCmd.AddCommand(loginCmd)
-
-	// Here you will define your flags and configuration settings.
-
-	// Cobra supports Persistent Flags which will work for this command
-	// and all subcommands, e.g.:
-	// loginCmd.PersistentFlags().String("foo", "", "A help for foo")
-
-	// Cobra supports local flags which will only run when this command
-	// is called directly, e.g.:
-	// loginCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
 
 	loginCmd.Flags().StringVar(&username, "username", "", "the username of the slowmonster user to log in as")
 }

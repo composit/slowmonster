@@ -2,7 +2,7 @@ package tickets_test
 
 import (
 	"encoding/json"
-	"fmt"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -12,7 +12,11 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 )
 
+var errBadTicket = errors.New("bad ticket")
+
 func TestCreateTicket(t *testing.T) {
+	t.Parallel()
+
 	s := &TestTicketClient{}
 	u := testhelper.NewReturner()
 
@@ -22,8 +26,10 @@ func TestCreateTicket(t *testing.T) {
 }
 
 func TestCreateBadTicket(t *testing.T) {
+	t.Parallel()
+
 	s := &TestTicketClient{
-		Error: fmt.Errorf("bad ticket"),
+		Error: errBadTicket,
 	}
 	u := testhelper.NewReturner()
 
@@ -39,7 +45,10 @@ func TestCreateBadTicket(t *testing.T) {
 
 // make sure the json doesn't include time "zero values"
 func TestTicketTimeValuesAreNullInJSON(t *testing.T) {
+	t.Parallel()
+
 	tk := tickets.Ticket{}
+
 	tj, err := json.Marshal(tk)
 	if err != nil {
 		t.Error(err)
@@ -51,6 +60,8 @@ func TestTicketTimeValuesAreNullInJSON(t *testing.T) {
 }
 
 func TestListTickets(t *testing.T) {
+	t.Parallel()
+
 	s := &TestTicketClient{
 		Tickets: []api.Ticket{{
 			Id:          123,
@@ -66,23 +77,28 @@ func TestListTickets(t *testing.T) {
 	}
 }
 
+// TestTicketClient is a test double for client.TicketClient.
 type TestTicketClient struct {
-	Tickets []api.Ticket
 	Error   error
+	Tickets []api.Ticket
 }
 
+// GetTickets implements client.TicketClient.
 func (c *TestTicketClient) GetTickets() ([]api.Ticket, error) {
 	return c.Tickets, c.Error
 }
 
-func (c *TestTicketClient) CreateTicket(t api.Ticket) error {
+// CreateTicket implements client.TicketClient.
+func (c *TestTicketClient) CreateTicket(_ api.Ticket) error {
 	return c.Error
 }
 
-func (c *TestTicketClient) UpdateTicket(t api.Ticket) error {
+// UpdateTicket implements client.TicketClient.
+func (c *TestTicketClient) UpdateTicket(_ api.Ticket) error {
 	return c.Error
 }
 
-func (c *TestTicketClient) DeleteTicket(t api.Ticket) error {
+// DeleteTicket implements client.TicketClient.
+func (c *TestTicketClient) DeleteTicket(_ api.Ticket) error {
 	return c.Error
 }

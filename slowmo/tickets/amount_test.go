@@ -1,7 +1,7 @@
 package tickets_test
 
 import (
-	"fmt"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -11,7 +11,11 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 )
 
+var errTestError = errors.New("test error")
+
 func TestAddAmount(t *testing.T) {
+	t.Parallel()
+
 	s := &testAmountClient{}
 	u := testhelper.NewReturner()
 
@@ -21,8 +25,10 @@ func TestAddAmount(t *testing.T) {
 }
 
 func TestAddBadAmount(t *testing.T) {
+	t.Parallel()
+
 	s := &testAmountClient{
-		Error: fmt.Errorf("test error"),
+		Error: errTestError,
 	}
 	u := testhelper.NewReturner()
 
@@ -38,22 +44,22 @@ func TestAddBadAmount(t *testing.T) {
 }
 
 type testAmountClient struct {
-	Amounts []api.Amount
 	Error   error
+	Amounts []api.Amount
 }
 
-func (c *testAmountClient) GetAmounts(q api.AmountQuery) ([]api.Amount, error) {
+func (c *testAmountClient) GetAmounts(_ api.AmountQuery) ([]api.Amount, error) {
 	return c.Amounts, c.Error
 }
 
-func (c *testAmountClient) CreateAmount(a api.Amount) error {
+func (c *testAmountClient) CreateAmount(_ api.Amount) error {
 	return c.Error
 }
 
-func (c *testAmountClient) UpdateAmount(a api.Amount) error {
+func (c *testAmountClient) UpdateAmount(_ api.Amount) error {
 	return c.Error
 }
 
-func (c *testAmountClient) DeleteAmount(a api.Amount) error {
+func (c *testAmountClient) DeleteAmount(_ api.Amount) error {
 	return c.Error
 }
