@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"git.sr.ht/~mr_mattr/slowmonster/server/keys"
-	"git.sr.ht/~mr_mattr/slowmonster/server/tickets"
+	"git.sr.ht/~mr_mattr/slowmonster/internal/keys"
+	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
 
 // Mock stream for testing GetTickets

@@ -17,7 +17,7 @@ package cmd
 import (
 	"os"
 
-	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/reports"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/reports"
 	"github.com/spf13/cobra"
 )
 

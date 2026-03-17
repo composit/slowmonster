@@ -21,7 +21,7 @@ import (
 	"strings"
 	"time"
 
-	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/tickets"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 	"github.com/spf13/cobra"
 )
 

@@ -3,7 +3,7 @@ package api
 import (
 	"context"
 
-	"git.sr.ht/~mr_mattr/slowmonster/server/auth"
+	"git.sr.ht/~mr_mattr/slowmonster/internal/auth"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 )

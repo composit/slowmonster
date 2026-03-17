@@ -3,7 +3,7 @@ package api
 import (
 	"testing"
 
-	"git.sr.ht/~mr_mattr/slowmonster/server/auth"
+	"git.sr.ht/~mr_mattr/slowmonster/internal/auth"
 )
 
 func TestUserToA(t *testing.T) {

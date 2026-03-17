@@ -19,8 +19,8 @@ import (
 	"os"
 	"time"
 
-	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/client"
-	"git.sr.ht/~mr_mattr/slowmonster/slowmo/pkg/ui"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
 	homedir "github.com/mitchellh/go-homedir"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
