@@ -1,8 +1,8 @@
 test:
-	go test -v -race ./...
+	go test -race ./...
 
 lint:
-	golangci-lint --file ~/.config/golangci-lint/golangci-lint.yml run --timeout 5m
+	golangci-lint run --config ~/.config/golangci-lint/golangci-lint.yml --timeout 5m
 
 format:
 	fd -e go -E '*.pb.go' | xargs gofumpt -w

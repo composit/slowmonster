@@ -48,6 +48,7 @@ func serve(port int, keyFile string) error {
 
 	s := api.Server{
 		PrivateKeyFile: keyFile,
+		Auth:           api.RealAuth{},
 	}
 
 	grpcServer := grpc.NewServer(
