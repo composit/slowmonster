@@ -1,6 +1,0 @@
-FROM golang:1.16-alpine
-COPY . /go/src/slowmonster
-WORKDIR /go/src/slowmonster
-RUN go build -o /go/bin/slowmo ./cmd/slowmo
-
-CMD ["/go/bin/slowmo"]

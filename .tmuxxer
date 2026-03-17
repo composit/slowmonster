@@ -1,10 +1,10 @@
 rename-session slowmo
 
-rename-window editor
+rename-window edits
 send-keys "cd slowmo" C-m
 send-keys "e" C-m
 
-new-window -n tests
+new-window -n testo
 send-keys "sleep 5" C-m
 send-keys "docker exec -it $(docker ps --quiet --latest --filter name=slowmonster_slowmo) /bin/ash" C-m
 
@@ -19,7 +19,7 @@ send-keys "docker exec -it $(docker ps  --quiet --latest --filter name=slowmonst
 send-keys "cd /root/code/server" C-m
 send-keys "server" C-m
 
-new-window -n gits
+new-window -n shell
 
 new-window -n db
 send-keys "sleep 5" C-m
