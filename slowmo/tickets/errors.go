@@ -12,7 +12,7 @@ type LineErr struct {
 	Line  string
 }
 
-// LineErrors holds a slice of LineErr
+// LineError holds a collection of line parsing errors.
 type LineError struct {
 	LineErrors []LineErr
 }

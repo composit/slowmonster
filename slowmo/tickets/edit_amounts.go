@@ -25,7 +25,7 @@ func EditAmounts(c client.AmountClient, u ui.Interactor, tIDs []int64, amountedA
 		AmountedBefore: amountedBefore.UnixNano(),
 	}
 
-	r, err := c.GetAmounts(q)
+	r, err := c.GetAmounts(&q)
 	if err != nil {
 		return fmt.Errorf("error getting amounts to edit: %w", err)
 	}

@@ -13,8 +13,10 @@ var ErrAPIResponse = errors.New("API response error")
 // BodyErrs returns an error returned in the body of an API request
 func BodyErrs(body io.ReadCloser, event string) error {
 	defer func() {
-		_ = body.Close() //nolint:errcheck // best-effort close
-	}()
+		if err := body.Close(); err != nil {
+			fmt.Printf("failed closing response body: %v\n", err)
+		}
+	}
 
 	rBody, err := io.ReadAll(body)
 	if err != nil {

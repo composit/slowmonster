@@ -11,8 +11,8 @@ import (
 
 // Amount is numerical value tied to a ticket at a specific time
 type Amount struct {
-	Description string    `json:"ticket_description,omitempty"`
 	AmountedAt  time.Time `json:"amounted_at"`
+	Description string    `json:"ticket_description,omitempty"`
 	ID          int64     `json:"id,omitempty"`
 	TicketID    int64     `json:"ticket_id"`
 	Amount      float64   `json:"amount"`
@@ -26,7 +26,7 @@ func Add(c client.AmountClient, u ui.Interactor, ticketID int64, a float64, amou
 		AmountedAt: amountedAt.UnixNano(),
 	}
 
-	if err := c.CreateAmount(am); err != nil {
+	if err := c.CreateAmount(&am); err != nil {
 		return fmt.Errorf("API error: %w", err)
 	}
 
@@ -45,8 +45,8 @@ func aToAmount(a *api.Amount) Amount {
 	}
 }
 
-func amountToA(a Amount) api.Amount {
-	return api.Amount{
+func amountToA(a Amount) *api.Amount {
+	return &api.Amount{
 		TicketId:    a.TicketID,
 		Description: a.Description,
 		Amount:      a.Amount,

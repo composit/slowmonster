@@ -26,11 +26,11 @@ func TestReport(t *testing.T) {
 
 // TestReportClient is a test double for client.ReportClient.
 type TestReportClient struct {
-	Reports []api.TotalReport
 	Error   error
+	Reports []api.TotalReport
 }
 
 // TicketTotals implements client.ReportClient.
-func (c *TestReportClient) TicketTotals(_ api.TotalsQuery) ([]api.TotalReport, error) {
+func (c *TestReportClient) TicketTotals(_ *api.TotalsQuery) ([]api.TotalReport, error) {
 	return c.Reports, c.Error
 }

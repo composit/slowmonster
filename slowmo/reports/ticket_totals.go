@@ -41,7 +41,7 @@ func TicketTotals(
 		End:       end.UnixNano(),
 	}
 
-	rs, err := c.TicketTotals(q)
+	rs, err := c.TicketTotals(&q)
 	if err != nil {
 		return fmt.Errorf("error getting report from the API: %w", err)
 	}

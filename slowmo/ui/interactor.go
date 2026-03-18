@@ -1,3 +1,4 @@
+// Package ui provides user interaction interfaces for the slowmo CLI.
 package ui
 
 import "time"

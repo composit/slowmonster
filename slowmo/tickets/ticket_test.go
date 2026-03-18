@@ -35,7 +35,7 @@ func TestCreateBadTicket(t *testing.T) {
 
 	err := tickets.Create(s, u, "")
 	if err == nil {
-		t.Error("should have failed to create bad ticket")
+		t.Fatal("should have failed to create bad ticket")
 	}
 
 	if !strings.Contains(err.Error(), "bad ticket") {
@@ -89,16 +89,16 @@ func (c *TestTicketClient) GetTickets() ([]api.Ticket, error) {
 }
 
 // CreateTicket implements client.TicketClient.
-func (c *TestTicketClient) CreateTicket(_ api.Ticket) error {
+func (c *TestTicketClient) CreateTicket(_ *api.Ticket) error {
 	return c.Error
 }
 
 // UpdateTicket implements client.TicketClient.
-func (c *TestTicketClient) UpdateTicket(_ api.Ticket) error {
+func (c *TestTicketClient) UpdateTicket(_ *api.Ticket) error {
 	return c.Error
 }
 
 // DeleteTicket implements client.TicketClient.
-func (c *TestTicketClient) DeleteTicket(_ api.Ticket) error {
+func (c *TestTicketClient) DeleteTicket(_ *api.Ticket) error {
 	return c.Error
 }

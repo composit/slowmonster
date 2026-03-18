@@ -26,14 +26,14 @@ func EditTimes(c client.TimeClient, u ui.Interactor, tIDs []int64, start, end ti
 		StartedBefore: end.UnixNano(),
 	}
 
-	r, err := c.GetTimes(q)
+	r, err := c.GetTimes(&q)
 	if err != nil {
 		return fmt.Errorf("error getting times to edit: %w", err)
 	}
 
 	times := []Time{}
 	for _, t := range r {
-		times = append(times, aToTime(t))
+		times = append(times, aToTime(&t))
 	}
 
 	if len(times) < 1 {

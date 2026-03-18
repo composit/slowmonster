@@ -77,8 +77,8 @@ func (s *Session) SetToken(ctx context.Context) (context.Context, error) {
 func (s *Session) UnaryInterceptor(
 	ctx context.Context,
 	method string,
-	req interface{},
-	reply interface{},
+	req any,
+	reply any,
 	cc *grpc.ClientConn,
 	invoker grpc.UnaryInvoker,
 	opts ...grpc.CallOption,

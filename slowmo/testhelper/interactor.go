@@ -13,12 +13,12 @@ var ErrEditMismatch = errors.New("edit mismatch")
 
 // Returner implements interactor and allows a test to determine the inputs and outputs of an edit.
 type Returner struct {
-	printOut *bytes.Buffer
-	editIn   []byte
-	editOut  []byte
 	readStr  string
 	readPwd  string
+	printOut *bytes.Buffer
 	loc      *time.Location
+	editIn   []byte
+	editOut  []byte
 }
 
 // NewReturner returns an instance of Returner with input and output.

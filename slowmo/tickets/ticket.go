@@ -11,8 +11,8 @@ import (
 
 // Ticket is an activity that a user can log time or amounts against
 type Ticket struct {
-	Description string     `json:"description"`
 	ClosedAt    *time.Time `json:"closed_at"`
+	Description string     `json:"description"`
 	ID          int64      `json:"id"`
 	Priority    int64      `json:"priority"`
 	DaysInWeek  float32    `json:"days_in_week"`

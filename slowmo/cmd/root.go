@@ -29,8 +29,9 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
 )
 
-//nolint:godox // known improvement
 // TODO make this configurable
+//
+//nolint:godox // known improvement
 const editor = "vim"
 
 //nolint:gochecknoglobals // cobra command infrastructure
@@ -57,15 +58,19 @@ var RootCmd = &cobra.Command{
 // Execute adds all child commands to the root command and sets flags appropriately.
 // This is called by main.main(). It only needs to happen once to the rootCmd.
 func Execute() {
-	defer func() {
-		if err := apiClient.CloseConn(); err != nil {
-			u.Displayln(err)
-		}
-	}()
+	exitCode := run()
 
+	closeConn()
+
+	if exitCode != 0 {
+		os.Exit(exitCode)
+	}
+}
+
+func run() int {
 	if err := RootCmd.Execute(); err != nil {
 		//nolint:godox // known improvement
-		// TODO would it make sense to initialize u earlier?
+		// TODO: would it make sense to initialize u earlier?
 		if u == nil {
 			// u has not been initialized
 			fmt.Println(err) //nolint:forbidigo // CLI output, u not initialized yet
@@ -73,7 +78,17 @@ func Execute() {
 			u.Displayln(err)
 		}
 
-		os.Exit(1)
+		return 1
+	}
+
+	return 0
+}
+
+func closeConn() {
+	if err := apiClient.CloseConn(); err != nil {
+		if u != nil {
+			u.Displayln(err)
+		}
 	}
 }
 
@@ -151,11 +166,11 @@ func getLocation(locStr string) (*time.Location, error) {
 
 var (
 	// ErrAPIURLRequired is returned when the API URL is not configured.
-	ErrAPIURLRequired = errors.New("API URL is required")
+	ErrAPIURLRequired = errors.New("api URL is required")
 	// ErrAPIPortRequired is returned when the API port is not configured.
-	ErrAPIPortRequired = errors.New("API Port is required")
+	ErrAPIPortRequired = errors.New("api port is required")
 	// ErrTokenFileRequired is returned when the token file is not configured.
-	ErrTokenFileRequired = errors.New("Token file is required")
+	ErrTokenFileRequired = errors.New("token file is required")
 )
 
 func setClient() error {

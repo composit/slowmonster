@@ -140,6 +140,7 @@ func TestLineErrors(t *testing.T) {
 	r.SetEdits([]byte(timeStr), []byte(updatedTime))
 
 	ogUpdateCount := s.updateCount
+
 	err := tickets.EditTimes(s, r, []int64{}, time.Time{}, time.Time{})
 	if err == nil {
 		t.Fatal("EditTimes should have returned an error")
@@ -162,23 +163,23 @@ type testTimeClient struct {
 	deleteCount int
 }
 
-func (c *testTimeClient) GetTimes(_ api.TimeQuery) ([]api.Time, error) {
+func (c *testTimeClient) GetTimes(_ *api.TimeQuery) ([]api.Time, error) {
 	return c.Times, c.Error
 }
 
-func (c *testTimeClient) CreateTime(_ api.Time) error {
+func (c *testTimeClient) CreateTime(_ *api.Time) error {
 	c.createCount++
 
 	return c.Error
 }
 
-func (c *testTimeClient) UpdateTime(_ api.Time) error {
+func (c *testTimeClient) UpdateTime(_ *api.Time) error {
 	c.updateCount++
 
 	return c.Error
 }
 
-func (c *testTimeClient) DeleteTime(_ api.Time) error {
+func (c *testTimeClient) DeleteTime(_ *api.Time) error {
 	c.deleteCount++
 
 	return c.Error

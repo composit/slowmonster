@@ -35,7 +35,7 @@ func TestAddBadAmount(t *testing.T) {
 	// a ticket id that the user does not have access to
 	err := tickets.Add(s, u, 456, 456.7, time.Now().UTC())
 	if err == nil {
-		t.Error("should have failed to add to the ticket")
+		t.Fatal("should have failed to add to the ticket")
 	}
 
 	if !strings.Contains(err.Error(), "test error") {
@@ -48,18 +48,18 @@ type testAmountClient struct {
 	Amounts []api.Amount
 }
 
-func (c *testAmountClient) GetAmounts(_ api.AmountQuery) ([]api.Amount, error) {
+func (c *testAmountClient) GetAmounts(_ *api.AmountQuery) ([]api.Amount, error) {
 	return c.Amounts, c.Error
 }
 
-func (c *testAmountClient) CreateAmount(_ api.Amount) error {
+func (c *testAmountClient) CreateAmount(_ *api.Amount) error {
 	return c.Error
 }
 
-func (c *testAmountClient) UpdateAmount(_ api.Amount) error {
+func (c *testAmountClient) UpdateAmount(_ *api.Amount) error {
 	return c.Error
 }
 
-func (c *testAmountClient) DeleteAmount(_ api.Amount) error {
+func (c *testAmountClient) DeleteAmount(_ *api.Amount) error {
 	return c.Error
 }

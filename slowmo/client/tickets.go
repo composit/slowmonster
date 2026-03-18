@@ -13,9 +13,9 @@ import (
 // TicketClient is the interface to the tickets api
 type TicketClient interface {
 	GetTickets() ([]api.Ticket, error)
-	CreateTicket(ticket api.Ticket) error
-	UpdateTicket(ticket api.Ticket) error
-	DeleteTicket(ticket api.Ticket) error
+	CreateTicket(ticket *api.Ticket) error
+	UpdateTicket(ticket *api.Ticket) error
+	DeleteTicket(ticket *api.Ticket) error
 }
 
 // GetTickets calls the API to get tickets for the current user
@@ -46,10 +46,10 @@ func (s *Session) GetTickets() ([]api.Ticket, error) {
 }
 
 // CreateTicket calls the API to create an amount
-func (s *Session) CreateTicket(t api.Ticket) error {
+func (s *Session) CreateTicket(t *api.Ticket) error {
 	c := api.NewTicketServClient(s.Conn)
 
-	ticket, err := c.CreateTicket(context.Background(), &t)
+	ticket, err := c.CreateTicket(context.Background(), t)
 	if err != nil {
 		return fmt.Errorf("failed to create ticket: %w", err)
 	}
@@ -62,15 +62,15 @@ func (s *Session) CreateTicket(t api.Ticket) error {
 // UpdateTicket calls the API to update an amount
 //
 //nolint:godox // known improvement
-func (s *Session) UpdateTicket(_ api.Ticket) error {
-	// TODO
+func (s *Session) UpdateTicket(_ *api.Ticket) error {
+	// TODO: implement this method
 	return nil
 }
 
 // DeleteTicket calls the API to delete an amount
 //
 //nolint:godox // known improvement
-func (s *Session) DeleteTicket(_ api.Ticket) error {
-	// TODO
+func (s *Session) DeleteTicket(_ *api.Ticket) error {
+	// TODO: implement this method
 	return nil
 }

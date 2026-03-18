@@ -2,6 +2,7 @@
 package auth
 
 import (
+	"fmt"
 	"os"
 )
 
@@ -9,5 +10,9 @@ import (
 const tokenFilePermissions = 0o600
 
 func writeToken(f, token string) error {
-	return os.WriteFile(f, []byte(token), tokenFilePermissions)
+	if err := os.WriteFile(f, []byte(token), tokenFilePermissions); err != nil {
+		return fmt.Errorf("failed to write token file: %w", err)
+	}
+
+	return nil
 }

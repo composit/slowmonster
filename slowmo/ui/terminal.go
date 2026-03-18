@@ -2,6 +2,7 @@ package ui
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -39,10 +40,15 @@ func (t *Terminal) Location() *time.Location {
 // Wait displays a message and waits for the user to press enter
 func (t *Terminal) Wait() error {
 	fmt.Println("Press enter to continue, Ctrl-c to exit") //nolint:forbidigo // CLI output
-	reader := bufio.NewReader(os.Stdin)
-	_, err := reader.ReadString('\n')
 
-	return err
+	reader := bufio.NewReader(os.Stdin)
+
+	_, err := reader.ReadString('\n')
+	if err != nil {
+		return fmt.Errorf("error waiting for user input: %w", err)
+	}
+
+	return nil
 }
 
 // Edit opens contents in an editor and allows the user to edit them
@@ -56,7 +62,12 @@ func (t *Terminal) Edit(og []byte) ([]byte, error) {
 		return []byte{}, fmt.Errorf("error editing file: %w", editErr)
 	}
 
-	return os.ReadFile(fileName) //nolint:gosec // file path comes from our own temp file
+	content, err := os.ReadFile(fileName) //nolint:gosec // file path comes from our own temp file
+	if err != nil {
+		return nil, fmt.Errorf("error reading edited file: %w", err)
+	}
+
+	return content, nil
 }
 
 func setupFile(contents []byte) (string, error) {
@@ -73,7 +84,7 @@ func setupFile(contents []byte) (string, error) {
 }
 
 func editFile(fileName, editor string) error {
-	cmd := exec.Command(editor, fileName) //nolint:gosec // editor comes from user config
+	cmd := exec.CommandContext(context.Background(), editor, fileName) //nolint:gosec // editor comes from user config
 	cmd.Stdin = os.Stdin
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
@@ -119,7 +130,9 @@ func (t *Terminal) Read() (string, error) {
 // ReadPassword reads from stdin, not displaying the results to the terminal, until a carriage return, then trims any whitespace
 func (t *Terminal) ReadPassword() (string, error) {
 	bytePassword, err := term.ReadPassword(syscall.Stdin)
+
 	fmt.Println("") //nolint:forbidigo // CLI output, newline after password input
+
 	if err != nil {
 		return "", fmt.Errorf("password broke a thing: %w", err)
 	}

@@ -29,6 +29,11 @@ func main() {
 		os.Exit(1)
 	}
 
+	if database.DB == nil {
+		slog.Error("database connection is nil after setup")
+		os.Exit(1)
+	}
+
 	driver, err := postgres.WithInstance(database.DB.DB, &postgres.Config{})
 	if err != nil {
 		slog.Error("failed creating db driver", "error", err)

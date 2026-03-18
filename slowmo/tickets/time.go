@@ -12,9 +12,9 @@ import (
 
 // Time is a block of time assigned to a ticket.
 type Time struct {
-	Description string     `json:"ticket_description,omitempty"`
 	StartedAt   *time.Time `json:"started_at,omitempty"`
 	EndedAt     *time.Time `json:"ended_at,omitempty"`
+	Description string     `json:"ticket_description,omitempty"`
 	ID          int64      `json:"id,omitempty"`
 	TicketID    int64      `json:"ticket_id,omitempty"`
 }
@@ -59,7 +59,7 @@ func ListTimes(c client.TimeClient, u ui.Interactor) error {
 		OmitEnded: true,
 	}
 
-	r, err := c.GetTimes(q)
+	r, err := c.GetTimes(&q)
 	if err != nil {
 		return fmt.Errorf("API error: %w", err)
 	}

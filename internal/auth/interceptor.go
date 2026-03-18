@@ -119,6 +119,9 @@ func parsePublicKey() (*ecdsa.PublicKey, error) {
 	}
 
 	blockPub, _ := pem.Decode(pemData)
+	if blockPub == nil {
+		return nil, errors.New("failed to decode PEM block")
+	}
 
 	genericPublicKey, err := x509.ParsePKIXPublicKey(blockPub.Bytes)
 	if err != nil {
