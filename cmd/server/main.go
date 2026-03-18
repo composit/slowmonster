@@ -55,9 +55,13 @@ func serve(port int, keyFile string) error {
 		Auth:           api.RealAuth{},
 	}
 
+	interceptor := &auth.Interceptor{
+		PublicKeyFile: viper.GetString("public_key_file"),
+	}
+
 	grpcServer := grpc.NewServer(
-		grpc.UnaryInterceptor(auth.UnaryInterceptor),
-		grpc.StreamInterceptor(auth.StreamInterceptor),
+		grpc.UnaryInterceptor(interceptor.Unary),
+		grpc.StreamInterceptor(interceptor.Stream),
 	)
 
 	api.RegisterAmountServServer(grpcServer, &s)

@@ -23,7 +23,7 @@ var (
 func SetNamedStmts() error {
 	var err error
 
-	amountInserter, err = database.DB.PrepareNamed("INSERT INTO amounts (user_id, ticket_id, amount, amounted_at) VALUES (:user_id, :ticket_id, :amount, :amounted_at) RETURNING id")
+	amountInserter, err = database.DB.PrepareNamed("INSERT INTO amounts (user_id, ticket_id, description, amount, amounted_at) VALUES (:user_id, :ticket_id, :description, :amount, :amounted_at) RETURNING id")
 	if err != nil {
 		return errors.Wrap(err, "failed to create amount inserter named statement")
 	}

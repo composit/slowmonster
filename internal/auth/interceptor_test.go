@@ -122,8 +122,14 @@ func unaryInterceptorTestCases() []unaryTestCase {
 	}
 }
 
+func newTestInterceptor() *Interceptor {
+	return &Interceptor{PublicKeyFile: "/nonexistent/test.pub"}
+}
+
 func TestUnaryInterceptor(t *testing.T) {
 	t.Parallel()
+
+	interceptor := newTestInterceptor()
 
 	// Mock handler that returns success
 	mockHandler := func(_ context.Context, _ any) (any, error) {
@@ -139,7 +145,7 @@ func TestUnaryInterceptor(t *testing.T) {
 				FullMethod: tt.method,
 			}
 
-			result, err := UnaryInterceptor(ctx, "request", info, mockHandler)
+			result, err := interceptor.Unary(ctx, "request", info, mockHandler)
 			assertUnaryError(t, tt, err)
 
 			if !tt.expectedError {
@@ -191,6 +197,8 @@ func (m *mockServerStream) Context() context.Context {
 func TestStreamInterceptor(t *testing.T) {
 	t.Parallel()
 
+	interceptor := newTestInterceptor()
+
 	// Mock handler that returns success
 	mockHandler := func(_ any, _ grpc.ServerStream) error {
 		return nil
@@ -236,7 +244,7 @@ func TestStreamInterceptor(t *testing.T) {
 				FullMethod: tt.method,
 			}
 
-			err := StreamInterceptor(nil, stream, info, mockHandler)
+			err := interceptor.Stream(nil, stream, info, mockHandler)
 
 			if tt.expectedError && err == nil {
 				t.Error("Expected error but got none")
@@ -278,12 +286,14 @@ func TestServerStreamWrapper(t *testing.T) {
 func TestAuthenticateEdgeCases(t *testing.T) {
 	t.Parallel()
 
+	interceptor := newTestInterceptor()
+
 	t.Run("context without metadata", func(t *testing.T) {
 		t.Parallel()
 
 		ctx := context.Background()
 
-		_, err := authenticate(ctx)
+		_, err := interceptor.authenticate(ctx)
 		if err == nil {
 			t.Error("Expected error for context without metadata")
 		}
@@ -295,7 +305,7 @@ func TestAuthenticateEdgeCases(t *testing.T) {
 		md := metadata.New(map[string]string{"other": "value"})
 		ctx := metadata.NewIncomingContext(context.Background(), md)
 
-		_, err := authenticate(ctx)
+		_, err := interceptor.authenticate(ctx)
 		if err == nil {
 			t.Error("Expected error for metadata without token")
 		}
@@ -309,7 +319,7 @@ func TestAuthenticateEdgeCases(t *testing.T) {
 		}
 		ctx := metadata.NewIncomingContext(context.Background(), md)
 
-		_, err := authenticate(ctx)
+		_, err := interceptor.authenticate(ctx)
 		if err == nil {
 			t.Error("Expected error for empty token array")
 		}

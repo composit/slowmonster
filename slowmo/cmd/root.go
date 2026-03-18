@@ -29,10 +29,7 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
 )
 
-// TODO make this configurable
-//
-//nolint:godox // known improvement
-const editor = "vim"
+const defaultEditor = "vim"
 
 //nolint:gochecknoglobals // cobra command infrastructure
 var (
@@ -108,7 +105,12 @@ func init() {
 
 // initConfig reads in config file and ENV variables if set.
 func initConfig() {
-	u = ui.NewTerminal(editor, time.Local) //nolint:gosmopolitan // default to local timezone
+	editorName := viper.GetString("editor")
+	if editorName == "" {
+		editorName = defaultEditor
+	}
+
+	u = ui.NewTerminal(editorName, time.Local) //nolint:gosmopolitan // default to local timezone
 
 	if cfgFile != "" {
 		// Use config file from the flag.

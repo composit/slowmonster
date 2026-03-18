@@ -23,12 +23,15 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/internal/keys"
 )
 
-const publicKeyFile = "/root/.ssh/slowmo_id_ecdsa.pub"
-
 //nolint:gochecknoglobals // noAuth defines routes that skip authentication, needed at package level
 var noAuth = []string{"/api.SessionServ/Create", "/api.UserServ/CreateUser"}
 
 const requestIDBytes = 8
+
+// Interceptor holds configuration for gRPC authentication middleware.
+type Interceptor struct {
+	PublicKeyFile string
+}
 
 func generateRequestID() string {
 	b := make([]byte, requestIDBytes)
@@ -39,8 +42,8 @@ func generateRequestID() string {
 	return hex.EncodeToString(b)
 }
 
-// UnaryInterceptor is the unary middleware that checks authentication.
-func UnaryInterceptor(
+// Unary is the unary middleware that checks authentication.
+func (i *Interceptor) Unary(
 	ctx context.Context,
 	req any,
 	info *grpc.UnaryServerInfo,
@@ -55,7 +58,7 @@ func UnaryInterceptor(
 	if isAuthRoute(info.FullMethod) {
 		var err error
 
-		ctx, err = authenticate(ctx)
+		ctx, err = i.authenticate(ctx)
 		if err != nil {
 			log.Warn("authentication failed", "error", err)
 
@@ -73,8 +76,8 @@ func UnaryInterceptor(
 	return resp, err
 }
 
-// StreamInterceptor is the stream middleware that checks authentication.
-func StreamInterceptor(
+// Stream is the stream middleware that checks authentication.
+func (i *Interceptor) Stream(
 	srv any,
 	ss grpc.ServerStream,
 	info *grpc.StreamServerInfo,
@@ -87,7 +90,7 @@ func StreamInterceptor(
 	log.Info("stream started")
 
 	if isAuthRoute(info.FullMethod) {
-		aCtx, err := authenticate(ctx)
+		aCtx, err := i.authenticate(ctx)
 		if err != nil {
 			log.Warn("authentication failed", "error", err)
 
@@ -112,10 +115,10 @@ func StreamInterceptor(
 	return err
 }
 
-func parsePublicKey() (*ecdsa.PublicKey, error) {
-	pemData, err := os.ReadFile(publicKeyFile)
+func (i *Interceptor) parsePublicKey() (*ecdsa.PublicKey, error) {
+	pemData, err := os.ReadFile(i.PublicKeyFile)
 	if err != nil {
-		return nil, errors.Wrap(err, "failed to read private key file")
+		return nil, errors.Wrap(err, "failed to read public key file")
 	}
 
 	blockPub, _ := pem.Decode(pemData)
@@ -136,7 +139,7 @@ func parsePublicKey() (*ecdsa.PublicKey, error) {
 	return publicKey, nil
 }
 
-func authenticate(ctx context.Context) (context.Context, error) {
+func (i *Interceptor) authenticate(ctx context.Context) (context.Context, error) {
 	meta, ok := metadata.FromIncomingContext(ctx)
 	if !ok {
 		return ctx, status.Errorf(codes.Unauthenticated, "missing context metadata")
@@ -151,7 +154,7 @@ func authenticate(ctx context.Context) (context.Context, error) {
 			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"]) //nolint:err113 // dynamic error based on token header
 		}
 
-		return parsePublicKey()
+		return i.parsePublicKey()
 	})
 	if err != nil {
 		return ctx, errors.Wrap(err, "failed to parse token")
