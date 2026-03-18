@@ -14,9 +14,9 @@ var ErrAPIResponse = errors.New("API response error")
 func BodyErrs(body io.ReadCloser, event string) error {
 	defer func() {
 		if err := body.Close(); err != nil {
-			fmt.Printf("failed closing response body: %v\n", err)
+			fmt.Printf("failed closing response body: %v\n", err) //nolint:forbidigo // CLI output
 		}
-	}
+	}()
 
 	rBody, err := io.ReadAll(body)
 	if err != nil {
