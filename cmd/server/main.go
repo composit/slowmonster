@@ -15,9 +15,12 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/auth"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
+	"git.sr.ht/~mr_mattr/slowmonster/internal/logging"
 )
 
 func main() {
+	slog.SetDefault(slog.New(logging.NewContextHandler(slog.Default().Handler())))
+
 	c, err := dbConfig()
 	if err != nil {
 		slog.Error("failed to build database configuration", "error", err)

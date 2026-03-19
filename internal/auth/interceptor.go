@@ -51,16 +51,15 @@ func (i *Interceptor) Unary(
 ) (any, error) {
 	reqID := generateRequestID()
 	ctx = context.WithValue(ctx, keys.RequestID{}, reqID)
-	log := slog.With("request_id", reqID, "method", info.FullMethod)
 
-	log.Info("request started")
+	slog.InfoContext(ctx, "request started", "method", info.FullMethod)
 
 	if isAuthRoute(info.FullMethod) {
 		var err error
 
 		ctx, err = i.authenticate(ctx)
 		if err != nil {
-			log.Warn("authentication failed", "error", err)
+			slog.WarnContext(ctx, "authentication failed", "method", info.FullMethod, "error", err)
 
 			return nil, err
 		}
@@ -68,9 +67,9 @@ func (i *Interceptor) Unary(
 
 	resp, err := handler(ctx, req)
 	if err != nil {
-		log.Error("request failed", "error", err)
+		slog.ErrorContext(ctx, "request failed", "method", info.FullMethod, "error", err)
 	} else {
-		log.Info("request completed")
+		slog.InfoContext(ctx, "request completed", "method", info.FullMethod)
 	}
 
 	return resp, err
@@ -85,14 +84,13 @@ func (i *Interceptor) Stream(
 ) error {
 	reqID := generateRequestID()
 	ctx := context.WithValue(ss.Context(), keys.RequestID{}, reqID)
-	log := slog.With("request_id", reqID, "method", info.FullMethod)
 
-	log.Info("stream started")
+	slog.InfoContext(ctx, "stream started", "method", info.FullMethod)
 
 	if isAuthRoute(info.FullMethod) {
 		aCtx, err := i.authenticate(ctx)
 		if err != nil {
-			log.Warn("authentication failed", "error", err)
+			slog.WarnContext(ctx, "authentication failed", "method", info.FullMethod, "error", err)
 
 			return err
 		}
@@ -107,9 +105,9 @@ func (i *Interceptor) Stream(
 
 	err := handler(srv, wrappedStream)
 	if err != nil {
-		log.Error("stream failed", "error", err)
+		slog.ErrorContext(ctx, "stream failed", "method", info.FullMethod, "error", err)
 	} else {
-		log.Info("stream completed")
+		slog.InfoContext(ctx, "stream completed", "method", info.FullMethod)
 	}
 
 	return err

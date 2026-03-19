@@ -55,7 +55,7 @@ func (s *Server) UpdateAmount(ctx context.Context, m *Amount) (*Amount, error) {
 		return &Amount{}, err
 	}
 
-	slog.Debug("updating amount", "amount", m)
+	slog.DebugContext(ctx, "updating amount", "amount", m)
 
 	updT, err := tickets.UpdateAmount(ctx, userID, aToAmount(m))
 	if err != nil {

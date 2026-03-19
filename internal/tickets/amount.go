@@ -109,7 +109,7 @@ func UpdateAmount(ctx context.Context, userID int64, amount *Amount) (*Amount, e
 		return &Amount{}, fmt.Errorf("failed to update amount record: %w", err)
 	}
 
-	slog.Debug("amount update result", "result", res.String())
+	slog.DebugContext(ctx, "amount update result", "result", res.String())
 
 	return newAmount, nil
 }

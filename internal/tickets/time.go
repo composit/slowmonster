@@ -114,7 +114,7 @@ func UpdateTime(ctx context.Context, userID int64, timeRecord *Time) (*Time, err
 		return &Time{}, fmt.Errorf("failed to update time record: %w", err)
 	}
 
-	slog.Debug("time update result", "result", res.String())
+	slog.DebugContext(ctx, "time update result", "result", res.String())
 
 	return newTime, nil
 }
@@ -131,7 +131,7 @@ func DeleteTime(ctx context.Context, userID int64, timeRecord *Time) (*Time, err
 		return &Time{}, fmt.Errorf("failed to delete time record: %w", err)
 	}
 
-	slog.Debug("time delete result", "result", res.String())
+	slog.DebugContext(ctx, "time delete result", "result", res.String())
 
 	return timeRecord, nil
 }
