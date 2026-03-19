@@ -12,6 +12,8 @@ import (
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/keys"
 )
 
 // Session represents a session with the API endpoint
@@ -60,20 +62,7 @@ func (s *Session) CloseConn() error {
 	return nil
 }
 
-// SetToken sets the auth token in a context
-func (s *Session) SetToken(ctx context.Context) (context.Context, error) {
-	token, err := os.ReadFile(s.TokenFile)
-	if err != nil {
-		// return original context in case of error
-		return ctx, fmt.Errorf("failed to read token file: %w", err)
-	}
-
-	md := metadata.Pairs("token", string(token))
-
-	return metadata.NewOutgoingContext(ctx, md), nil
-}
-
-// UnaryInterceptor adds the authentication token to the unary request
+// UnaryInterceptor adds request metadata to the unary request.
 func (s *Session) UnaryInterceptor(
 	ctx context.Context,
 	method string,
@@ -83,15 +72,10 @@ func (s *Session) UnaryInterceptor(
 	invoker grpc.UnaryInvoker,
 	opts ...grpc.CallOption,
 ) error {
-	t, err := s.SetToken(ctx)
-	if err != nil {
-		slog.Warn("error setting auth token, no token set in request", "error", err)
-	}
-
-	return invoker(t, method, req, reply, cc, opts...)
+	return invoker(s.setRequestMetadata(ctx), method, req, reply, cc, opts...)
 }
 
-// StreamInterceptor adds the authentication token to the streaming request
+// StreamInterceptor adds request metadata to the streaming request.
 //
 //nolint:ireturn // required by gRPC streamer interface
 func (s *Session) StreamInterceptor(
@@ -102,13 +86,20 @@ func (s *Session) StreamInterceptor(
 	streamer grpc.Streamer,
 	opts ...grpc.CallOption,
 ) (grpc.ClientStream, error) {
-	t, err := s.SetToken(ctx)
+	return streamer(s.setRequestMetadata(ctx), desc, cc, method, opts...)
+}
+
+func (s *Session) setRequestMetadata(ctx context.Context) context.Context {
+	reqID := keys.GenerateRequestID()
+
+	md := metadata.Pairs(keys.RequestIDMetadataKey, reqID)
+
+	token, err := os.ReadFile(s.TokenFile)
 	if err != nil {
-		//nolint:godox // known improvement
-		// TODO don't show an error in certain circumstances, for example:
-		// when they haven't logged in yet and there's no tokenfile
-		slog.Warn("error setting auth token, no token set in request", "error", err)
+		slog.Warn("error reading auth token, no token set in request", "error", err)
+	} else {
+		md.Append("token", string(token))
 	}
 
-	return streamer(t, desc, cc, method, opts...)
+	return metadata.NewOutgoingContext(ctx, md)
 }

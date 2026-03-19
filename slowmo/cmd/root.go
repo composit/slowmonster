@@ -18,6 +18,7 @@ package cmd
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"time"
 
@@ -34,6 +35,7 @@ const defaultEditor = "vim"
 //nolint:gochecknoglobals // cobra command infrastructure
 var (
 	cfgFile   string
+	verbose   bool
 	apiClient *client.Session
 	u         ui.Interactor
 )
@@ -97,6 +99,7 @@ func init() {
 	// Cobra supports persistent flags, which, if defined here,
 	// will be global for your application.
 	RootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default is $HOME/.slowmo.yaml)")
+	RootCmd.PersistentFlags().BoolVarP(&verbose, "verbose", "v", false, "enable verbose logging")
 
 	// Cobra also supports local flags, which will only run
 	// when this action is called directly.
@@ -105,6 +108,12 @@ func init() {
 
 // initConfig reads in config file and ENV variables if set.
 func initConfig() {
+	if verbose {
+		slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{
+			Level: slog.LevelDebug,
+		})))
+	}
+
 	editorName := viper.GetString("editor")
 	if editorName == "" {
 		editorName = defaultEditor

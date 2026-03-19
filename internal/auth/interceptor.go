@@ -4,9 +4,7 @@ package auth
 import (
 	"context"
 	"crypto/ecdsa"
-	"crypto/rand"
 	"crypto/x509"
-	"encoding/hex"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -26,20 +24,19 @@ import (
 //nolint:gochecknoglobals // noAuth defines routes that skip authentication, needed at package level
 var noAuth = []string{"/api.SessionServ/Create", "/api.UserServ/CreateUser"}
 
-const requestIDBytes = 8
-
 // Interceptor holds configuration for gRPC authentication middleware.
 type Interceptor struct {
 	PublicKeyFile string
 }
 
-func generateRequestID() string {
-	b := make([]byte, requestIDBytes)
-	if _, err := rand.Read(b); err != nil {
-		return "unknown"
+func requestIDFromMetadata(ctx context.Context) string {
+	if meta, ok := metadata.FromIncomingContext(ctx); ok {
+		if vals := meta[keys.RequestIDMetadataKey]; len(vals) == 1 {
+			return vals[0]
+		}
 	}
 
-	return hex.EncodeToString(b)
+	return keys.GenerateRequestID()
 }
 
 // Unary is the unary middleware that checks authentication.
@@ -49,7 +46,7 @@ func (i *Interceptor) Unary(
 	info *grpc.UnaryServerInfo,
 	handler grpc.UnaryHandler,
 ) (any, error) {
-	reqID := generateRequestID()
+	reqID := requestIDFromMetadata(ctx)
 	ctx = context.WithValue(ctx, keys.RequestID{}, reqID)
 
 	slog.InfoContext(ctx, "request started", "method", info.FullMethod)
@@ -82,7 +79,7 @@ func (i *Interceptor) Stream(
 	info *grpc.StreamServerInfo,
 	handler grpc.StreamHandler,
 ) error {
-	reqID := generateRequestID()
+	reqID := requestIDFromMetadata(ss.Context())
 	ctx := context.WithValue(ss.Context(), keys.RequestID{}, reqID)
 
 	slog.InfoContext(ctx, "stream started", "method", info.FullMethod)
