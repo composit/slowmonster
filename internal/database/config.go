@@ -13,6 +13,7 @@ type Config struct {
 	Host     string
 	User     string
 	SSLMode  string
+	Schema   string
 	Port     int
 }
 
@@ -39,6 +40,10 @@ func (config *Config) ConnectURL() string {
 	q := u.Query()
 	if config.SSLMode != "" {
 		q.Set("sslmode", config.SSLMode)
+	}
+
+	if config.Schema != "" {
+		q.Set("search_path", config.Schema)
 	}
 
 	u.RawQuery = q.Encode()
@@ -71,6 +76,10 @@ func (config *Config) connectStr() string {
 
 	if sslMode := config.SSLMode; sslMode != "" {
 		parts = append(parts, "sslmode="+sslMode)
+	}
+
+	if schema := config.Schema; schema != "" {
+		parts = append(parts, "search_path="+schema)
 	}
 
 	return strings.Join(parts, " ")
