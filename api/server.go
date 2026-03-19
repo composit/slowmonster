@@ -1,11 +1,15 @@
 // Package api provides gRPC server handlers for the slowmonster API.
 package api
 
-import "git.sr.ht/~mr_mattr/slowmonster/internal/auth"
+import (
+	"context"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/auth"
+)
 
 // Authenticator handles user authentication.
 type Authenticator interface {
-	Login(username, password, privateKeyFile string) (auth.Session, error)
+	Login(ctx context.Context, username, password, privateKeyFile string) (auth.Session, error)
 }
 
 // Server represents the gRPC server.

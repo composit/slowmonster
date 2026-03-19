@@ -2,24 +2,24 @@
 package database
 
 import (
-	"github.com/jmoiron/sqlx"
-	// driver for sqlx
-	_ "github.com/lib/pq"
-	"github.com/pkg/errors"
+	"context"
+	"fmt"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// DB is the shared database connection used throughout the application.
+// Pool is the shared database connection pool used throughout the application.
 //
-//nolint:gochecknoglobals // DB is the shared database connection used throughout the application
-var DB *sqlx.DB
+//nolint:gochecknoglobals // Pool is the shared database connection pool used throughout the application
+var Pool *pgxpool.Pool
 
-// SetDB connects to the database and sets the connection as a global var.
-func SetDB(config *Config) error {
+// SetPool connects to the database and sets the connection pool as a global var.
+func SetPool(ctx context.Context, config *Config) error {
 	var err error
 
-	DB, err = sqlx.Connect(config.Driver, config.connectStr())
+	Pool, err = pgxpool.New(ctx, config.connectStr())
 	if err != nil {
-		return errors.Wrap(err, "failed connecting to the database")
+		return fmt.Errorf("failed connecting to the database: %w", err)
 	}
 
 	return nil

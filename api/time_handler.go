@@ -17,7 +17,7 @@ func (s *Server) GetTimes(q *TimeQuery, stream TimeServ_GetTimesServer) error {
 
 	tq := aToTimeQuery(q)
 
-	t, err := tickets.GetTimesByUserID(id, tq)
+	t, err := tickets.GetTimesByUserID(stream.Context(), id, tq)
 	if err != nil {
 		return fmt.Errorf("getting times by user ID: %w", err)
 	}
@@ -38,7 +38,7 @@ func (s *Server) CreateTime(ctx context.Context, t *Time) (*Time, error) {
 		return &Time{}, err
 	}
 
-	newT, err := tickets.CreateTime(userID, aToTime(t))
+	newT, err := tickets.CreateTime(ctx, userID, aToTime(t))
 	if err != nil {
 		return &Time{}, fmt.Errorf("creating time: %w", err)
 	}
@@ -53,7 +53,7 @@ func (s *Server) UpdateTime(ctx context.Context, t *Time) (*Time, error) {
 		return &Time{}, err
 	}
 
-	updT, err := tickets.UpdateTime(userID, aToTime(t))
+	updT, err := tickets.UpdateTime(ctx, userID, aToTime(t))
 	if err != nil {
 		return &Time{}, fmt.Errorf("updating time: %w", err)
 	}
@@ -68,7 +68,7 @@ func (s *Server) DeleteTime(ctx context.Context, t *Time) (*Time, error) {
 		return &Time{}, err
 	}
 
-	delT, err := tickets.DeleteTime(userID, aToTime(t))
+	delT, err := tickets.DeleteTime(ctx, userID, aToTime(t))
 	if err != nil {
 		return &Time{}, fmt.Errorf("deleting time: %w", err)
 	}

@@ -1,9 +1,11 @@
 package tickets
 
 import (
+	"context"
+	"fmt"
 	"time"
 
-	"github.com/pkg/errors"
+	"github.com/jackc/pgx/v5"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
 )
@@ -19,22 +21,31 @@ type Ticket struct {
 }
 
 // GetTicketsByUserID returns all tickets in the database associated with a user id.
-func GetTicketsByUserID(id int64) ([]Ticket, error) {
-	tickets := []Ticket{}
+func GetTicketsByUserID(ctx context.Context, id int64) ([]Ticket, error) {
+	rows, err := database.Pool.Query(ctx,
+		"SELECT id, user_id, description, closed_at, days_in_week, priority FROM tickets where user_id = $1", id)
+	if err != nil {
+		return []Ticket{}, fmt.Errorf("error fetching tickets by user id: %w", err)
+	}
 
-	if err := database.DB.Select(&tickets, "SELECT id, user_id, description, closed_at, days_in_week, priority FROM tickets where user_id = $1", id); err != nil {
-		return []Ticket{}, errors.Wrap(err, "error fetching tickets by user id")
+	tickets, err := pgx.CollectRows(rows, pgx.RowToStructByName[Ticket])
+	if err != nil {
+		return []Ticket{}, fmt.Errorf("error collecting ticket rows: %w", err)
 	}
 
 	return tickets, nil
 }
 
 // CreateTicket adds a ticket record to the database.
-func CreateTicket(userID int64, ticket *Ticket) (*Ticket, error) {
+func CreateTicket(ctx context.Context, userID int64, ticket *Ticket) (*Ticket, error) {
 	ticket.UserID = userID
 
-	if err := ticketInserter.Get(&ticket.ID, ticket); err != nil {
-		return &Ticket{}, errors.Wrap(err, "failed to insert new ticket record")
+	err := database.Pool.QueryRow(ctx,
+		"INSERT INTO tickets (user_id, description, closed_at, days_in_week, priority) VALUES ($1, $2, $3, $4, $5) RETURNING id",
+		ticket.UserID, ticket.Description, ticket.ClosedAt, ticket.DaysInWeek, ticket.Priority,
+	).Scan(&ticket.ID)
+	if err != nil {
+		return &Ticket{}, fmt.Errorf("failed to insert new ticket record: %w", err)
 	}
 
 	return ticket, nil

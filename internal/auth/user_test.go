@@ -1,4 +1,4 @@
-package auth //nolint:testpackage // tests need access to unexported hashPassword method and userInsertStmt
+package auth //nolint:testpackage // tests need access to unexported hashPassword method
 
 import (
 	"bytes"
@@ -185,19 +185,6 @@ func TestHashPasswordDoesNotModifyOriginal(t *testing.T) {
 	// Original password should remain unchanged
 	if user.Password != originalPassword {
 		t.Errorf("Password was modified: expected %s, got %s", originalPassword, user.Password)
-	}
-}
-
-func TestUserInsertStatement(t *testing.T) {
-	t.Parallel()
-
-	// Test that the SQL statement is valid syntax
-	expectedStmt := `INSERT INTO users (username, hashed_password)
-	VALUES (:username, :hashed_password)
-	RETURNING id`
-
-	if userInsertStmt != expectedStmt {
-		t.Errorf("Unexpected insert statement:\nGot: %s\nWant: %s", userInsertStmt, expectedStmt)
 	}
 }
 

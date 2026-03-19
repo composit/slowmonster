@@ -10,8 +10,8 @@ import (
 )
 
 // CreateUser adds a new user to the system.
-func (s *Server) CreateUser(_ context.Context, u *User) (*User, error) {
-	nu, err := auth.CreateUser(aToUser(u))
+func (s *Server) CreateUser(ctx context.Context, u *User) (*User, error) {
+	nu, err := auth.CreateUser(ctx, aToUser(u))
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to create user: %s", err)
 	}

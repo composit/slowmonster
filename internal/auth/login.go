@@ -1,13 +1,15 @@
 package auth
 
 import (
+	"context"
 	"crypto/x509"
 	"encoding/pem"
+	"errors"
+	"fmt"
 	"os"
 	"time"
 
 	jwt "github.com/dgrijalva/jwt-go"
-	"github.com/pkg/errors"
 	"golang.org/x/crypto/bcrypt"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -22,14 +24,14 @@ const tokenExpiry = 24
 
 // Login takes a username and password, authenticates the user,
 // and returns a session object.
-func Login(username, password, privateKeyFile string) (Session, error) {
-	user, err := GetUserByUsername(username)
+func Login(ctx context.Context, username, password, privateKeyFile string) (Session, error) {
+	user, err := GetUserByUsername(ctx, username)
 	if err != nil {
 		return Session{}, err
 	}
 
 	if compareErr := bcrypt.CompareHashAndPassword(user.HashedPassword, []byte(password)); compareErr != nil {
-		return Session{}, errors.Wrap(compareErr, "username or password is incorrect")
+		return Session{}, fmt.Errorf("username or password is incorrect: %w", compareErr)
 	}
 
 	token := jwt.NewWithClaims(
@@ -43,9 +45,7 @@ func Login(username, password, privateKeyFile string) (Session, error) {
 
 	certData, readErr := os.ReadFile(privateKeyFile) //nolint:gosec // privateKeyFile comes from trusted server config
 	if readErr != nil {
-		wrappedErr := errors.Wrap(readErr, "failed to read private key file")
-
-		return Session{}, status.Errorf(codes.Internal, "%s", wrappedErr.Error())
+		return Session{}, status.Errorf(codes.Internal, "failed to read private key file: %s", readErr)
 	}
 
 	block, _ := pem.Decode(certData)
@@ -59,16 +59,12 @@ func Login(username, password, privateKeyFile string) (Session, error) {
 
 	key, parseErr := x509.ParseECPrivateKey(block.Bytes)
 	if parseErr != nil {
-		wrappedErr := errors.Wrap(parseErr, "failed to parse private key file")
-
-		return Session{}, status.Errorf(codes.Internal, "%s", wrappedErr.Error())
+		return Session{}, status.Errorf(codes.Internal, "failed to parse private key file: %s", parseErr)
 	}
 
 	tokenString, signErr := token.SignedString(key)
 	if signErr != nil {
-		wrappedErr := errors.Wrap(signErr, "error signing JWT")
-
-		return Session{}, status.Errorf(codes.Internal, "%s", wrappedErr.Error())
+		return Session{}, status.Errorf(codes.Internal, "error signing JWT: %s", signErr)
 	}
 
 	return Session{tokenString}, nil

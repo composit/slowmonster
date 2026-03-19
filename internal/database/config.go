@@ -1,19 +1,49 @@
 package database
 
 import (
+	"net/url"
 	"strconv"
 	"strings"
 )
 
 // Config contains values used to connect to the database.
 type Config struct {
-	Driver   string
 	Password string
 	DBName   string
 	Host     string
 	User     string
 	SSLMode  string
 	Port     int
+}
+
+// ConnectURL returns a URL-style connection string for use with golang-migrate's pgx5 driver.
+func (config *Config) ConnectURL() string {
+	u := &url.URL{
+		Scheme: "pgx5",
+		Host:   config.Host,
+		Path:   config.DBName,
+	}
+
+	if config.Port != 0 {
+		u.Host += ":" + strconv.Itoa(config.Port)
+	}
+
+	if config.User != "" {
+		if config.Password != "" {
+			u.User = url.UserPassword(config.User, config.Password)
+		} else {
+			u.User = url.User(config.User)
+		}
+	}
+
+	q := u.Query()
+	if config.SSLMode != "" {
+		q.Set("sslmode", config.SSLMode)
+	}
+
+	u.RawQuery = q.Encode()
+
+	return u.String()
 }
 
 func (config *Config) connectStr() string {

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"fmt"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/auth"
@@ -10,8 +11,8 @@ import (
 type RealAuth struct{}
 
 // Login delegates to auth.Login.
-func (RealAuth) Login(username, password, privateKeyFile string) (auth.Session, error) {
-	sess, err := auth.Login(username, password, privateKeyFile)
+func (RealAuth) Login(ctx context.Context, username, password, privateKeyFile string) (auth.Session, error) {
+	sess, err := auth.Login(ctx, username, password, privateKeyFile)
 	if err != nil {
 		return auth.Session{}, fmt.Errorf("auth login: %w", err)
 	}

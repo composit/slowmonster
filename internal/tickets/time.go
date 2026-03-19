@@ -1,11 +1,12 @@
 package tickets
 
 import (
+	"context"
+	"fmt"
 	"log/slog"
-	"strings"
 	"time"
 
-	"github.com/pkg/errors"
+	"github.com/jackc/pgx/v5"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
 )
@@ -23,65 +24,79 @@ type Time struct {
 
 // TimeQuery defines the parameters for listing times.
 type TimeQuery struct {
-	StartedAfter  *time.Time `db:"started_after"`
-	StartedBefore *time.Time `db:"started_before"`
-	UserID        int64      `db:"user_id"`
+	StartedAfter  *time.Time
+	StartedBefore *time.Time
+	UserID        int64
 	OmitEnded     bool
 }
 
 // GetTimesByUserID returns all times in the database associated with a user id.
-func GetTimesByUserID(userID int64, query *TimeQuery) ([]Time, error) {
-	query.UserID = userID
+func GetTimesByUserID(ctx context.Context, userID int64, query *TimeQuery) ([]Time, error) {
+	queryStr := "SELECT times.id, times.user_id, ticket_id, description, started_at, broke_at, ended_at FROM times LEFT OUTER JOIN tickets ON times.ticket_id = tickets.id where times.user_id = $1"
 
-	queryParts := []string{"SELECT times.id, times.user_id, ticket_id, description, started_at, broke_at, ended_at FROM times LEFT OUTER JOIN tickets ON times.ticket_id = tickets.id where times.user_id = :user_id"}
+	args := []any{userID}
+	paramN := 2
 
 	if query.StartedAfter != nil {
-		queryParts = append(queryParts, "started_at >= :started_after")
+		queryStr += fmt.Sprintf(" AND started_at >= $%d", paramN)
+		paramN++
+
+		args = append(args, query.StartedAfter)
 	}
 
 	if query.StartedBefore != nil {
-		queryParts = append(queryParts, "started_at < :started_before")
+		queryStr += fmt.Sprintf(" AND started_at < $%d", paramN)
+
+		args = append(args, query.StartedBefore)
 	}
 
 	if query.OmitEnded {
-		queryParts = append(queryParts, "ended_at IS NULL")
+		queryStr += " AND ended_at IS NULL"
 	}
 
-	queryStr := strings.Join(queryParts, " AND ")
-
-	stmt, err := database.DB.PrepareNamed(queryStr)
+	rows, err := database.Pool.Query(ctx, queryStr, args...)
 	if err != nil {
-		return []Time{}, errors.Wrap(err, "failed to create the time lister named statement")
+		return []Time{}, fmt.Errorf("error fetching times by user id: %w", err)
 	}
 
-	times := []Time{}
-
-	if selectErr := stmt.Select(&times, query); selectErr != nil {
-		return []Time{}, errors.Wrap(selectErr, "error fetching times by user id")
+	times, err := pgx.CollectRows(rows, pgx.RowToStructByName[Time])
+	if err != nil {
+		return []Time{}, fmt.Errorf("error collecting time rows: %w", err)
 	}
 
 	return times, nil
 }
 
 // CreateTime adds a new time record to the database.
-func CreateTime(userID int64, timeRecord *Time) (*Time, error) {
+func CreateTime(ctx context.Context, userID int64, timeRecord *Time) (*Time, error) {
 	timeRecord.UserID = userID
 
-	if err := timeInserter.Get(&timeRecord.ID, timeRecord); err != nil {
-		return &Time{}, errors.Wrap(err, "failed to insert new time record")
+	err := database.Pool.QueryRow(ctx,
+		"INSERT INTO times (user_id, ticket_id, started_at, broke_at, ended_at) VALUES ($1, $2, $3, $4, $5) RETURNING id",
+		timeRecord.UserID, timeRecord.TicketID, timeRecord.StartedAt, timeRecord.BrokeAt, timeRecord.EndedAt,
+	).Scan(&timeRecord.ID)
+	if err != nil {
+		return &Time{}, fmt.Errorf("failed to insert new time record: %w", err)
 	}
 
 	return timeRecord, nil
 }
 
 // UpdateTime updates a time record in the database.
-func UpdateTime(userID int64, timeRecord *Time) (*Time, error) {
+func UpdateTime(ctx context.Context, userID int64, timeRecord *Time) (*Time, error) {
 	// ensures users can only find and return values from their own times
 	timeRecord.UserID = userID
 
-	var oldTime Time
-	if err := timeFinder.Get(&oldTime, timeRecord); err != nil {
-		return &Time{}, errors.Wrap(err, "failed to find time record to update")
+	rows, err := database.Pool.Query(ctx,
+		"SELECT id, user_id, ticket_id, description, started_at, broke_at, ended_at FROM times WHERE id = $1 and user_id = $2",
+		timeRecord.ID, timeRecord.UserID)
+	if err != nil {
+		return &Time{}, fmt.Errorf("failed to find time record to update: %w", err)
+	}
+
+	oldTime, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[Time])
+	if err != nil {
+		return &Time{}, fmt.Errorf("failed to find time record to update: %w", err)
 	}
 
 	// it would be more efficient to update the time in one query by building up the
@@ -92,27 +107,31 @@ func UpdateTime(userID int64, timeRecord *Time) (*Time, error) {
 	// ensures users can only update their own times
 	newTime.UserID = userID
 
-	res, err := timeUpdater.Exec(newTime)
+	res, err := database.Pool.Exec(ctx,
+		"UPDATE times SET started_at = $1, broke_at = $2, ended_at = $3 WHERE user_id = $4 AND id = $5",
+		newTime.StartedAt, newTime.BrokeAt, newTime.EndedAt, newTime.UserID, newTime.ID)
 	if err != nil {
-		return &Time{}, errors.Wrap(err, "failed to update time record")
+		return &Time{}, fmt.Errorf("failed to update time record: %w", err)
 	}
 
-	slog.Debug("time update result", "result", res)
+	slog.Debug("time update result", "result", res.String())
 
 	return newTime, nil
 }
 
 // DeleteTime deletes a time record from the database.
-func DeleteTime(userID int64, timeRecord *Time) (*Time, error) {
+func DeleteTime(ctx context.Context, userID int64, timeRecord *Time) (*Time, error) {
 	// ensures users can only find and return values from their own times
 	timeRecord.UserID = userID
 
-	res, err := timeDeleter.Exec(timeRecord)
+	res, err := database.Pool.Exec(ctx,
+		"DELETE FROM times WHERE user_id = $1 AND id = $2",
+		timeRecord.UserID, timeRecord.ID)
 	if err != nil {
-		return &Time{}, errors.Wrap(err, "failed to delete time record")
+		return &Time{}, fmt.Errorf("failed to delete time record: %w", err)
 	}
 
-	slog.Debug("time delete result", "result", res)
+	slog.Debug("time delete result", "result", res.String())
 
 	return timeRecord, nil
 }

@@ -8,13 +8,13 @@ import (
 	"crypto/x509"
 	"encoding/hex"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
 	"slices"
 
 	jwt "github.com/dgrijalva/jwt-go"
-	"github.com/pkg/errors"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
@@ -118,7 +118,7 @@ func (i *Interceptor) Stream(
 func (i *Interceptor) parsePublicKey() (*ecdsa.PublicKey, error) {
 	pemData, err := os.ReadFile(i.PublicKeyFile)
 	if err != nil {
-		return nil, errors.Wrap(err, "failed to read public key file")
+		return nil, fmt.Errorf("failed to read public key file: %w", err)
 	}
 
 	blockPub, _ := pem.Decode(pemData)
@@ -128,7 +128,7 @@ func (i *Interceptor) parsePublicKey() (*ecdsa.PublicKey, error) {
 
 	genericPublicKey, err := x509.ParsePKIXPublicKey(blockPub.Bytes)
 	if err != nil {
-		return nil, errors.Wrap(err, "failed to parse the public key")
+		return nil, fmt.Errorf("failed to parse the public key: %w", err)
 	}
 
 	publicKey, ok := genericPublicKey.(*ecdsa.PublicKey)
@@ -157,7 +157,7 @@ func (i *Interceptor) authenticate(ctx context.Context) (context.Context, error)
 		return i.parsePublicKey()
 	})
 	if err != nil {
-		return ctx, errors.Wrap(err, "failed to parse token")
+		return ctx, fmt.Errorf("failed to parse token: %w", err)
 	}
 
 	if !token.Valid {

@@ -9,14 +9,12 @@ import (
 	"os"
 
 	homedir "github.com/mitchellh/go-homedir"
-	"github.com/pkg/errors"
 	"github.com/spf13/viper"
 	"google.golang.org/grpc"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/auth"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
-	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
 
 func main() {
@@ -26,13 +24,8 @@ func main() {
 		os.Exit(1)
 	}
 
-	if errDB := database.SetDB(c); errDB != nil {
+	if errDB := database.SetPool(context.Background(), c); errDB != nil {
 		slog.Error("failed to set database connection", "error", errDB)
-		os.Exit(1)
-	}
-
-	if errStmts := tickets.SetNamedStmts(); errStmts != nil {
-		slog.Error("failed to set named statements", "error", errStmts)
 		os.Exit(1)
 	}
 
@@ -47,7 +40,7 @@ func serve(port int, keyFile string) error {
 
 	lis, err := lc.Listen(context.Background(), "tcp", fmt.Sprintf(":%d", port))
 	if err != nil {
-		return errors.Wrapf(err, "error listening on port %d", port)
+		return fmt.Errorf("error listening on port %d: %w", port, err)
 	}
 
 	s := api.Server{
@@ -73,7 +66,7 @@ func serve(port int, keyFile string) error {
 	slog.Info("starting gRPC server", "port", port)
 
 	if errGRPC := grpcServer.Serve(lis); errGRPC != nil {
-		return errors.Wrap(errGRPC, "error starting GRPC server")
+		return fmt.Errorf("error starting GRPC server: %w", errGRPC)
 	}
 
 	return nil
@@ -85,7 +78,6 @@ func dbConfig() (*database.Config, error) {
 	}
 
 	return &database.Config{
-		Driver:   viper.GetString("db_driver"),
 		User:     viper.GetString("db_user"),
 		Password: viper.GetString("db_password"),
 		DBName:   viper.GetString("db_dbname"),
@@ -98,7 +90,7 @@ func dbConfig() (*database.Config, error) {
 func getConfig() error {
 	home, err := homedir.Dir()
 	if err != nil {
-		return errors.Wrap(err, "failed to get home dir")
+		return fmt.Errorf("failed to get home dir: %w", err)
 	}
 
 	viper.AddConfigPath(home)

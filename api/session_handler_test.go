@@ -16,7 +16,7 @@ type fakeAuth struct {
 	session auth.Session
 }
 
-func (f fakeAuth) Login(_, _, _ string) (auth.Session, error) {
+func (f fakeAuth) Login(_ context.Context, _, _, _ string) (auth.Session, error) {
 	return f.session, f.err
 }
 

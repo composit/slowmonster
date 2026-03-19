@@ -2,11 +2,12 @@
 package tickets
 
 import (
+	"context"
+	"fmt"
 	"log/slog"
-	"strings"
 	"time"
 
-	"github.com/pkg/errors"
+	"github.com/jackc/pgx/v5"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
 )
@@ -21,62 +22,76 @@ type Amount struct {
 	TicketID    int64      `db:"ticket_id" json:"ticket_id"`
 }
 
-// AmountQuery defines the parameters for listing times.
+// AmountQuery defines the parameters for listing amounts.
 type AmountQuery struct {
-	AmountedAfter  *time.Time `db:"amounted_after"`
-	AmountedBefore *time.Time `db:"amounted_before"`
-	UserID         int64      `db:"user_id"`
+	AmountedAfter  *time.Time
+	AmountedBefore *time.Time
+	UserID         int64
 }
 
 // GetAmountsByUserID returns all amounts in the database associated with a user id.
-func GetAmountsByUserID(userID int64, query *AmountQuery) ([]Amount, error) {
-	query.UserID = userID
+func GetAmountsByUserID(ctx context.Context, userID int64, query *AmountQuery) ([]Amount, error) {
+	queryStr := "SELECT amounts.id, amounts.user_id, ticket_id, description, amount, amounted_at FROM amounts LEFT OUTER JOIN tickets ON amounts.ticket_id = tickets.id where amounts.user_id = $1"
 
-	queryParts := []string{"SELECT amounts.id, amounts.user_id, ticket_id, description, amount, amounted_at FROM amounts LEFT OUTER JOIN tickets ON amounts.ticket_id = tickets.id where amounts.user_id = :user_id"}
+	args := []any{userID}
+	paramN := 2
 
 	if query.AmountedAfter != nil {
-		queryParts = append(queryParts, "amounted_at >= :amounted_after")
+		queryStr += fmt.Sprintf(" AND amounted_at >= $%d", paramN)
+		paramN++
+
+		args = append(args, query.AmountedAfter)
 	}
 
 	if query.AmountedBefore != nil {
-		queryParts = append(queryParts, "amounted_at < :amounted_before")
+		queryStr += fmt.Sprintf(" AND amounted_at < $%d", paramN)
+
+		args = append(args, query.AmountedBefore)
 	}
 
-	queryStr := strings.Join(queryParts, " AND ")
-
-	stmt, err := database.DB.PrepareNamed(queryStr)
+	rows, err := database.Pool.Query(ctx, queryStr, args...)
 	if err != nil {
-		return []Amount{}, errors.Wrap(err, "failed to create the amount lister named statement")
+		return []Amount{}, fmt.Errorf("error fetching amounts by user id: %w", err)
 	}
 
-	amounts := []Amount{}
-
-	if selectErr := stmt.Select(&amounts, query); selectErr != nil {
-		return []Amount{}, errors.Wrap(selectErr, "error fetching amounts by user id")
+	amounts, err := pgx.CollectRows(rows, pgx.RowToStructByName[Amount])
+	if err != nil {
+		return []Amount{}, fmt.Errorf("error collecting amount rows: %w", err)
 	}
 
 	return amounts, nil
 }
 
 // CreateAmount adds a new amount record to the database.
-func CreateAmount(userID int64, amount *Amount) (*Amount, error) {
+func CreateAmount(ctx context.Context, userID int64, amount *Amount) (*Amount, error) {
 	amount.UserID = userID
 
-	if err := amountInserter.Get(&amount.ID, amount); err != nil {
-		return &Amount{}, errors.Wrap(err, "failed to insert new amount record")
+	err := database.Pool.QueryRow(ctx,
+		"INSERT INTO amounts (user_id, ticket_id, description, amount, amounted_at) VALUES ($1, $2, $3, $4, $5) RETURNING id",
+		amount.UserID, amount.TicketID, amount.Description, amount.Amount, amount.AmountedAt,
+	).Scan(&amount.ID)
+	if err != nil {
+		return &Amount{}, fmt.Errorf("failed to insert new amount record: %w", err)
 	}
 
 	return amount, nil
 }
 
 // UpdateAmount updates a amount record in the database.
-func UpdateAmount(userID int64, amount *Amount) (*Amount, error) {
+func UpdateAmount(ctx context.Context, userID int64, amount *Amount) (*Amount, error) {
 	// ensures users can only find and return values from their own amounts
 	amount.UserID = userID
 
-	var oldAmount Amount
-	if err := amountFinder.Get(&oldAmount, amount); err != nil {
-		return &Amount{}, errors.Wrap(err, "failed to find amount record to update")
+	rows, err := database.Pool.Query(ctx,
+		"SELECT id, user_id, ticket_id, description, amount, amounted_at FROM amounts WHERE id = $1 and user_id = $2",
+		amount.ID, amount.UserID)
+	if err != nil {
+		return &Amount{}, fmt.Errorf("failed to find amount record to update: %w", err)
+	}
+
+	oldAmount, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[Amount])
+	if err != nil {
+		return &Amount{}, fmt.Errorf("failed to find amount record to update: %w", err)
 	}
 
 	// it would be more efficient to update the amount in one query by building up the
@@ -87,12 +102,14 @@ func UpdateAmount(userID int64, amount *Amount) (*Amount, error) {
 	// ensures users can only update their own amounts
 	newAmount.UserID = userID
 
-	res, err := amountUpdater.Exec(newAmount)
+	res, err := database.Pool.Exec(ctx,
+		"UPDATE amounts SET amount = $1, amounted_at = $2 WHERE user_id = $3 AND id = $4",
+		newAmount.Amount, newAmount.AmountedAt, newAmount.UserID, newAmount.ID)
 	if err != nil {
-		return &Amount{}, errors.Wrap(err, "failed to update amount record")
+		return &Amount{}, fmt.Errorf("failed to update amount record: %w", err)
 	}
 
-	slog.Debug("amount update result", "result", res)
+	slog.Debug("amount update result", "result", res.String())
 
 	return newAmount, nil
 }

@@ -19,7 +19,7 @@ func (s *Server) GetAmounts(q *AmountQuery, stream AmountServ_GetAmountsServer) 
 
 	aq := aToAmountQuery(q)
 
-	a, err := tickets.GetAmountsByUserID(id, aq)
+	a, err := tickets.GetAmountsByUserID(stream.Context(), id, aq)
 	if err != nil {
 		return fmt.Errorf("getting amounts by user ID: %w", err)
 	}
@@ -40,7 +40,7 @@ func (s *Server) CreateAmount(ctx context.Context, m *Amount) (*Amount, error) {
 		return &Amount{}, err
 	}
 
-	newT, err := tickets.CreateAmount(userID, aToAmount(m))
+	newT, err := tickets.CreateAmount(ctx, userID, aToAmount(m))
 	if err != nil {
 		return &Amount{}, fmt.Errorf("creating amount: %w", err)
 	}
@@ -57,7 +57,7 @@ func (s *Server) UpdateAmount(ctx context.Context, m *Amount) (*Amount, error) {
 
 	slog.Debug("updating amount", "amount", m)
 
-	updT, err := tickets.UpdateAmount(userID, aToAmount(m))
+	updT, err := tickets.UpdateAmount(ctx, userID, aToAmount(m))
 	if err != nil {
 		return &Amount{}, fmt.Errorf("updating amount: %w", err)
 	}

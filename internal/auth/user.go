@@ -1,7 +1,10 @@
 package auth
 
 import (
-	"github.com/pkg/errors"
+	"context"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
 	"golang.org/x/crypto/bcrypt"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
@@ -15,15 +18,16 @@ type User struct {
 	ID             int64  `db:"id" json:"id"`
 }
 
-const userInsertStmt = `INSERT INTO users (username, hashed_password)
-	VALUES (:username, :hashed_password)
-	RETURNING id`
-
 // GetUserByUsername returns a persisted user given a username.
-func GetUserByUsername(username string) (User, error) {
-	user := User{}
-	if err := database.DB.Get(&user, "SELECT id, username, hashed_password FROM users WHERE username = $1", username); err != nil {
-		return User{}, errors.Wrap(err, "error fetching user by username")
+func GetUserByUsername(ctx context.Context, username string) (User, error) {
+	rows, err := database.Pool.Query(ctx, "SELECT id, username, hashed_password FROM users WHERE username = $1", username)
+	if err != nil {
+		return User{}, fmt.Errorf("error fetching user by username: %w", err)
+	}
+
+	user, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[User])
+	if err != nil {
+		return User{}, fmt.Errorf("error fetching user by username: %w", err)
 	}
 
 	return user, nil
@@ -31,22 +35,18 @@ func GetUserByUsername(username string) (User, error) {
 
 // CreateUser adds a new user record to the database
 // and populates the new ID.
-func CreateUser(user *User) (*User, error) {
+func CreateUser(ctx context.Context, user *User) (*User, error) {
 	if err := user.hashPassword(); err != nil {
 		return &User{}, err
 	}
 
-	stmt, prepErr := database.DB.PrepareNamed(userInsertStmt)
-	if prepErr != nil {
-		return &User{}, errors.Wrap(prepErr, "failed preparing user statement")
+	err := database.Pool.QueryRow(ctx,
+		"INSERT INTO users (username, hashed_password) VALUES ($1, $2) RETURNING id",
+		user.Username, user.HashedPassword,
+	).Scan(&user.ID)
+	if err != nil {
+		return &User{}, fmt.Errorf("failed creating new user record: %w", err)
 	}
-
-	var id int64
-	if getErr := stmt.Get(&id, user); getErr != nil {
-		return &User{}, errors.Wrap(getErr, "failed creating new user record")
-	}
-
-	user.ID = id
 
 	return user, nil
 }
@@ -54,7 +54,7 @@ func CreateUser(user *User) (*User, error) {
 func (user *User) hashPassword() error {
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(user.Password), bcrypt.DefaultCost)
 	if err != nil {
-		return errors.Wrap(err, "failed to hash password")
+		return fmt.Errorf("failed to hash password: %w", err)
 	}
 
 	user.HashedPassword = hashedPassword

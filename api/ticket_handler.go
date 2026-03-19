@@ -2,12 +2,12 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/keys"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
-	"github.com/pkg/errors"
 )
 
 // GetTickets lists a user's tickets.
@@ -17,7 +17,7 @@ func (s *Server) GetTickets(_ *TicketQuery, stream TicketServ_GetTicketsServer) 
 		return err
 	}
 
-	t, err := tickets.GetTicketsByUserID(id)
+	t, err := tickets.GetTicketsByUserID(stream.Context(), id)
 	if err != nil {
 		return fmt.Errorf("getting tickets by user ID: %w", err)
 	}
@@ -38,7 +38,7 @@ func (s *Server) CreateTicket(ctx context.Context, t *Ticket) (*Ticket, error) {
 		return &Ticket{}, err
 	}
 
-	newT, err := tickets.CreateTicket(userID, aToTicket(t))
+	newT, err := tickets.CreateTicket(ctx, userID, aToTicket(t))
 	if err != nil {
 		return &Ticket{}, fmt.Errorf("creating ticket: %w", err)
 	}
@@ -76,7 +76,7 @@ func getUserIDFromContext(ctx context.Context) (int64, error) {
 
 	idi, ok := id.(int64)
 	if !ok {
-		return 0, errors.Errorf("request user id is of wrong type: %[1]v is of type %[1]T", id)
+		return 0, fmt.Errorf("request user id is of wrong type: %[1]v is of type %[1]T", id)
 	}
 
 	return idi, nil

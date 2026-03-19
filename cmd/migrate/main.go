@@ -2,16 +2,15 @@
 package main
 
 import (
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
 
 	"github.com/golang-migrate/migrate/v4"
-	"github.com/golang-migrate/migrate/v4/database/postgres"
+	_ "github.com/golang-migrate/migrate/v4/database/pgx/v5"
 	_ "github.com/golang-migrate/migrate/v4/source/file"
-	_ "github.com/lib/pq"
 	homedir "github.com/mitchellh/go-homedir"
-	"github.com/pkg/errors"
 	"github.com/spf13/viper"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
@@ -24,33 +23,18 @@ func main() {
 		os.Exit(1)
 	}
 
-	if errSet := database.SetDB(config); errSet != nil {
-		slog.Error("failed connecting to db", "error", errSet)
-		os.Exit(1)
-	}
-
-	if database.DB == nil {
-		slog.Error("database connection is nil after setup")
-		os.Exit(1)
-	}
-
-	driver, err := postgres.WithInstance(database.DB.DB, &postgres.Config{})
-	if err != nil {
-		slog.Error("failed creating db driver", "error", err)
-		os.Exit(1)
-	}
-
 	wd, err := os.Getwd()
 	if err != nil {
 		slog.Error("failed finding the current working directory", "error", err)
 		os.Exit(1)
 	}
 
-	m, err := migrate.NewWithDatabaseInstance(
+	m, err := migrate.New(
 		"file://"+filepath.Join(wd, "internal", "migrations"),
-		"postgres", driver)
+		config.ConnectURL(),
+	)
 	if err != nil {
-		slog.Error("failed creating db instance", "error", err)
+		slog.Error("failed creating migrate instance", "error", err)
 		os.Exit(1)
 	}
 
@@ -66,7 +50,6 @@ func dbConfig() (*database.Config, error) {
 	}
 
 	return &database.Config{
-		Driver:   viper.GetString("db_driver"),
 		User:     viper.GetString("db_user"),
 		Password: viper.GetString("db_password"),
 		DBName:   viper.GetString("db_dbname"),
@@ -79,7 +62,7 @@ func dbConfig() (*database.Config, error) {
 func getConfig() error {
 	home, err := homedir.Dir()
 	if err != nil {
-		return errors.Wrap(err, "failed to get home dir")
+		return fmt.Errorf("failed to get home dir: %w", err)
 	}
 
 	viper.AddConfigPath(home)
