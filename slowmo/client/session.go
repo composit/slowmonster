@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 
+	homedir "github.com/mitchellh/go-homedir"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
@@ -24,8 +25,13 @@ type Session struct {
 
 // NewSession opens a connection to the API and returns a populated session
 func NewSession(baseURL string, port int, tokenFile string, insecureConn bool) (*Session, error) {
+	expandedTokenFile, err := homedir.Expand(tokenFile)
+	if err != nil {
+		return &Session{}, fmt.Errorf("failed to expand token file path: %w", err)
+	}
+
 	s := &Session{
-		TokenFile: tokenFile,
+		TokenFile: expandedTokenFile,
 	}
 
 	opts := []grpc.DialOption{
@@ -38,8 +44,6 @@ func NewSession(baseURL string, port int, tokenFile string, insecureConn bool) (
 	} else {
 		opts = append(opts, grpc.WithTransportCredentials(credentials.NewTLS(&tls.Config{})))
 	}
-
-	var err error
 
 	s.Conn, err = grpc.NewClient(fmt.Sprintf("%s:%d", baseURL, port), opts...)
 	if err != nil {

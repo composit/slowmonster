@@ -1,0 +1,4 @@
+api_url: localhost
+api_port: 50051
+api_tokenfile: ~/.slowmo-dev-token
+api_insecure: true

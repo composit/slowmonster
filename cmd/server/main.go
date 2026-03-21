@@ -19,7 +19,7 @@ import (
 )
 
 func main() {
-	slog.SetDefault(slog.New(logging.NewContextHandler(slog.Default().Handler())))
+	slog.SetDefault(slog.New(logging.NewContextHandler(slog.NewTextHandler(os.Stdout, nil))))
 
 	c, err := dbConfig()
 	if err != nil {
@@ -66,7 +66,7 @@ func serve(port int, keyFile string) error {
 	api.RegisterTimeServServer(grpcServer, &s)
 	api.RegisterUserServServer(grpcServer, &s)
 
-	slog.Info("starting gRPC server", "port", port)
+	slog.Info("gRPC server ready for incoming connections", "address", lis.Addr().String())
 
 	if errGRPC := grpcServer.Serve(lis); errGRPC != nil {
 		return fmt.Errorf("error starting GRPC server: %w", errGRPC)

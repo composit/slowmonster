@@ -38,7 +38,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	if errUp := m.Up(); errUp != nil {
+	if errUp := m.Up(); errUp != nil && errUp != migrate.ErrNoChange {
 		slog.Error("failed migrating", "error", errUp)
 		os.Exit(1)
 	}
