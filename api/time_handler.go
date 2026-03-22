@@ -78,9 +78,8 @@ func (s *Server) DeleteTime(ctx context.Context, t *Time) (*Time, error) {
 
 func aToTime(a *Time) *tickets.Time {
 	t := &tickets.Time{
-		ID:          a.GetId(),
-		TicketID:    a.GetTicketId(),
-		Description: a.GetDescription(),
+		ID:       a.GetId(),
+		TicketID: a.GetTicketId(),
 	}
 
 	if a.GetStartedAt() > 0 {

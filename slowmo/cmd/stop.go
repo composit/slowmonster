@@ -24,6 +24,7 @@ func newStopCmd() *cobra.Command {
 	}
 
 	cmd.Flags().Int64Var(&timeID, "time-id", 0, "the ID of the time to stop")
+	_ = cmd.MarkFlagRequired("time-id")
 
 	return cmd
 }

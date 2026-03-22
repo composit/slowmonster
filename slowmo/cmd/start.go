@@ -24,6 +24,7 @@ func newStartCmd() *cobra.Command {
 	}
 
 	cmd.Flags().Int64Var(&ticketID, "ticket-id", 0, "the ID of the ticket to start")
+	_ = cmd.MarkFlagRequired("ticket-id")
 
 	return cmd
 }

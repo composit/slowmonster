@@ -32,7 +32,7 @@ type TimeQuery struct {
 
 // GetTimesByUserID returns all times in the database associated with a user id.
 func GetTimesByUserID(ctx context.Context, userID int64, query *TimeQuery) ([]Time, error) {
-	queryStr := "SELECT times.id, times.user_id, ticket_id, description, started_at, broke_at, ended_at FROM times LEFT OUTER JOIN tickets ON times.ticket_id = tickets.id where times.user_id = $1"
+	queryStr := "SELECT times.id, times.user_id, ticket_id, tickets.description, started_at, broke_at, ended_at FROM times LEFT OUTER JOIN tickets ON times.ticket_id = tickets.id where times.user_id = $1"
 
 	args := []any{userID}
 	paramN := 2
@@ -88,7 +88,7 @@ func UpdateTime(ctx context.Context, userID int64, timeRecord *Time) (*Time, err
 	timeRecord.UserID = userID
 
 	rows, err := database.Pool.Query(ctx,
-		"SELECT id, user_id, ticket_id, description, started_at, broke_at, ended_at FROM times WHERE id = $1 and user_id = $2",
+		"SELECT times.id, times.user_id, ticket_id, tickets.description, started_at, broke_at, ended_at FROM times LEFT OUTER JOIN tickets ON times.ticket_id = tickets.id WHERE times.id = $1 AND times.user_id = $2",
 		timeRecord.ID, timeRecord.UserID)
 	if err != nil {
 		return &Time{}, fmt.Errorf("failed to find time record to update: %w", err)

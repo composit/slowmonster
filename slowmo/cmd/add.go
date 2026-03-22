@@ -26,6 +26,8 @@ func newAddCmd() *cobra.Command {
 
 	cmd.Flags().Int64Var(&ticketID, "ticket-id", 0, "the ID of the ticket to add to")
 	cmd.Flags().Float64Var(&amount, "amount", 0, "the amount to add")
+	_ = cmd.MarkFlagRequired("ticket-id")
+	_ = cmd.MarkFlagRequired("amount")
 
 	return cmd
 }

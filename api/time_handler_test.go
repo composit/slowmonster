@@ -18,52 +18,46 @@ func TestAToTime(t *testing.T) { //nolint:funlen // table-driven test
 		{
 			name: "with all timestamps",
 			input: &Time{
-				Id:          1,
-				TicketId:    2,
-				Description: "Full time entry",
-				StartedAt:   time.Date(2021, 1, 1, 10, 0, 0, 0, time.UTC).UnixNano(),
-				BrokeAt:     time.Date(2021, 1, 1, 12, 0, 0, 0, time.UTC).UnixNano(),
-				EndedAt:     time.Date(2021, 1, 1, 14, 0, 0, 0, time.UTC).UnixNano(),
+				Id:        1,
+				TicketId:  2,
+				StartedAt: time.Date(2021, 1, 1, 10, 0, 0, 0, time.UTC).UnixNano(),
+				BrokeAt:   time.Date(2021, 1, 1, 12, 0, 0, 0, time.UTC).UnixNano(),
+				EndedAt:   time.Date(2021, 1, 1, 14, 0, 0, 0, time.UTC).UnixNano(),
 			},
 			expected: &tickets.Time{
-				ID:          1,
-				TicketID:    2,
-				Description: "Full time entry",
+				ID:       1,
+				TicketID: 2,
 			},
 		},
 		{
 			name: "with only started timestamp",
 			input: &Time{
-				Id:          3,
-				TicketId:    4,
-				Description: "Started only",
-				StartedAt:   time.Date(2021, 1, 1, 10, 0, 0, 0, time.UTC).UnixNano(),
-				BrokeAt:     0,
-				EndedAt:     0,
+				Id:        3,
+				TicketId:  4,
+				StartedAt: time.Date(2021, 1, 1, 10, 0, 0, 0, time.UTC).UnixNano(),
+				BrokeAt:   0,
+				EndedAt:   0,
 			},
 			expected: &tickets.Time{
-				ID:          3,
-				TicketID:    4,
-				Description: "Started only",
+				ID:       3,
+				TicketID: 4,
 			},
 		},
 		{
 			name: "with no timestamps",
 			input: &Time{
-				Id:          5,
-				TicketId:    6,
-				Description: "No times",
-				StartedAt:   0,
-				BrokeAt:     0,
-				EndedAt:     0,
+				Id:        5,
+				TicketId:  6,
+				StartedAt: 0,
+				BrokeAt:   0,
+				EndedAt:   0,
 			},
 			expected: &tickets.Time{
-				ID:          5,
-				TicketID:    6,
-				Description: "No times",
-				StartedAt:   nil,
-				BrokeAt:     nil,
-				EndedAt:     nil,
+				ID:        5,
+				TicketID:  6,
+				StartedAt: nil,
+				BrokeAt:   nil,
+				EndedAt:   nil,
 			},
 		},
 	}
@@ -90,9 +84,6 @@ func assertTimeFieldsMatch(t *testing.T, result, expected *tickets.Time) {
 		t.Errorf("TicketID mismatch: got %d, want %d", result.TicketID, expected.TicketID)
 	}
 
-	if result.Description != expected.Description {
-		t.Errorf("Description mismatch: got %s, want %s", result.Description, expected.Description)
-	}
 }
 
 func assertTimeTimestampConversions(t *testing.T, input *Time, result *tickets.Time) {
@@ -130,58 +121,52 @@ func TestTimeToA(t *testing.T) { //nolint:funlen // table-driven test
 		{
 			name: "with all timestamps",
 			input: &tickets.Time{
-				ID:          1,
-				TicketID:    2,
-				Description: "Full time entry",
-				StartedAt:   &startTime,
-				BrokeAt:     &brokeTime,
-				EndedAt:     &endTime,
+				ID:        1,
+				TicketID:  2,
+				StartedAt: &startTime,
+				BrokeAt:   &brokeTime,
+				EndedAt:   &endTime,
 			},
 			expected: &Time{
-				Id:          1,
-				TicketId:    2,
-				Description: "Full time entry",
-				StartedAt:   startTime.UnixNano(),
-				BrokeAt:     brokeTime.UnixNano(),
-				EndedAt:     endTime.UnixNano(),
+				Id:        1,
+				TicketId:  2,
+				StartedAt: startTime.UnixNano(),
+				BrokeAt:   brokeTime.UnixNano(),
+				EndedAt:   endTime.UnixNano(),
 			},
 		},
 		{
 			name: "with only started timestamp",
 			input: &tickets.Time{
-				ID:          3,
-				TicketID:    4,
-				Description: "Started only",
-				StartedAt:   &startTime,
-				BrokeAt:     nil,
-				EndedAt:     nil,
+				ID:        3,
+				TicketID:  4,
+				StartedAt: &startTime,
+				BrokeAt:   nil,
+				EndedAt:   nil,
 			},
 			expected: &Time{
-				Id:          3,
-				TicketId:    4,
-				Description: "Started only",
-				StartedAt:   startTime.UnixNano(),
-				BrokeAt:     0,
-				EndedAt:     0,
+				Id:        3,
+				TicketId:  4,
+				StartedAt: startTime.UnixNano(),
+				BrokeAt:   0,
+				EndedAt:   0,
 			},
 		},
 		{
 			name: "with no timestamps",
 			input: &tickets.Time{
-				ID:          5,
-				TicketID:    6,
-				Description: "No times",
-				StartedAt:   nil,
-				BrokeAt:     nil,
-				EndedAt:     nil,
+				ID:        5,
+				TicketID:  6,
+				StartedAt: nil,
+				BrokeAt:   nil,
+				EndedAt:   nil,
 			},
 			expected: &Time{
-				Id:          5,
-				TicketId:    6,
-				Description: "No times",
-				StartedAt:   0,
-				BrokeAt:     0,
-				EndedAt:     0,
+				Id:        5,
+				TicketId:  6,
+				StartedAt: 0,
+				BrokeAt:   0,
+				EndedAt:   0,
 			},
 		},
 	}
@@ -205,10 +190,6 @@ func assertTimeToAFieldsMatch(t *testing.T, result, expected *Time) {
 
 	if result.GetTicketId() != expected.GetTicketId() {
 		t.Errorf("TicketId mismatch: got %d, want %d", result.GetTicketId(), expected.GetTicketId())
-	}
-
-	if result.GetDescription() != expected.GetDescription() {
-		t.Errorf("Description mismatch: got %s, want %s", result.GetDescription(), expected.GetDescription())
 	}
 
 	if result.GetStartedAt() != expected.GetStartedAt() {
@@ -347,19 +328,4 @@ func TestTimeHandlerEdgeCases(t *testing.T) {
 		}
 	})
 
-	t.Run("empty description", func(t *testing.T) {
-		t.Parallel()
-
-		emptyDesc := &Time{
-			Id:          1,
-			TicketId:    1,
-			Description: "",
-			StartedAt:   time.Now().UnixNano(),
-		}
-
-		result := aToTime(emptyDesc)
-		if result.Description != "" {
-			t.Errorf("Expected empty description, got %s", result.Description)
-		}
-	})
 }

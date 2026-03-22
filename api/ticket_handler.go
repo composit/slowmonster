@@ -59,10 +59,15 @@ func aToTicket(a *Ticket) *tickets.Ticket {
 }
 
 func ticketToA(t *tickets.Ticket) *Ticket {
+	var closedAt int64
+	if t.ClosedAt != nil {
+		closedAt = t.ClosedAt.Unix()
+	}
+
 	return &Ticket{
 		Id:          t.ID,
 		Description: t.Description,
-		ClosedAt:    t.ClosedAt.Unix(),
+		ClosedAt:    closedAt,
 		DaysInWeek:  float64(t.DaysInWeek),
 		Priority:    t.Priority,
 	}
