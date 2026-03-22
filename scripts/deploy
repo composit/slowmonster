@@ -108,7 +108,7 @@ for i in $(seq 1 60); do
     --region "$AWS_REGION" \
     --command-id "$cmd_id" \
     --instance-id "$instance_id" \
-    --query 'Status' --output text 2>/dev/null || echo "Pending")"
+    --query 'Status' --output text 2>&1 || true)"
   case "$status" in
     Success)
       echo "Deploy succeeded."
@@ -125,9 +125,17 @@ for i in $(seq 1 60); do
         --region "$AWS_REGION" \
         --command-id "$cmd_id" \
         --instance-id "$instance_id" \
+        --query 'StandardOutputContent' --output text || true
+      aws ssm get-command-invocation \
+        --region "$AWS_REGION" \
+        --command-id "$cmd_id" \
+        --instance-id "$instance_id" \
         --query 'StandardErrorContent' --output text
       exit 1
       ;;
+    InProgress|Pending|"") ;;
+    *)
+      echo "Unexpected status: $status" ;;
   esac
   sleep 5
 done
