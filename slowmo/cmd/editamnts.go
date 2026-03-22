@@ -1,65 +1,43 @@
-// Copyright © 2017 NAME HERE <EMAIL ADDRESS>
-//
-// Licensed under the Apache License, Version 2.0 (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
-//
-//     http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
-
 package cmd
 
 import (
-	"os"
-
 	"github.com/spf13/cobra"
 
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 )
 
-// editAmountsCmd represents the edit-amounts command
-//
-//nolint:gochecknoglobals // cobra command infrastructure
-var editAmountsCmd = &cobra.Command{
-	Use:   "edit-amounts",
-	Short: "edits amounts",
-	Long:  `edits amounts`,
-	Run: func(_ *cobra.Command, _ []string) {
-		ids, err := parseIDs(ticketIDs)
-		if err != nil {
-			u.Displayln(err)
-			os.Exit(1)
-		}
+func newEditAmountsCmd() *cobra.Command {
+	var ticketIDs, startTime, endTime string
 
-		st, err := parseTime(startTime, u.Location())
-		if err != nil {
-			u.Displayln(err)
-			os.Exit(1)
-		}
+	cmd := &cobra.Command{
+		Use:   "edit-amounts",
+		Short: "edits amounts",
+		Long:  `edits amounts`,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			app := appFromCmd(cmd)
 
-		et, err := parseTime(endTime, u.Location())
-		if err != nil {
-			u.Displayln(err)
-			os.Exit(1)
-		}
+			ids, err := parseIDs(ticketIDs)
+			if err != nil {
+				return err
+			}
 
-		if editErr := tickets.EditAmounts(apiClient, u, ids, st, et); editErr != nil {
-			u.Displayln(editErr)
-			os.Exit(1)
-		}
-	},
-}
+			st, err := parseTime(startTime, app.UI.Location())
+			if err != nil {
+				return err
+			}
 
-//nolint:gochecknoinits // cobra command registration
-func init() {
-	RootCmd.AddCommand(editAmountsCmd)
+			et, err := parseTime(endTime, app.UI.Location())
+			if err != nil {
+				return err
+			}
 
-	editAmountsCmd.Flags().StringVar(&ticketIDs, "ticket-ids", "", "comma-separated IDs of the tickets to include")
-	editAmountsCmd.Flags().StringVar(&startTime, "start", "", "start time")
-	editAmountsCmd.Flags().StringVar(&endTime, "end", "", "end time")
+			return tickets.EditAmounts(app.Client, app.UI, ids, st, et)
+		},
+	}
+
+	cmd.Flags().StringVar(&ticketIDs, "ticket-ids", "", "comma-separated IDs of the tickets to include")
+	cmd.Flags().StringVar(&startTime, "start", "", "start time")
+	cmd.Flags().StringVar(&endTime, "end", "", "end time")
+
+	return cmd
 }

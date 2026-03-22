@@ -1,17 +1,3 @@
-// Copyright © 2017 Matt Rose <EMAIL ADDRESS>
-//
-// Licensed under the Apache License, Version 2.0 (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
-//
-//     http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
-
 // Package cmd provides the cobra CLI commands for slowmo.
 package cmd
 
@@ -33,82 +19,76 @@ import (
 
 const defaultEditor = "vim"
 
-//nolint:gochecknoglobals // cobra command infrastructure
 var (
-	cfgFile   string
-	verbose   bool
-	apiClient *client.Session
-	u         ui.Interactor
+	// ErrAPIURLRequired is returned when the API URL is not configured.
+	ErrAPIURLRequired = errors.New("api URL is required")
+	// ErrAPIPortRequired is returned when the API port is not configured.
+	ErrAPIPortRequired = errors.New("api port is required")
+	// ErrTokenFileRequired is returned when the token file is not configured.
+	ErrTokenFileRequired = errors.New("token file is required")
 )
 
-// RootCmd represents the base command when called without any subcommands
-//
-//nolint:gochecknoglobals // cobra command infrastructure
-var RootCmd = &cobra.Command{
-	Use:   "slowmo",
-	Short: "A tracker of times and things",
-	Long: `A tracker of the following:
+// NewRootCmd builds the complete command tree.
+func NewRootCmd() *cobra.Command {
+	var cfgFile string
+	var verbose bool
+
+	cmd := &cobra.Command{
+		Use:   "slowmo",
+		Short: "A tracker of times and things",
+		Long: `A tracker of the following:
   * times
   * things`,
-	// Uncomment the following line if your bare application
-	// has an action associated with it:
-	//	Run: func(cmd *cobra.Command, args []string) { },
+		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
+			app, err := initApp(cmd.Context(), cfgFile, verbose)
+			if err != nil {
+				return err
+			}
+
+			cmd.SetContext(context.WithValue(cmd.Context(), appKey{}, app))
+
+			return nil
+		},
+		PersistentPostRunE: func(cmd *cobra.Command, _ []string) error {
+			app := appFromCmd(cmd)
+
+			if err := app.Client.CloseConn(); err != nil {
+				return fmt.Errorf("error closing connection: %w", err)
+			}
+
+			return nil
+		},
+	}
+
+	cmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default is $HOME/.slowmo.yaml)")
+	cmd.PersistentFlags().BoolVarP(&verbose, "verbose", "v", false, "enable verbose logging")
+
+	cmd.AddCommand(
+		newLoginCmd(),
+		newLogoutCmd(),
+		newSignupCmd(),
+		newListCmd(),
+		newCurrentCmd(),
+		newCreateCmd(),
+		newStartCmd(),
+		newStopCmd(),
+		newAddCmd(),
+		newReportCmd(),
+		newEditTimesCmd(),
+		newEditAmountsCmd(),
+	)
+
+	return cmd
 }
 
-// Execute adds all child commands to the root command and sets flags appropriately.
-// This is called by main.main(). It only needs to happen once to the rootCmd.
+// Execute runs the root command.
 func Execute() {
-	exitCode := run()
-
-	closeConn()
-
-	if exitCode != 0 {
-		os.Exit(exitCode)
+	if err := NewRootCmd().Execute(); err != nil {
+		os.Exit(1)
 	}
 }
 
-func run() int {
-	if err := RootCmd.Execute(); err != nil {
-		//nolint:godox // known improvement
-		// TODO: would it make sense to initialize u earlier?
-		if u == nil {
-			// u has not been initialized
-			fmt.Println(err) //nolint:forbidigo // CLI output, u not initialized yet
-		} else {
-			u.Displayln(err)
-		}
-
-		return 1
-	}
-
-	return 0
-}
-
-func closeConn() {
-	if err := apiClient.CloseConn(); err != nil {
-		if u != nil {
-			u.Displayln(err)
-		}
-	}
-}
-
-//nolint:gochecknoinits // cobra command registration
-func init() {
-	cobra.OnInitialize(initConfig)
-
-	// Here you will define your flags and configuration settings.
-	// Cobra supports persistent flags, which, if defined here,
-	// will be global for your application.
-	RootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default is $HOME/.slowmo.yaml)")
-	RootCmd.PersistentFlags().BoolVarP(&verbose, "verbose", "v", false, "enable verbose logging")
-
-	// Cobra also supports local flags, which will only run
-	// when this action is called directly.
-	RootCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
-}
-
-// initConfig reads in config file and ENV variables if set.
-func initConfig(ctx context.Context) {
+func initApp(ctx context.Context, cfgFile string, verbose bool) (*App, error) {
 	if verbose {
 		slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{
 			Level: slog.LevelDebug,
@@ -120,48 +100,47 @@ func initConfig(ctx context.Context) {
 		editorName = defaultEditor
 	}
 
-	u = ui.NewTerminal(editorName, time.Local) //nolint:gosmopolitan // default to local timezone
+	u := ui.NewTerminal(editorName, time.Local) //nolint:gosmopolitan // default to local timezone
 
 	if cfgFile != "" {
-		// Use config file from the flag.
 		viper.SetConfigFile(cfgFile)
 	} else {
-		// Find home directory.
 		home, err := homedir.Dir()
 		if err != nil {
-			u.Displayln(err)
-			os.Exit(1)
+			return nil, fmt.Errorf("failed to get home dir: %w", err)
 		}
 
-		// Search config in home directory with name ".slowmo" (without extension).
 		viper.AddConfigPath(home)
 		viper.AddConfigPath(".")
 		viper.SetConfigName(".slowmo")
 
 		viper.SetEnvPrefix("slowmo")
-		viper.AutomaticEnv() // read in environment variables that match
+		viper.AutomaticEnv()
 	}
 
-	// If a config file is found, read it in.
 	if err := viper.ReadInConfig(); err == nil {
-		slog.InfoContext(context.Background(), "Using config file", "file", viper.ConfigFileUsed())
+		slog.InfoContext(ctx, "using config file", "file", viper.ConfigFileUsed())
 		u.Displayln("Using config file:", viper.ConfigFileUsed())
 	}
 
-	if err := setClient(); err != nil {
-		u.Displayf("Error setting up API connection: %s\n", err)
-		os.Exit(1)
+	apiClient, err := newClient()
+	if err != nil {
+		return nil, fmt.Errorf("error setting up API connection: %w", err)
 	}
 
 	locStr := viper.GetString("local.location")
 
 	location, err := getLocation(locStr)
 	if err != nil {
-		u.Displayf("bad time zone location given: %s\n", locStr)
-		os.Exit(1)
+		return nil, fmt.Errorf("bad time zone location given: %q: %w", locStr, err)
 	}
 
 	u.SetLocation(location)
+
+	return &App{
+		Client: apiClient,
+		UI:     u,
+	}, nil
 }
 
 func getLocation(locStr string) (*time.Location, error) {
@@ -177,37 +156,28 @@ func getLocation(locStr string) (*time.Location, error) {
 	return loc, nil
 }
 
-var (
-	// ErrAPIURLRequired is returned when the API URL is not configured.
-	ErrAPIURLRequired = errors.New("api URL is required")
-	// ErrAPIPortRequired is returned when the API port is not configured.
-	ErrAPIPortRequired = errors.New("api port is required")
-	// ErrTokenFileRequired is returned when the token file is not configured.
-	ErrTokenFileRequired = errors.New("token file is required")
-)
-
-func setClient() error {
+func newClient() (*client.Session, error) {
 	baseURL := viper.GetString("api_url")
 	if baseURL == "" {
-		return ErrAPIURLRequired
+		return nil, ErrAPIURLRequired
 	}
 
 	port := viper.GetInt("api_port")
 	if port == 0 {
-		return ErrAPIPortRequired
+		return nil, ErrAPIPortRequired
 	}
 
 	tokenFile := viper.GetString("api_tokenfile")
 	if tokenFile == "" {
-		return ErrTokenFileRequired
+		return nil, ErrTokenFileRequired
 	}
 
 	insecure := viper.GetBool("api_insecure")
 
-	var err error
-	if apiClient, err = client.NewSession(baseURL, port, tokenFile, insecure); err != nil {
-		return fmt.Errorf("error setting up API connection: %w", err)
+	s, err := client.NewSession(baseURL, port, tokenFile, insecure)
+	if err != nil {
+		return nil, fmt.Errorf("error creating session: %w", err)
 	}
 
-	return nil
+	return s, nil
 }
