@@ -16,7 +16,7 @@ environment:
 tasks:
   - deploy: |
       cd slowmonster
-      branch="$(git rev-parse --abbrev-ref HEAD)"
+      branch="${GIT_REF##*/}"
       case "$branch" in
         main)    env=prod ;;
         staging) env=staging ;;
