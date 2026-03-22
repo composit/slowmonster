@@ -4,6 +4,7 @@ package client
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -99,8 +100,10 @@ func (s *Session) setRequestMetadata(ctx context.Context) context.Context {
 	md := metadata.Pairs(keys.RequestIDMetadataKey, reqID)
 
 	token, err := os.ReadFile(s.TokenFile)
-	if err != nil {
-		slog.Warn("error reading auth token, no token set in request", "error", err)
+	if errors.Is(err, os.ErrNotExist) {
+		// no token file yet — expected before first login
+	} else if err != nil {
+		slog.WarnContext(ctx, "error reading auth token, no token set in request", "error", err)
 	} else {
 		md.Append("token", string(token))
 	}

@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"os"
@@ -17,15 +18,17 @@ import (
 )
 
 func main() {
-	config, err := dbConfig()
+	ctx := context.Background()
+
+	config, err := dbConfig(ctx)
 	if err != nil {
-		slog.Error("failed getting db config", "error", err)
+		slog.ErrorContext(ctx, "failed getting db config", "error", err)
 		os.Exit(1)
 	}
 
 	wd, err := os.Getwd()
 	if err != nil {
-		slog.Error("failed finding the current working directory", "error", err)
+		slog.ErrorContext(ctx, "failed finding the current working directory", "error", err)
 		os.Exit(1)
 	}
 
@@ -34,18 +37,18 @@ func main() {
 		config.ConnectURL(),
 	)
 	if err != nil {
-		slog.Error("failed creating migrate instance", "error", err)
+		slog.ErrorContext(ctx, "failed creating migrate instance", "error", err)
 		os.Exit(1)
 	}
 
 	if errUp := m.Up(); errUp != nil && errUp != migrate.ErrNoChange {
-		slog.Error("failed migrating", "error", errUp)
+		slog.ErrorContext(ctx, "failed migrating", "error", errUp)
 		os.Exit(1)
 	}
 }
 
-func dbConfig() (*database.Config, error) {
-	if err := getConfig(); err != nil {
+func dbConfig(ctx context.Context) (*database.Config, error) {
+	if err := getConfig(ctx); err != nil {
 		return &database.Config{}, err
 	}
 
@@ -60,7 +63,7 @@ func dbConfig() (*database.Config, error) {
 	}, nil
 }
 
-func getConfig() error {
+func getConfig(ctx context.Context) error {
 	home, err := homedir.Dir()
 	if err != nil {
 		return fmt.Errorf("failed to get home dir: %w", err)
@@ -73,7 +76,7 @@ func getConfig() error {
 	viper.AutomaticEnv()
 
 	if errRead := viper.ReadInConfig(); errRead == nil {
-		slog.Info("using config file", "path", viper.ConfigFileUsed())
+		slog.InfoContext(ctx, "using config file", "path", viper.ConfigFileUsed())
 	}
 
 	return nil

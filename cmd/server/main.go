@@ -19,29 +19,31 @@ import (
 )
 
 func main() {
+	ctx := context.Background()
+
 	slog.SetDefault(slog.New(logging.NewContextHandler(slog.NewTextHandler(os.Stdout, nil))))
 
-	c, err := dbConfig()
+	c, err := dbConfig(ctx)
 	if err != nil {
-		slog.Error("failed to build database configuration", "error", err)
+		slog.ErrorContext(ctx, "failed to build database configuration", "error", err)
 		os.Exit(1)
 	}
 
-	if errDB := database.SetPool(context.Background(), c); errDB != nil {
-		slog.Error("failed to set database connection", "error", errDB)
+	if errDB := database.SetPool(ctx, c); errDB != nil {
+		slog.ErrorContext(ctx, "failed to set database connection", "error", errDB)
 		os.Exit(1)
 	}
 
-	if errServe := serve(viper.GetInt("listen_port"), viper.GetString("private_key_file")); errServe != nil {
-		slog.Error("failed to serve", "error", errServe)
+	if errServe := serve(ctx, viper.GetInt("listen_port"), viper.GetString("private_key_file")); errServe != nil {
+		slog.ErrorContext(ctx, "failed to serve", "error", errServe)
 		os.Exit(1)
 	}
 }
 
-func serve(port int, keyFile string) error {
+func serve(ctx context.Context, port int, keyFile string) error {
 	lc := net.ListenConfig{}
 
-	lis, err := lc.Listen(context.Background(), "tcp", fmt.Sprintf(":%d", port))
+	lis, err := lc.Listen(ctx, "tcp", fmt.Sprintf(":%d", port))
 	if err != nil {
 		return fmt.Errorf("error listening on port %d: %w", port, err)
 	}
@@ -66,7 +68,7 @@ func serve(port int, keyFile string) error {
 	api.RegisterTimeServServer(grpcServer, &s)
 	api.RegisterUserServServer(grpcServer, &s)
 
-	slog.Info("gRPC server ready for incoming connections", "address", lis.Addr().String())
+	slog.InfoContext(ctx, "gRPC server ready for incoming connections", "address", lis.Addr().String())
 
 	if errGRPC := grpcServer.Serve(lis); errGRPC != nil {
 		return fmt.Errorf("error starting GRPC server: %w", errGRPC)
@@ -75,8 +77,8 @@ func serve(port int, keyFile string) error {
 	return nil
 }
 
-func dbConfig() (*database.Config, error) {
-	if err := getConfig(); err != nil {
+func dbConfig(ctx context.Context) (*database.Config, error) {
+	if err := getConfig(ctx); err != nil {
 		return &database.Config{}, err
 	}
 
@@ -91,7 +93,7 @@ func dbConfig() (*database.Config, error) {
 	}, nil
 }
 
-func getConfig() error {
+func getConfig(ctx context.Context) error {
 	home, err := homedir.Dir()
 	if err != nil {
 		return fmt.Errorf("failed to get home dir: %w", err)
@@ -105,7 +107,7 @@ func getConfig() error {
 
 	// only use the config file if there was no error, otherwise, default to env vars
 	if errRead := viper.ReadInConfig(); errRead == nil {
-		slog.Info("using config file", "path", viper.ConfigFileUsed())
+		slog.InfoContext(ctx, "using config file", "path", viper.ConfigFileUsed())
 	}
 
 	return nil

@@ -57,12 +57,12 @@ func Login(ctx context.Context, username, password, privateKeyFile string) (Sess
 		return Session{}, errors.New("key is of the wrong type")
 	}
 
-	key, parseErr := x509.ParseECPrivateKey(block.Bytes)
+	parsed, parseErr := x509.ParsePKCS8PrivateKey(block.Bytes)
 	if parseErr != nil {
 		return Session{}, status.Errorf(codes.Internal, "failed to parse private key file: %s", parseErr)
 	}
 
-	tokenString, signErr := token.SignedString(key)
+	tokenString, signErr := token.SignedString(parsed)
 	if signErr != nil {
 		return Session{}, status.Errorf(codes.Internal, "error signing JWT: %s", signErr)
 	}

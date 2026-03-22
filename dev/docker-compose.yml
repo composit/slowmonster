@@ -21,8 +21,8 @@ services:
       sh -c '
         if [ ! -f /keys/private.pem ]; then
           apk add --no-cache openssl &&
-          openssl genpkey -algorithm RSA -out /keys/private.pem -pkeyopt rsa_keygen_bits:2048 &&
-          openssl rsa -pubout -in /keys/private.pem -out /keys/public.pem &&
+          openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-521 -out /keys/private.pem &&
+          openssl pkey -pubout -in /keys/private.pem -out /keys/public.pem &&
           echo "Keys generated"
         else
           echo "Keys already exist"

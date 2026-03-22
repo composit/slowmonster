@@ -67,7 +67,7 @@ func (s *Session) UpdateTime(t *api.Time) error {
 		return fmt.Errorf("failed to update time: %w", err)
 	}
 
-	slog.Debug("updated time", "time", newT)
+	slog.DebugContext(context.Background(), "updated time", "time", newT)
 
 	return nil
 }

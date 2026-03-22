@@ -54,7 +54,7 @@ func (s *Session) CreateTicket(t *api.Ticket) error {
 		return fmt.Errorf("failed to create ticket: %w", err)
 	}
 
-	slog.Debug("created ticket", "ticket", ticket)
+	slog.DebugContext(context.Background(), "created ticket", "ticket", ticket)
 
 	return nil
 }
