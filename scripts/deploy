@@ -77,6 +77,8 @@ params="$(jq -n \
     "aws s3 cp s3://$BUCKET/slowmonster/$VERSION/migrate /tmp/migrate-$ENV --region $REGION --quiet",
     "",
     "echo \"==> Installing binaries...\"",
+    "mkdir -p $DIR",
+    "id -u slowmonster &>/dev/null || useradd -r -s /sbin/nologin slowmonster",
     "mv /tmp/server-$ENV $DIR/server-$ENV",
     "mv /tmp/migrate-$ENV $DIR/migrate-$ENV",
     "chmod 755 $DIR/server-$ENV $DIR/migrate-$ENV",
