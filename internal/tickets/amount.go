@@ -31,25 +31,21 @@ type AmountQuery struct {
 
 // GetAmountsByUserID returns all amounts in the database associated with a user id.
 func GetAmountsByUserID(ctx context.Context, userID int64, query *AmountQuery) ([]Amount, error) {
-	queryStr := "SELECT amounts.id, amounts.user_id, ticket_id, description, amount, amounted_at FROM amounts LEFT OUTER JOIN tickets ON amounts.ticket_id = tickets.id where amounts.user_id = $1"
+	queryStr := "SELECT amounts.id, amounts.user_id, ticket_id, description, amount, amounted_at FROM amounts LEFT OUTER JOIN tickets ON amounts.ticket_id = tickets.id WHERE amounts.user_id = @user_id"
 
-	args := []any{userID}
-	paramN := 2
+	args := pgx.NamedArgs{"user_id": userID}
 
 	if query.AmountedAfter != nil {
-		queryStr += fmt.Sprintf(" AND amounted_at >= $%d", paramN)
-		paramN++
-
-		args = append(args, query.AmountedAfter)
+		queryStr += " AND amounted_at >= @amounted_after"
+		args["amounted_after"] = query.AmountedAfter
 	}
 
 	if query.AmountedBefore != nil {
-		queryStr += fmt.Sprintf(" AND amounted_at < $%d", paramN)
-
-		args = append(args, query.AmountedBefore)
+		queryStr += " AND amounted_at < @amounted_before"
+		args["amounted_before"] = query.AmountedBefore
 	}
 
-	rows, err := database.Pool.Query(ctx, queryStr, args...)
+	rows, err := database.Pool.Query(ctx, queryStr, args)
 	if err != nil {
 		return []Amount{}, fmt.Errorf("error fetching amounts by user id: %w", err)
 	}
@@ -67,8 +63,14 @@ func CreateAmount(ctx context.Context, userID int64, amount *Amount) (*Amount, e
 	amount.UserID = userID
 
 	err := database.Pool.QueryRow(ctx,
-		"INSERT INTO amounts (user_id, ticket_id, description, amount, amounted_at) VALUES ($1, $2, $3, $4, $5) RETURNING id",
-		amount.UserID, amount.TicketID, amount.Description, amount.Amount, amount.AmountedAt,
+		"INSERT INTO amounts (user_id, ticket_id, description, amount, amounted_at) VALUES (@user_id, @ticket_id, @description, @amount, @amounted_at) RETURNING id",
+		pgx.NamedArgs{
+			"user_id":     amount.UserID,
+			"ticket_id":   amount.TicketID,
+			"description": amount.Description,
+			"amount":      amount.Amount,
+			"amounted_at": amount.AmountedAt,
+		},
 	).Scan(&amount.ID)
 	if err != nil {
 		return &Amount{}, fmt.Errorf("failed to insert new amount record: %w", err)
@@ -83,8 +85,11 @@ func UpdateAmount(ctx context.Context, userID int64, amount *Amount) (*Amount, e
 	amount.UserID = userID
 
 	rows, err := database.Pool.Query(ctx,
-		"SELECT id, user_id, ticket_id, description, amount, amounted_at FROM amounts WHERE id = $1 and user_id = $2",
-		amount.ID, amount.UserID)
+		"SELECT id, user_id, ticket_id, description, amount, amounted_at FROM amounts WHERE id = @id AND user_id = @user_id",
+		pgx.NamedArgs{
+			"id":      amount.ID,
+			"user_id": amount.UserID,
+		})
 	if err != nil {
 		return &Amount{}, fmt.Errorf("failed to find amount record to update: %w", err)
 	}
@@ -103,8 +108,13 @@ func UpdateAmount(ctx context.Context, userID int64, amount *Amount) (*Amount, e
 	newAmount.UserID = userID
 
 	res, err := database.Pool.Exec(ctx,
-		"UPDATE amounts SET amount = $1, amounted_at = $2 WHERE user_id = $3 AND id = $4",
-		newAmount.Amount, newAmount.AmountedAt, newAmount.UserID, newAmount.ID)
+		"UPDATE amounts SET amount = @amount, amounted_at = @amounted_at WHERE user_id = @user_id AND id = @id",
+		pgx.NamedArgs{
+			"amount":      newAmount.Amount,
+			"amounted_at": newAmount.AmountedAt,
+			"user_id":     newAmount.UserID,
+			"id":          newAmount.ID,
+		})
 	if err != nil {
 		return &Amount{}, fmt.Errorf("failed to update amount record: %w", err)
 	}

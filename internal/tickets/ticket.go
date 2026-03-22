@@ -23,7 +23,8 @@ type Ticket struct {
 // GetTicketsByUserID returns all tickets in the database associated with a user id.
 func GetTicketsByUserID(ctx context.Context, id int64) ([]Ticket, error) {
 	rows, err := database.Pool.Query(ctx,
-		"SELECT id, user_id, description, closed_at, days_in_week, priority FROM tickets where user_id = $1", id)
+		"SELECT id, user_id, description, closed_at, days_in_week, priority FROM tickets WHERE user_id = @user_id",
+		pgx.NamedArgs{"user_id": id})
 	if err != nil {
 		return []Ticket{}, fmt.Errorf("error fetching tickets by user id: %w", err)
 	}
@@ -41,8 +42,14 @@ func CreateTicket(ctx context.Context, userID int64, ticket *Ticket) (*Ticket, e
 	ticket.UserID = userID
 
 	err := database.Pool.QueryRow(ctx,
-		"INSERT INTO tickets (user_id, description, closed_at, days_in_week, priority) VALUES ($1, $2, $3, $4, $5) RETURNING id",
-		ticket.UserID, ticket.Description, ticket.ClosedAt, ticket.DaysInWeek, ticket.Priority,
+		"INSERT INTO tickets (user_id, description, closed_at, days_in_week, priority) VALUES (@user_id, @description, @closed_at, @days_in_week, @priority) RETURNING id",
+		pgx.NamedArgs{
+			"user_id":      ticket.UserID,
+			"description":  ticket.Description,
+			"closed_at":    ticket.ClosedAt,
+			"days_in_week": ticket.DaysInWeek,
+			"priority":     ticket.Priority,
+		},
 	).Scan(&ticket.ID)
 	if err != nil {
 		return &Ticket{}, fmt.Errorf("failed to insert new ticket record: %w", err)

@@ -20,7 +20,9 @@ type User struct {
 
 // GetUserByUsername returns a persisted user given a username.
 func GetUserByUsername(ctx context.Context, username string) (User, error) {
-	rows, err := database.Pool.Query(ctx, "SELECT id, username, hashed_password FROM users WHERE username = $1", username)
+	rows, err := database.Pool.Query(ctx,
+		"SELECT id, username, hashed_password FROM users WHERE username = @username",
+		pgx.NamedArgs{"username": username})
 	if err != nil {
 		return User{}, fmt.Errorf("error fetching user by username: %w", err)
 	}
@@ -41,8 +43,11 @@ func CreateUser(ctx context.Context, user *User) (*User, error) {
 	}
 
 	err := database.Pool.QueryRow(ctx,
-		"INSERT INTO users (username, hashed_password) VALUES ($1, $2) RETURNING id",
-		user.Username, user.HashedPassword,
+		"INSERT INTO users (username, hashed_password) VALUES (@username, @hashed_password) RETURNING id",
+		pgx.NamedArgs{
+			"username":        user.Username,
+			"hashed_password": user.HashedPassword,
+		},
 	).Scan(&user.ID)
 	if err != nil {
 		return &User{}, fmt.Errorf("failed creating new user record: %w", err)

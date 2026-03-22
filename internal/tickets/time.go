@@ -32,29 +32,25 @@ type TimeQuery struct {
 
 // GetTimesByUserID returns all times in the database associated with a user id.
 func GetTimesByUserID(ctx context.Context, userID int64, query *TimeQuery) ([]Time, error) {
-	queryStr := "SELECT times.id, times.user_id, ticket_id, tickets.description, started_at, broke_at, ended_at FROM times LEFT OUTER JOIN tickets ON times.ticket_id = tickets.id where times.user_id = $1"
+	queryStr := "SELECT times.id, times.user_id, ticket_id, tickets.description, started_at, broke_at, ended_at FROM times LEFT OUTER JOIN tickets ON times.ticket_id = tickets.id WHERE times.user_id = @user_id"
 
-	args := []any{userID}
-	paramN := 2
+	args := pgx.NamedArgs{"user_id": userID}
 
 	if query.StartedAfter != nil {
-		queryStr += fmt.Sprintf(" AND started_at >= $%d", paramN)
-		paramN++
-
-		args = append(args, query.StartedAfter)
+		queryStr += " AND started_at >= @started_after"
+		args["started_after"] = query.StartedAfter
 	}
 
 	if query.StartedBefore != nil {
-		queryStr += fmt.Sprintf(" AND started_at < $%d", paramN)
-
-		args = append(args, query.StartedBefore)
+		queryStr += " AND started_at < @started_before"
+		args["started_before"] = query.StartedBefore
 	}
 
 	if query.OmitEnded {
 		queryStr += " AND ended_at IS NULL"
 	}
 
-	rows, err := database.Pool.Query(ctx, queryStr, args...)
+	rows, err := database.Pool.Query(ctx, queryStr, args)
 	if err != nil {
 		return []Time{}, fmt.Errorf("error fetching times by user id: %w", err)
 	}
@@ -72,8 +68,14 @@ func CreateTime(ctx context.Context, userID int64, timeRecord *Time) (*Time, err
 	timeRecord.UserID = userID
 
 	err := database.Pool.QueryRow(ctx,
-		"INSERT INTO times (user_id, ticket_id, started_at, broke_at, ended_at) VALUES ($1, $2, $3, $4, $5) RETURNING id",
-		timeRecord.UserID, timeRecord.TicketID, timeRecord.StartedAt, timeRecord.BrokeAt, timeRecord.EndedAt,
+		"INSERT INTO times (user_id, ticket_id, started_at, broke_at, ended_at) VALUES (@user_id, @ticket_id, @started_at, @broke_at, @ended_at) RETURNING id",
+		pgx.NamedArgs{
+			"user_id":    timeRecord.UserID,
+			"ticket_id":  timeRecord.TicketID,
+			"started_at": timeRecord.StartedAt,
+			"broke_at":   timeRecord.BrokeAt,
+			"ended_at":   timeRecord.EndedAt,
+		},
 	).Scan(&timeRecord.ID)
 	if err != nil {
 		return &Time{}, fmt.Errorf("failed to insert new time record: %w", err)
@@ -88,8 +90,11 @@ func UpdateTime(ctx context.Context, userID int64, timeRecord *Time) (*Time, err
 	timeRecord.UserID = userID
 
 	rows, err := database.Pool.Query(ctx,
-		"SELECT times.id, times.user_id, ticket_id, tickets.description, started_at, broke_at, ended_at FROM times LEFT OUTER JOIN tickets ON times.ticket_id = tickets.id WHERE times.id = $1 AND times.user_id = $2",
-		timeRecord.ID, timeRecord.UserID)
+		"SELECT times.id, times.user_id, ticket_id, tickets.description, started_at, broke_at, ended_at FROM times LEFT OUTER JOIN tickets ON times.ticket_id = tickets.id WHERE times.id = @id AND times.user_id = @user_id",
+		pgx.NamedArgs{
+			"id":      timeRecord.ID,
+			"user_id": timeRecord.UserID,
+		})
 	if err != nil {
 		return &Time{}, fmt.Errorf("failed to find time record to update: %w", err)
 	}
@@ -108,8 +113,14 @@ func UpdateTime(ctx context.Context, userID int64, timeRecord *Time) (*Time, err
 	newTime.UserID = userID
 
 	res, err := database.Pool.Exec(ctx,
-		"UPDATE times SET started_at = $1, broke_at = $2, ended_at = $3 WHERE user_id = $4 AND id = $5",
-		newTime.StartedAt, newTime.BrokeAt, newTime.EndedAt, newTime.UserID, newTime.ID)
+		"UPDATE times SET started_at = @started_at, broke_at = @broke_at, ended_at = @ended_at WHERE user_id = @user_id AND id = @id",
+		pgx.NamedArgs{
+			"started_at": newTime.StartedAt,
+			"broke_at":   newTime.BrokeAt,
+			"ended_at":   newTime.EndedAt,
+			"user_id":    newTime.UserID,
+			"id":         newTime.ID,
+		})
 	if err != nil {
 		return &Time{}, fmt.Errorf("failed to update time record: %w", err)
 	}
@@ -125,8 +136,11 @@ func DeleteTime(ctx context.Context, userID int64, timeRecord *Time) (*Time, err
 	timeRecord.UserID = userID
 
 	res, err := database.Pool.Exec(ctx,
-		"DELETE FROM times WHERE user_id = $1 AND id = $2",
-		timeRecord.UserID, timeRecord.ID)
+		"DELETE FROM times WHERE user_id = @user_id AND id = @id",
+		pgx.NamedArgs{
+			"user_id": timeRecord.UserID,
+			"id":      timeRecord.ID,
+		})
 	if err != nil {
 		return &Time{}, fmt.Errorf("failed to delete time record: %w", err)
 	}
