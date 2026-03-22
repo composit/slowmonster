@@ -1,0 +1,28 @@
+image: alpine/edge
+packages:
+  - go
+  - aws-cli
+  - jq
+sources:
+  - https://git.sr.ht/~mr_mattr/slowmonster
+secrets:
+  # ~/.aws/credentials — shared CI deploy IAM user
+  # The CI user needs s3:PutObject on the artifacts bucket,
+  # ssm:SendCommand, ssm:GetCommandInvocation, and ec2:DescribeInstances.
+  - 78afc3f5-8a05-4894-9819-a3230edfb8be
+environment:
+  ARTIFACT_BUCKET: nutrits-artifacts
+  AWS_DEFAULT_REGION: us-east-1
+tasks:
+  - deploy: |
+      cd slowmonster
+      branch="$(git rev-parse --abbrev-ref HEAD)"
+      case "$branch" in
+        main)    env=prod ;;
+        staging) env=staging ;;
+        *)
+          echo "Branch '$branch' is not a deploy branch — skipping."
+          complete-build
+          ;;
+      esac
+      scripts/deploy "$env"

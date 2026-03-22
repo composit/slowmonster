@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Deploy slowmonster to the bastion via S3 + SSM.
+# Works from both CI and local machines.
+#
+# Usage: scripts/deploy <prod|staging>
+#
+# Prerequisites:
+#   - AWS CLI configured
+#   - jq installed
+#   - Go toolchain (for building)
+
+ENV="${1:?Usage: scripts/deploy <prod|staging>}"
+ARTIFACT_BUCKET="${ARTIFACT_BUCKET:-nutrits-artifacts}"
+AWS_REGION="${AWS_DEFAULT_REGION:-us-east-1}"
+
+case "$ENV" in
+  prod|staging) ;;
+  *)
+    echo "Error: environment must be 'prod' or 'staging'" >&2
+    exit 1
+    ;;
+esac
+
+# Resolve version from git
+cd "$(git rev-parse --show-toplevel)"
+version="$(git rev-parse --short HEAD)"
+
+# Build
+echo "==> Building binaries ($version)..."
+mkdir -p build
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
+  -ldflags '-extldflags "-static"' \
+  -o build/server ./cmd/server
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
+  -ldflags '-extldflags "-static"' \
+  -o build/migrate ./cmd/migrate
+
+# Upload to S3
+echo "==> Uploading to s3://$ARTIFACT_BUCKET/slowmonster/$version/..."
+aws s3 cp build/server \
+  "s3://$ARTIFACT_BUCKET/slowmonster/$version/server" \
+  --region "$AWS_REGION" --quiet
+aws s3 cp build/migrate \
+  "s3://$ARTIFACT_BUCKET/slowmonster/$version/migrate" \
+  --region "$AWS_REGION" --quiet
+
+# Find bastion
+instance_id="$(aws ec2 describe-instances \
+  --region "$AWS_REGION" \
+  --filters "Name=tag:Name,Values=*-shared-bastion" \
+            "Name=instance-state-name,Values=running" \
+  --query 'Reservations[0].Instances[0].InstanceId' \
+  --output text)"
+
+if [ "$instance_id" = "None" ] || [ -z "$instance_id" ]; then
+  echo "Error: could not find bastion instance" >&2
+  exit 1
+fi
+
+# Deploy via SSM
+echo "==> Deploying $version to $ENV via SSM ($instance_id)..."
+
+params="$(jq -n \
+  --arg env "$ENV" \
+  --arg version "$version" \
+  --arg bucket "$ARTIFACT_BUCKET" \
+  --arg region "$AWS_REGION" \
+  '{commands: [
+    "set -e",
+    "ENV=\($env)",
+    "VERSION=\($version)",
+    "BUCKET=\($bucket)",
+    "REGION=\($region)",
+    "DIR=/opt/slowmonster",
+    "",
+    "echo \"==> Downloading artifacts...\"",
+    "aws s3 cp s3://$BUCKET/slowmonster/$VERSION/server /tmp/server-$ENV --region $REGION --quiet",
+    "aws s3 cp s3://$BUCKET/slowmonster/$VERSION/migrate /tmp/migrate-$ENV --region $REGION --quiet",
+    "",
+    "echo \"==> Installing binaries...\"",
+    "mv /tmp/server-$ENV $DIR/server-$ENV",
+    "mv /tmp/migrate-$ENV $DIR/migrate-$ENV",
+    "chmod 755 $DIR/server-$ENV $DIR/migrate-$ENV",
+    "chown slowmonster:slowmonster $DIR/server-$ENV $DIR/migrate-$ENV",
+    "",
+    "echo \"==> Running migrations...\"",
+    "sudo -u slowmonster bash -c \"set -a; source $DIR/$ENV.env; set +a; $DIR/migrate-$ENV\"",
+    "",
+    "echo \"==> Restarting service...\"",
+    "systemctl restart slowmonster@$ENV",
+    "systemctl is-active slowmonster@$ENV",
+    "echo \"==> Deployed $VERSION to $ENV successfully\""
+  ]}')"
+
+cmd_id="$(aws ssm send-command \
+  --region "$AWS_REGION" \
+  --instance-ids "$instance_id" \
+  --document-name "AWS-RunShellScript" \
+  --timeout-seconds 120 \
+  --comment "slowmonster deploy $version to $ENV" \
+  --parameters "$params" \
+  --query 'Command.CommandId' --output text)"
+
+echo "SSM command: $cmd_id"
+echo "Waiting for completion..."
+
+for i in $(seq 1 30); do
+  status="$(aws ssm get-command-invocation \
+    --region "$AWS_REGION" \
+    --command-id "$cmd_id" \
+    --instance-id "$instance_id" \
+    --query 'Status' --output text 2>/dev/null || echo "Pending")"
+  case "$status" in
+    Success)
+      echo "Deploy succeeded."
+      aws ssm get-command-invocation \
+        --region "$AWS_REGION" \
+        --command-id "$cmd_id" \
+        --instance-id "$instance_id" \
+        --query 'StandardOutputContent' --output text
+      exit 0
+      ;;
+    Failed|TimedOut|Cancelled)
+      echo "Deploy failed ($status):"
+      aws ssm get-command-invocation \
+        --region "$AWS_REGION" \
+        --command-id "$cmd_id" \
+        --instance-id "$instance_id" \
+        --query 'StandardErrorContent' --output text
+      exit 1
+      ;;
+  esac
+  sleep 4
+done
+echo "Error: timed out waiting for deploy" >&2
+exit 1
