@@ -46,17 +46,14 @@ aws s3 cp build/migrate \
   "s3://$ARTIFACT_BUCKET/slowmonster/$version/migrate" \
   --region "$AWS_REGION" --quiet
 
-# Find bastion
-instance_id="$(aws ec2 describe-instances \
-  --region "$AWS_REGION" \
-  --filters "Name=tag:Name,Values=*-shared-bastion" \
-            "Name=instance-state-name,Values=running" \
-  --query 'Reservations[0].Instances[0].InstanceId' \
-  --output text)"
-
-if [ "$instance_id" = "None" ] || [ -z "$instance_id" ]; then
-  echo "Error: could not find bastion instance" >&2
-  exit 1
+# Bastion instance ID from SSM (or override with BASTION_INSTANCE_ID env var)
+if [ -n "${BASTION_INSTANCE_ID:-}" ]; then
+  instance_id="$BASTION_INSTANCE_ID"
+else
+  instance_id="$(aws ssm get-parameter \
+    --region "$AWS_REGION" \
+    --name /shared/bastion-instance-id \
+    --query 'Parameter.Value' --output text)"
 fi
 
 # Deploy via SSM

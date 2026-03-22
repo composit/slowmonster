@@ -8,7 +8,7 @@ sources:
 secrets:
   # ~/.aws/credentials — shared CI deploy IAM user
   # The CI user needs s3:PutObject on the artifacts bucket,
-  # ssm:SendCommand, ssm:GetCommandInvocation, and ec2:DescribeInstances.
+  # ssm:SendCommand, and ssm:GetCommandInvocation.
   - 78afc3f5-8a05-4894-9819-a3230edfb8be
 environment:
   ARTIFACT_BUCKET: nutrits-artifacts
