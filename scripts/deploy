@@ -95,7 +95,7 @@ cmd_id="$(aws ssm send-command \
   --region "$AWS_REGION" \
   --instance-ids "$instance_id" \
   --document-name "AWS-RunShellScript" \
-  --timeout-seconds 120 \
+  --timeout-seconds 300 \
   --comment "slowmonster deploy $version to $ENV" \
   --parameters "$params" \
   --query 'Command.CommandId' --output text)"
@@ -103,7 +103,7 @@ cmd_id="$(aws ssm send-command \
 echo "SSM command: $cmd_id"
 echo "Waiting for completion..."
 
-for i in $(seq 1 30); do
+for i in $(seq 1 60); do
   status="$(aws ssm get-command-invocation \
     --region "$AWS_REGION" \
     --command-id "$cmd_id" \
@@ -129,7 +129,7 @@ for i in $(seq 1 30); do
       exit 1
       ;;
   esac
-  sleep 4
+  sleep 5
 done
-echo "Error: timed out waiting for deploy" >&2
+echo "Error: timed out waiting for deploy (last status: $status)" >&2
 exit 1
