@@ -6,15 +6,15 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"path/filepath"
 
 	"github.com/golang-migrate/migrate/v4"
 	_ "github.com/golang-migrate/migrate/v4/database/pgx/v5"
-	_ "github.com/golang-migrate/migrate/v4/source/file"
+	"github.com/golang-migrate/migrate/v4/source/iofs"
 	homedir "github.com/mitchellh/go-homedir"
 	"github.com/spf13/viper"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
+	"git.sr.ht/~mr_mattr/slowmonster/internal/migrations"
 )
 
 func main() {
@@ -26,16 +26,13 @@ func main() {
 		os.Exit(1)
 	}
 
-	wd, err := os.Getwd()
+	source, err := iofs.New(migrations.FS, ".")
 	if err != nil {
-		slog.ErrorContext(ctx, "failed finding the current working directory", "error", err)
+		slog.ErrorContext(ctx, "failed creating migration source", "error", err)
 		os.Exit(1)
 	}
 
-	m, err := migrate.New(
-		"file://"+filepath.Join(wd, "internal", "migrations"),
-		config.ConnectURL(),
-	)
+	m, err := migrate.NewWithSourceInstance("iofs", source, config.ConnectURL())
 	if err != nil {
 		slog.ErrorContext(ctx, "failed creating migrate instance", "error", err)
 		os.Exit(1)

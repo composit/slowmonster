@@ -41,10 +41,10 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
 echo "==> Uploading to s3://$ARTIFACT_BUCKET/slowmonster/$version/..."
 aws s3 cp build/server \
   "s3://$ARTIFACT_BUCKET/slowmonster/$version/server" \
-  --region "$AWS_REGION" --quiet
+  --region "$AWS_REGION"
 aws s3 cp build/migrate \
   "s3://$ARTIFACT_BUCKET/slowmonster/$version/migrate" \
-  --region "$AWS_REGION" --quiet
+  --region "$AWS_REGION"
 
 # Bastion instance ID from SSM (or override with BASTION_INSTANCE_ID env var)
 if [ -n "${BASTION_INSTANCE_ID:-}" ]; then
@@ -73,12 +73,10 @@ params="$(jq -n \
     "DIR=/opt/slowmonster",
     "",
     "echo \"==> Downloading artifacts...\"",
-    "aws s3 cp s3://$BUCKET/slowmonster/$VERSION/server /tmp/server-$ENV --region $REGION --quiet",
-    "aws s3 cp s3://$BUCKET/slowmonster/$VERSION/migrate /tmp/migrate-$ENV --region $REGION --quiet",
+    "aws s3 cp s3://$BUCKET/slowmonster/$VERSION/server /tmp/server-$ENV --region $REGION",
+    "aws s3 cp s3://$BUCKET/slowmonster/$VERSION/migrate /tmp/migrate-$ENV --region $REGION",
     "",
     "echo \"==> Installing binaries...\"",
-    "mkdir -p $DIR",
-    "id -u slowmonster &>/dev/null || useradd -r -s /sbin/nologin slowmonster",
     "mv /tmp/server-$ENV $DIR/server-$ENV",
     "mv /tmp/migrate-$ENV $DIR/migrate-$ENV",
     "chmod 755 $DIR/server-$ENV $DIR/migrate-$ENV",
