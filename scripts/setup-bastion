@@ -16,6 +16,7 @@ set -euo pipefail
 
 AWS_REGION="${AWS_DEFAULT_REGION:-us-east-1}"
 SECRET_ID="${SECRET_ID:-slowmonster-config}"
+export AWS_PAGER=""
 TARGET="${1:?Usage: scripts/setup-bastion <prod|staging|all>}"
 
 case "$TARGET" in
@@ -40,6 +41,11 @@ fi
 
 echo "==> Setting up bastion ($instance_id) for: $ENVS"
 
+# Prompt for master DB credentials (needed to create the slowmonster DB user)
+read -rp "Aurora master username: " MASTER_DB_USER
+read -rsp "Aurora master password: " MASTER_DB_PASS
+echo
+
 # Build the setup commands
 # SSM runs as root, so no sudo needed
 read -r -d '' SETUP_COMMANDS <<'SCRIPT' || true
@@ -47,6 +53,8 @@ set -e
 DIR=/opt/slowmonster
 REGION=__REGION__
 SECRET_ID=__SECRET_ID__
+MASTER_DB_USER=__MASTER_DB_USER__
+MASTER_DB_PASS=__MASTER_DB_PASS__
 
 echo "==> Creating user and directories..."
 id -u slowmonster &>/dev/null || useradd -r -s /sbin/nologin slowmonster
@@ -67,6 +75,23 @@ DB_PASS=$(echo "$CONFIG" | jq -r '.db_password')
 JWT_PRIV=$(echo "$CONFIG" | jq -r '.jwt_private_key')
 JWT_PUB=$(echo "$CONFIG" | jq -r '.jwt_public_key')
 
+echo "==> Ensuring database user and schemas exist..."
+yum install -y postgresql15 &>/dev/null || true
+export PGPASSWORD="$MASTER_DB_PASS"
+psql -h "$DB_HOST" -p "$DB_PORT" -U "$MASTER_DB_USER" -d "$DB_NAME" <<EOSQL
+DO \$\$
+BEGIN
+  IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = '$DB_USER') THEN
+    CREATE USER $DB_USER WITH PASSWORD '$DB_PASS';
+    RAISE NOTICE 'Created user %', '$DB_USER';
+  ELSE
+    ALTER USER $DB_USER WITH PASSWORD '$DB_PASS';
+    RAISE NOTICE 'User % already exists, updated password', '$DB_USER';
+  END IF;
+END
+\$\$;
+EOSQL
+
 for ENV in __ENVS__; do
   echo "==> Configuring $ENV environment..."
 
@@ -74,6 +99,18 @@ for ENV in __ENVS__; do
     prod)    LISTEN_PORT=50051; DB_SCHEMA=slowmonster_prod ;;
     staging) LISTEN_PORT=50052; DB_SCHEMA=slowmonster_staging ;;
   esac
+
+  # Create schema if it doesn't exist, ensure ownership
+  psql -h "$DB_HOST" -p "$DB_PORT" -U "$MASTER_DB_USER" -d "$DB_NAME" <<EOSQL
+    CREATE SCHEMA IF NOT EXISTS $DB_SCHEMA;
+    ALTER SCHEMA $DB_SCHEMA OWNER TO $DB_USER;
+    GRANT ALL ON SCHEMA $DB_SCHEMA TO $DB_USER;
+    GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA $DB_SCHEMA TO $DB_USER;
+    GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA $DB_SCHEMA TO $DB_USER;
+    ALTER DEFAULT PRIVILEGES IN SCHEMA $DB_SCHEMA GRANT ALL ON TABLES TO $DB_USER;
+    ALTER DEFAULT PRIVILEGES IN SCHEMA $DB_SCHEMA GRANT ALL ON SEQUENCES TO $DB_USER;
+EOSQL
+  echo "  -> Ensured schema $DB_SCHEMA exists"
 
   # Write env file
   cat > $DIR/$ENV.env <<EOF
@@ -99,6 +136,7 @@ EOF
 
   echo "  -> Wrote $DIR/$ENV.env and JWT keys"
 done
+unset PGPASSWORD
 
 echo "==> Installing systemd unit..."
 cat > /etc/systemd/system/slowmonster@.service <<'UNIT'
@@ -144,6 +182,8 @@ SCRIPT
 SETUP_COMMANDS="${SETUP_COMMANDS//__REGION__/$AWS_REGION}"
 SETUP_COMMANDS="${SETUP_COMMANDS//__SECRET_ID__/$SECRET_ID}"
 SETUP_COMMANDS="${SETUP_COMMANDS//__ENVS__/$ENVS}"
+SETUP_COMMANDS="${SETUP_COMMANDS//__MASTER_DB_USER__/$MASTER_DB_USER}"
+SETUP_COMMANDS="${SETUP_COMMANDS//__MASTER_DB_PASS__/$MASTER_DB_PASS}"
 
 # Convert to JSON array of commands (one element = the whole script)
 params="$(jq -n --arg script "$SETUP_COMMANDS" '{commands: [$script]}')"
