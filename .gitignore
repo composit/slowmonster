@@ -1,7 +1,7 @@
 # vim swap files
 *.swp
 
-.slowmosrv.yaml
+.slowmo*.yaml
 
 server/server
 
