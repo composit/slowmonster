@@ -76,7 +76,7 @@ func TestListTickets(t *testing.T) {
 	t.Parallel()
 
 	s := &TestTicketClient{
-		Tickets: []api.Ticket{{
+		Tickets: []*api.Ticket{{
 			Id:          123,
 			Description: "pretty good ticket",
 			ClosedAt:    time.Now().UnixNano(),
@@ -93,11 +93,11 @@ func TestListTickets(t *testing.T) {
 // TestTicketClient is a test double for client.TicketClient.
 type TestTicketClient struct {
 	Error   error
-	Tickets []api.Ticket
+	Tickets []*api.Ticket
 }
 
 // GetTickets implements client.TicketClient.
-func (c *TestTicketClient) GetTickets() ([]api.Ticket, error) {
+func (c *TestTicketClient) GetTickets() ([]*api.Ticket, error) {
 	return c.Tickets, c.Error
 }
 

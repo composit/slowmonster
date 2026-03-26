@@ -13,7 +13,7 @@ func TestReport(t *testing.T) {
 	t.Parallel()
 
 	c := &TestReportClient{
-		Reports: []api.TotalReport{},
+		Reports: []*api.TotalReport{},
 		Error:   nil,
 	}
 
@@ -27,10 +27,10 @@ func TestReport(t *testing.T) {
 // TestReportClient is a test double for client.ReportClient.
 type TestReportClient struct {
 	Error   error
-	Reports []api.TotalReport
+	Reports []*api.TotalReport
 }
 
 // TicketTotals implements client.ReportClient.
-func (c *TestReportClient) TicketTotals(_ *api.TotalsQuery) ([]api.TotalReport, error) {
+func (c *TestReportClient) TicketTotals(_ *api.TotalsQuery) ([]*api.TotalReport, error) {
 	return c.Reports, c.Error
 }

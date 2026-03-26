@@ -48,7 +48,7 @@ func TicketTotals(
 
 	reports := make([]TicketReport, len(rs))
 	for i, r := range rs {
-		reports[i] = aToTicketReport(&r)
+		reports[i] = aToTicketReport(r)
 	}
 
 	for _, t := range reports {

@@ -32,7 +32,7 @@ func EditAmounts(c client.AmountClient, u ui.Interactor, tIDs []int64, amountedA
 
 	amounts := []Amount{}
 	for _, a := range r {
-		amounts = append(amounts, aToAmount(&a))
+		amounts = append(amounts, aToAmount(a))
 	}
 
 	b := byteifyAmounts(amounts, u.Location())

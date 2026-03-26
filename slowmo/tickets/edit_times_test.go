@@ -19,7 +19,7 @@ func TestEditTimesNoChange(t *testing.T) {
 	t.Parallel()
 
 	s := &testTimeClient{
-		Times: []api.Time{{
+		Times: []*api.Time{{
 			Id:          123,
 			TicketId:    456,
 			Description: "good ticket",
@@ -42,7 +42,7 @@ func TestEditTimesCreate(t *testing.T) {
 	newTime := " | 012 | second ticket | 2017-01-02 00:01:01 | 2017-01-02 00:01:03\n"
 
 	s := &testTimeClient{
-		Times: []api.Time{{
+		Times: []*api.Time{{
 			Id:          123,
 			TicketId:    456,
 			Description: "good ticket",
@@ -71,7 +71,7 @@ func TestEditTimesUpdate(t *testing.T) {
 	updatedTime := "123 | 456 | good ticket | 2017-01-02 00:01:01 | 2017-01-02 00:01:03\n"
 
 	s := &testTimeClient{
-		Times: []api.Time{{
+		Times: []*api.Time{{
 			Id:          123,
 			TicketId:    456,
 			Description: "good ticket",
@@ -98,7 +98,7 @@ func TestEditTimesDelete(t *testing.T) {
 	t.Parallel()
 
 	s := &testTimeClient{
-		Times: []api.Time{{
+		Times: []*api.Time{{
 			Id:          123,
 			TicketId:    456,
 			Description: "good ticket",
@@ -127,7 +127,7 @@ func TestLineErrors(t *testing.T) {
 	updatedTime := "abc | 456 | good ticket | 2017-01-02 00:01:01 | 2017-01-02 00:01:03\n"
 
 	s := &testTimeClient{
-		Times: []api.Time{{
+		Times: []*api.Time{{
 			Id:          123,
 			TicketId:    456,
 			Description: "good ticket",
@@ -157,13 +157,13 @@ func TestLineErrors(t *testing.T) {
 
 type testTimeClient struct {
 	Error       error
-	Times       []api.Time
+	Times       []*api.Time
 	createCount int
 	updateCount int
 	deleteCount int
 }
 
-func (c *testTimeClient) GetTimes(_ *api.TimeQuery) ([]api.Time, error) {
+func (c *testTimeClient) GetTimes(_ *api.TimeQuery) ([]*api.Time, error) {
 	return c.Times, c.Error
 }
 

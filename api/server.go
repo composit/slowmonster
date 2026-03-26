@@ -14,6 +14,12 @@ type Authenticator interface {
 
 // Server represents the gRPC server.
 type Server struct {
+	UnimplementedAmountServServer
+	UnimplementedSessionServServer
+	UnimplementedTicketServServer
+	UnimplementedTimeServServer
+	UnimplementedUserServServer
+
 	Auth           Authenticator
 	PrivateKeyFile string
 }

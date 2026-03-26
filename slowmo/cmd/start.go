@@ -53,10 +53,10 @@ func pickTicket(app *App) (int64, error) {
 	}
 
 	items := make([]picker.Item, len(apiTickets))
-	for i, t := range apiTickets {
+	for i := range apiTickets {
 		items[i] = picker.Item{
-			ID:    t.GetId(),
-			Label: fmt.Sprintf("%d - %s", t.GetId(), t.GetDescription()),
+			ID:    apiTickets[i].GetId(),
+			Label: fmt.Sprintf("%d - %s", apiTickets[i].GetId(), apiTickets[i].GetDescription()),
 		}
 	}
 

@@ -58,10 +58,10 @@ func pickRunningTime(app *App) (int64, error) {
 	}
 
 	items := make([]picker.Item, len(apiTimes))
-	for i, t := range apiTimes {
+	for i := range apiTimes {
 		items[i] = picker.Item{
-			ID:    t.GetId(),
-			Label: fmt.Sprintf("%d - %d - %s", t.GetId(), t.GetTicketId(), t.GetDescription()),
+			ID:    apiTimes[i].GetId(),
+			Label: fmt.Sprintf("%d - %d - %s", apiTimes[i].GetId(), apiTimes[i].GetTicketId(), apiTimes[i].GetDescription()),
 		}
 	}
 

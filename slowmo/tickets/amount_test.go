@@ -45,10 +45,10 @@ func TestAddBadAmount(t *testing.T) {
 
 type testAmountClient struct {
 	Error   error
-	Amounts []api.Amount
+	Amounts []*api.Amount
 }
 
-func (c *testAmountClient) GetAmounts(_ *api.AmountQuery) ([]api.Amount, error) {
+func (c *testAmountClient) GetAmounts(_ *api.AmountQuery) ([]*api.Amount, error) {
 	return c.Amounts, c.Error
 }
 

@@ -12,7 +12,7 @@ import (
 
 // TimeClient is the interface to the time API
 type TimeClient interface {
-	GetTimes(query *api.TimeQuery) ([]api.Time, error)
+	GetTimes(query *api.TimeQuery) ([]*api.Time, error)
 	CreateTime(t *api.Time) error
 	UpdateTime(t *api.Time) error
 	DeleteTime(t *api.Time) error
@@ -20,15 +20,15 @@ type TimeClient interface {
 
 // GetTimes calls the API to get times according
 // to query results
-func (s *Session) GetTimes(q *api.TimeQuery) ([]api.Time, error) {
+func (s *Session) GetTimes(q *api.TimeQuery) ([]*api.Time, error) {
 	c := api.NewTimeServClient(s.Conn)
 
 	stream, err := c.GetTimes(context.Background(), q)
 	if err != nil {
-		return []api.Time{}, fmt.Errorf("there was an error connecting to the times API: %w", err)
+		return []*api.Time{}, fmt.Errorf("there was an error connecting to the times API: %w", err)
 	}
 
-	times := []api.Time{}
+	times := []*api.Time{}
 
 	for {
 		t, recvErr := stream.Recv()
@@ -40,7 +40,7 @@ func (s *Session) GetTimes(q *api.TimeQuery) ([]api.Time, error) {
 			return times, fmt.Errorf("there was an error receiving times from the API: %w", recvErr)
 		}
 
-		times = append(times, *t)
+		times = append(times, t)
 	}
 
 	return times, nil

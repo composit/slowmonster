@@ -9,7 +9,7 @@ import (
 
 // AmountClient is the interface to the amounts API
 type AmountClient interface {
-	GetAmounts(query *api.AmountQuery) ([]api.Amount, error)
+	GetAmounts(query *api.AmountQuery) ([]*api.Amount, error)
 	CreateAmount(amount *api.Amount) error
 	UpdateAmount(amount *api.Amount) error
 	DeleteAmount(amount *api.Amount) error
@@ -19,9 +19,9 @@ type AmountClient interface {
 // to query params
 //
 //nolint:godox // known improvement
-func (s *Session) GetAmounts(_ *api.AmountQuery) ([]api.Amount, error) {
+func (s *Session) GetAmounts(_ *api.AmountQuery) ([]*api.Amount, error) {
 	// TODO: implement this method
-	return []api.Amount{}, nil
+	return []*api.Amount{}, nil
 }
 
 // CreateAmount calls the API to create an amount

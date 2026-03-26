@@ -12,22 +12,22 @@ import (
 
 // TicketClient is the interface to the tickets api
 type TicketClient interface {
-	GetTickets() ([]api.Ticket, error)
+	GetTickets() ([]*api.Ticket, error)
 	CreateTicket(ticket *api.Ticket) error
 	UpdateTicket(ticket *api.Ticket) error
 	DeleteTicket(ticket *api.Ticket) error
 }
 
 // GetTickets calls the API to get tickets for the current user
-func (s *Session) GetTickets() ([]api.Ticket, error) {
+func (s *Session) GetTickets() ([]*api.Ticket, error) {
 	c := api.NewTicketServClient(s.Conn)
 
 	stream, err := c.GetTickets(context.Background(), &api.TicketQuery{})
 	if err != nil {
-		return []api.Ticket{}, fmt.Errorf("there was an error connecting to the tickets API: %w", err)
+		return []*api.Ticket{}, fmt.Errorf("there was an error connecting to the tickets API: %w", err)
 	}
 
-	tickets := []api.Ticket{}
+	tickets := []*api.Ticket{}
 
 	for {
 		t, recvErr := stream.Recv()
@@ -39,7 +39,7 @@ func (s *Session) GetTickets() ([]api.Ticket, error) {
 			return tickets, fmt.Errorf("there was an error receiving tickets from the API: %w", recvErr)
 		}
 
-		tickets = append(tickets, *t)
+		tickets = append(tickets, t)
 	}
 
 	return tickets, nil

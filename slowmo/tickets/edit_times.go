@@ -33,7 +33,7 @@ func EditTimes(c client.TimeClient, u ui.Interactor, tIDs []int64, start, end ti
 
 	times := []Time{}
 	for _, t := range r {
-		times = append(times, aToTime(&t))
+		times = append(times, aToTime(t))
 	}
 
 	if len(times) < 1 {

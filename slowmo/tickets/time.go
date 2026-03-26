@@ -66,7 +66,7 @@ func ListTimes(c client.TimeClient, u ui.Interactor) error {
 
 	times := []Time{}
 	for _, a := range r {
-		times = append(times, aToTime(&a))
+		times = append(times, aToTime(a))
 	}
 
 	for _, t := range times {

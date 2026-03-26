@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 
-protoc --go_out=. --go-grpc_out=. api/*.proto
+protoc --go_out=paths=source_relative:. --go-grpc_out=paths=source_relative:. api/*.proto
 

@@ -62,7 +62,7 @@ func ListTickets(c client.TicketClient, u ui.Interactor) error {
 
 	tickets := []Ticket{}
 	for _, a := range r {
-		tickets = append(tickets, aToTicket(&a))
+		tickets = append(tickets, aToTicket(a))
 	}
 
 	for _, t := range tickets {
