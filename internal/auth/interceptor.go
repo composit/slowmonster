@@ -21,6 +21,19 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/internal/keys"
 )
 
+var (
+	// ErrDecodePEM is returned when the PEM block cannot be decoded.
+	ErrDecodePEM = errors.New("failed to decode PEM block")
+	// ErrNotECDSA is returned when the public key is not ECDSA.
+	ErrNotECDSA = errors.New("public key is not ECDSA")
+	// ErrInvalidToken is returned when the token is not valid.
+	ErrInvalidToken = errors.New("invalid token")
+	// ErrTokenProcessing is returned when the token claims cannot be read.
+	ErrTokenProcessing = errors.New("failed to process token")
+	// ErrMissingUserID is returned when the token does not contain a user ID.
+	ErrMissingUserID = errors.New("missing user ID in token")
+)
+
 //nolint:gochecknoglobals // noAuth defines routes that skip authentication, needed at package level
 var noAuth = []string{"/api.SessionServ/Create", "/api.UserServ/CreateUser"}
 
@@ -118,7 +131,7 @@ func (i *Interceptor) parsePublicKey() (*ecdsa.PublicKey, error) {
 
 	blockPub, _ := pem.Decode(pemData)
 	if blockPub == nil {
-		return nil, errors.New("failed to decode PEM block")
+		return nil, ErrDecodePEM
 	}
 
 	genericPublicKey, err := x509.ParsePKIXPublicKey(blockPub.Bytes)
@@ -128,7 +141,7 @@ func (i *Interceptor) parsePublicKey() (*ecdsa.PublicKey, error) {
 
 	publicKey, ok := genericPublicKey.(*ecdsa.PublicKey)
 	if !ok {
-		return nil, errors.New("public key is not ECDSA")
+		return nil, ErrNotECDSA
 	}
 
 	return publicKey, nil
@@ -156,17 +169,17 @@ func (i *Interceptor) authenticate(ctx context.Context) (context.Context, error)
 	}
 
 	if !token.Valid {
-		return ctx, errors.New("invalid token")
+		return ctx, ErrInvalidToken
 	}
 
 	claims, ok := token.Claims.(jwt.MapClaims)
 	if !ok {
-		return ctx, errors.New("failed to process token")
+		return ctx, ErrTokenProcessing
 	}
 
 	idX, ok := claims["user_id"]
 	if !ok {
-		return ctx, errors.New("missing user ID in token")
+		return ctx, ErrMissingUserID
 	}
 
 	idF, ok := idX.(float64)

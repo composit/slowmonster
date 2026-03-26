@@ -15,6 +15,13 @@ import (
 	"google.golang.org/grpc/status"
 )
 
+var (
+	// ErrDecodeKeyData is returned when the private key PEM block cannot be decoded.
+	ErrDecodeKeyData = errors.New("failed to decode key data")
+	// ErrWrongKeyType is returned when the private key is not a PRIVATE KEY block.
+	ErrWrongKeyType = errors.New("key is of the wrong type")
+)
+
 // Session contains a session token.
 type Session struct {
 	Token string
@@ -50,11 +57,11 @@ func Login(ctx context.Context, username, password, privateKeyFile string) (Sess
 
 	block, _ := pem.Decode(certData)
 	if block == nil {
-		return Session{}, errors.New("failed to decode key data")
+		return Session{}, ErrDecodeKeyData
 	}
 
 	if block.Type != "PRIVATE KEY" {
-		return Session{}, errors.New("key is of the wrong type")
+		return Session{}, ErrWrongKeyType
 	}
 
 	parsed, parseErr := x509.ParsePKCS8PrivateKey(block.Bytes)

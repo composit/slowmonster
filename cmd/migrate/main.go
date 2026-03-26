@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -38,7 +39,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	if errUp := m.Up(); errUp != nil && errUp != migrate.ErrNoChange {
+	if errUp := m.Up(); errUp != nil && !errors.Is(errUp, migrate.ErrNoChange) {
 		slog.ErrorContext(ctx, "failed migrating", "error", errUp)
 		os.Exit(1)
 	}

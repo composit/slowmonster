@@ -10,6 +10,13 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
 
+var (
+	// ErrMissingUserID is returned when the user ID is not present in the request context.
+	ErrMissingUserID = errors.New("missing user id in request context")
+	// ErrWrongUserIDType is returned when the user ID in the context is not an int64.
+	ErrWrongUserIDType = errors.New("request user id is of wrong type")
+)
+
 // GetTickets lists a user's tickets.
 func (s *Server) GetTickets(_ *TicketQuery, stream TicketServ_GetTicketsServer) error {
 	id, err := getUserIDFromContext(stream.Context())
@@ -76,12 +83,12 @@ func ticketToA(t *tickets.Ticket) *Ticket {
 func getUserIDFromContext(ctx context.Context) (int64, error) {
 	id := ctx.Value(keys.UserID{})
 	if id == nil {
-		return 0, errors.New("missing user id in request context")
+		return 0, ErrMissingUserID
 	}
 
 	idi, ok := id.(int64)
 	if !ok {
-		return 0, fmt.Errorf("request user id is of wrong type: %[1]v is of type %[1]T", id)
+		return 0, fmt.Errorf("%w: %[2]v is of type %[2]T", ErrWrongUserIDType, id)
 	}
 
 	return idi, nil

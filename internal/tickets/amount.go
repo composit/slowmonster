@@ -78,7 +78,9 @@ func CreateAmount(ctx context.Context, userID int64, amount *Amount) (*Amount, e
 	return amount, nil
 }
 
-// UpdateAmount updates a amount record in the database.
+// UpdateAmount updates an amount record in the database.
+//
+//nolint:dupl // UpdateAmount and UpdateTime share a pattern but operate on different types and queries
 func UpdateAmount(ctx context.Context, userID int64, amount *Amount) (*Amount, error) {
 	// ensures users can only find and return values from their own amounts
 	amount.UserID = userID

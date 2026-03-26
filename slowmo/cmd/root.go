@@ -31,6 +31,7 @@ var (
 // NewRootCmd builds the complete command tree.
 func NewRootCmd() *cobra.Command {
 	var cfgFile string
+
 	var verbose bool
 
 	cmd := &cobra.Command{

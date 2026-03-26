@@ -83,6 +83,8 @@ func CreateTime(ctx context.Context, userID int64, timeRecord *Time) (*Time, err
 }
 
 // UpdateTime updates a time record in the database.
+//
+//nolint:dupl // UpdateTime and UpdateAmount share a pattern but operate on different types and queries
 func UpdateTime(ctx context.Context, userID int64, timeRecord *Time) (*Time, error) {
 	// ensures users can only find and return values from their own times
 	timeRecord.UserID = userID

@@ -100,11 +100,13 @@ func (s *Session) setRequestMetadata(ctx context.Context) context.Context {
 	md := metadata.Pairs(keys.RequestIDMetadataKey, reqID)
 
 	token, err := os.ReadFile(s.TokenFile)
-	if errors.Is(err, os.ErrNotExist) {
+
+	switch {
+	case errors.Is(err, os.ErrNotExist):
 		// no token file yet — expected before first login
-	} else if err != nil {
+	case err != nil:
 		slog.WarnContext(ctx, "error reading auth token, no token set in request", "error", err)
-	} else {
+	default:
 		md.Append("token", string(token))
 	}
 

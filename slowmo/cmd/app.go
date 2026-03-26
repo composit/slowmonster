@@ -16,5 +16,5 @@ type App struct {
 type appKey struct{}
 
 func appFromCmd(cmd *cobra.Command) *App {
-	return cmd.Context().Value(appKey{}).(*App)
+	return cmd.Context().Value(appKey{}).(*App) //nolint:errcheck,forcetypeassert // panic on nil is intentional; app must be set by PersistentPreRunE
 }
