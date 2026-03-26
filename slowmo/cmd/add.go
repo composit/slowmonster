@@ -2,6 +2,8 @@ package cmd
 
 import (
 	"errors"
+	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -10,8 +12,8 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
 )
 
-// ErrAmountRequired is returned when the --amount flag is not provided.
-var ErrAmountRequired = errors.New("required flag \"amount\" not set")
+// ErrInvalidAmount is returned when the user provides a non-numeric amount.
+var ErrInvalidAmount = errors.New("invalid amount: must be a number")
 
 func newAddCmd() *cobra.Command {
 	var ticketID int64
@@ -39,7 +41,12 @@ func newAddCmd() *cobra.Command {
 			}
 
 			if !cmd.Flags().Changed("amount") {
-				return ErrAmountRequired
+				var err error
+
+				amount, err = getAmount(app.UI)
+				if err != nil {
+					return err
+				}
 			}
 
 			amountedAt := time.Now().UTC()
@@ -52,4 +59,20 @@ func newAddCmd() *cobra.Command {
 	cmd.Flags().Float64Var(&amount, "amount", 0, "the amount to add")
 
 	return cmd
+}
+
+func getAmount(u ui.Interactor) (float64, error) {
+	u.Display("Amount, please: ")
+
+	result, err := u.Read()
+	if err != nil {
+		return 0, fmt.Errorf("failed to read amount: %w", err)
+	}
+
+	amount, err := strconv.ParseFloat(result, 64)
+	if err != nil {
+		return 0, ErrInvalidAmount
+	}
+
+	return amount, nil
 }

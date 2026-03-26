@@ -20,6 +20,15 @@ type Ticket struct {
 
 // Create adds a new ticket to the user's list of tickets
 func Create(c client.TicketClient, u ui.Interactor, description string) error {
+	if description == "" {
+		var err error
+
+		description, err = getDescription(u)
+		if err != nil {
+			return fmt.Errorf("failed to get description: %w", err)
+		}
+	}
+
 	t := api.Ticket{
 		Description: description,
 	}
@@ -31,6 +40,17 @@ func Create(c client.TicketClient, u ui.Interactor, description string) error {
 	u.Displayf("Ticket created: %s\n", description)
 
 	return nil
+}
+
+func getDescription(u ui.Interactor) (string, error) {
+	u.Display("Description, please: ")
+
+	result, err := u.Read()
+	if err != nil {
+		return "", fmt.Errorf("failed to read description: %w", err)
+	}
+
+	return result, nil
 }
 
 // ListTickets displays the tickets assigned to a user

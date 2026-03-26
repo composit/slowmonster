@@ -32,6 +32,7 @@ func TestCreateBadTicket(t *testing.T) {
 		Error: errBadTicket,
 	}
 	u := testhelper.NewReturner()
+	u.SetReads("prompted description", "")
 
 	err := tickets.Create(s, u, "")
 	if err == nil {
@@ -40,6 +41,18 @@ func TestCreateBadTicket(t *testing.T) {
 
 	if !strings.Contains(err.Error(), "bad ticket") {
 		t.Errorf("bad error message: %s", err)
+	}
+}
+
+func TestCreatePromptsForDescription(t *testing.T) {
+	t.Parallel()
+
+	s := &TestTicketClient{}
+	u := testhelper.NewReturner()
+	u.SetReads("prompted description", "")
+
+	if err := tickets.Create(s, u, ""); err != nil {
+		t.Error(err)
 	}
 }
 

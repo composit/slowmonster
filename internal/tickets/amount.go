@@ -63,11 +63,10 @@ func CreateAmount(ctx context.Context, userID int64, amount *Amount) (*Amount, e
 	amount.UserID = userID
 
 	err := database.Pool.QueryRow(ctx,
-		"INSERT INTO amounts (user_id, ticket_id, description, amount, amounted_at) VALUES (@user_id, @ticket_id, @description, @amount, @amounted_at) RETURNING id",
+		"INSERT INTO amounts (user_id, ticket_id, amount, amounted_at) VALUES (@user_id, @ticket_id, @amount, @amounted_at) RETURNING id",
 		pgx.NamedArgs{
 			"user_id":     amount.UserID,
 			"ticket_id":   amount.TicketID,
-			"description": amount.Description,
 			"amount":      amount.Amount,
 			"amounted_at": amount.AmountedAt,
 		},
@@ -85,7 +84,7 @@ func UpdateAmount(ctx context.Context, userID int64, amount *Amount) (*Amount, e
 	amount.UserID = userID
 
 	rows, err := database.Pool.Query(ctx,
-		"SELECT id, user_id, ticket_id, description, amount, amounted_at FROM amounts WHERE id = @id AND user_id = @user_id",
+		"SELECT id, user_id, ticket_id, amount, amounted_at FROM amounts WHERE id = @id AND user_id = @user_id",
 		pgx.NamedArgs{
 			"id":      amount.ID,
 			"user_id": amount.UserID,
