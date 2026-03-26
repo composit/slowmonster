@@ -87,11 +87,6 @@ func aToTime(a *Time) *tickets.Time {
 		t.StartedAt = &s
 	}
 
-	if a.GetBrokeAt() > 0 {
-		b := time.Unix(0, a.GetBrokeAt())
-		t.BrokeAt = &b
-	}
-
 	if a.GetEndedAt() > 0 {
 		e := time.Unix(0, a.GetEndedAt())
 		t.EndedAt = &e
@@ -106,16 +101,11 @@ func timeToA(t *tickets.Time) *Time {
 		TicketId:    t.TicketID,
 		Description: t.Description,
 		StartedAt:   0,
-		BrokeAt:     0,
 		EndedAt:     0,
 	}
 
 	if t.StartedAt != nil {
 		a.StartedAt = t.StartedAt.UnixNano()
-	}
-
-	if t.BrokeAt != nil {
-		a.BrokeAt = t.BrokeAt.UnixNano()
 	}
 
 	if t.EndedAt != nil {

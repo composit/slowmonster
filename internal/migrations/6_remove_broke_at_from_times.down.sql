@@ -1,0 +1,1 @@
+ALTER TABLE times ADD COLUMN broke_at TIMESTAMP

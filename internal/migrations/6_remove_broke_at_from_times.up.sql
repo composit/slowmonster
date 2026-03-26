@@ -1,0 +1,1 @@
+ALTER TABLE times DROP COLUMN broke_at

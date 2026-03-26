@@ -14,7 +14,6 @@ import (
 // Time represents time logged against a ticket.
 type Time struct {
 	StartedAt   *time.Time `db:"started_at" json:"started_at"`
-	BrokeAt     *time.Time `db:"broke_at" json:"broke_at"`
 	EndedAt     *time.Time `db:"ended_at" json:"ended_at"`
 	Description string     `db:"description" json:"description"`
 	ID          int64      `db:"id" json:"id"`
@@ -32,7 +31,7 @@ type TimeQuery struct {
 
 // GetTimesByUserID returns all times in the database associated with a user id.
 func GetTimesByUserID(ctx context.Context, userID int64, query *TimeQuery) ([]Time, error) {
-	queryStr := "SELECT times.id, times.user_id, ticket_id, tickets.description, started_at, broke_at, ended_at FROM times LEFT OUTER JOIN tickets ON times.ticket_id = tickets.id WHERE times.user_id = @user_id"
+	queryStr := "SELECT times.id, times.user_id, ticket_id, tickets.description, started_at, ended_at FROM times LEFT OUTER JOIN tickets ON times.ticket_id = tickets.id WHERE times.user_id = @user_id"
 
 	args := pgx.NamedArgs{"user_id": userID}
 
@@ -68,12 +67,11 @@ func CreateTime(ctx context.Context, userID int64, timeRecord *Time) (*Time, err
 	timeRecord.UserID = userID
 
 	err := database.Pool.QueryRow(ctx,
-		"INSERT INTO times (user_id, ticket_id, started_at, broke_at, ended_at) VALUES (@user_id, @ticket_id, @started_at, @broke_at, @ended_at) RETURNING id",
+		"INSERT INTO times (user_id, ticket_id, started_at, ended_at) VALUES (@user_id, @ticket_id, @started_at, @ended_at) RETURNING id",
 		pgx.NamedArgs{
 			"user_id":    timeRecord.UserID,
 			"ticket_id":  timeRecord.TicketID,
 			"started_at": timeRecord.StartedAt,
-			"broke_at":   timeRecord.BrokeAt,
 			"ended_at":   timeRecord.EndedAt,
 		},
 	).Scan(&timeRecord.ID)
@@ -90,7 +88,7 @@ func UpdateTime(ctx context.Context, userID int64, timeRecord *Time) (*Time, err
 	timeRecord.UserID = userID
 
 	rows, err := database.Pool.Query(ctx,
-		"SELECT times.id, times.user_id, ticket_id, tickets.description, started_at, broke_at, ended_at FROM times LEFT OUTER JOIN tickets ON times.ticket_id = tickets.id WHERE times.id = @id AND times.user_id = @user_id",
+		"SELECT times.id, times.user_id, ticket_id, tickets.description, started_at, ended_at FROM times LEFT OUTER JOIN tickets ON times.ticket_id = tickets.id WHERE times.id = @id AND times.user_id = @user_id",
 		pgx.NamedArgs{
 			"id":      timeRecord.ID,
 			"user_id": timeRecord.UserID,
@@ -113,10 +111,9 @@ func UpdateTime(ctx context.Context, userID int64, timeRecord *Time) (*Time, err
 	newTime.UserID = userID
 
 	res, err := database.Pool.Exec(ctx,
-		"UPDATE times SET started_at = @started_at, broke_at = @broke_at, ended_at = @ended_at WHERE user_id = @user_id AND id = @id",
+		"UPDATE times SET started_at = @started_at, ended_at = @ended_at WHERE user_id = @user_id AND id = @id",
 		pgx.NamedArgs{
 			"started_at": newTime.StartedAt,
-			"broke_at":   newTime.BrokeAt,
 			"ended_at":   newTime.EndedAt,
 			"user_id":    newTime.UserID,
 			"id":         newTime.ID,
@@ -153,10 +150,6 @@ func DeleteTime(ctx context.Context, userID int64, timeRecord *Time) (*Time, err
 func mergeTime(old, updated *Time) *Time {
 	if updated.StartedAt != nil {
 		old.StartedAt = updated.StartedAt
-	}
-
-	if updated.BrokeAt != nil {
-		old.BrokeAt = updated.BrokeAt
 	}
 
 	if updated.EndedAt != nil {

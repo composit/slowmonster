@@ -28,7 +28,6 @@ type Time struct {
 	TicketId             int64    `protobuf:"varint,2,opt,name=ticket_id,json=ticketId,proto3" json:"ticket_id,omitempty"`
 	Description          string   `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
 	StartedAt            int64    `protobuf:"varint,4,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
-	BrokeAt              int64    `protobuf:"varint,5,opt,name=broke_at,json=brokeAt,proto3" json:"broke_at,omitempty"`
 	EndedAt              int64    `protobuf:"varint,6,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
 	XXX_NoUnkeyedLiteral struct{} `json:"-"`
 	XXX_unrecognized     []byte   `json:"-"`
@@ -83,13 +82,6 @@ func (m *Time) GetDescription() string {
 func (m *Time) GetStartedAt() int64 {
 	if m != nil {
 		return m.StartedAt
-	}
-	return 0
-}
-
-func (m *Time) GetBrokeAt() int64 {
-	if m != nil {
-		return m.BrokeAt
 	}
 	return 0
 }

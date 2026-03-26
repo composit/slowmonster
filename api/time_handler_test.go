@@ -21,7 +21,6 @@ func TestAToTime(t *testing.T) { //nolint:funlen // table-driven test
 				Id:        1,
 				TicketId:  2,
 				StartedAt: time.Date(2021, 1, 1, 10, 0, 0, 0, time.UTC).UnixNano(),
-				BrokeAt:   time.Date(2021, 1, 1, 12, 0, 0, 0, time.UTC).UnixNano(),
 				EndedAt:   time.Date(2021, 1, 1, 14, 0, 0, 0, time.UTC).UnixNano(),
 			},
 			expected: &tickets.Time{
@@ -35,7 +34,6 @@ func TestAToTime(t *testing.T) { //nolint:funlen // table-driven test
 				Id:        3,
 				TicketId:  4,
 				StartedAt: time.Date(2021, 1, 1, 10, 0, 0, 0, time.UTC).UnixNano(),
-				BrokeAt:   0,
 				EndedAt:   0,
 			},
 			expected: &tickets.Time{
@@ -49,14 +47,12 @@ func TestAToTime(t *testing.T) { //nolint:funlen // table-driven test
 				Id:        5,
 				TicketId:  6,
 				StartedAt: 0,
-				BrokeAt:   0,
 				EndedAt:   0,
 			},
 			expected: &tickets.Time{
 				ID:        5,
 				TicketID:  6,
 				StartedAt: nil,
-				BrokeAt:   nil,
 				EndedAt:   nil,
 			},
 		},
@@ -83,14 +79,12 @@ func assertTimeFieldsMatch(t *testing.T, result, expected *tickets.Time) {
 	if result.TicketID != expected.TicketID {
 		t.Errorf("TicketID mismatch: got %d, want %d", result.TicketID, expected.TicketID)
 	}
-
 }
 
 func assertTimeTimestampConversions(t *testing.T, input *Time, result *tickets.Time) {
 	t.Helper()
 
 	assertTimestampNilness(t, "StartedAt", input.GetStartedAt(), result.StartedAt)
-	assertTimestampNilness(t, "BrokeAt", input.GetBrokeAt(), result.BrokeAt)
 	assertTimestampNilness(t, "EndedAt", input.GetEndedAt(), result.EndedAt)
 }
 
@@ -110,7 +104,6 @@ func TestTimeToA(t *testing.T) { //nolint:funlen // table-driven test
 	t.Parallel()
 
 	startTime := time.Date(2021, 1, 1, 10, 0, 0, 0, time.UTC)
-	brokeTime := time.Date(2021, 1, 1, 12, 0, 0, 0, time.UTC)
 	endTime := time.Date(2021, 1, 1, 14, 0, 0, 0, time.UTC)
 
 	tests := []struct {
@@ -124,14 +117,12 @@ func TestTimeToA(t *testing.T) { //nolint:funlen // table-driven test
 				ID:        1,
 				TicketID:  2,
 				StartedAt: &startTime,
-				BrokeAt:   &brokeTime,
 				EndedAt:   &endTime,
 			},
 			expected: &Time{
 				Id:        1,
 				TicketId:  2,
 				StartedAt: startTime.UnixNano(),
-				BrokeAt:   brokeTime.UnixNano(),
 				EndedAt:   endTime.UnixNano(),
 			},
 		},
@@ -141,14 +132,12 @@ func TestTimeToA(t *testing.T) { //nolint:funlen // table-driven test
 				ID:        3,
 				TicketID:  4,
 				StartedAt: &startTime,
-				BrokeAt:   nil,
 				EndedAt:   nil,
 			},
 			expected: &Time{
 				Id:        3,
 				TicketId:  4,
 				StartedAt: startTime.UnixNano(),
-				BrokeAt:   0,
 				EndedAt:   0,
 			},
 		},
@@ -158,14 +147,12 @@ func TestTimeToA(t *testing.T) { //nolint:funlen // table-driven test
 				ID:        5,
 				TicketID:  6,
 				StartedAt: nil,
-				BrokeAt:   nil,
 				EndedAt:   nil,
 			},
 			expected: &Time{
 				Id:        5,
 				TicketId:  6,
 				StartedAt: 0,
-				BrokeAt:   0,
 				EndedAt:   0,
 			},
 		},
@@ -194,10 +181,6 @@ func assertTimeToAFieldsMatch(t *testing.T, result, expected *Time) {
 
 	if result.GetStartedAt() != expected.GetStartedAt() {
 		t.Errorf("StartedAt mismatch: got %d, want %d", result.GetStartedAt(), expected.GetStartedAt())
-	}
-
-	if result.GetBrokeAt() != expected.GetBrokeAt() {
-		t.Errorf("BrokeAt mismatch: got %d, want %d", result.GetBrokeAt(), expected.GetBrokeAt())
 	}
 
 	if result.GetEndedAt() != expected.GetEndedAt() {
@@ -293,7 +276,6 @@ func TestTimeHandlerEdgeCases(t *testing.T) {
 			Id:        1,
 			TicketId:  1,
 			StartedAt: 0,
-			BrokeAt:   0,
 			EndedAt:   0,
 		}
 
@@ -301,10 +283,6 @@ func TestTimeHandlerEdgeCases(t *testing.T) {
 
 		if result.StartedAt != nil {
 			t.Error("Expected StartedAt to be nil for zero timestamp")
-		}
-
-		if result.BrokeAt != nil {
-			t.Error("Expected BrokeAt to be nil for zero timestamp")
 		}
 
 		if result.EndedAt != nil {
@@ -327,5 +305,4 @@ func TestTimeHandlerEdgeCases(t *testing.T) {
 			t.Error("Expected StartedAt to be set for large timestamp")
 		}
 	})
-
 }

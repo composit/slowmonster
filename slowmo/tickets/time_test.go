@@ -57,10 +57,6 @@ func TestTimeValuesAreNullInJSON(t *testing.T) {
 		t.Errorf("should not include started_at: %s", tj)
 	}
 
-	if strings.Contains(string(tj), "broke_at") {
-		t.Errorf("should not contain broke_at: %s", tj)
-	}
-
 	if strings.Contains(string(tj), "ended_at") {
 		t.Errorf("should not contain ended_at: %s", tj)
 	}

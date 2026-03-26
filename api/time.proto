@@ -14,7 +14,7 @@ message Time {
   int64 ticket_id = 2;
   string description = 3;
   int64 started_at = 4;
-  int64 broke_at = 5;
+  reserved 5;
   int64 ended_at = 6;
 }
 
