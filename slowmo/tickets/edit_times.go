@@ -176,7 +176,7 @@ func byteifyTimes(times []Time, loc *time.Location) []byte {
 		//nolint:godox // known improvement
 		// TODO write bytes
 		fmt.Fprintf(b,
-			"%d | %d | %s | %s | %s |\n",
+			"%d | %d | %s | %s | %s\n",
 			t.ID,
 			t.TicketID,
 			t.Description,
@@ -228,7 +228,6 @@ const (
 	ticketIDIndex
 	descriptionIndex
 	startedAtIndex
-	brokeAtIndex
 	endedAtIndex
 )
 

@@ -48,6 +48,10 @@ func newEditTimesCmd() *cobra.Command {
 }
 
 func parseIDs(tIDs string) ([]int64, error) {
+	if tIDs == "" {
+		return []int64{}, nil
+	}
+
 	idStrs := strings.Split(tIDs, ",")
 
 	ids := make([]int64, len(idStrs))
