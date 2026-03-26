@@ -3,6 +3,7 @@ package ui
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -98,6 +99,36 @@ func editFile(fileName, editor string) error {
 	}
 
 	return nil
+}
+
+// Select presents items to the user via fzf for interactive selection.
+// Returns ErrSelectionCanceled if the user cancels (Esc/Ctrl-C),
+// or falls back to an error if fzf is not available or stdin is not a TTY.
+func (t *Terminal) Select(items []string) (string, error) {
+	if !term.IsTerminal(syscall.Stdin) {
+		return "", fmt.Errorf("interactive selection requires a terminal: %w", ErrSelectionCanceled)
+	}
+
+	fzfPath, err := exec.LookPath("fzf")
+	if err != nil {
+		return "", fmt.Errorf("fzf not found: %w", err)
+	}
+
+	cmd := exec.CommandContext(context.Background(), fzfPath, "--height=~50%", "--reverse") //nolint:gosec // fzfPath comes from exec.LookPath
+	cmd.Stdin = strings.NewReader(strings.Join(items, "\n"))
+	cmd.Stderr = os.Stderr
+
+	out, err := cmd.Output()
+	if err != nil {
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) && exitErr.ExitCode() == 130 {
+			return "", ErrSelectionCanceled
+		}
+
+		return "", ErrSelectionCanceled
+	}
+
+	return strings.TrimSpace(string(out)), nil
 }
 
 // Display displays a string

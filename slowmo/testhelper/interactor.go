@@ -13,12 +13,14 @@ var ErrEditMismatch = errors.New("edit mismatch")
 
 // Returner implements interactor and allows a test to determine the inputs and outputs of an edit.
 type Returner struct {
-	readStr  string
-	readPwd  string
-	printOut *bytes.Buffer
-	loc      *time.Location
-	editIn   []byte
-	editOut  []byte
+	readStr   string
+	readPwd   string
+	selectStr string
+	selectErr error
+	printOut  *bytes.Buffer
+	loc       *time.Location
+	editIn    []byte
+	editOut   []byte
 }
 
 // NewReturner returns an instance of Returner with input and output.
@@ -41,6 +43,12 @@ func (r *Returner) SetReads(s, p string) {
 	r.readPwd = p
 }
 
+// SetSelect sets the selectStr and selectErr values on the returner.
+func (r *Returner) SetSelect(s string, err error) {
+	r.selectStr = s
+	r.selectErr = err
+}
+
 // SetLoc sets the loc value on the returner.
 func (r *Returner) SetLoc(l *time.Location) {
 	r.loc = l
@@ -49,6 +57,11 @@ func (r *Returner) SetLoc(l *time.Location) {
 // Wait implements interactor, but does nothing.
 func (r *Returner) Wait() error {
 	return nil
+}
+
+// Select returns the stored selectStr and selectErr.
+func (r *Returner) Select(_ []string) (string, error) {
+	return r.selectStr, r.selectErr
 }
 
 // Edit checks that input matches expected and returns output.
