@@ -62,6 +62,7 @@ func aToTicket(a *Ticket) *tickets.Ticket {
 		ClosedAt:    &c,
 		DaysInWeek:  float32(a.GetDaysInWeek()),
 		Priority:    a.GetPriority(),
+		ParentID:    a.ParentId,
 	}
 }
 
@@ -77,6 +78,7 @@ func ticketToA(t *tickets.Ticket) *Ticket {
 		ClosedAt:    closedAt,
 		DaysInWeek:  float64(t.DaysInWeek),
 		Priority:    t.Priority,
+		ParentId:    t.ParentID,
 	}
 }
 

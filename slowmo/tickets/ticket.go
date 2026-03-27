@@ -12,6 +12,7 @@ import (
 // Ticket is an activity that a user can log time or amounts against
 type Ticket struct {
 	ClosedAt    *time.Time `json:"closed_at"`
+	ParentID    *int64     `json:"parent_id"`
 	Description string     `json:"description"`
 	ID          int64      `json:"id"`
 	Priority    int64      `json:"priority"`
@@ -19,7 +20,7 @@ type Ticket struct {
 }
 
 // Create adds a new ticket to the user's list of tickets
-func Create(c client.TicketClient, u ui.Interactor, description string) error {
+func Create(c client.TicketClient, u ui.Interactor, description string, parentID int64) error {
 	if description == "" {
 		var err error
 
@@ -31,6 +32,10 @@ func Create(c client.TicketClient, u ui.Interactor, description string) error {
 
 	t := api.Ticket{
 		Description: description,
+	}
+
+	if parentID > 0 {
+		t.ParentId = &parentID
 	}
 
 	if err := c.CreateTicket(&t); err != nil {
@@ -66,7 +71,11 @@ func ListTickets(c client.TicketClient, u ui.Interactor) error {
 	}
 
 	for _, t := range tickets {
-		u.Displayf("%d - %s\n", t.ID, t.Description)
+		if t.ParentID != nil {
+			u.Displayf("%d - %s [child of %d]\n", t.ID, t.Description, *t.ParentID)
+		} else {
+			u.Displayf("%d - %s\n", t.ID, t.Description)
+		}
 	}
 
 	return nil
@@ -81,5 +90,6 @@ func aToTicket(a *api.Ticket) Ticket {
 		ClosedAt:    &c,
 		DaysInWeek:  float32(a.GetDaysInWeek()),
 		Priority:    a.GetPriority(),
+		ParentID:    a.ParentId,
 	}
 }

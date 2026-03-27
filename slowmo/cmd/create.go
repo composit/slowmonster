@@ -7,7 +7,10 @@ import (
 )
 
 func newCreateCmd() *cobra.Command {
-	var description string
+	var (
+		description string
+		parentID    int64
+	)
 
 	cmd := &cobra.Command{
 		Use:   "create",
@@ -16,11 +19,12 @@ func newCreateCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			app := appFromCmd(cmd)
 
-			return tickets.Create(app.Client, app.UI, description)
+			return tickets.Create(app.Client, app.UI, description, parentID)
 		},
 	}
 
 	cmd.Flags().StringVar(&description, "description", "", "the description of the ticket to create")
+	cmd.Flags().Int64Var(&parentID, "parent", 0, "parent ticket ID")
 
 	return cmd
 }

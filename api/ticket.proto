@@ -13,6 +13,7 @@ message Ticket {
   int64 closed_at = 3;
   double days_in_week = 4;
   int64 priority = 5;
+  optional int64 parent_id = 6;
 }
 
 message TicketQuery {

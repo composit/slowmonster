@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
 	"git.sr.ht/~mr_mattr/slowmonster/internal/keys"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
@@ -65,6 +67,30 @@ func TestAToTicket(t *testing.T) { //nolint:funlen // table-driven test
 				Priority:    0,
 			},
 		},
+		{
+			name: "ticket with parent",
+			input: &Ticket{
+				Id:          4,
+				Description: "Child ticket",
+				ParentId:    proto.Int64(10),
+			},
+			expected: &tickets.Ticket{
+				ID:          4,
+				Description: "Child ticket",
+				ParentID:    proto.Int64(10),
+			},
+		},
+		{
+			name: "ticket without parent",
+			input: &Ticket{
+				Id:          5,
+				Description: "Root ticket",
+			},
+			expected: &tickets.Ticket{
+				ID:          5,
+				Description: "Root ticket",
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -99,6 +125,15 @@ func assertTicketFieldsMatch(t *testing.T, result, expected *tickets.Ticket) {
 
 	if result.Priority != expected.Priority {
 		t.Errorf("Priority mismatch: got %d, want %d", result.Priority, expected.Priority)
+	}
+
+	switch {
+	case result.ParentID == nil && expected.ParentID == nil:
+		// both nil, ok
+	case result.ParentID == nil || expected.ParentID == nil:
+		t.Errorf("ParentID mismatch: got %v, want %v", result.ParentID, expected.ParentID)
+	case *result.ParentID != *expected.ParentID:
+		t.Errorf("ParentID mismatch: got %d, want %d", *result.ParentID, *expected.ParentID)
 	}
 }
 
@@ -164,6 +199,34 @@ func TestTicketToA(t *testing.T) { //nolint:funlen // table-driven test
 				Priority:    0,
 			},
 		},
+		{
+			name: "ticket with parent",
+			input: &tickets.Ticket{
+				ID:          4,
+				Description: "Child ticket",
+				ClosedAt:    &epochTime,
+				ParentID:    proto.Int64(10),
+			},
+			expected: &Ticket{
+				Id:          4,
+				Description: "Child ticket",
+				ClosedAt:    0,
+				ParentId:    proto.Int64(10),
+			},
+		},
+		{
+			name: "ticket without parent",
+			input: &tickets.Ticket{
+				ID:          5,
+				Description: "Root ticket",
+				ClosedAt:    &epochTime,
+			},
+			expected: &Ticket{
+				Id:          5,
+				Description: "Root ticket",
+				ClosedAt:    0,
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -197,6 +260,23 @@ func assertTicketToAFieldsMatch(t *testing.T, result, expected *Ticket) {
 
 	if result.GetPriority() != expected.GetPriority() {
 		t.Errorf("Priority mismatch: got %d, want %d", result.GetPriority(), expected.GetPriority())
+	}
+
+	assertParentIDMatch(t, result, expected)
+}
+
+func assertParentIDMatch(t *testing.T, result, expected *Ticket) {
+	t.Helper()
+
+	resultHas := result.GetParentId() != 0
+	expectedHas := expected.GetParentId() != 0
+
+	if resultHas != expectedHas {
+		t.Errorf("ParentId presence mismatch: got %d, want %d", result.GetParentId(), expected.GetParentId())
+	}
+
+	if result.GetParentId() != expected.GetParentId() {
+		t.Errorf("ParentId mismatch: got %d, want %d", result.GetParentId(), expected.GetParentId())
 	}
 }
 

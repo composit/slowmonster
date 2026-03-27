@@ -28,6 +28,7 @@ type Ticket struct {
 	ClosedAt      int64                  `protobuf:"varint,3,opt,name=closed_at,json=closedAt,proto3" json:"closed_at,omitempty"`
 	DaysInWeek    float64                `protobuf:"fixed64,4,opt,name=days_in_week,json=daysInWeek,proto3" json:"days_in_week,omitempty"`
 	Priority      int64                  `protobuf:"varint,5,opt,name=priority,proto3" json:"priority,omitempty"`
+	ParentId      *int64                 `protobuf:"varint,6,opt,name=parent_id,json=parentId,proto3,oneof" json:"parent_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -97,6 +98,13 @@ func (x *Ticket) GetPriority() int64 {
 	return 0
 }
 
+func (x *Ticket) GetParentId() int64 {
+	if x != nil && x.ParentId != nil {
+		return *x.ParentId
+	}
+	return 0
+}
+
 type TicketQuery struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	UserId        int64                  `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
@@ -145,14 +153,17 @@ var File_api_ticket_proto protoreflect.FileDescriptor
 
 const file_api_ticket_proto_rawDesc = "" +
 	"\n" +
-	"\x10api/ticket.proto\x12\x03api\"\x95\x01\n" +
+	"\x10api/ticket.proto\x12\x03api\"\xc5\x01\n" +
 	"\x06Ticket\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x1b\n" +
 	"\tclosed_at\x18\x03 \x01(\x03R\bclosedAt\x12 \n" +
 	"\fdays_in_week\x18\x04 \x01(\x01R\n" +
 	"daysInWeek\x12\x1a\n" +
-	"\bpriority\x18\x05 \x01(\x03R\bpriority\"&\n" +
+	"\bpriority\x18\x05 \x01(\x03R\bpriority\x12 \n" +
+	"\tparent_id\x18\x06 \x01(\x03H\x00R\bparentId\x88\x01\x01B\f\n" +
+	"\n" +
+	"_parent_id\"&\n" +
 	"\vTicketQuery\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\x03R\x06userId2i\n" +
 	"\n" +
@@ -195,6 +206,7 @@ func file_api_ticket_proto_init() {
 	if File_api_ticket_proto != nil {
 		return
 	}
+	file_api_ticket_proto_msgTypes[0].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
