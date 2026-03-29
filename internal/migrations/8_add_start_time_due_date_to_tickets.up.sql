@@ -1,0 +1,2 @@
+ALTER TABLE tickets ADD COLUMN start_time TIMESTAMP;
+ALTER TABLE tickets ADD COLUMN due_date TIMESTAMP;

@@ -29,6 +29,8 @@ type Ticket struct {
 	DaysInWeek    float64                `protobuf:"fixed64,4,opt,name=days_in_week,json=daysInWeek,proto3" json:"days_in_week,omitempty"`
 	Priority      int64                  `protobuf:"varint,5,opt,name=priority,proto3" json:"priority,omitempty"`
 	ParentId      *int64                 `protobuf:"varint,6,opt,name=parent_id,json=parentId,proto3,oneof" json:"parent_id,omitempty"`
+	StartTime     *int64                 `protobuf:"varint,7,opt,name=start_time,json=startTime,proto3,oneof" json:"start_time,omitempty"`
+	DueDate       *int64                 `protobuf:"varint,8,opt,name=due_date,json=dueDate,proto3,oneof" json:"due_date,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -105,6 +107,20 @@ func (x *Ticket) GetParentId() int64 {
 	return 0
 }
 
+func (x *Ticket) GetStartTime() int64 {
+	if x != nil && x.StartTime != nil {
+		return *x.StartTime
+	}
+	return 0
+}
+
+func (x *Ticket) GetDueDate() int64 {
+	if x != nil && x.DueDate != nil {
+		return *x.DueDate
+	}
+	return 0
+}
+
 type TicketQuery struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	UserId        int64                  `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
@@ -153,7 +169,7 @@ var File_api_ticket_proto protoreflect.FileDescriptor
 
 const file_api_ticket_proto_rawDesc = "" +
 	"\n" +
-	"\x10api/ticket.proto\x12\x03api\"\xc5\x01\n" +
+	"\x10api/ticket.proto\x12\x03api\"\xa5\x02\n" +
 	"\x06Ticket\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x1b\n" +
@@ -161,9 +177,14 @@ const file_api_ticket_proto_rawDesc = "" +
 	"\fdays_in_week\x18\x04 \x01(\x01R\n" +
 	"daysInWeek\x12\x1a\n" +
 	"\bpriority\x18\x05 \x01(\x03R\bpriority\x12 \n" +
-	"\tparent_id\x18\x06 \x01(\x03H\x00R\bparentId\x88\x01\x01B\f\n" +
+	"\tparent_id\x18\x06 \x01(\x03H\x00R\bparentId\x88\x01\x01\x12\"\n" +
 	"\n" +
-	"_parent_id\"&\n" +
+	"start_time\x18\a \x01(\x03H\x01R\tstartTime\x88\x01\x01\x12\x1e\n" +
+	"\bdue_date\x18\b \x01(\x03H\x02R\adueDate\x88\x01\x01B\f\n" +
+	"\n" +
+	"_parent_idB\r\n" +
+	"\v_start_timeB\v\n" +
+	"\t_due_date\"&\n" +
 	"\vTicketQuery\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\x03R\x06userId2i\n" +
 	"\n" +

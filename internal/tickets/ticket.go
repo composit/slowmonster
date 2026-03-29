@@ -17,6 +17,8 @@ var ErrCycleDetected = errors.New("setting this parent would create a cycle")
 // Ticket is an activity that a user can log time or amounts against.
 type Ticket struct {
 	ClosedAt    *time.Time `db:"closed_at" json:"closed_at"`
+	StartTime   *time.Time `db:"start_time" json:"start_time"`
+	DueDate     *time.Time `db:"due_date" json:"due_date"`
 	ParentID    *int64     `db:"parent_id" json:"parent_id"`
 	Description string     `db:"description" json:"description"`
 	ID          int64      `db:"id" json:"id"`
@@ -28,7 +30,7 @@ type Ticket struct {
 // GetTicketsByUserID returns all tickets in the database associated with a user id.
 func GetTicketsByUserID(ctx context.Context, id int64) ([]Ticket, error) {
 	rows, err := database.Pool.Query(ctx,
-		"SELECT id, user_id, description, closed_at, days_in_week, priority, parent_id FROM tickets WHERE user_id = @user_id",
+		"SELECT id, user_id, description, closed_at, days_in_week, priority, parent_id, start_time, due_date FROM tickets WHERE user_id = @user_id",
 		pgx.NamedArgs{"user_id": id})
 	if err != nil {
 		return []Ticket{}, fmt.Errorf("error fetching tickets by user id: %w", err)
@@ -58,7 +60,7 @@ func CreateTicket(ctx context.Context, userID int64, ticket *Ticket) (*Ticket, e
 	}
 
 	err := database.Pool.QueryRow(ctx,
-		"INSERT INTO tickets (user_id, description, closed_at, days_in_week, priority, parent_id) VALUES (@user_id, @description, @closed_at, @days_in_week, @priority, @parent_id) RETURNING id",
+		"INSERT INTO tickets (user_id, description, closed_at, days_in_week, priority, parent_id, start_time, due_date) VALUES (@user_id, @description, @closed_at, @days_in_week, @priority, @parent_id, @start_time, @due_date) RETURNING id",
 		pgx.NamedArgs{
 			"user_id":      ticket.UserID,
 			"description":  ticket.Description,
@@ -66,6 +68,8 @@ func CreateTicket(ctx context.Context, userID int64, ticket *Ticket) (*Ticket, e
 			"days_in_week": ticket.DaysInWeek,
 			"priority":     ticket.Priority,
 			"parent_id":    ticket.ParentID,
+			"start_time":   ticket.StartTime,
+			"due_date":     ticket.DueDate,
 		},
 	).Scan(&ticket.ID)
 	if err != nil {

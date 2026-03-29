@@ -14,6 +14,8 @@ message Ticket {
   double days_in_week = 4;
   int64 priority = 5;
   optional int64 parent_id = 6;
+  optional int64 start_time = 7;
+  optional int64 due_date = 8;
 }
 
 message TicketQuery {

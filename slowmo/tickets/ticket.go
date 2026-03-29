@@ -12,6 +12,8 @@ import (
 // Ticket is an activity that a user can log time or amounts against
 type Ticket struct {
 	ClosedAt    *time.Time `json:"closed_at"`
+	StartTime   *time.Time `json:"start_time"`
+	DueDate     *time.Time `json:"due_date"`
 	ParentID    *int64     `json:"parent_id"`
 	Description string     `json:"description"`
 	ID          int64      `json:"id"`
@@ -84,7 +86,7 @@ func ListTickets(c client.TicketClient, u ui.Interactor) error {
 func aToTicket(a *api.Ticket) Ticket {
 	c := time.Unix(0, a.GetClosedAt())
 
-	return Ticket{
+	t := Ticket{
 		ID:          a.GetId(),
 		Description: a.GetDescription(),
 		ClosedAt:    &c,
@@ -92,4 +94,16 @@ func aToTicket(a *api.Ticket) Ticket {
 		Priority:    a.GetPriority(),
 		ParentID:    a.ParentId,
 	}
+
+	if a.StartTime != nil {
+		st := time.Unix(0, a.GetStartTime())
+		t.StartTime = &st
+	}
+
+	if a.DueDate != nil {
+		dd := time.Unix(0, a.GetDueDate())
+		t.DueDate = &dd
+	}
+
+	return t
 }

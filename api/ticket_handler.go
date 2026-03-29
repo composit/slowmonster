@@ -56,7 +56,7 @@ func (s *Server) CreateTicket(ctx context.Context, t *Ticket) (*Ticket, error) {
 func aToTicket(a *Ticket) *tickets.Ticket {
 	c := time.Unix(0, a.GetClosedAt())
 
-	return &tickets.Ticket{
+	t := &tickets.Ticket{
 		ID:          a.GetId(),
 		Description: a.GetDescription(),
 		ClosedAt:    &c,
@@ -64,6 +64,18 @@ func aToTicket(a *Ticket) *tickets.Ticket {
 		Priority:    a.GetPriority(),
 		ParentID:    a.ParentId,
 	}
+
+	if a.StartTime != nil {
+		st := time.Unix(0, a.GetStartTime())
+		t.StartTime = &st
+	}
+
+	if a.DueDate != nil {
+		dd := time.Unix(0, a.GetDueDate())
+		t.DueDate = &dd
+	}
+
+	return t
 }
 
 func ticketToA(t *tickets.Ticket) *Ticket {
@@ -72,7 +84,7 @@ func ticketToA(t *tickets.Ticket) *Ticket {
 		closedAt = t.ClosedAt.Unix()
 	}
 
-	return &Ticket{
+	a := &Ticket{
 		Id:          t.ID,
 		Description: t.Description,
 		ClosedAt:    closedAt,
@@ -80,6 +92,18 @@ func ticketToA(t *tickets.Ticket) *Ticket {
 		Priority:    t.Priority,
 		ParentId:    t.ParentID,
 	}
+
+	if t.StartTime != nil {
+		st := t.StartTime.UnixNano()
+		a.StartTime = &st
+	}
+
+	if t.DueDate != nil {
+		dd := t.DueDate.UnixNano()
+		a.DueDate = &dd
+	}
+
+	return a
 }
 
 func getUserIDFromContext(ctx context.Context) (int64, error) {
