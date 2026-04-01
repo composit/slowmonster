@@ -236,7 +236,8 @@ func editableToAPI(et *editableTicket, id int64) *api.Ticket {
 	if et.ClosedAt != "" {
 		ca, err := time.Parse(display.EditFormat, et.ClosedAt)
 		if err == nil {
-			t.ClosedAt = ca.UnixNano()
+			ns := ca.UnixNano()
+			t.ClosedAt = &ns
 		}
 	}
 

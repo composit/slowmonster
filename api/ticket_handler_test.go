@@ -14,6 +14,9 @@ import (
 func TestAToTicket(t *testing.T) { //nolint:funlen // table-driven test
 	t.Parallel()
 
+	closedAtNanos := time.Date(2021, 1, 1, 0, 0, 0, 0, time.UTC).UnixNano()
+	closedAtTime := time.Date(2021, 1, 1, 0, 0, 0, 0, time.UTC)
+
 	tests := []struct {
 		input    *Ticket
 		expected *tickets.Ticket
@@ -24,23 +27,23 @@ func TestAToTicket(t *testing.T) { //nolint:funlen // table-driven test
 			input: &Ticket{
 				Id:          1,
 				Description: "Test ticket",
-				ClosedAt:    time.Date(2021, 1, 1, 0, 0, 0, 0, time.UTC).Unix(),
+				ClosedAt:    &closedAtNanos,
 				DaysInWeek:  5.5,
 				Priority:    2,
 			},
 			expected: &tickets.Ticket{
 				ID:          1,
 				Description: "Test ticket",
+				ClosedAt:    &closedAtTime,
 				DaysInWeek:  5.5,
 				Priority:    2,
 			},
 		},
 		{
-			name: "ticket with zero closed time",
+			name: "ticket with nil closed time",
 			input: &Ticket{
 				Id:          2,
 				Description: "Open ticket",
-				ClosedAt:    0,
 				DaysInWeek:  7,
 				Priority:    1,
 			},
@@ -56,7 +59,6 @@ func TestAToTicket(t *testing.T) { //nolint:funlen // table-driven test
 			input: &Ticket{
 				Id:          3,
 				Description: "",
-				ClosedAt:    0,
 				DaysInWeek:  0,
 				Priority:    0,
 			},
@@ -99,11 +101,6 @@ func TestAToTicket(t *testing.T) { //nolint:funlen // table-driven test
 
 			result := aToTicket(tt.input)
 			assertTicketFieldsMatch(t, result, tt.expected)
-
-			// Check ClosedAt is always set (even if to Unix epoch)
-			if result.ClosedAt == nil {
-				t.Error("Expected ClosedAt to be non-nil")
-			}
 		})
 	}
 }
@@ -128,6 +125,15 @@ func assertTicketFieldsMatch(t *testing.T, result, expected *tickets.Ticket) {
 	}
 
 	switch {
+	case result.ClosedAt == nil && expected.ClosedAt == nil:
+		// both nil, ok
+	case result.ClosedAt == nil || expected.ClosedAt == nil:
+		t.Errorf("ClosedAt mismatch: got %v, want %v", result.ClosedAt, expected.ClosedAt)
+	case !result.ClosedAt.Equal(*expected.ClosedAt):
+		t.Errorf("ClosedAt mismatch: got %v, want %v", *result.ClosedAt, *expected.ClosedAt)
+	}
+
+	switch {
 	case result.ParentID == nil && expected.ParentID == nil:
 		// both nil, ok
 	case result.ParentID == nil || expected.ParentID == nil:
@@ -141,7 +147,7 @@ func TestTicketToA(t *testing.T) { //nolint:funlen // table-driven test
 	t.Parallel()
 
 	closedTime := time.Date(2021, 1, 1, 0, 0, 0, 0, time.UTC)
-	epochTime := time.Unix(0, 0)
+	closedTimeNanos := closedTime.UnixNano()
 
 	tests := []struct {
 		input    *tickets.Ticket
@@ -160,24 +166,22 @@ func TestTicketToA(t *testing.T) { //nolint:funlen // table-driven test
 			expected: &Ticket{
 				Id:          1,
 				Description: "Test ticket",
-				ClosedAt:    closedTime.Unix(),
+				ClosedAt:    &closedTimeNanos,
 				DaysInWeek:  5.5,
 				Priority:    2,
 			},
 		},
 		{
-			name: "ticket with epoch time",
+			name: "ticket with nil closed time",
 			input: &tickets.Ticket{
 				ID:          2,
 				Description: "Open ticket",
-				ClosedAt:    &epochTime,
 				DaysInWeek:  7,
 				Priority:    1,
 			},
 			expected: &Ticket{
 				Id:          2,
 				Description: "Open ticket",
-				ClosedAt:    0,
 				DaysInWeek:  7,
 				Priority:    1,
 			},
@@ -187,14 +191,12 @@ func TestTicketToA(t *testing.T) { //nolint:funlen // table-driven test
 			input: &tickets.Ticket{
 				ID:          3,
 				Description: "",
-				ClosedAt:    &epochTime,
 				DaysInWeek:  0,
 				Priority:    0,
 			},
 			expected: &Ticket{
 				Id:          3,
 				Description: "",
-				ClosedAt:    0,
 				DaysInWeek:  0,
 				Priority:    0,
 			},
@@ -204,13 +206,11 @@ func TestTicketToA(t *testing.T) { //nolint:funlen // table-driven test
 			input: &tickets.Ticket{
 				ID:          4,
 				Description: "Child ticket",
-				ClosedAt:    &epochTime,
 				ParentID:    proto.Int64(10),
 			},
 			expected: &Ticket{
 				Id:          4,
 				Description: "Child ticket",
-				ClosedAt:    0,
 				ParentId:    proto.Int64(10),
 			},
 		},
@@ -219,12 +219,10 @@ func TestTicketToA(t *testing.T) { //nolint:funlen // table-driven test
 			input: &tickets.Ticket{
 				ID:          5,
 				Description: "Root ticket",
-				ClosedAt:    &epochTime,
 			},
 			expected: &Ticket{
 				Id:          5,
 				Description: "Root ticket",
-				ClosedAt:    0,
 			},
 		},
 	}
@@ -250,8 +248,13 @@ func assertTicketToAFieldsMatch(t *testing.T, result, expected *Ticket) {
 		t.Errorf("Description mismatch: got %s, want %s", result.GetDescription(), expected.GetDescription())
 	}
 
-	if result.GetClosedAt() != expected.GetClosedAt() {
-		t.Errorf("ClosedAt mismatch: got %d, want %d", result.GetClosedAt(), expected.GetClosedAt())
+	switch {
+	case result.ClosedAt == nil && expected.ClosedAt == nil:
+		// both nil, ok
+	case result.ClosedAt == nil || expected.ClosedAt == nil:
+		t.Errorf("ClosedAt mismatch: got %v, want %v", result.ClosedAt, expected.ClosedAt)
+	case *result.ClosedAt != *expected.ClosedAt:
+		t.Errorf("ClosedAt mismatch: got %d, want %d", *result.ClosedAt, *expected.ClosedAt)
 	}
 
 	if result.GetDaysInWeek() != expected.GetDaysInWeek() {

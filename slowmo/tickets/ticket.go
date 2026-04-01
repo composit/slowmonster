@@ -85,16 +85,18 @@ func ListTickets(c client.TicketClient, u ui.Interactor) error {
 }
 
 func aToTicket(a *api.Ticket) Ticket {
-	c := time.Unix(0, a.GetClosedAt())
-
 	t := Ticket{
 		ID:          a.GetId(),
 		Description: a.GetDescription(),
 		Notes:       a.GetNotes(),
-		ClosedAt:    &c,
 		DaysInWeek:  float32(a.GetDaysInWeek()),
 		Priority:    a.GetPriority(),
 		ParentID:    a.ParentId,
+	}
+
+	if a.ClosedAt != nil {
+		c := time.Unix(0, a.GetClosedAt())
+		t.ClosedAt = &c
 	}
 
 	if a.StartTime != nil {

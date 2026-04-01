@@ -25,7 +25,7 @@ type Ticket struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
 	Description   string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
-	ClosedAt      int64                  `protobuf:"varint,3,opt,name=closed_at,json=closedAt,proto3" json:"closed_at,omitempty"`
+	ClosedAt      *int64                 `protobuf:"varint,3,opt,name=closed_at,json=closedAt,proto3,oneof" json:"closed_at,omitempty"`
 	DaysInWeek    float64                `protobuf:"fixed64,4,opt,name=days_in_week,json=daysInWeek,proto3" json:"days_in_week,omitempty"`
 	Priority      int64                  `protobuf:"varint,5,opt,name=priority,proto3" json:"priority,omitempty"`
 	ParentId      *int64                 `protobuf:"varint,6,opt,name=parent_id,json=parentId,proto3,oneof" json:"parent_id,omitempty"`
@@ -81,8 +81,8 @@ func (x *Ticket) GetDescription() string {
 }
 
 func (x *Ticket) GetClosedAt() int64 {
-	if x != nil {
-		return x.ClosedAt
+	if x != nil && x.ClosedAt != nil {
+		return *x.ClosedAt
 	}
 	return 0
 }
@@ -177,19 +177,21 @@ var File_api_ticket_proto protoreflect.FileDescriptor
 
 const file_api_ticket_proto_rawDesc = "" +
 	"\n" +
-	"\x10api/ticket.proto\x12\x03api\"\xbb\x02\n" +
+	"\x10api/ticket.proto\x12\x03api\"\xce\x02\n" +
 	"\x06Ticket\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12 \n" +
-	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x1b\n" +
-	"\tclosed_at\x18\x03 \x01(\x03R\bclosedAt\x12 \n" +
+	"\vdescription\x18\x02 \x01(\tR\vdescription\x12 \n" +
+	"\tclosed_at\x18\x03 \x01(\x03H\x00R\bclosedAt\x88\x01\x01\x12 \n" +
 	"\fdays_in_week\x18\x04 \x01(\x01R\n" +
 	"daysInWeek\x12\x1a\n" +
 	"\bpriority\x18\x05 \x01(\x03R\bpriority\x12 \n" +
-	"\tparent_id\x18\x06 \x01(\x03H\x00R\bparentId\x88\x01\x01\x12\"\n" +
+	"\tparent_id\x18\x06 \x01(\x03H\x01R\bparentId\x88\x01\x01\x12\"\n" +
 	"\n" +
-	"start_time\x18\a \x01(\x03H\x01R\tstartTime\x88\x01\x01\x12\x1e\n" +
-	"\bdue_date\x18\b \x01(\x03H\x02R\adueDate\x88\x01\x01\x12\x14\n" +
+	"start_time\x18\a \x01(\x03H\x02R\tstartTime\x88\x01\x01\x12\x1e\n" +
+	"\bdue_date\x18\b \x01(\x03H\x03R\adueDate\x88\x01\x01\x12\x14\n" +
 	"\x05notes\x18\t \x01(\tR\x05notesB\f\n" +
+	"\n" +
+	"_closed_atB\f\n" +
 	"\n" +
 	"_parent_idB\r\n" +
 	"\v_start_timeB\v\n" +

@@ -75,11 +75,12 @@ func TestTicketTimeValuesAreNullInJSON(t *testing.T) {
 func TestListTickets(t *testing.T) {
 	t.Parallel()
 
+	closedAt := time.Now().UnixNano()
 	s := &TestTicketClient{
 		Tickets: []*api.Ticket{{
 			Id:          123,
 			Description: "pretty good ticket",
-			ClosedAt:    time.Now().UnixNano(),
+			ClosedAt:    &closedAt,
 			Priority:    456,
 		}},
 	}

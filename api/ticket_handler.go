@@ -72,16 +72,18 @@ func (s *Server) UpdateTicket(ctx context.Context, t *Ticket) (*Ticket, error) {
 }
 
 func aToTicket(a *Ticket) *tickets.Ticket {
-	c := time.Unix(0, a.GetClosedAt())
-
 	t := &tickets.Ticket{
 		ID:          a.GetId(),
 		Description: a.GetDescription(),
 		Notes:       a.GetNotes(),
-		ClosedAt:    &c,
 		DaysInWeek:  float32(a.GetDaysInWeek()),
 		Priority:    a.GetPriority(),
 		ParentID:    a.ParentId,
+	}
+
+	if a.ClosedAt != nil {
+		c := time.Unix(0, a.GetClosedAt())
+		t.ClosedAt = &c
 	}
 
 	if a.StartTime != nil {
@@ -98,19 +100,18 @@ func aToTicket(a *Ticket) *tickets.Ticket {
 }
 
 func ticketToA(t *tickets.Ticket) *Ticket {
-	var closedAt int64
-	if t.ClosedAt != nil {
-		closedAt = t.ClosedAt.Unix()
-	}
-
 	a := &Ticket{
 		Id:          t.ID,
 		Description: t.Description,
 		Notes:       t.Notes,
-		ClosedAt:    closedAt,
 		DaysInWeek:  float64(t.DaysInWeek),
 		Priority:    t.Priority,
 		ParentId:    t.ParentID,
+	}
+
+	if t.ClosedAt != nil {
+		closedAt := t.ClosedAt.UnixNano()
+		a.ClosedAt = &closedAt
 	}
 
 	if t.StartTime != nil {

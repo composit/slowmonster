@@ -11,7 +11,7 @@ service TicketServ {
 message Ticket {
   int64 id = 1;
   string description = 2;
-  int64 closed_at = 3;
+  optional int64 closed_at = 3;
   double days_in_week = 4;
   int64 priority = 5;
   optional int64 parent_id = 6;
