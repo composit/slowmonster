@@ -10,6 +10,7 @@ message TotalsQuery {
   repeated int64 ticket_ids = 1;
   int64 start = 2;
   int64 end = 3;
+  string report_type = 4;
 }
 
 message TotalReports {
@@ -19,8 +20,10 @@ message TotalReports {
 message TotalReport {
   int64 ticket_id = 1;
   string description = 2;
-  double total = 3;
-  repeated Total totals = 4;
+  double time_total = 3;
+  double amount_total = 4;
+  repeated Total time_totals = 5;
+  repeated Total amount_totals = 6;
 }
 
 message Total {

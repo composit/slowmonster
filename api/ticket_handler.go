@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/keys"
@@ -53,12 +54,30 @@ func (s *Server) CreateTicket(ctx context.Context, t *Ticket) (*Ticket, error) {
 	return ticketToA(newT), nil
 }
 
+// UpdateTicket updates an existing ticket.
+func (s *Server) UpdateTicket(ctx context.Context, t *Ticket) (*Ticket, error) {
+	userID, err := getUserIDFromContext(ctx)
+	if err != nil {
+		return &Ticket{}, err
+	}
+
+	slog.DebugContext(ctx, "updating ticket", "ticket", t)
+
+	updT, err := tickets.UpdateTicket(ctx, userID, aToTicket(t))
+	if err != nil {
+		return &Ticket{}, fmt.Errorf("updating ticket: %w", err)
+	}
+
+	return ticketToA(updT), nil
+}
+
 func aToTicket(a *Ticket) *tickets.Ticket {
 	c := time.Unix(0, a.GetClosedAt())
 
 	t := &tickets.Ticket{
 		ID:          a.GetId(),
 		Description: a.GetDescription(),
+		Notes:       a.GetNotes(),
 		ClosedAt:    &c,
 		DaysInWeek:  float32(a.GetDaysInWeek()),
 		Priority:    a.GetPriority(),
@@ -87,6 +106,7 @@ func ticketToA(t *tickets.Ticket) *Ticket {
 	a := &Ticket{
 		Id:          t.ID,
 		Description: t.Description,
+		Notes:       t.Notes,
 		ClosedAt:    closedAt,
 		DaysInWeek:  float64(t.DaysInWeek),
 		Priority:    t.Priority,

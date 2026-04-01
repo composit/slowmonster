@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -21,6 +22,7 @@ type Ticket struct {
 	DueDate     *time.Time `db:"due_date" json:"due_date"`
 	ParentID    *int64     `db:"parent_id" json:"parent_id"`
 	Description string     `db:"description" json:"description"`
+	Notes       string     `db:"notes" json:"notes"`
 	ID          int64      `db:"id" json:"id"`
 	UserID      int64      `db:"user_id" json:"user_id"`
 	Priority    int64      `db:"priority" json:"priority"`
@@ -30,7 +32,7 @@ type Ticket struct {
 // GetTicketsByUserID returns all tickets in the database associated with a user id.
 func GetTicketsByUserID(ctx context.Context, id int64) ([]Ticket, error) {
 	rows, err := database.Pool.Query(ctx,
-		"SELECT id, user_id, description, closed_at, days_in_week, priority, parent_id, start_time, due_date FROM tickets WHERE user_id = @user_id",
+		"SELECT id, user_id, description, notes, closed_at, days_in_week, priority, parent_id, start_time, due_date FROM tickets WHERE user_id = @user_id",
 		pgx.NamedArgs{"user_id": id})
 	if err != nil {
 		return []Ticket{}, fmt.Errorf("error fetching tickets by user id: %w", err)
@@ -60,10 +62,11 @@ func CreateTicket(ctx context.Context, userID int64, ticket *Ticket) (*Ticket, e
 	}
 
 	err := database.Pool.QueryRow(ctx,
-		"INSERT INTO tickets (user_id, description, closed_at, days_in_week, priority, parent_id, start_time, due_date) VALUES (@user_id, @description, @closed_at, @days_in_week, @priority, @parent_id, @start_time, @due_date) RETURNING id",
+		"INSERT INTO tickets (user_id, description, notes, closed_at, days_in_week, priority, parent_id, start_time, due_date) VALUES (@user_id, @description, @notes, @closed_at, @days_in_week, @priority, @parent_id, @start_time, @due_date) RETURNING id",
 		pgx.NamedArgs{
 			"user_id":      ticket.UserID,
 			"description":  ticket.Description,
+			"notes":        ticket.Notes,
 			"closed_at":    ticket.ClosedAt,
 			"days_in_week": ticket.DaysInWeek,
 			"priority":     ticket.Priority,
@@ -77,6 +80,75 @@ func CreateTicket(ctx context.Context, userID int64, ticket *Ticket) (*Ticket, e
 	}
 
 	return ticket, nil
+}
+
+// UpdateTicket updates a ticket record in the database.
+func UpdateTicket(ctx context.Context, userID int64, ticket *Ticket) (*Ticket, error) {
+	ticket.UserID = userID
+
+	rows, err := database.Pool.Query(ctx,
+		"SELECT id, user_id, description, notes, closed_at, days_in_week, priority, parent_id, start_time, due_date FROM tickets WHERE id = @id AND user_id = @user_id",
+		pgx.NamedArgs{
+			"id":      ticket.ID,
+			"user_id": ticket.UserID,
+		})
+	if err != nil {
+		return &Ticket{}, fmt.Errorf("failed to find ticket record to update: %w", err)
+	}
+
+	oldTicket, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[Ticket])
+	if err != nil {
+		return &Ticket{}, fmt.Errorf("failed to find ticket record to update: %w", err)
+	}
+
+	newTicket := mergeTicket(&oldTicket, ticket)
+	newTicket.UserID = userID
+
+	if newTicket.ParentID != nil {
+		isCycle, cycleErr := isAncestor(ctx, newTicket.ID, *newTicket.ParentID)
+		if cycleErr != nil {
+			return &Ticket{}, fmt.Errorf("checking for cycles: %w", cycleErr)
+		}
+
+		if isCycle {
+			return &Ticket{}, ErrCycleDetected
+		}
+	}
+
+	res, err := database.Pool.Exec(ctx,
+		"UPDATE tickets SET description = @description, notes = @notes, closed_at = @closed_at, days_in_week = @days_in_week, priority = @priority, parent_id = @parent_id, start_time = @start_time, due_date = @due_date WHERE user_id = @user_id AND id = @id",
+		pgx.NamedArgs{
+			"description":  newTicket.Description,
+			"notes":        newTicket.Notes,
+			"closed_at":    newTicket.ClosedAt,
+			"days_in_week": newTicket.DaysInWeek,
+			"priority":     newTicket.Priority,
+			"parent_id":    newTicket.ParentID,
+			"start_time":   newTicket.StartTime,
+			"due_date":     newTicket.DueDate,
+			"user_id":      newTicket.UserID,
+			"id":           newTicket.ID,
+		})
+	if err != nil {
+		return &Ticket{}, fmt.Errorf("failed to update ticket record: %w", err)
+	}
+
+	slog.DebugContext(ctx, "ticket update result", "result", res.String())
+
+	return newTicket, nil
+}
+
+func mergeTicket(old, updated *Ticket) *Ticket {
+	old.Description = updated.Description
+	old.Notes = updated.Notes
+	old.Priority = updated.Priority
+	old.DaysInWeek = updated.DaysInWeek
+	old.ParentID = updated.ParentID
+	old.ClosedAt = updated.ClosedAt
+	old.StartTime = updated.StartTime
+	old.DueDate = updated.DueDate
+
+	return old
 }
 
 // isAncestor checks whether ticketID appears in the ancestor chain starting from startID.

@@ -26,6 +26,7 @@ type TotalsQuery struct {
 	TicketIds     []int64                `protobuf:"varint,1,rep,packed,name=ticket_ids,json=ticketIds,proto3" json:"ticket_ids,omitempty"`
 	Start         int64                  `protobuf:"varint,2,opt,name=start,proto3" json:"start,omitempty"`
 	End           int64                  `protobuf:"varint,3,opt,name=end,proto3" json:"end,omitempty"`
+	ReportType    string                 `protobuf:"bytes,4,opt,name=report_type,json=reportType,proto3" json:"report_type,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -81,6 +82,13 @@ func (x *TotalsQuery) GetEnd() int64 {
 	return 0
 }
 
+func (x *TotalsQuery) GetReportType() string {
+	if x != nil {
+		return x.ReportType
+	}
+	return ""
+}
+
 type TotalReports struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Reports       []*TotalReport         `protobuf:"bytes,1,rep,name=reports,proto3" json:"reports,omitempty"`
@@ -129,8 +137,10 @@ type TotalReport struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	TicketId      int64                  `protobuf:"varint,1,opt,name=ticket_id,json=ticketId,proto3" json:"ticket_id,omitempty"`
 	Description   string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
-	Total         float64                `protobuf:"fixed64,3,opt,name=total,proto3" json:"total,omitempty"`
-	Totals        []*Total               `protobuf:"bytes,4,rep,name=totals,proto3" json:"totals,omitempty"`
+	TimeTotal     float64                `protobuf:"fixed64,3,opt,name=time_total,json=timeTotal,proto3" json:"time_total,omitempty"`
+	AmountTotal   float64                `protobuf:"fixed64,4,opt,name=amount_total,json=amountTotal,proto3" json:"amount_total,omitempty"`
+	TimeTotals    []*Total               `protobuf:"bytes,5,rep,name=time_totals,json=timeTotals,proto3" json:"time_totals,omitempty"`
+	AmountTotals  []*Total               `protobuf:"bytes,6,rep,name=amount_totals,json=amountTotals,proto3" json:"amount_totals,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -179,16 +189,30 @@ func (x *TotalReport) GetDescription() string {
 	return ""
 }
 
-func (x *TotalReport) GetTotal() float64 {
+func (x *TotalReport) GetTimeTotal() float64 {
 	if x != nil {
-		return x.Total
+		return x.TimeTotal
 	}
 	return 0
 }
 
-func (x *TotalReport) GetTotals() []*Total {
+func (x *TotalReport) GetAmountTotal() float64 {
 	if x != nil {
-		return x.Totals
+		return x.AmountTotal
+	}
+	return 0
+}
+
+func (x *TotalReport) GetTimeTotals() []*Total {
+	if x != nil {
+		return x.TimeTotals
+	}
+	return nil
+}
+
+func (x *TotalReport) GetAmountTotals() []*Total {
+	if x != nil {
+		return x.AmountTotals
 	}
 	return nil
 }
@@ -257,20 +281,27 @@ var File_api_report_proto protoreflect.FileDescriptor
 
 const file_api_report_proto_rawDesc = "" +
 	"\n" +
-	"\x10api/report.proto\x12\x03api\"T\n" +
+	"\x10api/report.proto\x12\x03api\"u\n" +
 	"\vTotalsQuery\x12\x1d\n" +
 	"\n" +
 	"ticket_ids\x18\x01 \x03(\x03R\tticketIds\x12\x14\n" +
 	"\x05start\x18\x02 \x01(\x03R\x05start\x12\x10\n" +
-	"\x03end\x18\x03 \x01(\x03R\x03end\":\n" +
+	"\x03end\x18\x03 \x01(\x03R\x03end\x12\x1f\n" +
+	"\vreport_type\x18\x04 \x01(\tR\n" +
+	"reportType\":\n" +
 	"\fTotalReports\x12*\n" +
-	"\areports\x18\x01 \x03(\v2\x10.api.TotalReportR\areports\"\x86\x01\n" +
+	"\areports\x18\x01 \x03(\v2\x10.api.TotalReportR\areports\"\xec\x01\n" +
 	"\vTotalReport\x12\x1b\n" +
 	"\tticket_id\x18\x01 \x01(\x03R\bticketId\x12 \n" +
-	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x14\n" +
-	"\x05total\x18\x03 \x01(\x01R\x05total\x12\"\n" +
-	"\x06totals\x18\x04 \x03(\v2\n" +
-	".api.TotalR\x06totals\"W\n" +
+	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x1d\n" +
+	"\n" +
+	"time_total\x18\x03 \x01(\x01R\ttimeTotal\x12!\n" +
+	"\famount_total\x18\x04 \x01(\x01R\vamountTotal\x12+\n" +
+	"\vtime_totals\x18\x05 \x03(\v2\n" +
+	".api.TotalR\n" +
+	"timeTotals\x12/\n" +
+	"\ramount_totals\x18\x06 \x03(\v2\n" +
+	".api.TotalR\famountTotals\"W\n" +
 	"\x05Total\x12\x1d\n" +
 	"\n" +
 	"start_time\x18\x01 \x01(\x03R\tstartTime\x12\x19\n" +
@@ -301,14 +332,15 @@ var file_api_report_proto_goTypes = []any{
 }
 var file_api_report_proto_depIdxs = []int32{
 	2, // 0: api.TotalReports.reports:type_name -> api.TotalReport
-	3, // 1: api.TotalReport.totals:type_name -> api.Total
-	0, // 2: api.ReportServ.Totals:input_type -> api.TotalsQuery
-	1, // 3: api.ReportServ.Totals:output_type -> api.TotalReports
-	3, // [3:4] is the sub-list for method output_type
-	2, // [2:3] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	3, // 1: api.TotalReport.time_totals:type_name -> api.Total
+	3, // 2: api.TotalReport.amount_totals:type_name -> api.Total
+	0, // 3: api.ReportServ.Totals:input_type -> api.TotalsQuery
+	1, // 4: api.ReportServ.Totals:output_type -> api.TotalReports
+	4, // [4:5] is the sub-list for method output_type
+	3, // [3:4] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	3, // [3:3] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_api_report_proto_init() }

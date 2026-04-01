@@ -71,6 +71,8 @@ func NewRootCmd() *cobra.Command {
 		newListCmd(),
 		newCurrentCmd(),
 		newCreateCmd(),
+		newEditCmd(),
+		newNotesCmd(),
 		newStartCmd(),
 		newStopCmd(),
 		newAddCmd(),

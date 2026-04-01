@@ -5,6 +5,7 @@ option go_package = "git.sr.ht/~mr_mattr/slowmonster/api";
 service TicketServ {
   rpc GetTickets(TicketQuery) returns (stream Ticket) {}
   rpc CreateTicket(Ticket) returns (Ticket) {}
+  rpc UpdateTicket(Ticket) returns (Ticket) {}
 }
 
 message Ticket {
@@ -16,6 +17,7 @@ message Ticket {
   optional int64 parent_id = 6;
   optional int64 start_time = 7;
   optional int64 due_date = 8;
+  string notes = 9;
 }
 
 message TicketQuery {

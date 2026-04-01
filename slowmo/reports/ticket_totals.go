@@ -13,10 +13,12 @@ import (
 
 // TicketReport represents ticket data given some parameters.
 type TicketReport struct {
-	Description string  `json:"description"`
-	Totals      []Total `json:"totals"`
-	TicketID    int64   `json:"id"`
-	Total       float64 `json:"total"`
+	Description  string  `json:"description"`
+	TimeTotals   []Total `json:"time_totals"`
+	AmountTotals []Total `json:"amount_totals"`
+	TicketID     int64   `json:"id"`
+	TimeTotal    float64 `json:"time_total"`
+	AmountTotal  float64 `json:"amount_total"`
 }
 
 // Total is the total time/amount between two times.
@@ -33,12 +35,13 @@ func TicketTotals(
 	tIDs []int64,
 	start time.Time,
 	end time.Time,
-	_ string,
+	reportType string,
 ) error {
 	q := api.TotalsQuery{
-		TicketIds: tIDs,
-		Start:     start.UnixNano(),
-		End:       end.UnixNano(),
+		TicketIds:  tIDs,
+		Start:      start.UnixNano(),
+		End:        end.UnixNano(),
+		ReportType: reportType,
 	}
 
 	rs, err := c.TicketTotals(&q)
@@ -54,13 +57,27 @@ func TicketTotals(
 	for _, t := range reports {
 		u.Displayf("%d - %s\n", t.TicketID, t.Description)
 
-		if t.Total != 0.0 {
-			u.Displayf("Total: %f\n", t.Total)
+		if t.TimeTotal != 0.0 {
+			u.Displayf("Time: %s\n", formatHoursMinutes(t.TimeTotal))
 		}
 
-		for _, total := range t.Totals {
+		for _, total := range t.TimeTotals {
 			u.Displayf(
-				"%s - %s: %f\n", display.TimeStr(&total.StartTime, u.Location()),
+				"  %s - %s: %s\n",
+				display.TimeStr(&total.StartTime, u.Location()),
+				display.TimeStr(&total.EndTime, u.Location()),
+				formatHoursMinutes(total.Total),
+			)
+		}
+
+		if t.AmountTotal != 0.0 {
+			u.Displayf("Amount: %.2f\n", t.AmountTotal)
+		}
+
+		for _, total := range t.AmountTotals {
+			u.Displayf(
+				"  %s - %s: %.2f\n",
+				display.TimeStr(&total.StartTime, u.Location()),
 				display.TimeStr(&total.EndTime, u.Location()),
 				total.Total,
 			)
@@ -76,11 +93,20 @@ func aToTicketReport(a *api.TotalReport) TicketReport {
 	r := TicketReport{
 		TicketID:    a.GetTicketId(),
 		Description: a.GetDescription(),
-		Total:       a.GetTotal(),
+		TimeTotal:   a.GetTimeTotal(),
+		AmountTotal: a.GetAmountTotal(),
 	}
 
-	for _, t := range a.GetTotals() {
-		r.Totals = append(r.Totals, Total{
+	for _, t := range a.GetTimeTotals() {
+		r.TimeTotals = append(r.TimeTotals, Total{
+			StartTime: time.Unix(0, t.GetStartTime()),
+			EndTime:   time.Unix(0, t.GetEndTime()),
+			Total:     t.GetTotal(),
+		})
+	}
+
+	for _, t := range a.GetAmountTotals() {
+		r.AmountTotals = append(r.AmountTotals, Total{
 			StartTime: time.Unix(0, t.GetStartTime()),
 			EndTime:   time.Unix(0, t.GetEndTime()),
 			Total:     t.GetTotal(),
@@ -88,4 +114,13 @@ func aToTicketReport(a *api.TotalReport) TicketReport {
 	}
 
 	return r
+}
+
+const minutesPerHour = 60
+
+func formatHoursMinutes(hours float64) string {
+	h := int(hours)
+	m := int((hours - float64(h)) * minutesPerHour)
+
+	return fmt.Sprintf("%d:%02d", h, m)
 }

@@ -63,6 +63,7 @@ func serve(ctx context.Context, port int, keyFile string) error {
 	)
 
 	api.RegisterAmountServServer(grpcServer, &s)
+	api.RegisterReportServServer(grpcServer, &s)
 	api.RegisterSessionServServer(grpcServer, &s)
 	api.RegisterTicketServServer(grpcServer, &s)
 	api.RegisterTimeServServer(grpcServer, &s)

@@ -21,6 +21,7 @@ type Returner struct {
 	loc       *time.Location
 	editIn    []byte
 	editOut   []byte
+	editQueue [][]byte
 }
 
 // NewReturner returns an instance of Returner with input and output.
@@ -35,6 +36,12 @@ func NewReturner() *Returner {
 func (r *Returner) SetEdits(i, o []byte) {
 	r.editIn = i
 	r.editOut = o
+}
+
+// SetEditQueue sets a queue of outputs for sequential Edit calls.
+// Each call to Edit returns the next item in the queue, ignoring input matching.
+func (r *Returner) SetEditQueue(outputs ...[]byte) {
+	r.editQueue = outputs
 }
 
 // SetReads sets the readStr and readPwd values on the returner.
@@ -65,7 +72,15 @@ func (r *Returner) Select(_ []string) (string, error) {
 }
 
 // Edit checks that input matches expected and returns output.
+// If an edit queue is set, it returns the next item from the queue instead.
 func (r *Returner) Edit(og []byte) ([]byte, error) {
+	if len(r.editQueue) > 0 {
+		out := r.editQueue[0]
+		r.editQueue = r.editQueue[1:]
+
+		return out, nil
+	}
+
 	if !bytes.Equal(og, r.editIn) {
 		return []byte{}, fmt.Errorf("unexpected input\ngot:      '%s'\nexpected: '%s': %w", og, r.editIn, ErrEditMismatch)
 	}

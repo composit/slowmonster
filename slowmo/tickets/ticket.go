@@ -16,6 +16,7 @@ type Ticket struct {
 	DueDate     *time.Time `json:"due_date"`
 	ParentID    *int64     `json:"parent_id"`
 	Description string     `json:"description"`
+	Notes       string     `json:"notes"`
 	ID          int64      `json:"id"`
 	Priority    int64      `json:"priority"`
 	DaysInWeek  float32    `json:"days_in_week"`
@@ -89,6 +90,7 @@ func aToTicket(a *api.Ticket) Ticket {
 	t := Ticket{
 		ID:          a.GetId(),
 		Description: a.GetDescription(),
+		Notes:       a.GetNotes(),
 		ClosedAt:    &c,
 		DaysInWeek:  float32(a.GetDaysInWeek()),
 		Priority:    a.GetPriority(),

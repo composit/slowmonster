@@ -59,11 +59,17 @@ func (s *Session) CreateTicket(t *api.Ticket) error {
 	return nil
 }
 
-// UpdateTicket calls the API to update an amount
-//
-//nolint:godox // known improvement
-func (s *Session) UpdateTicket(_ *api.Ticket) error {
-	// TODO: implement this method
+// UpdateTicket calls the API to update a ticket
+func (s *Session) UpdateTicket(t *api.Ticket) error {
+	c := api.NewTicketServClient(s.Conn)
+
+	ticket, err := c.UpdateTicket(context.Background(), t)
+	if err != nil {
+		return fmt.Errorf("failed to update ticket: %w", err)
+	}
+
+	slog.DebugContext(context.Background(), "updated ticket", "ticket", ticket)
+
 	return nil
 }
 

@@ -1,16 +1,25 @@
 package client
 
-import "git.sr.ht/~mr_mattr/slowmonster/api"
+import (
+	"context"
+	"fmt"
 
-// ReportClient is the interface to the reports API
+	"git.sr.ht/~mr_mattr/slowmonster/api"
+)
+
+// ReportClient is the interface to the reports API.
 type ReportClient interface {
 	TicketTotals(query *api.TotalsQuery) ([]*api.TotalReport, error)
 }
 
-// TicketTotals calls the API and returns a slice of tickets
-//
-//nolint:godox // known improvement
-func (s *Session) TicketTotals(_ *api.TotalsQuery) ([]*api.TotalReport, error) {
-	// TODO: implement this method
-	return []*api.TotalReport{}, nil
+// TicketTotals calls the report API and returns totals for the given query.
+func (s *Session) TicketTotals(query *api.TotalsQuery) ([]*api.TotalReport, error) {
+	c := api.NewReportServClient(s.Conn)
+
+	resp, err := c.Totals(context.Background(), query)
+	if err != nil {
+		return nil, fmt.Errorf("calling totals API: %w", err)
+	}
+
+	return resp.GetReports(), nil
 }

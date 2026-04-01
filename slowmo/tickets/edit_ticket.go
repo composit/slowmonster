@@ -1,0 +1,250 @@
+package tickets
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"gopkg.in/yaml.v3"
+
+	"git.sr.ht/~mr_mattr/slowmonster/api"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/display"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
+)
+
+// editableTicket is the YAML-friendly representation of a ticket for editing.
+type editableTicket struct {
+	ParentID    *int64  `yaml:"parent_id"`
+	Description string  `yaml:"description"`
+	Notes       string  `yaml:"notes"`
+	StartTime   string  `yaml:"start_time"`
+	DueDate     string  `yaml:"due_date"`
+	ClosedAt    string  `yaml:"closed_at"`
+	Priority    int64   `yaml:"priority"`
+	DaysInWeek  float32 `yaml:"days_in_week"`
+}
+
+var (
+	// ErrTicketNotFound is returned when a ticket ID does not match any ticket.
+	ErrTicketNotFound     = errors.New("ticket not found")
+	errEmptyDescription   = errors.New("description must not be empty")
+	errDaysInWeekRange    = errors.New("days_in_week must be between 0 and 7")
+	errDueDateBeforeStart = errors.New("due_date must be after start_time")
+)
+
+// EditTicket opens a ticket in the user's editor for YAML-based editing.
+func EditTicket(c client.TicketClient, u ui.Interactor, ticketID int64) error {
+	ticket, err := findTicket(c, ticketID)
+	if err != nil {
+		return err
+	}
+
+	internal := aToTicket(ticket)
+	et := ticketToEditable(&internal, u.Location())
+
+	content, err := yaml.Marshal(et)
+	if err != nil {
+		return fmt.Errorf("marshaling ticket to YAML: %w", err)
+	}
+
+	return editLoop(c, u, content, ticket.GetId())
+}
+
+func findTicket(c client.TicketClient, ticketID int64) (*api.Ticket, error) {
+	allTickets, err := c.GetTickets()
+	if err != nil {
+		return nil, fmt.Errorf("fetching tickets: %w", err)
+	}
+
+	for _, t := range allTickets {
+		if t.GetId() == ticketID {
+			return t, nil
+		}
+	}
+
+	return nil, fmt.Errorf("%w: %d", ErrTicketNotFound, ticketID)
+}
+
+func editLoop(c client.TicketClient, u ui.Interactor, content []byte, ticketID int64) error {
+	for {
+		edited, editErr := u.Edit(content)
+		if editErr != nil {
+			return fmt.Errorf("editing ticket: %w", editErr)
+		}
+
+		if strings.TrimSpace(string(edited)) == "" {
+			u.Displayln("Empty file, aborting edit.")
+
+			return nil
+		}
+
+		parsed, parseErr := parseEditableTicket(edited, u.Location())
+		if parseErr != nil {
+			u.Displayf("Error: %s\n", parseErr)
+			content = prependError(edited, parseErr)
+
+			continue
+		}
+
+		updated := editableToAPI(&parsed, ticketID)
+
+		if err := c.UpdateTicket(updated); err != nil {
+			return fmt.Errorf("updating ticket: %w", err)
+		}
+
+		u.Displayf("Ticket %d updated.\n", ticketID)
+
+		return nil
+	}
+}
+
+func ticketToEditable(t *Ticket, loc *time.Location) editableTicket {
+	return editableTicket{
+		Description: t.Description,
+		Notes:       t.Notes,
+		Priority:    t.Priority,
+		DaysInWeek:  t.DaysInWeek,
+		ParentID:    t.ParentID,
+		StartTime:   optionalTimeStr(t.StartTime, loc),
+		DueDate:     optionalTimeStr(t.DueDate, loc),
+		ClosedAt:    optionalTimeStr(t.ClosedAt, loc),
+	}
+}
+
+func optionalTimeStr(t *time.Time, loc *time.Location) string {
+	if t == nil || t.IsZero() {
+		return ""
+	}
+
+	return t.In(loc).Format(display.EditFormat)
+}
+
+func parseEditableTicket(data []byte, loc *time.Location) (editableTicket, error) {
+	cleaned := stripCommentLines(data)
+
+	var et editableTicket
+	if err := yaml.Unmarshal(cleaned, &et); err != nil {
+		return editableTicket{}, fmt.Errorf("invalid YAML: %w", err)
+	}
+
+	if err := validateEditable(&et, loc); err != nil {
+		return editableTicket{}, err
+	}
+
+	return et, nil
+}
+
+func stripCommentLines(data []byte) []byte {
+	lines := strings.Split(string(data), "\n")
+	filtered := make([]string, 0, len(lines))
+
+	for _, line := range lines {
+		if !strings.HasPrefix(strings.TrimSpace(line), "#") {
+			filtered = append(filtered, line)
+		}
+	}
+
+	return []byte(strings.Join(filtered, "\n"))
+}
+
+func validateEditable(et *editableTicket, loc *time.Location) error {
+	if strings.TrimSpace(et.Description) == "" {
+		return errEmptyDescription
+	}
+
+	if et.DaysInWeek < 0 || et.DaysInWeek > 7 {
+		return errDaysInWeekRange
+	}
+
+	if err := validateTimeField(et.StartTime, "start_time", loc); err != nil {
+		return err
+	}
+
+	if err := validateTimeField(et.DueDate, "due_date", loc); err != nil {
+		return err
+	}
+
+	if err := validateTimeField(et.ClosedAt, "closed_at", loc); err != nil {
+		return err
+	}
+
+	return validateDateOrder(et.StartTime, et.DueDate, loc)
+}
+
+func validateTimeField(value, name string, loc *time.Location) error {
+	if value == "" {
+		return nil
+	}
+
+	if _, err := time.ParseInLocation(display.EditFormat, value, loc); err != nil {
+		return fmt.Errorf("invalid %s %q: %w", name, value, err)
+	}
+
+	return nil
+}
+
+func validateDateOrder(startTime, dueDate string, loc *time.Location) error {
+	if startTime == "" || dueDate == "" {
+		return nil
+	}
+
+	st, err := time.ParseInLocation(display.EditFormat, startTime, loc)
+	if err != nil {
+		return fmt.Errorf("invalid start_time %q: %w", startTime, err)
+	}
+
+	dd, err := time.ParseInLocation(display.EditFormat, dueDate, loc)
+	if err != nil {
+		return fmt.Errorf("invalid due_date %q: %w", dueDate, err)
+	}
+
+	if !dd.After(st) {
+		return errDueDateBeforeStart
+	}
+
+	return nil
+}
+
+func editableToAPI(et *editableTicket, id int64) *api.Ticket {
+	t := &api.Ticket{
+		Id:          id,
+		Description: et.Description,
+		Notes:       et.Notes,
+		Priority:    et.Priority,
+		DaysInWeek:  float64(et.DaysInWeek),
+		ParentId:    et.ParentID,
+	}
+
+	if et.StartTime != "" {
+		st, err := time.Parse(display.EditFormat, et.StartTime)
+		if err == nil {
+			ns := st.UnixNano()
+			t.StartTime = &ns
+		}
+	}
+
+	if et.DueDate != "" {
+		dd, err := time.Parse(display.EditFormat, et.DueDate)
+		if err == nil {
+			ns := dd.UnixNano()
+			t.DueDate = &ns
+		}
+	}
+
+	if et.ClosedAt != "" {
+		ca, err := time.Parse(display.EditFormat, et.ClosedAt)
+		if err == nil {
+			t.ClosedAt = ca.UnixNano()
+		}
+	}
+
+	return t
+}
+
+func prependError(content []byte, err error) []byte {
+	errComment := fmt.Sprintf("# Error: %s\n# Fix the issue below and save, or empty the file to abort.\n", err)
+
+	return []byte(errComment + string(content))
+}
