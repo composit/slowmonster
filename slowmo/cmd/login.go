@@ -13,7 +13,7 @@ func newLoginCmd() *cobra.Command {
 		Use:   "login",
 		Short: "Log in to slowmonster",
 		Long: `Log in to slowmonster using the username and password of an existing user.
-Your session token is saved in ~/.slowmo-token.
+Your session token is saved in $XDG_STATE_HOME/slowmo/token by default.
 Currently, logged in sessions persist indefinitely.`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			app := appFromCmd(cmd)

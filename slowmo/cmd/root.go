@@ -24,8 +24,6 @@ var (
 	ErrAPIURLRequired = errors.New("api URL is required")
 	// ErrAPIPortRequired is returned when the API port is not configured.
 	ErrAPIPortRequired = errors.New("api port is required")
-	// ErrTokenFileRequired is returned when the token file is not configured.
-	ErrTokenFileRequired = errors.New("token file is required")
 )
 
 // NewRootCmd builds the complete command tree.
@@ -61,7 +59,7 @@ func NewRootCmd() *cobra.Command {
 		},
 	}
 
-	cmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default is $HOME/.slowmo.yaml)")
+	cmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default is $XDG_CONFIG_HOME/slowmo/config.yaml)")
 	cmd.PersistentFlags().BoolVarP(&verbose, "verbose", "v", false, "enable verbose logging")
 
 	cmd.AddCommand(
@@ -108,14 +106,19 @@ func initApp(ctx context.Context, cfgFile string, verbose bool) (*App, error) {
 	if cfgFile != "" {
 		viper.SetConfigFile(cfgFile)
 	} else {
-		home, err := homedir.Dir()
-		if err != nil {
-			return nil, fmt.Errorf("failed to get home dir: %w", err)
+		configHome := os.Getenv("XDG_CONFIG_HOME")
+		if configHome == "" {
+			home, err := homedir.Dir()
+			if err != nil {
+				return nil, fmt.Errorf("failed to get home dir: %w", err)
+			}
+
+			configHome = fmt.Sprintf("%s/.config", home)
 		}
 
-		viper.AddConfigPath(home)
+		viper.AddConfigPath(fmt.Sprintf("%s/slowmo", configHome))
 		viper.AddConfigPath(".")
-		viper.SetConfigName(".slowmo")
+		viper.SetConfigName("config")
 
 		viper.SetEnvPrefix("slowmo")
 		viper.AutomaticEnv()
@@ -172,7 +175,17 @@ func newClient() (*client.Session, error) {
 
 	tokenFile := viper.GetString("api_tokenfile")
 	if tokenFile == "" {
-		return nil, ErrTokenFileRequired
+		stateHome := os.Getenv("XDG_STATE_HOME")
+		if stateHome == "" {
+			home, err := homedir.Dir()
+			if err != nil {
+				return nil, fmt.Errorf("failed to get home dir: %w", err)
+			}
+
+			stateHome = fmt.Sprintf("%s/.local/state", home)
+		}
+
+		tokenFile = fmt.Sprintf("%s/slowmo/token", stateHome)
 	}
 
 	insecure := viper.GetBool("api_insecure")
