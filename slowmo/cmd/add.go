@@ -16,7 +16,7 @@ import (
 var ErrInvalidAmount = errors.New("invalid amount: must be a number")
 
 func newAddCmd() *cobra.Command {
-	var ticketID int64
+	var ticketID string
 
 	var amount float64
 
@@ -27,7 +27,7 @@ func newAddCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			app := appFromCmd(cmd)
 
-			if ticketID == 0 {
+			if ticketID == "" {
 				selected, err := pickTicket(app)
 				if err != nil {
 					if errors.Is(err, ui.ErrSelectionCanceled) {
@@ -55,7 +55,7 @@ func newAddCmd() *cobra.Command {
 		},
 	}
 
-	cmd.Flags().Int64Var(&ticketID, "ticket-id", 0, "the ID of the ticket to add to")
+	cmd.Flags().StringVar(&ticketID, "ticket-id", "", "the ID of the ticket to add to")
 	cmd.Flags().Float64Var(&amount, "amount", 0, "the amount to add")
 
 	return cmd

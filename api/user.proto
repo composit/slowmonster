@@ -7,7 +7,9 @@ service UserServ {
 }
 
 message User {
-  int64 id = 1;
+  string id = 1;
   string username = 2;
   string password = 3;
+  int64 created_at = 4;
+  int64 updated_at = 5;
 }
