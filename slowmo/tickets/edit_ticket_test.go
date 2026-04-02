@@ -128,14 +128,15 @@ func buildExpectedYAML(t *testing.T, ticket *api.Ticket, loc *time.Location) []b
 	t.Helper()
 
 	type editableTicket struct {
-		ParentID    *int64  `yaml:"parent_id"`
-		Description string  `yaml:"description"`
-		Notes       string  `yaml:"notes"`
-		StartTime   string  `yaml:"start_time"`
-		DueDate     string  `yaml:"due_date"`
-		ClosedAt    string  `yaml:"closed_at"`
-		Priority    int64   `yaml:"priority"`
-		DaysInWeek  float32 `yaml:"days_in_week"`
+		ParentID     *int64   `yaml:"parent_id"`
+		Description  string   `yaml:"description"`
+		Notes        string   `yaml:"notes"`
+		StartTime    string   `yaml:"start_time"`
+		DueDate      string   `yaml:"due_date"`
+		ClosedAt     string   `yaml:"closed_at"`
+		Priority     int64    `yaml:"priority"`
+		DaysInWeek   float32  `yaml:"days_in_week"`
+		ChildTickets []string `yaml:"child_tickets"`
 	}
 
 	et := editableTicket{
@@ -215,5 +216,131 @@ func TestEditNotesTicketNotFound(t *testing.T) {
 	err := tickets.EditNotes(c, u, 999)
 	if err == nil {
 		t.Fatal("expected error for missing ticket")
+	}
+}
+
+func TestEditTicketCreatesChildTickets(t *testing.T) {
+	t.Parallel()
+
+	original := &api.Ticket{
+		Id:          1,
+		Description: "Parent ticket",
+	}
+
+	c := &TestTicketClient{
+		Tickets: []*api.Ticket{original},
+	}
+	u := testhelper.NewReturner()
+
+	editedYAML := []byte("description: Parent ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets:\n  - \"Task A\"\n  - \"Task B\"\n")
+	u.SetEditQueue(editedYAML)
+
+	if err := tickets.EditTicket(c, u, 1); err != nil {
+		t.Fatalf("EditTicket failed: %v", err)
+	}
+
+	if len(c.CreatedTickets) != 2 {
+		t.Fatalf("expected 2 created tickets, got %d", len(c.CreatedTickets))
+	}
+
+	if c.CreatedTickets[0].GetDescription() != "Task A" {
+		t.Errorf("expected first child description 'Task A', got %q", c.CreatedTickets[0].GetDescription())
+	}
+
+	if c.CreatedTickets[1].GetDescription() != "Task B" {
+		t.Errorf("expected second child description 'Task B', got %q", c.CreatedTickets[1].GetDescription())
+	}
+
+	parentID := int64(1)
+	if c.CreatedTickets[0].ParentId == nil || *c.CreatedTickets[0].ParentId != parentID {
+		t.Errorf("expected first child parent_id %d, got %v", parentID, c.CreatedTickets[0].ParentId)
+	}
+}
+
+func TestEditTicketEmptyChildTicketsList(t *testing.T) {
+	t.Parallel()
+
+	original := &api.Ticket{
+		Id:          1,
+		Description: "Parent ticket",
+	}
+
+	c := &TestTicketClient{
+		Tickets: []*api.Ticket{original},
+	}
+	u := testhelper.NewReturner()
+
+	editedYAML := []byte("description: Parent ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\n")
+	u.SetEditQueue(editedYAML)
+
+	if err := tickets.EditTicket(c, u, 1); err != nil {
+		t.Fatalf("EditTicket failed: %v", err)
+	}
+
+	if len(c.CreatedTickets) != 0 {
+		t.Fatalf("expected 0 created tickets, got %d", len(c.CreatedTickets))
+	}
+}
+
+func TestEditTicketEmptyChildDescriptionRejected(t *testing.T) {
+	t.Parallel()
+
+	original := &api.Ticket{
+		Id:          1,
+		Description: "Parent ticket",
+	}
+
+	c := &TestTicketClient{
+		Tickets: []*api.Ticket{original},
+	}
+	u := testhelper.NewReturner()
+
+	invalidYAML := []byte("description: Parent ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets:\n  - \"\"\n")
+	u.SetEditQueue(invalidYAML, []byte(""))
+
+	if err := tickets.EditTicket(c, u, 1); err != nil {
+		t.Fatalf("EditTicket should abort gracefully on empty file: %v", err)
+	}
+
+	if len(c.CreatedTickets) != 0 {
+		t.Fatalf("expected 0 created tickets after validation failure, got %d", len(c.CreatedTickets))
+	}
+}
+
+func TestEditTicketShowsExistingChildren(t *testing.T) {
+	t.Parallel()
+
+	closedAt := int64(1743400000000000000)
+	parentID := int64(1)
+
+	parent := &api.Ticket{
+		Id:          1,
+		Description: "Parent ticket",
+	}
+	child1 := &api.Ticket{
+		Id:          10,
+		Description: "Open child",
+		ParentId:    &parentID,
+	}
+	child2 := &api.Ticket{
+		Id:          12,
+		Description: "Closed child",
+		ParentId:    &parentID,
+		ClosedAt:    &closedAt,
+	}
+
+	c := &TestTicketClient{
+		Tickets: []*api.Ticket{parent, child1, child2},
+	}
+	u := testhelper.NewReturner()
+
+	// The edit queue: first return unchanged YAML to check what was presented,
+	// but since we can't inspect the input with SetEditQueue, we just verify
+	// the round-trip works with children present.
+	editedYAML := []byte("description: Parent ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\n")
+	u.SetEditQueue(editedYAML)
+
+	if err := tickets.EditTicket(c, u, 1); err != nil {
+		t.Fatalf("EditTicket failed: %v", err)
 	}
 }

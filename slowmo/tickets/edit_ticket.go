@@ -16,35 +16,44 @@ import (
 
 // editableTicket is the YAML-friendly representation of a ticket for editing.
 type editableTicket struct {
-	ParentID    *int64  `yaml:"parent_id"`
-	Description string  `yaml:"description"`
-	Notes       string  `yaml:"notes"`
-	StartTime   string  `yaml:"start_time"`
-	DueDate     string  `yaml:"due_date"`
-	ClosedAt    string  `yaml:"closed_at"`
-	Priority    int64   `yaml:"priority"`
-	DaysInWeek  float32 `yaml:"days_in_week"`
+	ParentID     *int64   `yaml:"parent_id"`
+	Description  string   `yaml:"description"`
+	Notes        string   `yaml:"notes"`
+	StartTime    string   `yaml:"start_time"`
+	DueDate      string   `yaml:"due_date"`
+	ClosedAt     string   `yaml:"closed_at"`
+	Priority     int64    `yaml:"priority"`
+	DaysInWeek   float32  `yaml:"days_in_week"`
+	ChildTickets []string `yaml:"child_tickets"`
 }
 
 var (
 	// ErrTicketNotFound is returned when a ticket ID does not match any ticket.
-	ErrTicketNotFound     = errors.New("ticket not found")
-	errEmptyDescription   = errors.New("description must not be empty")
-	errDaysInWeekRange    = errors.New("days_in_week must be between 0 and 7")
-	errDueDateBeforeStart = errors.New("due_date must be after start_time")
+	ErrTicketNotFound         = errors.New("ticket not found")
+	errEmptyDescription       = errors.New("description must not be empty")
+	errDaysInWeekRange        = errors.New("days_in_week must be between 0 and 7")
+	errDueDateBeforeStart     = errors.New("due_date must be after start_time")
+	errEmptyChildDescription  = errors.New("child ticket descriptions must not be empty")
 )
 
 // EditTicket opens a ticket in the user's editor for YAML-based editing.
 func EditTicket(c client.TicketClient, u ui.Interactor, ticketID int64) error {
-	ticket, err := findTicket(c, ticketID)
+	allTickets, err := c.GetTickets()
+	if err != nil {
+		return fmt.Errorf("fetching tickets: %w", err)
+	}
+
+	ticket, err := findTicketInList(allTickets, ticketID)
 	if err != nil {
 		return err
 	}
 
+	children := findChildren(allTickets, ticketID)
+
 	internal := aToTicket(ticket)
 	et := ticketToEditable(&internal, u.Location())
 
-	content, err := yaml.Marshal(et)
+	content, err := marshalWithChildren(et, children)
 	if err != nil {
 		return fmt.Errorf("marshaling ticket to YAML: %w", err)
 	}
@@ -58,13 +67,29 @@ func findTicket(c client.TicketClient, ticketID int64) (*api.Ticket, error) {
 		return nil, fmt.Errorf("fetching tickets: %w", err)
 	}
 
-	for _, t := range allTickets {
+	return findTicketInList(allTickets, ticketID)
+}
+
+func findTicketInList(tickets []*api.Ticket, ticketID int64) (*api.Ticket, error) {
+	for _, t := range tickets {
 		if t.GetId() == ticketID {
 			return t, nil
 		}
 	}
 
 	return nil, fmt.Errorf("%w: %d", ErrTicketNotFound, ticketID)
+}
+
+func findChildren(tickets []*api.Ticket, parentID int64) []*api.Ticket {
+	var children []*api.Ticket
+
+	for _, t := range tickets {
+		if t.ParentId != nil && *t.ParentId == parentID {
+			children = append(children, t)
+		}
+	}
+
+	return children
 }
 
 func editLoop(c client.TicketClient, u ui.Interactor, content []byte, ticketID int64) error {
@@ -96,8 +121,39 @@ func editLoop(c client.TicketClient, u ui.Interactor, content []byte, ticketID i
 
 		u.Displayf("Ticket %d updated.\n", ticketID)
 
+		if err := createChildTickets(c, u, ticketID, parsed.ChildTickets); err != nil {
+			return err
+		}
+
 		return nil
 	}
+}
+
+func marshalWithChildren(et editableTicket, children []*api.Ticket) ([]byte, error) {
+	content, err := yaml.Marshal(et)
+	if err != nil {
+		return nil, err
+	}
+
+	if len(children) == 0 {
+		return content, nil
+	}
+
+	var b strings.Builder
+
+	b.Write(content)
+	b.WriteString("# Existing children:\n")
+
+	for _, c := range children {
+		status := "open"
+		if c.ClosedAt != nil {
+			status = "closed"
+		}
+
+		fmt.Fprintf(&b, "#   %d: %s (%s)\n", c.GetId(), c.GetDescription(), status)
+	}
+
+	return []byte(b.String()), nil
 }
 
 func ticketToEditable(t *Ticket, loc *time.Location) editableTicket {
@@ -170,7 +226,17 @@ func validateEditable(et *editableTicket, loc *time.Location) error {
 		return err
 	}
 
-	return validateDateOrder(et.StartTime, et.DueDate, loc)
+	if err := validateDateOrder(et.StartTime, et.DueDate, loc); err != nil {
+		return err
+	}
+
+	for _, desc := range et.ChildTickets {
+		if strings.TrimSpace(desc) == "" {
+			return errEmptyChildDescription
+		}
+	}
+
+	return nil
 }
 
 func validateTimeField(value, name string, loc *time.Location) error {
@@ -242,6 +308,23 @@ func editableToAPI(et *editableTicket, id int64) *api.Ticket {
 	}
 
 	return t
+}
+
+func createChildTickets(c client.TicketClient, u ui.Interactor, parentID int64, descriptions []string) error {
+	for _, desc := range descriptions {
+		t := &api.Ticket{
+			Description: desc,
+			ParentId:    &parentID,
+		}
+
+		if err := c.CreateTicket(t); err != nil {
+			return fmt.Errorf("creating child ticket %q: %w", desc, err)
+		}
+
+		u.Displayf("  Created child ticket: %s\n", desc)
+	}
+
+	return nil
 }
 
 func prependError(content []byte, err error) []byte {

@@ -93,8 +93,9 @@ func TestListTickets(t *testing.T) {
 
 // TestTicketClient is a test double for client.TicketClient.
 type TestTicketClient struct {
-	Error   error
-	Tickets []*api.Ticket
+	Error          error
+	Tickets        []*api.Ticket
+	CreatedTickets []*api.Ticket
 }
 
 // GetTickets implements client.TicketClient.
@@ -103,7 +104,8 @@ func (c *TestTicketClient) GetTickets() ([]*api.Ticket, error) {
 }
 
 // CreateTicket implements client.TicketClient.
-func (c *TestTicketClient) CreateTicket(_ *api.Ticket) error {
+func (c *TestTicketClient) CreateTicket(t *api.Ticket) error {
+	c.CreatedTickets = append(c.CreatedTickets, t)
 	return c.Error
 }
 
