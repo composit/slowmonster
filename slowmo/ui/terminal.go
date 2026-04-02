@@ -72,7 +72,7 @@ func (t *Terminal) Edit(og []byte) ([]byte, error) {
 }
 
 func setupFile(contents []byte) (string, error) {
-	f, err := os.CreateTemp("", "slowmo-times")
+	f, err := os.CreateTemp("", "slowmo-*.yaml")
 	if err != nil {
 		return "", fmt.Errorf("error opening temporary file to edit: %w", err)
 	}

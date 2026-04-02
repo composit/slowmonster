@@ -328,7 +328,14 @@ func createChildTickets(c client.TicketClient, u ui.Interactor, parentID string,
 }
 
 func prependError(content []byte, err error) []byte {
-	errComment := fmt.Sprintf("# Error: %s\n# Fix the issue below and save, or empty the file to abort.\n", err)
+	lines := strings.Split(err.Error(), "\n")
+	var b strings.Builder
 
-	return []byte(errComment + string(content))
+	for _, line := range lines {
+		fmt.Fprintf(&b, "# Error: %s\n", line)
+	}
+
+	b.WriteString("# Fix the issue below and save, or empty the file to abort.\n")
+
+	return []byte(b.String() + string(content))
 }
