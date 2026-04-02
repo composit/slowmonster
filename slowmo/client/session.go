@@ -25,7 +25,7 @@ type Session struct {
 }
 
 // NewSession opens a connection to the API and returns a populated session
-func NewSession(baseURL string, port int, tokenFile string, insecureConn bool) (*Session, error) {
+func NewSession(baseURL string, port int, tokenFile string, skipTLS bool) (*Session, error) {
 	expandedTokenFile, err := homedir.Expand(tokenFile)
 	if err != nil {
 		return &Session{}, fmt.Errorf("failed to expand token file path: %w", err)
@@ -40,7 +40,7 @@ func NewSession(baseURL string, port int, tokenFile string, insecureConn bool) (
 		grpc.WithStreamInterceptor(s.StreamInterceptor),
 	}
 
-	if insecureConn {
+	if skipTLS {
 		opts = append(opts, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	} else {
 		opts = append(opts, grpc.WithTransportCredentials(credentials.NewTLS(&tls.Config{})))

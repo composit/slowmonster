@@ -188,9 +188,9 @@ func newClient() (*client.Session, error) {
 		tokenFile = fmt.Sprintf("%s/slowmo/token", stateHome)
 	}
 
-	insecure := viper.GetBool("api_insecure")
+	skipTLS := viper.GetBool("api_skip_tls")
 
-	s, err := client.NewSession(baseURL, port, tokenFile, insecure)
+	s, err := client.NewSession(baseURL, port, tokenFile, skipTLS)
 	if err != nil {
 		return nil, fmt.Errorf("error creating session: %w", err)
 	}
