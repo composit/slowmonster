@@ -73,7 +73,7 @@ func (r *Returner) Select(_ []string) (string, error) {
 
 // Edit checks that input matches expected and returns output.
 // If an edit queue is set, it returns the next item from the queue instead.
-func (r *Returner) Edit(og []byte) ([]byte, error) {
+func (r *Returner) Edit(og []byte, _ string) ([]byte, error) {
 	if len(r.editQueue) > 0 {
 		out := r.editQueue[0]
 		r.editQueue = r.editQueue[1:]

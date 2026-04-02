@@ -15,7 +15,7 @@ func EditNotes(c client.TicketClient, u ui.Interactor, ticketID string) error {
 		return err
 	}
 
-	edited, err := u.Edit([]byte(ticket.GetNotes()))
+	edited, err := u.Edit([]byte(ticket.GetNotes()), ".md")
 	if err != nil {
 		return fmt.Errorf("editing notes: %w", err)
 	}

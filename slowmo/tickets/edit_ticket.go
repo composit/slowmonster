@@ -94,7 +94,7 @@ func findChildren(tickets []*api.Ticket, parentID string) []*api.Ticket {
 
 func editLoop(c client.TicketClient, u ui.Interactor, content []byte, ticketID string) error {
 	for {
-		edited, editErr := u.Edit(content)
+		edited, editErr := u.Edit(content, ".yaml")
 		if editErr != nil {
 			return fmt.Errorf("editing ticket: %w", editErr)
 		}

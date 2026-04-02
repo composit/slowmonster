@@ -43,7 +43,7 @@ func EditTimes(c client.TimeClient, u ui.Interactor, tIDs []string, start, end t
 
 	b := byteifyTimes(times, u.Location())
 
-	n, err := u.Edit(b)
+	n, err := u.Edit(b, ".txt")
 	if err != nil {
 		return fmt.Errorf("error editing times: %w", err)
 	}

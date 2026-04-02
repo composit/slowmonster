@@ -37,7 +37,7 @@ func EditAmounts(c client.AmountClient, u ui.Interactor, tIDs []string, amounted
 
 	b := byteifyAmounts(amounts, u.Location())
 
-	n, err := u.Edit(b)
+	n, err := u.Edit(b, ".txt")
 	if err != nil {
 		return fmt.Errorf("error editing amounts: %w", err)
 	}

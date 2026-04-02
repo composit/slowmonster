@@ -52,9 +52,10 @@ func (t *Terminal) Wait() error {
 	return nil
 }
 
-// Edit opens contents in an editor and allows the user to edit them
-func (t *Terminal) Edit(og []byte) ([]byte, error) {
-	fileName, err := setupFile(og)
+// Edit opens contents in an editor and allows the user to edit them.
+// ext sets the temp file extension for editor filetype detection (e.g. ".yaml", ".md").
+func (t *Terminal) Edit(og []byte, ext string) ([]byte, error) {
+	fileName, err := setupFile(og, ext)
 	if err != nil {
 		return []byte{}, fmt.Errorf("error setting up a file to edit: %w", err)
 	}
@@ -71,8 +72,8 @@ func (t *Terminal) Edit(og []byte) ([]byte, error) {
 	return content, nil
 }
 
-func setupFile(contents []byte) (string, error) {
-	f, err := os.CreateTemp("", "slowmo-*.yaml")
+func setupFile(contents []byte, ext string) (string, error) {
+	f, err := os.CreateTemp("", "slowmo-*"+ext)
 	if err != nil {
 		return "", fmt.Errorf("error opening temporary file to edit: %w", err)
 	}
