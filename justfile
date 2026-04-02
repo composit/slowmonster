@@ -31,6 +31,10 @@ seed:
     docker compose --file dev/docker-compose.yml exec -T db \
         psql -U slowmonster -d slowmonster < dev/seed.sql
 
+# Install slowmo CLI locally
+install:
+    go install ./cmd/slowmo
+
 # Build server and migrate binaries
 build:
     mkdir -p build
