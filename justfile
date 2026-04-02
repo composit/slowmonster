@@ -1,0 +1,46 @@
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+# Format Go source files (excluding protobuf)
+format:
+    fd -e go -E '*.pb.go' | xargs gofumpt -w
+    fd -e go -E '*.pb.go' | xargs goimports -w -local git.sr.ht/~mr_mattr/slowmonster
+
+# Run tests with race detection
+test *FLAGS:
+    go test -race {{ FLAGS }} ./...
+
+# Run integration tests
+test-integration *FLAGS:
+    go test -race -tags integrationTest {{ FLAGS }} ./...
+
+# Run linters
+lint:
+    go tool golangci-lint run --config ~/.config/golangci-lint/golangci-lint.yml --timeout 5m
+    go tool nilaway ./...
+
+# Generate protobuf Go code
+generate:
+    protoc --go_out=paths=source_relative:. --go-grpc_out=paths=source_relative:. api/*.proto
+
+# Start local dev environment
+dev:
+    docker compose --file dev/docker-compose.yml up --build
+
+# Seed the local dev database
+seed:
+    docker compose --file dev/docker-compose.yml exec -T db \
+        psql -U slowmonster -d slowmonster < dev/seed.sql
+
+# Build server and migrate binaries
+build:
+    mkdir -p build
+    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
+        -ldflags '-extldflags "-static"' \
+        -o build/server ./cmd/server
+    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
+        -ldflags '-extldflags "-static"' \
+        -o build/migrate ./cmd/migrate
+
+# Deploy to prod or staging (e.g. `just deploy staging`)
+deploy env:
+    ./scripts/deploy {{ env }}

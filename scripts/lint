@@ -1,4 +1,0 @@
-#!/usr/bin/env bash
-
-go tool golangci-lint run --config ~/.config/golangci-lint/golangci-lint.yml --timeout 5m
-go tool nilaway ./...
