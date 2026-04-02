@@ -20,8 +20,8 @@ func TestEditTimesNoChange(t *testing.T) {
 
 	s := &testTimeClient{
 		Times: []*api.Time{{
-			Id:          123,
-			TicketId:    456,
+			Id:          "123",
+			TicketId:    "456",
 			Description: "good ticket",
 			StartedAt:   startTimeNano,
 			EndedAt:     startTimeNano + 2000000000,
@@ -31,7 +31,7 @@ func TestEditTimesNoChange(t *testing.T) {
 	r := testhelper.NewReturner()
 	r.SetEdits([]byte(timeStr), []byte(timeStr))
 
-	if err := tickets.EditTimes(s, r, []int64{}, time.Time{}, time.Time{}); err != nil {
+	if err := tickets.EditTimes(s, r, []string{}, time.Time{}, time.Time{}); err != nil {
 		t.Error(err)
 	}
 }
@@ -43,8 +43,8 @@ func TestEditTimesCreate(t *testing.T) {
 
 	s := &testTimeClient{
 		Times: []*api.Time{{
-			Id:          123,
-			TicketId:    456,
+			Id:          "123",
+			TicketId:    "456",
 			Description: "good ticket",
 			StartedAt:   startTimeNano,
 			EndedAt:     startTimeNano + 2000000000,
@@ -56,7 +56,7 @@ func TestEditTimesCreate(t *testing.T) {
 
 	ogCreateCount := s.createCount
 
-	if err := tickets.EditTimes(s, r, []int64{}, time.Time{}, time.Time{}); err != nil {
+	if err := tickets.EditTimes(s, r, []string{}, time.Time{}, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -72,8 +72,8 @@ func TestEditTimesUpdate(t *testing.T) {
 
 	s := &testTimeClient{
 		Times: []*api.Time{{
-			Id:          123,
-			TicketId:    456,
+			Id:          "123",
+			TicketId:    "456",
 			Description: "good ticket",
 			StartedAt:   startTimeNano,
 			EndedAt:     startTimeNano + 2000000000,
@@ -85,7 +85,7 @@ func TestEditTimesUpdate(t *testing.T) {
 
 	ogUpdateCount := s.updateCount
 
-	if err := tickets.EditTimes(s, r, []int64{}, time.Time{}, time.Time{}); err != nil {
+	if err := tickets.EditTimes(s, r, []string{}, time.Time{}, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -99,8 +99,8 @@ func TestEditTimesDelete(t *testing.T) {
 
 	s := &testTimeClient{
 		Times: []*api.Time{{
-			Id:          123,
-			TicketId:    456,
+			Id:          "123",
+			TicketId:    "456",
 			Description: "good ticket",
 			StartedAt:   startTimeNano,
 			EndedAt:     startTimeNano + 2000000000,
@@ -112,7 +112,7 @@ func TestEditTimesDelete(t *testing.T) {
 
 	ogDeleteCount := s.deleteCount
 
-	if err := tickets.EditTimes(s, r, []int64{}, time.Time{}, time.Time{}); err != nil {
+	if err := tickets.EditTimes(s, r, []string{}, time.Time{}, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -124,12 +124,12 @@ func TestEditTimesDelete(t *testing.T) {
 func TestLineErrors(t *testing.T) {
 	t.Parallel()
 
-	updatedTime := "abc | 456 | good ticket | 2017-01-02 00:01:01 | 2017-01-02 00:01:03\n"
+	updatedTime := "123 | 456 | good ticket | not-a-date | 2017-01-02 00:01:03\n"
 
 	s := &testTimeClient{
 		Times: []*api.Time{{
-			Id:          123,
-			TicketId:    456,
+			Id:          "123",
+			TicketId:    "456",
 			Description: "good ticket",
 			StartedAt:   startTimeNano,
 			EndedAt:     startTimeNano + 2000000000,
@@ -141,12 +141,12 @@ func TestLineErrors(t *testing.T) {
 
 	ogUpdateCount := s.updateCount
 
-	err := tickets.EditTimes(s, r, []int64{}, time.Time{}, time.Time{})
+	err := tickets.EditTimes(s, r, []string{}, time.Time{}, time.Time{})
 	if err == nil {
 		t.Fatal("EditTimes should have returned an error")
 	}
 
-	if !strings.Contains(err.Error(), "error parsing ID") {
+	if !strings.Contains(err.Error(), "error parsing") {
 		t.Errorf("incorrect error returned: %s", err)
 	}
 

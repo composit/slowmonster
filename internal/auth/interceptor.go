@@ -13,6 +13,7 @@ import (
 	"slices"
 
 	jwt "github.com/dgrijalva/jwt-go"
+	"github.com/google/uuid"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
@@ -182,12 +183,17 @@ func (i *Interceptor) authenticate(ctx context.Context) (context.Context, error)
 		return ctx, ErrMissingUserID
 	}
 
-	idF, ok := idX.(float64)
+	idStr, ok := idX.(string)
 	if !ok {
-		return ctx, fmt.Errorf("error parsing user ID as a float64: %v", idX) //nolint:err113 // dynamic error based on claim value
+		return ctx, fmt.Errorf("error parsing user ID as string: %v", idX) //nolint:err113 // dynamic error based on claim value
 	}
 
-	return context.WithValue(ctx, keys.UserID{}, int64(idF)), nil
+	uid, parseErr := uuid.Parse(idStr)
+	if parseErr != nil {
+		return ctx, fmt.Errorf("parsing user UUID: %w", parseErr)
+	}
+
+	return context.WithValue(ctx, keys.UserID{}, uid), nil
 }
 
 func isAuthRoute(route string) bool {

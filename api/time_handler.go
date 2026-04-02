@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/google/uuid"
+
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
 
@@ -38,7 +40,12 @@ func (s *Server) CreateTime(ctx context.Context, t *Time) (*Time, error) {
 		return &Time{}, err
 	}
 
-	newT, err := tickets.CreateTime(ctx, userID, aToTime(t))
+	timeRecord, err := aToTime(t)
+	if err != nil {
+		return &Time{}, fmt.Errorf("parsing time: %w", err)
+	}
+
+	newT, err := tickets.CreateTime(ctx, userID, timeRecord)
 	if err != nil {
 		return &Time{}, fmt.Errorf("creating time: %w", err)
 	}
@@ -53,7 +60,12 @@ func (s *Server) UpdateTime(ctx context.Context, t *Time) (*Time, error) {
 		return &Time{}, err
 	}
 
-	updT, err := tickets.UpdateTime(ctx, userID, aToTime(t))
+	timeRecord, err := aToTime(t)
+	if err != nil {
+		return &Time{}, fmt.Errorf("parsing time: %w", err)
+	}
+
+	updT, err := tickets.UpdateTime(ctx, userID, timeRecord)
 	if err != nil {
 		return &Time{}, fmt.Errorf("updating time: %w", err)
 	}
@@ -68,7 +80,12 @@ func (s *Server) DeleteTime(ctx context.Context, t *Time) (*Time, error) {
 		return &Time{}, err
 	}
 
-	delT, err := tickets.DeleteTime(ctx, userID, aToTime(t))
+	timeRecord, err := aToTime(t)
+	if err != nil {
+		return &Time{}, fmt.Errorf("parsing time: %w", err)
+	}
+
+	delT, err := tickets.DeleteTime(ctx, userID, timeRecord)
 	if err != nil {
 		return &Time{}, fmt.Errorf("deleting time: %w", err)
 	}
@@ -76,10 +93,32 @@ func (s *Server) DeleteTime(ctx context.Context, t *Time) (*Time, error) {
 	return timeToA(delT), nil
 }
 
-func aToTime(a *Time) *tickets.Time {
+func aToTime(a *Time) (*tickets.Time, error) {
+	var id uuid.UUID
+
+	if a.GetId() != "" {
+		var err error
+
+		id, err = uuid.Parse(a.GetId())
+		if err != nil {
+			return nil, fmt.Errorf("parsing time id: %w", err)
+		}
+	}
+
+	var ticketID uuid.UUID
+
+	if a.GetTicketId() != "" {
+		var err error
+
+		ticketID, err = uuid.Parse(a.GetTicketId())
+		if err != nil {
+			return nil, fmt.Errorf("parsing ticket id: %w", err)
+		}
+	}
+
 	t := &tickets.Time{
-		ID:       a.GetId(),
-		TicketID: a.GetTicketId(),
+		ID:       id,
+		TicketID: ticketID,
 	}
 
 	if a.GetStartedAt() > 0 {
@@ -92,16 +131,18 @@ func aToTime(a *Time) *tickets.Time {
 		t.EndedAt = &e
 	}
 
-	return t
+	return t, nil
 }
 
 func timeToA(t *tickets.Time) *Time {
 	a := &Time{
-		Id:          t.ID,
-		TicketId:    t.TicketID,
+		Id:          t.ID.String(),
+		TicketId:    t.TicketID.String(),
 		Description: t.Description,
 		StartedAt:   0,
 		EndedAt:     0,
+		CreatedAt:   t.CreatedAt.UnixNano(),
+		UpdatedAt:   t.UpdatedAt.UnixNano(),
 	}
 
 	if t.StartedAt != nil {

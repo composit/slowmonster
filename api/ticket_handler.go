@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/google/uuid"
+
 	"git.sr.ht/~mr_mattr/slowmonster/internal/keys"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
@@ -14,7 +16,7 @@ import (
 var (
 	// ErrMissingUserID is returned when the user ID is not present in the request context.
 	ErrMissingUserID = errors.New("missing user id in request context")
-	// ErrWrongUserIDType is returned when the user ID in the context is not an int64.
+	// ErrWrongUserIDType is returned when the user ID in the context is not a uuid.UUID.
 	ErrWrongUserIDType = errors.New("request user id is of wrong type")
 )
 
@@ -46,7 +48,12 @@ func (s *Server) CreateTicket(ctx context.Context, t *Ticket) (*Ticket, error) {
 		return &Ticket{}, err
 	}
 
-	newT, err := tickets.CreateTicket(ctx, userID, aToTicket(t))
+	ticket, err := aToTicket(t)
+	if err != nil {
+		return &Ticket{}, fmt.Errorf("parsing ticket: %w", err)
+	}
+
+	newT, err := tickets.CreateTicket(ctx, userID, ticket)
 	if err != nil {
 		return &Ticket{}, fmt.Errorf("creating ticket: %w", err)
 	}
@@ -63,7 +70,12 @@ func (s *Server) UpdateTicket(ctx context.Context, t *Ticket) (*Ticket, error) {
 
 	slog.DebugContext(ctx, "updating ticket", "ticket", t)
 
-	updT, err := tickets.UpdateTicket(ctx, userID, aToTicket(t))
+	ticket, err := aToTicket(t)
+	if err != nil {
+		return &Ticket{}, fmt.Errorf("parsing ticket: %w", err)
+	}
+
+	updT, err := tickets.UpdateTicket(ctx, userID, ticket)
 	if err != nil {
 		return &Ticket{}, fmt.Errorf("updating ticket: %w", err)
 	}
@@ -71,14 +83,36 @@ func (s *Server) UpdateTicket(ctx context.Context, t *Ticket) (*Ticket, error) {
 	return ticketToA(updT), nil
 }
 
-func aToTicket(a *Ticket) *tickets.Ticket {
+func aToTicket(a *Ticket) (*tickets.Ticket, error) {
+	var id uuid.UUID
+
+	if a.GetId() != "" {
+		var err error
+
+		id, err = uuid.Parse(a.GetId())
+		if err != nil {
+			return nil, fmt.Errorf("parsing ticket id: %w", err)
+		}
+	}
+
+	var parentID *uuid.UUID
+
+	if a.ParentId != nil {
+		p, err := uuid.Parse(*a.ParentId)
+		if err != nil {
+			return nil, fmt.Errorf("parsing parent id: %w", err)
+		}
+
+		parentID = &p
+	}
+
 	t := &tickets.Ticket{
-		ID:          a.GetId(),
+		ID:          id,
 		Description: a.GetDescription(),
 		Notes:       a.GetNotes(),
 		DaysInWeek:  float32(a.GetDaysInWeek()),
 		Priority:    a.GetPriority(),
-		ParentID:    a.ParentId,
+		ParentID:    parentID,
 	}
 
 	if a.ClosedAt != nil {
@@ -96,17 +130,23 @@ func aToTicket(a *Ticket) *tickets.Ticket {
 		t.DueDate = &dd
 	}
 
-	return t
+	return t, nil
 }
 
 func ticketToA(t *tickets.Ticket) *Ticket {
 	a := &Ticket{
-		Id:          t.ID,
+		Id:          t.ID.String(),
 		Description: t.Description,
 		Notes:       t.Notes,
 		DaysInWeek:  float64(t.DaysInWeek),
 		Priority:    t.Priority,
-		ParentId:    t.ParentID,
+		CreatedAt:   t.CreatedAt.UnixNano(),
+		UpdatedAt:   t.UpdatedAt.UnixNano(),
+	}
+
+	if t.ParentID != nil {
+		s := t.ParentID.String()
+		a.ParentId = &s
 	}
 
 	if t.ClosedAt != nil {
@@ -127,16 +167,16 @@ func ticketToA(t *tickets.Ticket) *Ticket {
 	return a
 }
 
-func getUserIDFromContext(ctx context.Context) (int64, error) {
+func getUserIDFromContext(ctx context.Context) (uuid.UUID, error) {
 	id := ctx.Value(keys.UserID{})
 	if id == nil {
-		return 0, ErrMissingUserID
+		return uuid.Nil, ErrMissingUserID
 	}
 
-	idi, ok := id.(int64)
+	uid, ok := id.(uuid.UUID)
 	if !ok {
-		return 0, fmt.Errorf("%w: %[2]v is of type %[2]T", ErrWrongUserIDType, id)
+		return uuid.Nil, fmt.Errorf("%w: %[2]v is of type %[2]T", ErrWrongUserIDType, id)
 	}
 
-	return idi, nil
+	return uid, nil
 }

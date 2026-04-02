@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
@@ -28,7 +29,7 @@ type TicketTotals struct {
 	Description  string
 	TimeTotals   []ReportTotal
 	AmountTotals []ReportTotal
-	TicketID     int64
+	TicketID     uuid.UUID
 	TimeTotal    float64
 	AmountTotal  float64
 }
@@ -39,12 +40,12 @@ type ticketRowTotal struct {
 	PeriodEnd   time.Time `db:"period_end"`
 	Description string    `db:"description"`
 	Total       float64   `db:"total"`
-	TicketID    int64     `db:"ticket_id"`
+	TicketID    uuid.UUID `db:"ticket_id"`
 }
 
 // GetTotals returns aggregated time and amount totals for tickets within a date range.
-func GetTotals(ctx context.Context, userID int64, ticketIDs []int64, start, end time.Time, reportType string) ([]TicketTotals, error) {
-	results := map[int64]*TicketTotals{}
+func GetTotals(ctx context.Context, userID uuid.UUID, ticketIDs []uuid.UUID, start, end time.Time, reportType string) ([]TicketTotals, error) {
+	results := map[uuid.UUID]*TicketTotals{}
 
 	if err := getTimeTotals(ctx, userID, ticketIDs, start, end, reportType, results); err != nil {
 		return nil, fmt.Errorf("getting time totals: %w", err)
@@ -63,7 +64,7 @@ func GetTotals(ctx context.Context, userID int64, ticketIDs []int64, start, end 
 }
 
 //nolint:dupl // getTimeTotals and getAmountTotals share a pattern but operate on different tables and aggregations
-func getTimeTotals(ctx context.Context, userID int64, ticketIDs []int64, start, end time.Time, reportType string, results map[int64]*TicketTotals) error {
+func getTimeTotals(ctx context.Context, userID uuid.UUID, ticketIDs []uuid.UUID, start, end time.Time, reportType string, results map[uuid.UUID]*TicketTotals) error {
 	args := pgx.NamedArgs{
 		"user_id": userID,
 		"start":   start,
@@ -115,7 +116,7 @@ func getTimeTotals(ctx context.Context, userID int64, ticketIDs []int64, start, 
 }
 
 //nolint:dupl // getAmountTotals and getTimeTotals share a pattern but operate on different tables and aggregations
-func getAmountTotals(ctx context.Context, userID int64, ticketIDs []int64, start, end time.Time, reportType string, results map[int64]*TicketTotals) error {
+func getAmountTotals(ctx context.Context, userID uuid.UUID, ticketIDs []uuid.UUID, start, end time.Time, reportType string, results map[uuid.UUID]*TicketTotals) error {
 	args := pgx.NamedArgs{
 		"user_id": userID,
 		"start":   start,
@@ -192,7 +193,7 @@ func groupByColumns(tableTicketID, reportType string) string {
 	return groupBy
 }
 
-func ensureTicket(results map[int64]*TicketTotals, ticketID int64, description string) *TicketTotals {
+func ensureTicket(results map[uuid.UUID]*TicketTotals, ticketID uuid.UUID, description string) *TicketTotals {
 	tt, ok := results[ticketID]
 	if !ok {
 		tt = &TicketTotals{

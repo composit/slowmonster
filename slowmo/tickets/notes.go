@@ -9,7 +9,7 @@ import (
 )
 
 // EditNotes opens a ticket's notes in the user's editor and saves any changes.
-func EditNotes(c client.TicketClient, u ui.Interactor, ticketID int64) error {
+func EditNotes(c client.TicketClient, u ui.Interactor, ticketID string) error {
 	ticket, err := findTicket(c, ticketID)
 	if err != nil {
 		return err
@@ -43,7 +43,7 @@ func EditNotes(c client.TicketClient, u ui.Interactor, ticketID int64) error {
 		return fmt.Errorf("updating notes: %w", err)
 	}
 
-	u.Displayf("Notes updated for ticket %d.\n", ticketID)
+	u.Displayf("Notes updated for ticket %s.\n", ticketID)
 
 	return nil
 }

@@ -4,7 +4,6 @@ package picker
 import (
 	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
@@ -13,7 +12,7 @@ import (
 // Item represents a selectable option with an ID and display label.
 type Item struct {
 	Label string
-	ID    int64
+	ID    string
 }
 
 var (
@@ -29,9 +28,9 @@ const labelSplitParts = 2
 // Pick presents items for interactive selection and returns the chosen item's ID.
 // If there is exactly one item, it is auto-selected. If there are multiple items,
 // fzf is used for selection via the Interactor.
-func Pick(u ui.Interactor, items []Item, itemType string) (int64, error) {
+func Pick(u ui.Interactor, items []Item, itemType string) (string, error) {
 	if len(items) == 0 {
-		return 0, fmt.Errorf("no %s found: %w", itemType, ErrNoItems)
+		return "", fmt.Errorf("no %s found: %w", itemType, ErrNoItems)
 	}
 
 	if len(items) == 1 {
@@ -48,31 +47,26 @@ func Pick(u ui.Interactor, items []Item, itemType string) (int64, error) {
 	selected, err := u.Select(labels)
 	if err != nil {
 		if errors.Is(err, ui.ErrSelectionCanceled) {
-			return 0, ui.ErrSelectionCanceled
+			return "", ui.ErrSelectionCanceled
 		}
 
-		return 0, fmt.Errorf("selection failed: %w", err)
+		return "", fmt.Errorf("selection failed: %w", err)
 	}
 
 	id, err := parseIDFromLabel(selected)
 	if err != nil {
-		return 0, fmt.Errorf("failed to parse selection: %w", err)
+		return "", fmt.Errorf("failed to parse selection: %w", err)
 	}
 
 	return id, nil
 }
 
-// parseIDFromLabel extracts the numeric ID from the beginning of a label like "123 - description".
-func parseIDFromLabel(label string) (int64, error) {
+// parseIDFromLabel extracts the ID from the beginning of a label like "abc-123 - description".
+func parseIDFromLabel(label string) (string, error) {
 	parts := strings.SplitN(label, " - ", labelSplitParts)
 	if len(parts) == 0 {
-		return 0, fmt.Errorf("%w: %q", ErrInvalidSelection, label)
+		return "", fmt.Errorf("%w: %q", ErrInvalidSelection, label)
 	}
 
-	id, err := strconv.ParseInt(strings.TrimSpace(parts[0]), 10, 64)
-	if err != nil {
-		return 0, fmt.Errorf("invalid ID in selection %q: %w", label, err)
-	}
-
-	return id, nil
+	return strings.TrimSpace(parts[0]), nil
 }

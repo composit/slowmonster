@@ -18,7 +18,7 @@ import (
 
 // EditAmounts opens an editor with the amounts returned by user-entered
 // query parameters and allows the user to edit the amounts
-func EditAmounts(c client.AmountClient, u ui.Interactor, tIDs []int64, amountedAfter, amountedBefore time.Time) error {
+func EditAmounts(c client.AmountClient, u ui.Interactor, tIDs []string, amountedAfter, amountedBefore time.Time) error {
 	q := api.AmountQuery{
 		TicketIds:      tIDs,
 		AmountedAfter:  amountedAfter.UnixNano(),
@@ -65,7 +65,7 @@ func submitAmountCreates(c client.AmountClient, wg *sync.WaitGroup, ec chan<- er
 			defer wg.Done()
 
 			if err := c.CreateAmount(amountToA(a)); err != nil {
-				ec <- fmt.Errorf("failed creating amount of %g for ticket %d at %v: %w", a.Amount, a.TicketID, a.AmountedAt, err)
+				ec <- fmt.Errorf("failed creating amount of %g for ticket %s at %v: %w", a.Amount, a.TicketID, a.AmountedAt, err)
 			}
 		}(a)
 	}
@@ -79,7 +79,7 @@ func submitAmountUpdatesAsync(c client.AmountClient, wg *sync.WaitGroup, ec chan
 			defer wg.Done()
 
 			if err := c.UpdateAmount(amountToA(a)); err != nil {
-				ec <- fmt.Errorf("failed updating amount %d: %w", a.ID, err)
+				ec <- fmt.Errorf("failed updating amount %s: %w", a.ID, err)
 			}
 		}(a)
 	}
@@ -93,7 +93,7 @@ func submitAmountDeletes(c client.AmountClient, wg *sync.WaitGroup, ec chan<- er
 			defer wg.Done()
 
 			if err := c.DeleteAmount(amountToA(a)); err != nil {
-				ec <- fmt.Errorf("failed deleting amount %d: %w", a.ID, err)
+				ec <- fmt.Errorf("failed deleting amount %s: %w", a.ID, err)
 			}
 		}(a)
 	}
@@ -144,7 +144,7 @@ func byteifyAmounts(amounts []Amount, loc *time.Location) []byte {
 		//nolint:godox // known improvement
 		// TODO write bytes
 		fmt.Fprintf(b,
-			"%d | %d | %s | %f | %s |\n",
+			"%s | %s | %s | %f | %s |\n",
 			a.ID,
 			a.TicketID,
 			a.Description,
@@ -197,19 +197,14 @@ func lineToAmount(line string, loc *time.Location) (Amount, error) {
 
 	a := Amount{Description: parts[descriptionIndex]}
 
-	var err error
-
 	// if the id is blank, it's a new record
 	if id := strings.TrimSpace(parts[idIndex]); id != "" {
-		a.ID, err = strconv.ParseInt(id, 10, 64)
-		if err != nil {
-			return Amount{}, fmt.Errorf("error parsing ID: %w", err)
-		}
+		a.ID = id
 	}
 
-	if a.TicketID, err = strconv.ParseInt(strings.TrimSpace(parts[ticketIDIndex]), 10, 64); err != nil {
-		return Amount{}, fmt.Errorf("error parsing ticket ID: %w", err)
-	}
+	a.TicketID = strings.TrimSpace(parts[ticketIDIndex])
+
+	var err error
 
 	if a.Amount, err = strconv.ParseFloat(strings.TrimSpace(parts[amountIndex]), 64); err != nil {
 		return Amount{}, fmt.Errorf("error parsing amount: %w", err)

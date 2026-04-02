@@ -4,6 +4,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
 
@@ -18,40 +20,40 @@ func TestAToTime(t *testing.T) {
 		{
 			name: "with all timestamps",
 			input: &Time{
-				Id:        1,
-				TicketId:  2,
+				Id:        "00000000-0000-0000-0000-000000000001",
+				TicketId:  "00000000-0000-0000-0000-000000000002",
 				StartedAt: time.Date(2021, 1, 1, 10, 0, 0, 0, time.UTC).UnixNano(),
 				EndedAt:   time.Date(2021, 1, 1, 14, 0, 0, 0, time.UTC).UnixNano(),
 			},
 			expected: &tickets.Time{
-				ID:       1,
-				TicketID: 2,
+				ID:       uuid.MustParse("00000000-0000-0000-0000-000000000001"),
+				TicketID: uuid.MustParse("00000000-0000-0000-0000-000000000002"),
 			},
 		},
 		{
 			name: "with only started timestamp",
 			input: &Time{
-				Id:        3,
-				TicketId:  4,
+				Id:        "00000000-0000-0000-0000-000000000003",
+				TicketId:  "00000000-0000-0000-0000-000000000004",
 				StartedAt: time.Date(2021, 1, 1, 10, 0, 0, 0, time.UTC).UnixNano(),
 				EndedAt:   0,
 			},
 			expected: &tickets.Time{
-				ID:       3,
-				TicketID: 4,
+				ID:       uuid.MustParse("00000000-0000-0000-0000-000000000003"),
+				TicketID: uuid.MustParse("00000000-0000-0000-0000-000000000004"),
 			},
 		},
 		{
 			name: "with no timestamps",
 			input: &Time{
-				Id:        5,
-				TicketId:  6,
+				Id:        "00000000-0000-0000-0000-000000000005",
+				TicketId:  "00000000-0000-0000-0000-000000000006",
 				StartedAt: 0,
 				EndedAt:   0,
 			},
 			expected: &tickets.Time{
-				ID:        5,
-				TicketID:  6,
+				ID:        uuid.MustParse("00000000-0000-0000-0000-000000000005"),
+				TicketID:  uuid.MustParse("00000000-0000-0000-0000-000000000006"),
 				StartedAt: nil,
 				EndedAt:   nil,
 			},
@@ -62,7 +64,11 @@ func TestAToTime(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			result := aToTime(tt.input)
+			result, err := aToTime(tt.input)
+			if err != nil {
+				t.Fatalf("aToTime returned error: %v", err)
+			}
+
 			assertTimeFieldsMatch(t, result, tt.expected)
 			assertTimeTimestampConversions(t, tt.input, result)
 		})
@@ -73,11 +79,11 @@ func assertTimeFieldsMatch(t *testing.T, result, expected *tickets.Time) {
 	t.Helper()
 
 	if result.ID != expected.ID {
-		t.Errorf("ID mismatch: got %d, want %d", result.ID, expected.ID)
+		t.Errorf("ID mismatch: got %s, want %s", result.ID, expected.ID)
 	}
 
 	if result.TicketID != expected.TicketID {
-		t.Errorf("TicketID mismatch: got %d, want %d", result.TicketID, expected.TicketID)
+		t.Errorf("TicketID mismatch: got %s, want %s", result.TicketID, expected.TicketID)
 	}
 }
 
@@ -114,14 +120,14 @@ func TestTimeToA(t *testing.T) { //nolint:funlen // table-driven test
 		{
 			name: "with all timestamps",
 			input: &tickets.Time{
-				ID:        1,
-				TicketID:  2,
+				ID:        uuid.MustParse("00000000-0000-0000-0000-000000000001"),
+				TicketID:  uuid.MustParse("00000000-0000-0000-0000-000000000002"),
 				StartedAt: &startTime,
 				EndedAt:   &endTime,
 			},
 			expected: &Time{
-				Id:        1,
-				TicketId:  2,
+				Id:        "00000000-0000-0000-0000-000000000001",
+				TicketId:  "00000000-0000-0000-0000-000000000002",
 				StartedAt: startTime.UnixNano(),
 				EndedAt:   endTime.UnixNano(),
 			},
@@ -129,14 +135,14 @@ func TestTimeToA(t *testing.T) { //nolint:funlen // table-driven test
 		{
 			name: "with only started timestamp",
 			input: &tickets.Time{
-				ID:        3,
-				TicketID:  4,
+				ID:        uuid.MustParse("00000000-0000-0000-0000-000000000003"),
+				TicketID:  uuid.MustParse("00000000-0000-0000-0000-000000000004"),
 				StartedAt: &startTime,
 				EndedAt:   nil,
 			},
 			expected: &Time{
-				Id:        3,
-				TicketId:  4,
+				Id:        "00000000-0000-0000-0000-000000000003",
+				TicketId:  "00000000-0000-0000-0000-000000000004",
 				StartedAt: startTime.UnixNano(),
 				EndedAt:   0,
 			},
@@ -144,14 +150,14 @@ func TestTimeToA(t *testing.T) { //nolint:funlen // table-driven test
 		{
 			name: "with no timestamps",
 			input: &tickets.Time{
-				ID:        5,
-				TicketID:  6,
+				ID:        uuid.MustParse("00000000-0000-0000-0000-000000000005"),
+				TicketID:  uuid.MustParse("00000000-0000-0000-0000-000000000006"),
 				StartedAt: nil,
 				EndedAt:   nil,
 			},
 			expected: &Time{
-				Id:        5,
-				TicketId:  6,
+				Id:        "00000000-0000-0000-0000-000000000005",
+				TicketId:  "00000000-0000-0000-0000-000000000006",
 				StartedAt: 0,
 				EndedAt:   0,
 			},
@@ -172,11 +178,11 @@ func assertTimeToAFieldsMatch(t *testing.T, result, expected *Time) {
 	t.Helper()
 
 	if result.GetId() != expected.GetId() {
-		t.Errorf("Id mismatch: got %d, want %d", result.GetId(), expected.GetId())
+		t.Errorf("Id mismatch: got %s, want %s", result.GetId(), expected.GetId())
 	}
 
 	if result.GetTicketId() != expected.GetTicketId() {
-		t.Errorf("TicketId mismatch: got %d, want %d", result.GetTicketId(), expected.GetTicketId())
+		t.Errorf("TicketId mismatch: got %s, want %s", result.GetTicketId(), expected.GetTicketId())
 	}
 
 	if result.GetStartedAt() != expected.GetStartedAt() {
@@ -273,13 +279,16 @@ func TestTimeHandlerEdgeCases(t *testing.T) {
 
 		// Test that zero timestamps result in nil time pointers
 		zeroTime := &Time{
-			Id:        1,
-			TicketId:  1,
+			Id:        "00000000-0000-0000-0000-000000000001",
+			TicketId:  "00000000-0000-0000-0000-000000000001",
 			StartedAt: 0,
 			EndedAt:   0,
 		}
 
-		result := aToTime(zeroTime)
+		result, err := aToTime(zeroTime)
+		if err != nil {
+			t.Fatalf("aToTime returned error: %v", err)
+		}
 
 		if result.StartedAt != nil {
 			t.Error("Expected StartedAt to be nil for zero timestamp")
@@ -295,12 +304,15 @@ func TestTimeHandlerEdgeCases(t *testing.T) {
 
 		// Test handling of very large timestamps
 		largeTime := &Time{
-			Id:        1,
-			TicketId:  1,
+			Id:        "00000000-0000-0000-0000-000000000001",
+			TicketId:  "00000000-0000-0000-0000-000000000001",
 			StartedAt: 9223372036854775807, // Max int64 value
 		}
 
-		result := aToTime(largeTime)
+		result, err := aToTime(largeTime)
+		if err != nil {
+			t.Fatalf("aToTime returned error: %v", err)
+		}
 		if result.StartedAt == nil {
 			t.Error("Expected StartedAt to be set for large timestamp")
 		}

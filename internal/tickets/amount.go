@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
@@ -15,23 +16,25 @@ import (
 // Amount represents an amount logged against a ticket.
 type Amount struct {
 	AmountedAt  *time.Time `db:"amounted_at" json:"amounted_at"`
+	CreatedAt   time.Time  `db:"created_at" json:"created_at"`
+	UpdatedAt   time.Time  `db:"updated_at" json:"updated_at"`
 	Description string     `db:"description" json:"description"`
 	Amount      float64    `db:"amount" json:"amount"`
-	ID          int64      `db:"id" json:"id"`
-	UserID      int64      `db:"user_id" json:"user_id"`
-	TicketID    int64      `db:"ticket_id" json:"ticket_id"`
+	ID          uuid.UUID  `db:"id" json:"id"`
+	UserID      uuid.UUID  `db:"user_id" json:"user_id"`
+	TicketID    uuid.UUID  `db:"ticket_id" json:"ticket_id"`
 }
 
 // AmountQuery defines the parameters for listing amounts.
 type AmountQuery struct {
 	AmountedAfter  *time.Time
 	AmountedBefore *time.Time
-	UserID         int64
+	UserID         uuid.UUID
 }
 
 // GetAmountsByUserID returns all amounts in the database associated with a user id.
-func GetAmountsByUserID(ctx context.Context, userID int64, query *AmountQuery) ([]Amount, error) {
-	queryStr := "SELECT amounts.id, amounts.user_id, ticket_id, description, amount, amounted_at FROM amounts LEFT OUTER JOIN tickets ON amounts.ticket_id = tickets.id WHERE amounts.user_id = @user_id"
+func GetAmountsByUserID(ctx context.Context, userID uuid.UUID, query *AmountQuery) ([]Amount, error) {
+	queryStr := "SELECT amounts.id, amounts.user_id, ticket_id, tickets.description, amount, amounted_at, amounts.created_at, amounts.updated_at FROM amounts LEFT OUTER JOIN tickets ON amounts.ticket_id = tickets.id WHERE amounts.user_id = @user_id"
 
 	args := pgx.NamedArgs{"user_id": userID}
 
@@ -59,18 +62,20 @@ func GetAmountsByUserID(ctx context.Context, userID int64, query *AmountQuery) (
 }
 
 // CreateAmount adds a new amount record to the database.
-func CreateAmount(ctx context.Context, userID int64, amount *Amount) (*Amount, error) {
+func CreateAmount(ctx context.Context, userID uuid.UUID, amount *Amount) (*Amount, error) {
 	amount.UserID = userID
+	amount.ID = uuid.Must(uuid.NewV7())
 
 	err := database.Pool.QueryRow(ctx,
-		"INSERT INTO amounts (user_id, ticket_id, amount, amounted_at) VALUES (@user_id, @ticket_id, @amount, @amounted_at) RETURNING id",
+		"INSERT INTO amounts (id, user_id, ticket_id, amount, amounted_at) VALUES (@id, @user_id, @ticket_id, @amount, @amounted_at) RETURNING created_at, updated_at",
 		pgx.NamedArgs{
+			"id":          amount.ID,
 			"user_id":     amount.UserID,
 			"ticket_id":   amount.TicketID,
 			"amount":      amount.Amount,
 			"amounted_at": amount.AmountedAt,
 		},
-	).Scan(&amount.ID)
+	).Scan(&amount.CreatedAt, &amount.UpdatedAt)
 	if err != nil {
 		return &Amount{}, fmt.Errorf("failed to insert new amount record: %w", err)
 	}
@@ -81,12 +86,12 @@ func CreateAmount(ctx context.Context, userID int64, amount *Amount) (*Amount, e
 // UpdateAmount updates an amount record in the database.
 //
 //nolint:dupl // UpdateAmount and UpdateTime share a pattern but operate on different types and queries
-func UpdateAmount(ctx context.Context, userID int64, amount *Amount) (*Amount, error) {
+func UpdateAmount(ctx context.Context, userID uuid.UUID, amount *Amount) (*Amount, error) {
 	// ensures users can only find and return values from their own amounts
 	amount.UserID = userID
 
 	rows, err := database.Pool.Query(ctx,
-		"SELECT id, user_id, ticket_id, amount, amounted_at FROM amounts WHERE id = @id AND user_id = @user_id",
+		"SELECT id, user_id, ticket_id, amount, amounted_at, created_at, updated_at FROM amounts WHERE id = @id AND user_id = @user_id",
 		pgx.NamedArgs{
 			"id":      amount.ID,
 			"user_id": amount.UserID,
@@ -108,19 +113,19 @@ func UpdateAmount(ctx context.Context, userID int64, amount *Amount) (*Amount, e
 	// ensures users can only update their own amounts
 	newAmount.UserID = userID
 
-	res, err := database.Pool.Exec(ctx,
-		"UPDATE amounts SET amount = @amount, amounted_at = @amounted_at WHERE user_id = @user_id AND id = @id",
+	err = database.Pool.QueryRow(ctx,
+		"UPDATE amounts SET amount = @amount, amounted_at = @amounted_at WHERE user_id = @user_id AND id = @id RETURNING updated_at",
 		pgx.NamedArgs{
 			"amount":      newAmount.Amount,
 			"amounted_at": newAmount.AmountedAt,
 			"user_id":     newAmount.UserID,
 			"id":          newAmount.ID,
-		})
+		}).Scan(&newAmount.UpdatedAt)
 	if err != nil {
 		return &Amount{}, fmt.Errorf("failed to update amount record: %w", err)
 	}
 
-	slog.DebugContext(ctx, "amount update result", "result", res.String())
+	slog.DebugContext(ctx, "amount updated", "id", newAmount.ID)
 
 	return newAmount, nil
 }

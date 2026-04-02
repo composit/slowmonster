@@ -19,7 +19,7 @@ func TestAddAmount(t *testing.T) {
 	s := &testAmountClient{}
 	u := testhelper.NewReturner()
 
-	if err := tickets.Add(s, u, 123, 456.7, time.Now().UTC()); err != nil {
+	if err := tickets.Add(s, u, "123", 456.7, time.Now().UTC()); err != nil {
 		t.Error(err)
 	}
 }
@@ -33,7 +33,7 @@ func TestAddBadAmount(t *testing.T) {
 	u := testhelper.NewReturner()
 
 	// a ticket id that the user does not have access to
-	err := tickets.Add(s, u, 456, 456.7, time.Now().UTC())
+	err := tickets.Add(s, u, "456", 456.7, time.Now().UTC())
 	if err == nil {
 		t.Fatal("should have failed to add to the ticket")
 	}

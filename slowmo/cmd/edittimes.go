@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
@@ -21,10 +20,7 @@ func newEditTimesCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			app := appFromCmd(cmd)
 
-			ids, err := parseIDs(ticketIDs)
-			if err != nil {
-				return err
-			}
+			ids := parseIDs(ticketIDs)
 
 			st, err := parseTime(startTime, app.UI.Location())
 			if err != nil {
@@ -47,25 +43,21 @@ func newEditTimesCmd() *cobra.Command {
 	return cmd
 }
 
-func parseIDs(tIDs string) ([]int64, error) {
+func parseIDs(tIDs string) []string {
 	if tIDs == "" {
-		return []int64{}, nil
+		return []string{}
 	}
 
-	idStrs := strings.Split(tIDs, ",")
+	parts := strings.Split(tIDs, ",")
 
-	ids := make([]int64, len(idStrs))
-
-	for idx, idStr := range idStrs {
-		i, err := strconv.ParseInt(idStr, 10, 64)
-		if err != nil {
-			return ids, fmt.Errorf("ticket ID is not an integer: %s: %w", idStr, err)
+	ids := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if s := strings.TrimSpace(p); s != "" {
+			ids = append(ids, s)
 		}
-
-		ids[idx] = i
 	}
 
-	return ids, nil
+	return ids
 }
 
 func parseTime(t string, l *time.Location) (time.Time, error) {

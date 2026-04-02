@@ -23,11 +23,13 @@ const (
 
 type Amount struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	TicketId      int64                  `protobuf:"varint,2,opt,name=ticket_id,json=ticketId,proto3" json:"ticket_id,omitempty"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	TicketId      string                 `protobuf:"bytes,2,opt,name=ticket_id,json=ticketId,proto3" json:"ticket_id,omitempty"`
 	Description   string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
 	Amount        float64                `protobuf:"fixed64,4,opt,name=amount,proto3" json:"amount,omitempty"`
 	AmountedAt    int64                  `protobuf:"varint,5,opt,name=amounted_at,json=amountedAt,proto3" json:"amounted_at,omitempty"`
+	CreatedAt     int64                  `protobuf:"varint,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt     int64                  `protobuf:"varint,7,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -62,18 +64,18 @@ func (*Amount) Descriptor() ([]byte, []int) {
 	return file_api_amount_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *Amount) GetId() int64 {
+func (x *Amount) GetId() string {
 	if x != nil {
 		return x.Id
 	}
-	return 0
+	return ""
 }
 
-func (x *Amount) GetTicketId() int64 {
+func (x *Amount) GetTicketId() string {
 	if x != nil {
 		return x.TicketId
 	}
-	return 0
+	return ""
 }
 
 func (x *Amount) GetDescription() string {
@@ -97,9 +99,23 @@ func (x *Amount) GetAmountedAt() int64 {
 	return 0
 }
 
+func (x *Amount) GetCreatedAt() int64 {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return 0
+}
+
+func (x *Amount) GetUpdatedAt() int64 {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return 0
+}
+
 type AmountQuery struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
-	TicketIds      []int64                `protobuf:"varint,1,rep,packed,name=ticket_ids,json=ticketIds,proto3" json:"ticket_ids,omitempty"`
+	TicketIds      []string               `protobuf:"bytes,1,rep,name=ticket_ids,json=ticketIds,proto3" json:"ticket_ids,omitempty"`
 	AmountedAfter  int64                  `protobuf:"varint,2,opt,name=amounted_after,json=amountedAfter,proto3" json:"amounted_after,omitempty"`
 	AmountedBefore int64                  `protobuf:"varint,3,opt,name=amounted_before,json=amountedBefore,proto3" json:"amounted_before,omitempty"`
 	unknownFields  protoimpl.UnknownFields
@@ -136,7 +152,7 @@ func (*AmountQuery) Descriptor() ([]byte, []int) {
 	return file_api_amount_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *AmountQuery) GetTicketIds() []int64 {
+func (x *AmountQuery) GetTicketIds() []string {
 	if x != nil {
 		return x.TicketIds
 	}
@@ -161,17 +177,21 @@ var File_api_amount_proto protoreflect.FileDescriptor
 
 const file_api_amount_proto_rawDesc = "" +
 	"\n" +
-	"\x10api/amount.proto\x12\x03api\"\x90\x01\n" +
+	"\x10api/amount.proto\x12\x03api\"\xce\x01\n" +
 	"\x06Amount\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x1b\n" +
-	"\tticket_id\x18\x02 \x01(\x03R\bticketId\x12 \n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
+	"\tticket_id\x18\x02 \x01(\tR\bticketId\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x16\n" +
 	"\x06amount\x18\x04 \x01(\x01R\x06amount\x12\x1f\n" +
 	"\vamounted_at\x18\x05 \x01(\x03R\n" +
-	"amountedAt\"|\n" +
+	"amountedAt\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\x06 \x01(\x03R\tcreatedAt\x12\x1d\n" +
+	"\n" +
+	"updated_at\x18\a \x01(\x03R\tupdatedAt\"|\n" +
 	"\vAmountQuery\x12\x1d\n" +
 	"\n" +
-	"ticket_ids\x18\x01 \x03(\x03R\tticketIds\x12%\n" +
+	"ticket_ids\x18\x01 \x03(\tR\tticketIds\x12%\n" +
 	"\x0eamounted_after\x18\x02 \x01(\x03R\ramountedAfter\x12'\n" +
 	"\x0famounted_before\x18\x03 \x01(\x03R\x0eamountedBefore2\x95\x01\n" +
 	"\n" +

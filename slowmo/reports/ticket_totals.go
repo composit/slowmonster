@@ -16,7 +16,7 @@ type TicketReport struct {
 	Description  string  `json:"description"`
 	TimeTotals   []Total `json:"time_totals"`
 	AmountTotals []Total `json:"amount_totals"`
-	TicketID     int64   `json:"id"`
+	TicketID     string  `json:"id"`
 	TimeTotal    float64 `json:"time_total"`
 	AmountTotal  float64 `json:"amount_total"`
 }
@@ -32,7 +32,7 @@ type Total struct {
 func TicketTotals(
 	c client.ReportClient,
 	u ui.Interactor,
-	tIDs []int64,
+	tIDs []string,
 	start time.Time,
 	end time.Time,
 	reportType string,
@@ -55,7 +55,7 @@ func TicketTotals(
 	}
 
 	for _, t := range reports {
-		u.Displayf("%d - %s\n", t.TicketID, t.Description)
+		u.Displayf("%s - %s\n", t.TicketID, t.Description)
 
 		if t.TimeTotal != 0.0 {
 			u.Displayf("Time: %s\n", formatHoursMinutes(t.TimeTotal))

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"google.golang.org/protobuf/proto"
+	"github.com/google/uuid"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/keys"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
@@ -25,14 +25,14 @@ func TestAToTicket(t *testing.T) { //nolint:funlen // table-driven test
 		{
 			name: "complete ticket",
 			input: &Ticket{
-				Id:          1,
+				Id:          "00000000-0000-0000-0000-000000000001",
 				Description: "Test ticket",
 				ClosedAt:    &closedAtNanos,
 				DaysInWeek:  5.5,
 				Priority:    2,
 			},
 			expected: &tickets.Ticket{
-				ID:          1,
+				ID:          uuid.MustParse("00000000-0000-0000-0000-000000000001"),
 				Description: "Test ticket",
 				ClosedAt:    &closedAtTime,
 				DaysInWeek:  5.5,
@@ -42,13 +42,13 @@ func TestAToTicket(t *testing.T) { //nolint:funlen // table-driven test
 		{
 			name: "ticket with nil closed time",
 			input: &Ticket{
-				Id:          2,
+				Id:          "00000000-0000-0000-0000-000000000002",
 				Description: "Open ticket",
 				DaysInWeek:  7,
 				Priority:    1,
 			},
 			expected: &tickets.Ticket{
-				ID:          2,
+				ID:          uuid.MustParse("00000000-0000-0000-0000-000000000002"),
 				Description: "Open ticket",
 				DaysInWeek:  7,
 				Priority:    1,
@@ -57,13 +57,13 @@ func TestAToTicket(t *testing.T) { //nolint:funlen // table-driven test
 		{
 			name: "minimal ticket",
 			input: &Ticket{
-				Id:          3,
+				Id:          "00000000-0000-0000-0000-000000000003",
 				Description: "",
 				DaysInWeek:  0,
 				Priority:    0,
 			},
 			expected: &tickets.Ticket{
-				ID:          3,
+				ID:          uuid.MustParse("00000000-0000-0000-0000-000000000003"),
 				Description: "",
 				DaysInWeek:  0,
 				Priority:    0,
@@ -72,24 +72,24 @@ func TestAToTicket(t *testing.T) { //nolint:funlen // table-driven test
 		{
 			name: "ticket with parent",
 			input: &Ticket{
-				Id:          4,
+				Id:          "00000000-0000-0000-0000-000000000004",
 				Description: "Child ticket",
-				ParentId:    proto.Int64(10),
+				ParentId:    strPtr("00000000-0000-0000-0000-00000000000a"),
 			},
 			expected: &tickets.Ticket{
-				ID:          4,
+				ID:          uuid.MustParse("00000000-0000-0000-0000-000000000004"),
 				Description: "Child ticket",
-				ParentID:    proto.Int64(10),
+				ParentID:    uuidPtr(uuid.MustParse("00000000-0000-0000-0000-00000000000a")),
 			},
 		},
 		{
 			name: "ticket without parent",
 			input: &Ticket{
-				Id:          5,
+				Id:          "00000000-0000-0000-0000-000000000005",
 				Description: "Root ticket",
 			},
 			expected: &tickets.Ticket{
-				ID:          5,
+				ID:          uuid.MustParse("00000000-0000-0000-0000-000000000005"),
 				Description: "Root ticket",
 			},
 		},
@@ -99,7 +99,11 @@ func TestAToTicket(t *testing.T) { //nolint:funlen // table-driven test
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			result := aToTicket(tt.input)
+			result, err := aToTicket(tt.input)
+			if err != nil {
+				t.Fatalf("aToTicket returned error: %v", err)
+			}
+
 			assertTicketFieldsMatch(t, result, tt.expected)
 		})
 	}
@@ -109,7 +113,7 @@ func assertTicketFieldsMatch(t *testing.T, result, expected *tickets.Ticket) {
 	t.Helper()
 
 	if result.ID != expected.ID {
-		t.Errorf("ID mismatch: got %d, want %d", result.ID, expected.ID)
+		t.Errorf("ID mismatch: got %s, want %s", result.ID, expected.ID)
 	}
 
 	if result.Description != expected.Description {
@@ -139,7 +143,7 @@ func assertTicketFieldsMatch(t *testing.T, result, expected *tickets.Ticket) {
 	case result.ParentID == nil || expected.ParentID == nil:
 		t.Errorf("ParentID mismatch: got %v, want %v", result.ParentID, expected.ParentID)
 	case *result.ParentID != *expected.ParentID:
-		t.Errorf("ParentID mismatch: got %d, want %d", *result.ParentID, *expected.ParentID)
+		t.Errorf("ParentID mismatch: got %s, want %s", *result.ParentID, *expected.ParentID)
 	}
 }
 
@@ -157,14 +161,14 @@ func TestTicketToA(t *testing.T) { //nolint:funlen // table-driven test
 		{
 			name: "complete ticket",
 			input: &tickets.Ticket{
-				ID:          1,
+				ID:          uuid.MustParse("00000000-0000-0000-0000-000000000001"),
 				Description: "Test ticket",
 				ClosedAt:    &closedTime,
 				DaysInWeek:  5.5,
 				Priority:    2,
 			},
 			expected: &Ticket{
-				Id:          1,
+				Id:          "00000000-0000-0000-0000-000000000001",
 				Description: "Test ticket",
 				ClosedAt:    &closedTimeNanos,
 				DaysInWeek:  5.5,
@@ -174,13 +178,13 @@ func TestTicketToA(t *testing.T) { //nolint:funlen // table-driven test
 		{
 			name: "ticket with nil closed time",
 			input: &tickets.Ticket{
-				ID:          2,
+				ID:          uuid.MustParse("00000000-0000-0000-0000-000000000002"),
 				Description: "Open ticket",
 				DaysInWeek:  7,
 				Priority:    1,
 			},
 			expected: &Ticket{
-				Id:          2,
+				Id:          "00000000-0000-0000-0000-000000000002",
 				Description: "Open ticket",
 				DaysInWeek:  7,
 				Priority:    1,
@@ -189,13 +193,13 @@ func TestTicketToA(t *testing.T) { //nolint:funlen // table-driven test
 		{
 			name: "minimal ticket",
 			input: &tickets.Ticket{
-				ID:          3,
+				ID:          uuid.MustParse("00000000-0000-0000-0000-000000000003"),
 				Description: "",
 				DaysInWeek:  0,
 				Priority:    0,
 			},
 			expected: &Ticket{
-				Id:          3,
+				Id:          "00000000-0000-0000-0000-000000000003",
 				Description: "",
 				DaysInWeek:  0,
 				Priority:    0,
@@ -204,24 +208,24 @@ func TestTicketToA(t *testing.T) { //nolint:funlen // table-driven test
 		{
 			name: "ticket with parent",
 			input: &tickets.Ticket{
-				ID:          4,
+				ID:          uuid.MustParse("00000000-0000-0000-0000-000000000004"),
 				Description: "Child ticket",
-				ParentID:    proto.Int64(10),
+				ParentID:    uuidPtr(uuid.MustParse("00000000-0000-0000-0000-00000000000a")),
 			},
 			expected: &Ticket{
-				Id:          4,
+				Id:          "00000000-0000-0000-0000-000000000004",
 				Description: "Child ticket",
-				ParentId:    proto.Int64(10),
+				ParentId:    strPtr("00000000-0000-0000-0000-00000000000a"),
 			},
 		},
 		{
 			name: "ticket without parent",
 			input: &tickets.Ticket{
-				ID:          5,
+				ID:          uuid.MustParse("00000000-0000-0000-0000-000000000005"),
 				Description: "Root ticket",
 			},
 			expected: &Ticket{
-				Id:          5,
+				Id:          "00000000-0000-0000-0000-000000000005",
 				Description: "Root ticket",
 			},
 		},
@@ -241,7 +245,7 @@ func assertTicketToAFieldsMatch(t *testing.T, result, expected *Ticket) {
 	t.Helper()
 
 	if result.GetId() != expected.GetId() {
-		t.Errorf("Id mismatch: got %d, want %d", result.GetId(), expected.GetId())
+		t.Errorf("Id mismatch: got %s, want %s", result.GetId(), expected.GetId())
 	}
 
 	if result.GetDescription() != expected.GetDescription() {
@@ -271,33 +275,35 @@ func assertTicketToAFieldsMatch(t *testing.T, result, expected *Ticket) {
 func assertParentIDMatch(t *testing.T, result, expected *Ticket) {
 	t.Helper()
 
-	resultHas := result.GetParentId() != 0
-	expectedHas := expected.GetParentId() != 0
+	resultHas := result.GetParentId() != ""
+	expectedHas := expected.GetParentId() != ""
 
 	if resultHas != expectedHas {
-		t.Errorf("ParentId presence mismatch: got %d, want %d", result.GetParentId(), expected.GetParentId())
+		t.Errorf("ParentId presence mismatch: got %s, want %s", result.GetParentId(), expected.GetParentId())
 	}
 
 	if result.GetParentId() != expected.GetParentId() {
-		t.Errorf("ParentId mismatch: got %d, want %d", result.GetParentId(), expected.GetParentId())
+		t.Errorf("ParentId mismatch: got %s, want %s", result.GetParentId(), expected.GetParentId())
 	}
 }
 
 func TestGetUserIDFromContext(t *testing.T) {
 	t.Parallel()
 
+	testUUID := uuid.MustParse("00000000-0000-0000-0000-000000000001")
+
 	tests := []struct {
 		setupContext  func() context.Context
 		name          string
-		expectedID    int64
+		expectedID    uuid.UUID
 		expectedError bool
 	}{
 		{
 			name: "valid user ID",
 			setupContext: func() context.Context {
-				return context.WithValue(context.Background(), keys.UserID{}, int64(123))
+				return context.WithValue(context.Background(), keys.UserID{}, testUUID)
 			},
-			expectedID:    123,
+			expectedID:    testUUID,
 			expectedError: false,
 		},
 		{
@@ -308,16 +314,16 @@ func TestGetUserIDFromContext(t *testing.T) {
 		{
 			name: "wrong type for user ID",
 			setupContext: func() context.Context {
-				return context.WithValue(context.Background(), keys.UserID{}, "not-an-int64")
+				return context.WithValue(context.Background(), keys.UserID{}, "not-a-uuid")
 			},
 			expectedError: true,
 		},
 		{
-			name: "zero user ID",
+			name: "nil user ID",
 			setupContext: func() context.Context {
-				return context.WithValue(context.Background(), keys.UserID{}, int64(0))
+				return context.WithValue(context.Background(), keys.UserID{}, uuid.Nil)
 			},
-			expectedID:    0,
+			expectedID:    uuid.Nil,
 			expectedError: false,
 		},
 	}
@@ -338,7 +344,7 @@ func TestGetUserIDFromContext(t *testing.T) {
 			}
 
 			if !tt.expectedError && id != tt.expectedID {
-				t.Errorf("ID mismatch: got %d, want %d", id, tt.expectedID)
+				t.Errorf("ID mismatch: got %s, want %s", id, tt.expectedID)
 			}
 		})
 	}
@@ -352,11 +358,14 @@ func TestTicketHandlerEdgeCases(t *testing.T) {
 
 		// Test precision handling in DaysInWeek conversion
 		ticket := &Ticket{
-			Id:         1,
+			Id:         "00000000-0000-0000-0000-000000000001",
 			DaysInWeek: 5.123456789, // High precision
 		}
 
-		result := aToTicket(ticket)
+		result, err := aToTicket(ticket)
+		if err != nil {
+			t.Fatalf("aToTicket returned error: %v", err)
+		}
 		// float32 will lose some precision
 		if result.DaysInWeek != float32(ticket.GetDaysInWeek()) {
 			t.Errorf("DaysInWeek conversion mismatch: got %f, want %f",
@@ -368,11 +377,14 @@ func TestTicketHandlerEdgeCases(t *testing.T) {
 		t.Parallel()
 
 		ticket := &Ticket{
-			Id:       1,
+			Id:       "00000000-0000-0000-0000-000000000001",
 			Priority: -1,
 		}
 
-		result := aToTicket(ticket)
+		result, err := aToTicket(ticket)
+		if err != nil {
+			t.Fatalf("aToTicket returned error: %v", err)
+		}
 		if result.Priority != -1 {
 			t.Errorf("Expected negative priority to be preserved, got %d", result.Priority)
 		}
@@ -387,14 +399,25 @@ func TestTicketHandlerEdgeCases(t *testing.T) {
 		}
 
 		ticket := &Ticket{
-			Id:          1,
+			Id:          "00000000-0000-0000-0000-000000000001",
 			Description: string(longDesc),
 		}
 
-		result := aToTicket(ticket)
+		result, err := aToTicket(ticket)
+		if err != nil {
+			t.Fatalf("aToTicket returned error: %v", err)
+		}
 		if len(result.Description) != len(ticket.GetDescription()) {
 			t.Errorf("Description length mismatch: got %d, want %d",
 				len(result.Description), len(ticket.GetDescription()))
 		}
 	})
+}
+
+func strPtr(s string) *string {
+	return &s
+}
+
+func uuidPtr(u uuid.UUID) *uuid.UUID {
+	return &u
 }

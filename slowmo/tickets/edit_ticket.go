@@ -16,7 +16,7 @@ import (
 
 // editableTicket is the YAML-friendly representation of a ticket for editing.
 type editableTicket struct {
-	ParentID     *int64   `yaml:"parent_id"`
+	ParentID     *string  `yaml:"parent_id"`
 	Description  string   `yaml:"description"`
 	Notes        string   `yaml:"notes"`
 	StartTime    string   `yaml:"start_time"`
@@ -37,7 +37,7 @@ var (
 )
 
 // EditTicket opens a ticket in the user's editor for YAML-based editing.
-func EditTicket(c client.TicketClient, u ui.Interactor, ticketID int64) error {
+func EditTicket(c client.TicketClient, u ui.Interactor, ticketID string) error {
 	allTickets, err := c.GetTickets()
 	if err != nil {
 		return fmt.Errorf("fetching tickets: %w", err)
@@ -61,7 +61,7 @@ func EditTicket(c client.TicketClient, u ui.Interactor, ticketID int64) error {
 	return editLoop(c, u, content, ticket.GetId())
 }
 
-func findTicket(c client.TicketClient, ticketID int64) (*api.Ticket, error) {
+func findTicket(c client.TicketClient, ticketID string) (*api.Ticket, error) {
 	allTickets, err := c.GetTickets()
 	if err != nil {
 		return nil, fmt.Errorf("fetching tickets: %w", err)
@@ -70,17 +70,17 @@ func findTicket(c client.TicketClient, ticketID int64) (*api.Ticket, error) {
 	return findTicketInList(allTickets, ticketID)
 }
 
-func findTicketInList(tickets []*api.Ticket, ticketID int64) (*api.Ticket, error) {
+func findTicketInList(tickets []*api.Ticket, ticketID string) (*api.Ticket, error) {
 	for _, t := range tickets {
 		if t.GetId() == ticketID {
 			return t, nil
 		}
 	}
 
-	return nil, fmt.Errorf("%w: %d", ErrTicketNotFound, ticketID)
+	return nil, fmt.Errorf("%w: %s", ErrTicketNotFound, ticketID)
 }
 
-func findChildren(tickets []*api.Ticket, parentID int64) []*api.Ticket {
+func findChildren(tickets []*api.Ticket, parentID string) []*api.Ticket {
 	var children []*api.Ticket
 
 	for _, t := range tickets {
@@ -92,7 +92,7 @@ func findChildren(tickets []*api.Ticket, parentID int64) []*api.Ticket {
 	return children
 }
 
-func editLoop(c client.TicketClient, u ui.Interactor, content []byte, ticketID int64) error {
+func editLoop(c client.TicketClient, u ui.Interactor, content []byte, ticketID string) error {
 	for {
 		edited, editErr := u.Edit(content)
 		if editErr != nil {
@@ -119,7 +119,7 @@ func editLoop(c client.TicketClient, u ui.Interactor, content []byte, ticketID i
 			return fmt.Errorf("updating ticket: %w", err)
 		}
 
-		u.Displayf("Ticket %d updated.\n", ticketID)
+		u.Displayf("Ticket %s updated.\n", ticketID)
 
 		if err := createChildTickets(c, u, ticketID, parsed.ChildTickets); err != nil {
 			return err
@@ -150,7 +150,7 @@ func marshalWithChildren(et editableTicket, children []*api.Ticket) ([]byte, err
 			status = "closed"
 		}
 
-		fmt.Fprintf(&b, "#   %d: %s (%s)\n", c.GetId(), c.GetDescription(), status)
+		fmt.Fprintf(&b, "#   %s: %s (%s)\n", c.GetId(), c.GetDescription(), status)
 	}
 
 	return []byte(b.String()), nil
@@ -273,7 +273,7 @@ func validateDateOrder(startTime, dueDate string, loc *time.Location) error {
 	return nil
 }
 
-func editableToAPI(et *editableTicket, id int64) *api.Ticket {
+func editableToAPI(et *editableTicket, id string) *api.Ticket {
 	t := &api.Ticket{
 		Id:          id,
 		Description: et.Description,
@@ -310,7 +310,7 @@ func editableToAPI(et *editableTicket, id int64) *api.Ticket {
 	return t
 }
 
-func createChildTickets(c client.TicketClient, u ui.Interactor, parentID int64, descriptions []string) error {
+func createChildTickets(c client.TicketClient, u ui.Interactor, parentID string, descriptions []string) error {
 	for _, desc := range descriptions {
 		t := &api.Ticket{
 			Description: desc,

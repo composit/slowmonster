@@ -23,11 +23,13 @@ const (
 
 type Time struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	TicketId      int64                  `protobuf:"varint,2,opt,name=ticket_id,json=ticketId,proto3" json:"ticket_id,omitempty"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	TicketId      string                 `protobuf:"bytes,2,opt,name=ticket_id,json=ticketId,proto3" json:"ticket_id,omitempty"`
 	Description   string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
 	StartedAt     int64                  `protobuf:"varint,4,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
 	EndedAt       int64                  `protobuf:"varint,6,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
+	CreatedAt     int64                  `protobuf:"varint,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt     int64                  `protobuf:"varint,8,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -62,18 +64,18 @@ func (*Time) Descriptor() ([]byte, []int) {
 	return file_api_time_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *Time) GetId() int64 {
+func (x *Time) GetId() string {
 	if x != nil {
 		return x.Id
 	}
-	return 0
+	return ""
 }
 
-func (x *Time) GetTicketId() int64 {
+func (x *Time) GetTicketId() string {
 	if x != nil {
 		return x.TicketId
 	}
-	return 0
+	return ""
 }
 
 func (x *Time) GetDescription() string {
@@ -97,9 +99,23 @@ func (x *Time) GetEndedAt() int64 {
 	return 0
 }
 
+func (x *Time) GetCreatedAt() int64 {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return 0
+}
+
+func (x *Time) GetUpdatedAt() int64 {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return 0
+}
+
 type TimeQuery struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	TicketIds     []int64                `protobuf:"varint,1,rep,packed,name=ticket_ids,json=ticketIds,proto3" json:"ticket_ids,omitempty"`
+	TicketIds     []string               `protobuf:"bytes,1,rep,name=ticket_ids,json=ticketIds,proto3" json:"ticket_ids,omitempty"`
 	StartedAfter  int64                  `protobuf:"varint,2,opt,name=started_after,json=startedAfter,proto3" json:"started_after,omitempty"`
 	StartedBefore int64                  `protobuf:"varint,3,opt,name=started_before,json=startedBefore,proto3" json:"started_before,omitempty"`
 	OmitEnded     bool                   `protobuf:"varint,4,opt,name=omit_ended,json=omitEnded,proto3" json:"omit_ended,omitempty"`
@@ -137,7 +153,7 @@ func (*TimeQuery) Descriptor() ([]byte, []int) {
 	return file_api_time_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *TimeQuery) GetTicketIds() []int64 {
+func (x *TimeQuery) GetTicketIds() []string {
 	if x != nil {
 		return x.TicketIds
 	}
@@ -169,17 +185,21 @@ var File_api_time_proto protoreflect.FileDescriptor
 
 const file_api_time_proto_rawDesc = "" +
 	"\n" +
-	"\x0eapi/time.proto\x12\x03api\"\x95\x01\n" +
+	"\x0eapi/time.proto\x12\x03api\"\xd3\x01\n" +
 	"\x04Time\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x1b\n" +
-	"\tticket_id\x18\x02 \x01(\x03R\bticketId\x12 \n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
+	"\tticket_id\x18\x02 \x01(\tR\bticketId\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x1d\n" +
 	"\n" +
 	"started_at\x18\x04 \x01(\x03R\tstartedAt\x12\x19\n" +
-	"\bended_at\x18\x06 \x01(\x03R\aendedAtJ\x04\b\x05\x10\x06\"\x95\x01\n" +
+	"\bended_at\x18\x06 \x01(\x03R\aendedAt\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\a \x01(\x03R\tcreatedAt\x12\x1d\n" +
+	"\n" +
+	"updated_at\x18\b \x01(\x03R\tupdatedAtJ\x04\b\x05\x10\x06\"\x95\x01\n" +
 	"\tTimeQuery\x12\x1d\n" +
 	"\n" +
-	"ticket_ids\x18\x01 \x03(\x03R\tticketIds\x12#\n" +
+	"ticket_ids\x18\x01 \x03(\tR\tticketIds\x12#\n" +
 	"\rstarted_after\x18\x02 \x01(\x03R\fstartedAfter\x12%\n" +
 	"\x0estarted_before\x18\x03 \x01(\x03R\rstartedBefore\x12\x1d\n" +
 	"\n" +

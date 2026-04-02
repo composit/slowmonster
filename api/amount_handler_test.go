@@ -4,6 +4,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
 
@@ -18,15 +20,15 @@ func TestAToAmount(t *testing.T) {
 		{
 			name: "with timestamp",
 			input: &Amount{
-				Id:          1,
-				TicketId:    2,
+				Id:          "00000000-0000-0000-0000-000000000001",
+				TicketId:    "00000000-0000-0000-0000-000000000002",
 				Description: "Test amount",
 				Amount:      100.50,
 				AmountedAt:  time.Date(2021, 1, 1, 0, 0, 0, 0, time.UTC).UnixNano(),
 			},
 			expected: &tickets.Amount{
-				ID:          1,
-				TicketID:    2,
+				ID:          uuid.MustParse("00000000-0000-0000-0000-000000000001"),
+				TicketID:    uuid.MustParse("00000000-0000-0000-0000-000000000002"),
 				Description: "Test amount",
 				Amount:      100.50,
 			},
@@ -34,15 +36,15 @@ func TestAToAmount(t *testing.T) {
 		{
 			name: "without timestamp",
 			input: &Amount{
-				Id:          3,
-				TicketId:    4,
+				Id:          "00000000-0000-0000-0000-000000000003",
+				TicketId:    "00000000-0000-0000-0000-000000000004",
 				Description: "No time",
 				Amount:      50.25,
 				AmountedAt:  0,
 			},
 			expected: &tickets.Amount{
-				ID:          3,
-				TicketID:    4,
+				ID:          uuid.MustParse("00000000-0000-0000-0000-000000000003"),
+				TicketID:    uuid.MustParse("00000000-0000-0000-0000-000000000004"),
 				Description: "No time",
 				Amount:      50.25,
 				AmountedAt:  nil,
@@ -54,7 +56,11 @@ func TestAToAmount(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			result := aToAmount(tt.input)
+			result, err := aToAmount(tt.input)
+			if err != nil {
+				t.Fatalf("aToAmount returned error: %v", err)
+			}
+
 			assertAmountFieldsMatch(t, result, tt.expected)
 
 			// Check timestamp conversion
@@ -73,11 +79,11 @@ func assertAmountFieldsMatch(t *testing.T, result, expected *tickets.Amount) {
 	t.Helper()
 
 	if result.ID != expected.ID {
-		t.Errorf("ID mismatch: got %d, want %d", result.ID, expected.ID)
+		t.Errorf("ID mismatch: got %s, want %s", result.ID, expected.ID)
 	}
 
 	if result.TicketID != expected.TicketID {
-		t.Errorf("TicketID mismatch: got %d, want %d", result.TicketID, expected.TicketID)
+		t.Errorf("TicketID mismatch: got %s, want %s", result.TicketID, expected.TicketID)
 	}
 
 	if result.Description != expected.Description {
@@ -102,15 +108,15 @@ func TestAmountToA(t *testing.T) {
 		{
 			name: "with timestamp",
 			input: &tickets.Amount{
-				ID:          1,
-				TicketID:    2,
+				ID:          uuid.MustParse("00000000-0000-0000-0000-000000000001"),
+				TicketID:    uuid.MustParse("00000000-0000-0000-0000-000000000002"),
 				Description: "Test amount",
 				Amount:      100.50,
 				AmountedAt:  &now,
 			},
 			expected: &Amount{
-				Id:          1,
-				TicketId:    2,
+				Id:          "00000000-0000-0000-0000-000000000001",
+				TicketId:    "00000000-0000-0000-0000-000000000002",
 				Description: "Test amount",
 				Amount:      100.50,
 				AmountedAt:  now.UnixNano(),
@@ -119,15 +125,15 @@ func TestAmountToA(t *testing.T) {
 		{
 			name: "without timestamp",
 			input: &tickets.Amount{
-				ID:          3,
-				TicketID:    4,
+				ID:          uuid.MustParse("00000000-0000-0000-0000-000000000003"),
+				TicketID:    uuid.MustParse("00000000-0000-0000-0000-000000000004"),
 				Description: "No time",
 				Amount:      50.25,
 				AmountedAt:  nil,
 			},
 			expected: &Amount{
-				Id:          3,
-				TicketId:    4,
+				Id:          "00000000-0000-0000-0000-000000000003",
+				TicketId:    "00000000-0000-0000-0000-000000000004",
 				Description: "No time",
 				Amount:      50.25,
 				AmountedAt:  0,
@@ -149,11 +155,11 @@ func assertAmountToAFieldsMatch(t *testing.T, result, expected *Amount) {
 	t.Helper()
 
 	if result.GetId() != expected.GetId() {
-		t.Errorf("Id mismatch: got %d, want %d", result.GetId(), expected.GetId())
+		t.Errorf("Id mismatch: got %s, want %s", result.GetId(), expected.GetId())
 	}
 
 	if result.GetTicketId() != expected.GetTicketId() {
-		t.Errorf("TicketId mismatch: got %d, want %d", result.GetTicketId(), expected.GetTicketId())
+		t.Errorf("TicketId mismatch: got %s, want %s", result.GetTicketId(), expected.GetTicketId())
 	}
 
 	if result.GetDescription() != expected.GetDescription() {

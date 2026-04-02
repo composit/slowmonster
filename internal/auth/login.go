@@ -46,7 +46,7 @@ func Login(ctx context.Context, username, password, privateKeyFile string) (Sess
 		jwt.MapClaims{
 			"exp":     time.Now().Add(time.Hour * tokenExpiry).Unix(),
 			"iat":     time.Now().Unix(),
-			"user_id": user.ID,
+			"user_id": user.ID.String(),
 		},
 	)
 

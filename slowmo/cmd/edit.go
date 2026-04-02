@@ -10,7 +10,7 @@ import (
 )
 
 func newEditCmd() *cobra.Command {
-	var ticketID int64
+	var ticketID string
 
 	cmd := &cobra.Command{
 		Use:   "edit",
@@ -19,7 +19,7 @@ func newEditCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			app := appFromCmd(cmd)
 
-			if ticketID == 0 {
+			if ticketID == "" {
 				selected, err := pickTicket(app)
 				if err != nil {
 					if errors.Is(err, ui.ErrSelectionCanceled) {
@@ -36,7 +36,7 @@ func newEditCmd() *cobra.Command {
 		},
 	}
 
-	cmd.Flags().Int64Var(&ticketID, "ticket-id", 0, "the ID of the ticket to edit")
+	cmd.Flags().StringVar(&ticketID, "ticket-id", "", "the ID of the ticket to edit")
 
 	return cmd
 }

@@ -16,10 +16,7 @@ func newEditAmountsCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			app := appFromCmd(cmd)
 
-			ids, err := parseIDs(ticketIDs)
-			if err != nil {
-				return err
-			}
+			ids := parseIDs(ticketIDs)
 
 			st, err := parseTime(startTime, app.UI.Location())
 			if err != nil {

@@ -23,7 +23,7 @@ const (
 
 type TotalsQuery struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	TicketIds     []int64                `protobuf:"varint,1,rep,packed,name=ticket_ids,json=ticketIds,proto3" json:"ticket_ids,omitempty"`
+	TicketIds     []string               `protobuf:"bytes,1,rep,name=ticket_ids,json=ticketIds,proto3" json:"ticket_ids,omitempty"`
 	Start         int64                  `protobuf:"varint,2,opt,name=start,proto3" json:"start,omitempty"`
 	End           int64                  `protobuf:"varint,3,opt,name=end,proto3" json:"end,omitempty"`
 	ReportType    string                 `protobuf:"bytes,4,opt,name=report_type,json=reportType,proto3" json:"report_type,omitempty"`
@@ -61,7 +61,7 @@ func (*TotalsQuery) Descriptor() ([]byte, []int) {
 	return file_api_report_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *TotalsQuery) GetTicketIds() []int64 {
+func (x *TotalsQuery) GetTicketIds() []string {
 	if x != nil {
 		return x.TicketIds
 	}
@@ -135,7 +135,7 @@ func (x *TotalReports) GetReports() []*TotalReport {
 
 type TotalReport struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	TicketId      int64                  `protobuf:"varint,1,opt,name=ticket_id,json=ticketId,proto3" json:"ticket_id,omitempty"`
+	TicketId      string                 `protobuf:"bytes,1,opt,name=ticket_id,json=ticketId,proto3" json:"ticket_id,omitempty"`
 	Description   string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
 	TimeTotal     float64                `protobuf:"fixed64,3,opt,name=time_total,json=timeTotal,proto3" json:"time_total,omitempty"`
 	AmountTotal   float64                `protobuf:"fixed64,4,opt,name=amount_total,json=amountTotal,proto3" json:"amount_total,omitempty"`
@@ -175,11 +175,11 @@ func (*TotalReport) Descriptor() ([]byte, []int) {
 	return file_api_report_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *TotalReport) GetTicketId() int64 {
+func (x *TotalReport) GetTicketId() string {
 	if x != nil {
 		return x.TicketId
 	}
-	return 0
+	return ""
 }
 
 func (x *TotalReport) GetDescription() string {
@@ -284,7 +284,7 @@ const file_api_report_proto_rawDesc = "" +
 	"\x10api/report.proto\x12\x03api\"u\n" +
 	"\vTotalsQuery\x12\x1d\n" +
 	"\n" +
-	"ticket_ids\x18\x01 \x03(\x03R\tticketIds\x12\x14\n" +
+	"ticket_ids\x18\x01 \x03(\tR\tticketIds\x12\x14\n" +
 	"\x05start\x18\x02 \x01(\x03R\x05start\x12\x10\n" +
 	"\x03end\x18\x03 \x01(\x03R\x03end\x12\x1f\n" +
 	"\vreport_type\x18\x04 \x01(\tR\n" +
@@ -292,7 +292,7 @@ const file_api_report_proto_rawDesc = "" +
 	"\fTotalReports\x12*\n" +
 	"\areports\x18\x01 \x03(\v2\x10.api.TotalReportR\areports\"\xec\x01\n" +
 	"\vTotalReport\x12\x1b\n" +
-	"\tticket_id\x18\x01 \x01(\x03R\bticketId\x12 \n" +
+	"\tticket_id\x18\x01 \x01(\tR\bticketId\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x1d\n" +
 	"\n" +
 	"time_total\x18\x03 \x01(\x01R\ttimeTotal\x12!\n" +

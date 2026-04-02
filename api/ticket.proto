@@ -9,17 +9,19 @@ service TicketServ {
 }
 
 message Ticket {
-  int64 id = 1;
+  string id = 1;
   string description = 2;
   optional int64 closed_at = 3;
   double days_in_week = 4;
   int64 priority = 5;
-  optional int64 parent_id = 6;
+  optional string parent_id = 6;
   optional int64 start_time = 7;
   optional int64 due_date = 8;
   string notes = 9;
+  int64 created_at = 10;
+  int64 updated_at = 11;
 }
 
 message TicketQuery {
-  int64 user_id = 1;
+  string user_id = 1;
 }

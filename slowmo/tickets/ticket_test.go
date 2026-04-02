@@ -20,7 +20,7 @@ func TestCreateTicket(t *testing.T) {
 	s := &TestTicketClient{}
 	u := testhelper.NewReturner()
 
-	if err := tickets.Create(s, u, "good ole ticket", 0); err != nil {
+	if err := tickets.Create(s, u, "good ole ticket", ""); err != nil {
 		t.Error(err)
 	}
 }
@@ -34,7 +34,7 @@ func TestCreateBadTicket(t *testing.T) {
 	u := testhelper.NewReturner()
 	u.SetReads("prompted description", "")
 
-	err := tickets.Create(s, u, "", 0)
+	err := tickets.Create(s, u, "", "")
 	if err == nil {
 		t.Fatal("should have failed to create bad ticket")
 	}
@@ -51,7 +51,7 @@ func TestCreatePromptsForDescription(t *testing.T) {
 	u := testhelper.NewReturner()
 	u.SetReads("prompted description", "")
 
-	if err := tickets.Create(s, u, "", 0); err != nil {
+	if err := tickets.Create(s, u, "", ""); err != nil {
 		t.Error(err)
 	}
 }
@@ -78,7 +78,7 @@ func TestListTickets(t *testing.T) {
 	closedAt := time.Now().UnixNano()
 	s := &TestTicketClient{
 		Tickets: []*api.Ticket{{
-			Id:          123,
+			Id:          "123",
 			Description: "pretty good ticket",
 			ClosedAt:    &closedAt,
 			Priority:    456,

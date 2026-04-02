@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
@@ -15,23 +16,25 @@ import (
 type Time struct {
 	StartedAt   *time.Time `db:"started_at" json:"started_at"`
 	EndedAt     *time.Time `db:"ended_at" json:"ended_at"`
+	CreatedAt   time.Time  `db:"created_at" json:"created_at"`
+	UpdatedAt   time.Time  `db:"updated_at" json:"updated_at"`
 	Description string     `db:"description" json:"description"`
-	ID          int64      `db:"id" json:"id"`
-	UserID      int64      `db:"user_id" json:"user_id"`
-	TicketID    int64      `db:"ticket_id" json:"ticket_id"`
+	ID          uuid.UUID  `db:"id" json:"id"`
+	UserID      uuid.UUID  `db:"user_id" json:"user_id"`
+	TicketID    uuid.UUID  `db:"ticket_id" json:"ticket_id"`
 }
 
 // TimeQuery defines the parameters for listing times.
 type TimeQuery struct {
 	StartedAfter  *time.Time
 	StartedBefore *time.Time
-	UserID        int64
+	UserID        uuid.UUID
 	OmitEnded     bool
 }
 
 // GetTimesByUserID returns all times in the database associated with a user id.
-func GetTimesByUserID(ctx context.Context, userID int64, query *TimeQuery) ([]Time, error) {
-	queryStr := "SELECT times.id, times.user_id, ticket_id, tickets.description, started_at, ended_at FROM times LEFT OUTER JOIN tickets ON times.ticket_id = tickets.id WHERE times.user_id = @user_id"
+func GetTimesByUserID(ctx context.Context, userID uuid.UUID, query *TimeQuery) ([]Time, error) {
+	queryStr := "SELECT times.id, times.user_id, ticket_id, tickets.description, started_at, ended_at, times.created_at, times.updated_at FROM times LEFT OUTER JOIN tickets ON times.ticket_id = tickets.id WHERE times.user_id = @user_id"
 
 	args := pgx.NamedArgs{"user_id": userID}
 
@@ -63,18 +66,20 @@ func GetTimesByUserID(ctx context.Context, userID int64, query *TimeQuery) ([]Ti
 }
 
 // CreateTime adds a new time record to the database.
-func CreateTime(ctx context.Context, userID int64, timeRecord *Time) (*Time, error) {
+func CreateTime(ctx context.Context, userID uuid.UUID, timeRecord *Time) (*Time, error) {
 	timeRecord.UserID = userID
+	timeRecord.ID = uuid.Must(uuid.NewV7())
 
 	err := database.Pool.QueryRow(ctx,
-		"INSERT INTO times (user_id, ticket_id, started_at, ended_at) VALUES (@user_id, @ticket_id, @started_at, @ended_at) RETURNING id",
+		"INSERT INTO times (id, user_id, ticket_id, started_at, ended_at) VALUES (@id, @user_id, @ticket_id, @started_at, @ended_at) RETURNING created_at, updated_at",
 		pgx.NamedArgs{
+			"id":         timeRecord.ID,
 			"user_id":    timeRecord.UserID,
 			"ticket_id":  timeRecord.TicketID,
 			"started_at": timeRecord.StartedAt,
 			"ended_at":   timeRecord.EndedAt,
 		},
-	).Scan(&timeRecord.ID)
+	).Scan(&timeRecord.CreatedAt, &timeRecord.UpdatedAt)
 	if err != nil {
 		return &Time{}, fmt.Errorf("failed to insert new time record: %w", err)
 	}
@@ -85,12 +90,12 @@ func CreateTime(ctx context.Context, userID int64, timeRecord *Time) (*Time, err
 // UpdateTime updates a time record in the database.
 //
 //nolint:dupl // UpdateTime and UpdateAmount share a pattern but operate on different types and queries
-func UpdateTime(ctx context.Context, userID int64, timeRecord *Time) (*Time, error) {
+func UpdateTime(ctx context.Context, userID uuid.UUID, timeRecord *Time) (*Time, error) {
 	// ensures users can only find and return values from their own times
 	timeRecord.UserID = userID
 
 	rows, err := database.Pool.Query(ctx,
-		"SELECT times.id, times.user_id, ticket_id, tickets.description, started_at, ended_at FROM times LEFT OUTER JOIN tickets ON times.ticket_id = tickets.id WHERE times.id = @id AND times.user_id = @user_id",
+		"SELECT times.id, times.user_id, ticket_id, tickets.description, started_at, ended_at, times.created_at, times.updated_at FROM times LEFT OUTER JOIN tickets ON times.ticket_id = tickets.id WHERE times.id = @id AND times.user_id = @user_id",
 		pgx.NamedArgs{
 			"id":      timeRecord.ID,
 			"user_id": timeRecord.UserID,
@@ -112,25 +117,25 @@ func UpdateTime(ctx context.Context, userID int64, timeRecord *Time) (*Time, err
 	// ensures users can only update their own times
 	newTime.UserID = userID
 
-	res, err := database.Pool.Exec(ctx,
-		"UPDATE times SET started_at = @started_at, ended_at = @ended_at WHERE user_id = @user_id AND id = @id",
+	err = database.Pool.QueryRow(ctx,
+		"UPDATE times SET started_at = @started_at, ended_at = @ended_at WHERE user_id = @user_id AND id = @id RETURNING updated_at",
 		pgx.NamedArgs{
 			"started_at": newTime.StartedAt,
 			"ended_at":   newTime.EndedAt,
 			"user_id":    newTime.UserID,
 			"id":         newTime.ID,
-		})
+		}).Scan(&newTime.UpdatedAt)
 	if err != nil {
 		return &Time{}, fmt.Errorf("failed to update time record: %w", err)
 	}
 
-	slog.DebugContext(ctx, "time update result", "result", res.String())
+	slog.DebugContext(ctx, "time updated", "id", newTime.ID)
 
 	return newTime, nil
 }
 
 // DeleteTime deletes a time record from the database.
-func DeleteTime(ctx context.Context, userID int64, timeRecord *Time) (*Time, error) {
+func DeleteTime(ctx context.Context, userID uuid.UUID, timeRecord *Time) (*Time, error) {
 	// ensures users can only find and return values from their own times
 	timeRecord.UserID = userID
 

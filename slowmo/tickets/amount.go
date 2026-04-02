@@ -13,13 +13,13 @@ import (
 type Amount struct {
 	AmountedAt  time.Time `json:"amounted_at"`
 	Description string    `json:"ticket_description,omitempty"`
-	ID          int64     `json:"id,omitempty"`
-	TicketID    int64     `json:"ticket_id"`
+	ID          string    `json:"id,omitempty"`
+	TicketID    string    `json:"ticket_id"`
 	Amount      float64   `json:"amount"`
 }
 
 // Add adds a new amount to a ticket
-func Add(c client.AmountClient, u ui.Interactor, ticketID int64, a float64, amountedAt time.Time) error {
+func Add(c client.AmountClient, u ui.Interactor, ticketID string, a float64, amountedAt time.Time) error {
 	am := api.Amount{
 		TicketId:   ticketID,
 		Amount:     a,

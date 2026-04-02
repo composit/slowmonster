@@ -9,7 +9,7 @@ import (
 func newCreateCmd() *cobra.Command {
 	var (
 		description string
-		parentID    int64
+		parentID    string
 	)
 
 	cmd := &cobra.Command{
@@ -24,7 +24,7 @@ func newCreateCmd() *cobra.Command {
 	}
 
 	cmd.Flags().StringVar(&description, "description", "", "the description of the ticket to create")
-	cmd.Flags().Int64Var(&parentID, "parent", 0, "parent ticket ID")
+	cmd.Flags().StringVar(&parentID, "parent", "", "parent ticket ID")
 
 	return cmd
 }

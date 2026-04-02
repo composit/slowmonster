@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -19,7 +18,7 @@ import (
 
 // EditTimes opens an editor with the times returned by user-entered
 // query parameters and allows the user to edit the times
-func EditTimes(c client.TimeClient, u ui.Interactor, tIDs []int64, start, end time.Time) error {
+func EditTimes(c client.TimeClient, u ui.Interactor, tIDs []string, start, end time.Time) error {
 	q := api.TimeQuery{
 		TicketIds:     tIDs,
 		StartedAfter:  start.UnixNano(),
@@ -72,7 +71,7 @@ func submitTimeCreates(c client.TimeClient, wg *sync.WaitGroup, ec chan<- error,
 			defer wg.Done()
 
 			if err := c.CreateTime(timeToA(t)); err != nil {
-				ec <- fmt.Errorf("failed creating time for ticket %d starting %v and ending %v: %w", t.TicketID, t.StartedAt, t.EndedAt, err)
+				ec <- fmt.Errorf("failed creating time for ticket %s starting %v and ending %v: %w", t.TicketID, t.StartedAt, t.EndedAt, err)
 			}
 		}(t)
 	}
@@ -86,7 +85,7 @@ func submitTimeUpdatesAsync(c client.TimeClient, wg *sync.WaitGroup, ec chan<- e
 			defer wg.Done()
 
 			if err := c.UpdateTime(timeToA(t)); err != nil {
-				ec <- fmt.Errorf("failed updating time %d: %w", t.ID, err)
+				ec <- fmt.Errorf("failed updating time %s: %w", t.ID, err)
 			}
 		}(t)
 	}
@@ -100,7 +99,7 @@ func submitTimeDeletes(c client.TimeClient, wg *sync.WaitGroup, ec chan<- error,
 			defer wg.Done()
 
 			if err := c.DeleteTime(timeToA(t)); err != nil {
-				ec <- fmt.Errorf("failed deleting time %d: %w", t.ID, err)
+				ec <- fmt.Errorf("failed deleting time %s: %w", t.ID, err)
 			}
 		}(t)
 	}
@@ -176,7 +175,7 @@ func byteifyTimes(times []Time, loc *time.Location) []byte {
 		//nolint:godox // known improvement
 		// TODO write bytes
 		fmt.Fprintf(b,
-			"%d | %d | %s | %s | %s\n",
+			"%s | %s | %s | %s | %s\n",
 			t.ID,
 			t.TicketID,
 			t.Description,
@@ -237,20 +236,14 @@ func lineToTime(line string, loc *time.Location) (Time, error) {
 
 	t := Time{Description: parts[descriptionIndex]}
 
-	var err error
-
 	// if the id is blank, it's a new record
 	if id := strings.TrimSpace(parts[idIndex]); id != "" {
-		t.ID, err = strconv.ParseInt(id, 10, 64)
-		if err != nil {
-			return Time{}, fmt.Errorf("error parsing ID: %w", err)
-		}
+		t.ID = id
 	}
 
-	t.TicketID, err = strconv.ParseInt(strings.TrimSpace(parts[ticketIDIndex]), 10, 64)
-	if err != nil {
-		return Time{}, fmt.Errorf("error parsing ticket ID: %w", err)
-	}
+	t.TicketID = strings.TrimSpace(parts[ticketIDIndex])
+
+	var err error
 
 	t.StartedAt, err = getTime(parts[startedAtIndex], loc)
 	if err != nil && !errors.Is(err, errEmptyTimeString) {

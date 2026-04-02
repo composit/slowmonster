@@ -15,12 +15,12 @@ type Time struct {
 	StartedAt   *time.Time `json:"started_at,omitempty"`
 	EndedAt     *time.Time `json:"ended_at,omitempty"`
 	Description string     `json:"ticket_description,omitempty"`
-	ID          int64      `json:"id,omitempty"`
-	TicketID    int64      `json:"ticket_id,omitempty"`
+	ID          string     `json:"id,omitempty"`
+	TicketID    string     `json:"ticket_id,omitempty"`
 }
 
 // Start creates a new time with a StartedAt value of the current time.
-func Start(c client.TimeClient, u ui.Interactor, ticketID int64, t *time.Time) error {
+func Start(c client.TimeClient, u ui.Interactor, ticketID string, t *time.Time) error {
 	tm := api.Time{
 		TicketId:  ticketID,
 		StartedAt: t.UnixNano(),
@@ -36,7 +36,7 @@ func Start(c client.TimeClient, u ui.Interactor, ticketID int64, t *time.Time) e
 }
 
 // Stop sets a time's EndedAt value to the current time.
-func Stop(c client.TimeClient, u ui.Interactor, timeID int64, t *time.Time) error {
+func Stop(c client.TimeClient, u ui.Interactor, timeID string, t *time.Time) error {
 	tm := api.Time{
 		Id:      timeID,
 		EndedAt: t.UnixNano(),
@@ -70,7 +70,7 @@ func ListTimes(c client.TimeClient, u ui.Interactor) error {
 	}
 
 	for _, t := range times {
-		u.Displayf("%d - %d - %s\n", t.ID, t.TicketID, t.Description)
+		u.Displayf("%s - %s - %s\n", t.ID, t.TicketID, t.Description)
 
 		if t.StartedAt != nil {
 			u.Displayf("Started: %s\n", display.TimeStr(t.StartedAt, u.Location()))

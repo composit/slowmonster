@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/google/uuid"
+
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
 
@@ -40,7 +42,12 @@ func (s *Server) CreateAmount(ctx context.Context, m *Amount) (*Amount, error) {
 		return &Amount{}, err
 	}
 
-	newT, err := tickets.CreateAmount(ctx, userID, aToAmount(m))
+	amount, err := aToAmount(m)
+	if err != nil {
+		return &Amount{}, fmt.Errorf("parsing amount: %w", err)
+	}
+
+	newT, err := tickets.CreateAmount(ctx, userID, amount)
 	if err != nil {
 		return &Amount{}, fmt.Errorf("creating amount: %w", err)
 	}
@@ -57,7 +64,12 @@ func (s *Server) UpdateAmount(ctx context.Context, m *Amount) (*Amount, error) {
 
 	slog.DebugContext(ctx, "updating amount", "amount", m)
 
-	updT, err := tickets.UpdateAmount(ctx, userID, aToAmount(m))
+	amount, err := aToAmount(m)
+	if err != nil {
+		return &Amount{}, fmt.Errorf("parsing amount: %w", err)
+	}
+
+	updT, err := tickets.UpdateAmount(ctx, userID, amount)
 	if err != nil {
 		return &Amount{}, fmt.Errorf("updating amount: %w", err)
 	}
@@ -65,10 +77,32 @@ func (s *Server) UpdateAmount(ctx context.Context, m *Amount) (*Amount, error) {
 	return amountToA(updT), nil
 }
 
-func aToAmount(a *Amount) *tickets.Amount {
+func aToAmount(a *Amount) (*tickets.Amount, error) {
+	var id uuid.UUID
+
+	if a.GetId() != "" {
+		var err error
+
+		id, err = uuid.Parse(a.GetId())
+		if err != nil {
+			return nil, fmt.Errorf("parsing amount id: %w", err)
+		}
+	}
+
+	var ticketID uuid.UUID
+
+	if a.GetTicketId() != "" {
+		var err error
+
+		ticketID, err = uuid.Parse(a.GetTicketId())
+		if err != nil {
+			return nil, fmt.Errorf("parsing ticket id: %w", err)
+		}
+	}
+
 	m := &tickets.Amount{
-		ID:          a.GetId(),
-		TicketID:    a.GetTicketId(),
+		ID:          id,
+		TicketID:    ticketID,
 		Description: a.GetDescription(),
 		Amount:      a.GetAmount(),
 	}
@@ -78,16 +112,18 @@ func aToAmount(a *Amount) *tickets.Amount {
 		m.AmountedAt = &s
 	}
 
-	return m
+	return m, nil
 }
 
 func amountToA(m *tickets.Amount) *Amount {
 	a := &Amount{
-		Id:          m.ID,
-		TicketId:    m.TicketID,
+		Id:          m.ID.String(),
+		TicketId:    m.TicketID.String(),
 		Description: m.Description,
 		Amount:      m.Amount,
 		AmountedAt:  0,
+		CreatedAt:   m.CreatedAt.UnixNano(),
+		UpdatedAt:   m.UpdatedAt.UnixNano(),
 	}
 
 	if m.AmountedAt != nil {

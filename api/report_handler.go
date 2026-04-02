@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/google/uuid"
+
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
 
@@ -24,15 +26,24 @@ func (s *Server) Totals(ctx context.Context, q *TotalsQuery) (*TotalReports, err
 		reportType = "total"
 	}
 
+	ticketIDs := make([]uuid.UUID, len(q.GetTicketIds()))
+
+	for i, id := range q.GetTicketIds() {
+		ticketIDs[i], err = uuid.Parse(id)
+		if err != nil {
+			return nil, fmt.Errorf("parsing ticket id: %w", err)
+		}
+	}
+
 	slog.InfoContext(ctx, "generating report",
 		"user_id", userID,
-		"ticket_ids", q.GetTicketIds(),
+		"ticket_ids", ticketIDs,
 		"start", start,
 		"end", end,
 		"report_type", reportType,
 	)
 
-	totals, err := tickets.GetTotals(ctx, userID, q.GetTicketIds(), start, end, reportType)
+	totals, err := tickets.GetTotals(ctx, userID, ticketIDs, start, end, reportType)
 	if err != nil {
 		return nil, fmt.Errorf("getting totals: %w", err)
 	}
@@ -47,7 +58,7 @@ func (s *Server) Totals(ctx context.Context, q *TotalsQuery) (*TotalReports, err
 
 func ticketTotalsToA(t *tickets.TicketTotals) *TotalReport {
 	r := &TotalReport{
-		TicketId:    t.TicketID,
+		TicketId:    t.TicketID.String(),
 		Description: t.Description,
 		TimeTotal:   t.TimeTotal,
 		AmountTotal: t.AmountTotal,

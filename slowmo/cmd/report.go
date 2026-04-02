@@ -20,10 +20,7 @@ func newReportCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			app := appFromCmd(cmd)
 
-			ids, err := parseIDs(ticketIDs)
-			if err != nil {
-				return err
-			}
+			ids := parseIDs(ticketIDs)
 
 			if len(ids) == 0 {
 				selected, errPick := pickTicket(app)
@@ -35,7 +32,7 @@ func newReportCmd() *cobra.Command {
 					return errPick
 				}
 
-				ids = []int64{selected}
+				ids = []string{selected}
 			}
 
 			st, err := parseTime(startTime, app.UI.Location())

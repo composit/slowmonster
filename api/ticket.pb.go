@@ -23,15 +23,17 @@ const (
 
 type Ticket struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Description   string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
 	ClosedAt      *int64                 `protobuf:"varint,3,opt,name=closed_at,json=closedAt,proto3,oneof" json:"closed_at,omitempty"`
 	DaysInWeek    float64                `protobuf:"fixed64,4,opt,name=days_in_week,json=daysInWeek,proto3" json:"days_in_week,omitempty"`
 	Priority      int64                  `protobuf:"varint,5,opt,name=priority,proto3" json:"priority,omitempty"`
-	ParentId      *int64                 `protobuf:"varint,6,opt,name=parent_id,json=parentId,proto3,oneof" json:"parent_id,omitempty"`
+	ParentId      *string                `protobuf:"bytes,6,opt,name=parent_id,json=parentId,proto3,oneof" json:"parent_id,omitempty"`
 	StartTime     *int64                 `protobuf:"varint,7,opt,name=start_time,json=startTime,proto3,oneof" json:"start_time,omitempty"`
 	DueDate       *int64                 `protobuf:"varint,8,opt,name=due_date,json=dueDate,proto3,oneof" json:"due_date,omitempty"`
 	Notes         string                 `protobuf:"bytes,9,opt,name=notes,proto3" json:"notes,omitempty"`
+	CreatedAt     int64                  `protobuf:"varint,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt     int64                  `protobuf:"varint,11,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -66,11 +68,11 @@ func (*Ticket) Descriptor() ([]byte, []int) {
 	return file_api_ticket_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *Ticket) GetId() int64 {
+func (x *Ticket) GetId() string {
 	if x != nil {
 		return x.Id
 	}
-	return 0
+	return ""
 }
 
 func (x *Ticket) GetDescription() string {
@@ -101,11 +103,11 @@ func (x *Ticket) GetPriority() int64 {
 	return 0
 }
 
-func (x *Ticket) GetParentId() int64 {
+func (x *Ticket) GetParentId() string {
 	if x != nil && x.ParentId != nil {
 		return *x.ParentId
 	}
-	return 0
+	return ""
 }
 
 func (x *Ticket) GetStartTime() int64 {
@@ -129,9 +131,23 @@ func (x *Ticket) GetNotes() string {
 	return ""
 }
 
+func (x *Ticket) GetCreatedAt() int64 {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return 0
+}
+
+func (x *Ticket) GetUpdatedAt() int64 {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return 0
+}
+
 type TicketQuery struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        int64                  `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -166,30 +182,35 @@ func (*TicketQuery) Descriptor() ([]byte, []int) {
 	return file_api_ticket_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *TicketQuery) GetUserId() int64 {
+func (x *TicketQuery) GetUserId() string {
 	if x != nil {
 		return x.UserId
 	}
-	return 0
+	return ""
 }
 
 var File_api_ticket_proto protoreflect.FileDescriptor
 
 const file_api_ticket_proto_rawDesc = "" +
 	"\n" +
-	"\x10api/ticket.proto\x12\x03api\"\xce\x02\n" +
+	"\x10api/ticket.proto\x12\x03api\"\x8c\x03\n" +
 	"\x06Ticket\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\x12 \n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12 \n" +
 	"\tclosed_at\x18\x03 \x01(\x03H\x00R\bclosedAt\x88\x01\x01\x12 \n" +
 	"\fdays_in_week\x18\x04 \x01(\x01R\n" +
 	"daysInWeek\x12\x1a\n" +
 	"\bpriority\x18\x05 \x01(\x03R\bpriority\x12 \n" +
-	"\tparent_id\x18\x06 \x01(\x03H\x01R\bparentId\x88\x01\x01\x12\"\n" +
+	"\tparent_id\x18\x06 \x01(\tH\x01R\bparentId\x88\x01\x01\x12\"\n" +
 	"\n" +
 	"start_time\x18\a \x01(\x03H\x02R\tstartTime\x88\x01\x01\x12\x1e\n" +
 	"\bdue_date\x18\b \x01(\x03H\x03R\adueDate\x88\x01\x01\x12\x14\n" +
-	"\x05notes\x18\t \x01(\tR\x05notesB\f\n" +
+	"\x05notes\x18\t \x01(\tR\x05notes\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\n" +
+	" \x01(\x03R\tcreatedAt\x12\x1d\n" +
+	"\n" +
+	"updated_at\x18\v \x01(\x03R\tupdatedAtB\f\n" +
 	"\n" +
 	"_closed_atB\f\n" +
 	"\n" +
@@ -197,7 +218,7 @@ const file_api_ticket_proto_rawDesc = "" +
 	"\v_start_timeB\v\n" +
 	"\t_due_date\"&\n" +
 	"\vTicketQuery\x12\x17\n" +
-	"\auser_id\x18\x01 \x01(\x03R\x06userId2\x95\x01\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId2\x95\x01\n" +
 	"\n" +
 	"TicketServ\x12/\n" +
 	"\n" +

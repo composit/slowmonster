@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"testing"
 
+	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -105,15 +106,16 @@ func TestUserStruct(t *testing.T) {
 	t.Parallel()
 
 	// Test User struct fields
+	testID := uuid.MustParse("00000000-0000-0000-0000-000000000001")
 	user := User{
-		ID:             123,
+		ID:             testID,
 		Username:       "testuser",
 		Password:       "plaintext",
 		HashedPassword: []byte("$2a$10$..."),
 	}
 
-	if user.ID != 123 {
-		t.Errorf("Expected ID 123, got %d", user.ID)
+	if user.ID != testID {
+		t.Errorf("Expected ID %s, got %s", testID, user.ID)
 	}
 
 	if user.Username != "testuser" {

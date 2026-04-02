@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
@@ -20,19 +21,21 @@ type Ticket struct {
 	ClosedAt    *time.Time `db:"closed_at" json:"closed_at"`
 	StartTime   *time.Time `db:"start_time" json:"start_time"`
 	DueDate     *time.Time `db:"due_date" json:"due_date"`
-	ParentID    *int64     `db:"parent_id" json:"parent_id"`
+	CreatedAt   time.Time  `db:"created_at" json:"created_at"`
+	UpdatedAt   time.Time  `db:"updated_at" json:"updated_at"`
+	ParentID    *uuid.UUID `db:"parent_id" json:"parent_id"`
 	Description string     `db:"description" json:"description"`
 	Notes       string     `db:"notes" json:"notes"`
-	ID          int64      `db:"id" json:"id"`
-	UserID      int64      `db:"user_id" json:"user_id"`
+	ID          uuid.UUID  `db:"id" json:"id"`
+	UserID      uuid.UUID  `db:"user_id" json:"user_id"`
 	Priority    int64      `db:"priority" json:"priority"`
 	DaysInWeek  float32    `db:"days_in_week" json:"days_in_week"`
 }
 
 // GetTicketsByUserID returns all tickets in the database associated with a user id.
-func GetTicketsByUserID(ctx context.Context, id int64) ([]Ticket, error) {
+func GetTicketsByUserID(ctx context.Context, id uuid.UUID) ([]Ticket, error) {
 	rows, err := database.Pool.Query(ctx,
-		"SELECT id, user_id, description, notes, closed_at, days_in_week, priority, parent_id, start_time, due_date FROM tickets WHERE user_id = @user_id",
+		"SELECT id, user_id, description, notes, closed_at, days_in_week, priority, parent_id, start_time, due_date, created_at, updated_at FROM tickets WHERE user_id = @user_id",
 		pgx.NamedArgs{"user_id": id})
 	if err != nil {
 		return []Ticket{}, fmt.Errorf("error fetching tickets by user id: %w", err)
@@ -47,23 +50,14 @@ func GetTicketsByUserID(ctx context.Context, id int64) ([]Ticket, error) {
 }
 
 // CreateTicket adds a ticket record to the database.
-func CreateTicket(ctx context.Context, userID int64, ticket *Ticket) (*Ticket, error) {
+func CreateTicket(ctx context.Context, userID uuid.UUID, ticket *Ticket) (*Ticket, error) {
 	ticket.UserID = userID
-
-	if ticket.ParentID != nil && ticket.ID != 0 {
-		isCycle, err := isAncestor(ctx, ticket.ID, *ticket.ParentID)
-		if err != nil {
-			return &Ticket{}, fmt.Errorf("checking for cycles: %w", err)
-		}
-
-		if isCycle {
-			return &Ticket{}, ErrCycleDetected
-		}
-	}
+	ticket.ID = uuid.Must(uuid.NewV7())
 
 	err := database.Pool.QueryRow(ctx,
-		"INSERT INTO tickets (user_id, description, notes, closed_at, days_in_week, priority, parent_id, start_time, due_date) VALUES (@user_id, @description, @notes, @closed_at, @days_in_week, @priority, @parent_id, @start_time, @due_date) RETURNING id",
+		"INSERT INTO tickets (id, user_id, description, notes, closed_at, days_in_week, priority, parent_id, start_time, due_date) VALUES (@id, @user_id, @description, @notes, @closed_at, @days_in_week, @priority, @parent_id, @start_time, @due_date) RETURNING created_at, updated_at",
 		pgx.NamedArgs{
+			"id":           ticket.ID,
 			"user_id":      ticket.UserID,
 			"description":  ticket.Description,
 			"notes":        ticket.Notes,
@@ -74,7 +68,7 @@ func CreateTicket(ctx context.Context, userID int64, ticket *Ticket) (*Ticket, e
 			"start_time":   ticket.StartTime,
 			"due_date":     ticket.DueDate,
 		},
-	).Scan(&ticket.ID)
+	).Scan(&ticket.CreatedAt, &ticket.UpdatedAt)
 	if err != nil {
 		return &Ticket{}, fmt.Errorf("failed to insert new ticket record: %w", err)
 	}
@@ -83,11 +77,11 @@ func CreateTicket(ctx context.Context, userID int64, ticket *Ticket) (*Ticket, e
 }
 
 // UpdateTicket updates a ticket record in the database.
-func UpdateTicket(ctx context.Context, userID int64, ticket *Ticket) (*Ticket, error) {
+func UpdateTicket(ctx context.Context, userID uuid.UUID, ticket *Ticket) (*Ticket, error) {
 	ticket.UserID = userID
 
 	rows, err := database.Pool.Query(ctx,
-		"SELECT id, user_id, description, notes, closed_at, days_in_week, priority, parent_id, start_time, due_date FROM tickets WHERE id = @id AND user_id = @user_id",
+		"SELECT id, user_id, description, notes, closed_at, days_in_week, priority, parent_id, start_time, due_date, created_at, updated_at FROM tickets WHERE id = @id AND user_id = @user_id",
 		pgx.NamedArgs{
 			"id":      ticket.ID,
 			"user_id": ticket.UserID,
@@ -115,8 +109,8 @@ func UpdateTicket(ctx context.Context, userID int64, ticket *Ticket) (*Ticket, e
 		}
 	}
 
-	res, err := database.Pool.Exec(ctx,
-		"UPDATE tickets SET description = @description, notes = @notes, closed_at = @closed_at, days_in_week = @days_in_week, priority = @priority, parent_id = @parent_id, start_time = @start_time, due_date = @due_date WHERE user_id = @user_id AND id = @id",
+	err = database.Pool.QueryRow(ctx,
+		"UPDATE tickets SET description = @description, notes = @notes, closed_at = @closed_at, days_in_week = @days_in_week, priority = @priority, parent_id = @parent_id, start_time = @start_time, due_date = @due_date WHERE user_id = @user_id AND id = @id RETURNING updated_at",
 		pgx.NamedArgs{
 			"description":  newTicket.Description,
 			"notes":        newTicket.Notes,
@@ -128,12 +122,12 @@ func UpdateTicket(ctx context.Context, userID int64, ticket *Ticket) (*Ticket, e
 			"due_date":     newTicket.DueDate,
 			"user_id":      newTicket.UserID,
 			"id":           newTicket.ID,
-		})
+		}).Scan(&newTicket.UpdatedAt)
 	if err != nil {
 		return &Ticket{}, fmt.Errorf("failed to update ticket record: %w", err)
 	}
 
-	slog.DebugContext(ctx, "ticket update result", "result", res.String())
+	slog.DebugContext(ctx, "ticket updated", "id", newTicket.ID)
 
 	return newTicket, nil
 }
@@ -153,7 +147,7 @@ func mergeTicket(old, updated *Ticket) *Ticket {
 
 // isAncestor checks whether ticketID appears in the ancestor chain starting from startID.
 // Returns true if setting startID as a parent of ticketID would create a cycle.
-func isAncestor(ctx context.Context, ticketID, startID int64) (bool, error) {
+func isAncestor(ctx context.Context, ticketID, startID uuid.UUID) (bool, error) {
 	var exists bool
 
 	err := database.Pool.QueryRow(ctx,

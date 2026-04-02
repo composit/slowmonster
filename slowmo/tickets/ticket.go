@@ -14,16 +14,16 @@ type Ticket struct {
 	ClosedAt    *time.Time `json:"closed_at"`
 	StartTime   *time.Time `json:"start_time"`
 	DueDate     *time.Time `json:"due_date"`
-	ParentID    *int64     `json:"parent_id"`
+	ParentID    *string    `json:"parent_id"`
 	Description string     `json:"description"`
 	Notes       string     `json:"notes"`
-	ID          int64      `json:"id"`
+	ID          string     `json:"id"`
 	Priority    int64      `json:"priority"`
 	DaysInWeek  float32    `json:"days_in_week"`
 }
 
 // Create adds a new ticket to the user's list of tickets
-func Create(c client.TicketClient, u ui.Interactor, description string, parentID int64) error {
+func Create(c client.TicketClient, u ui.Interactor, description string, parentID string) error {
 	if description == "" {
 		var err error
 
@@ -37,7 +37,7 @@ func Create(c client.TicketClient, u ui.Interactor, description string, parentID
 		Description: description,
 	}
 
-	if parentID > 0 {
+	if parentID != "" {
 		t.ParentId = &parentID
 	}
 
@@ -75,9 +75,9 @@ func ListTickets(c client.TicketClient, u ui.Interactor) error {
 
 	for _, t := range tickets {
 		if t.ParentID != nil {
-			u.Displayf("%d - %s [child of %d]\n", t.ID, t.Description, *t.ParentID)
+			u.Displayf("%s - %s [child of %s]\n", t.ID, t.Description, *t.ParentID)
 		} else {
-			u.Displayf("%d - %s\n", t.ID, t.Description)
+			u.Displayf("%s - %s\n", t.ID, t.Description)
 		}
 	}
 

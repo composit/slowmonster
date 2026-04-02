@@ -30,7 +30,7 @@ func TestPickSingleItemAutoSelects(t *testing.T) {
 	u := testhelper.NewReturner()
 
 	items := []picker.Item{
-		{ID: 42, Label: "42 - My ticket"},
+		{ID: "42", Label: "42 - My ticket"},
 	}
 
 	id, err := picker.Pick(u, items, "tickets")
@@ -38,8 +38,8 @@ func TestPickSingleItemAutoSelects(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if id != 42 {
-		t.Errorf("expected ID 42, got %d", id)
+	if id != "42" {
+		t.Errorf("expected ID 42, got %s", id)
 	}
 }
 
@@ -50,8 +50,8 @@ func TestPickMultipleItemsUsesSelect(t *testing.T) {
 	u.SetSelect("7 - Weekly standup", nil)
 
 	items := []picker.Item{
-		{ID: 7, Label: "7 - Weekly standup"},
-		{ID: 12, Label: "12 - Code review"},
+		{ID: "7", Label: "7 - Weekly standup"},
+		{ID: "12", Label: "12 - Code review"},
 	}
 
 	id, err := picker.Pick(u, items, "tickets")
@@ -59,8 +59,8 @@ func TestPickMultipleItemsUsesSelect(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if id != 7 {
-		t.Errorf("expected ID 7, got %d", id)
+	if id != "7" {
+		t.Errorf("expected ID 7, got %s", id)
 	}
 }
 
@@ -71,8 +71,8 @@ func TestPickSelectionCancelled(t *testing.T) {
 	u.SetSelect("", ui.ErrSelectionCanceled)
 
 	items := []picker.Item{
-		{ID: 1, Label: "1 - Ticket A"},
-		{ID: 2, Label: "2 - Ticket B"},
+		{ID: "1", Label: "1 - Ticket A"},
+		{ID: "2", Label: "2 - Ticket B"},
 	}
 
 	_, err := picker.Pick(u, items, "tickets")

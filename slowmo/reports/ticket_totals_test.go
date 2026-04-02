@@ -19,7 +19,7 @@ func TestReport(t *testing.T) {
 
 	u := testhelper.NewReturner()
 
-	if err := reports.TicketTotals(c, u, []int64{1, 2}, time.Now().UTC(), time.Now().UTC(), "total"); err != nil {
+	if err := reports.TicketTotals(c, u, []string{"1", "2"}, time.Now().UTC(), time.Now().UTC(), "total"); err != nil {
 		t.Error(err)
 	}
 }

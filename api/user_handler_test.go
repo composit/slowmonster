@@ -3,6 +3,8 @@ package api //nolint:testpackage // tests need access to unexported conversion f
 import (
 	"testing"
 
+	"github.com/google/uuid"
+
 	"git.sr.ht/~mr_mattr/slowmonster/internal/auth"
 )
 
@@ -16,18 +18,18 @@ func TestUserToA(t *testing.T) {
 	}{
 		{
 			name:     "complete user",
-			input:    &auth.User{ID: 1, Username: "testuser", Password: "hashedpassword"},
-			expected: &User{Id: 1, Username: "testuser", Password: ""},
+			input:    &auth.User{ID: uuid.MustParse("00000000-0000-0000-0000-000000000001"), Username: "testuser", Password: "hashedpassword"},
+			expected: &User{Id: "00000000-0000-0000-0000-000000000001", Username: "testuser", Password: ""},
 		},
 		{
 			name:     "user with empty username",
-			input:    &auth.User{ID: 2, Username: "", Password: "hashedpassword"},
-			expected: &User{Id: 2, Username: "", Password: ""},
+			input:    &auth.User{ID: uuid.MustParse("00000000-0000-0000-0000-000000000002"), Username: "", Password: "hashedpassword"},
+			expected: &User{Id: "00000000-0000-0000-0000-000000000002", Username: "", Password: ""},
 		},
 		{
-			name:     "user with zero ID",
-			input:    &auth.User{ID: 0, Username: "newuser", Password: "hashedpassword"},
-			expected: &User{Id: 0, Username: "newuser", Password: ""},
+			name:     "user with nil ID",
+			input:    &auth.User{ID: uuid.Nil, Username: "newuser", Password: "hashedpassword"},
+			expected: &User{Id: uuid.Nil.String(), Username: "newuser", Password: ""},
 		},
 	}
 
@@ -38,7 +40,7 @@ func TestUserToA(t *testing.T) {
 			result := userToA(tt.input)
 
 			if result.GetId() != tt.expected.GetId() {
-				t.Errorf("Id mismatch: got %d, want %d", result.GetId(), tt.expected.GetId())
+				t.Errorf("Id mismatch: got %s, want %s", result.GetId(), tt.expected.GetId())
 			}
 
 			if result.GetUsername() != tt.expected.GetUsername() {
@@ -63,23 +65,23 @@ func TestAToUser(t *testing.T) {
 	}{
 		{
 			name:     "complete user with password",
-			input:    &User{Id: 1, Username: "testuser", Password: "plainpassword"},
-			expected: &auth.User{ID: 1, Username: "testuser", Password: "plainpassword"},
+			input:    &User{Id: "00000000-0000-0000-0000-000000000001", Username: "testuser", Password: "plainpassword"},
+			expected: &auth.User{Username: "testuser", Password: "plainpassword"},
 		},
 		{
 			name:     "new user without ID",
-			input:    &User{Id: 0, Username: "newuser", Password: "newpassword"},
-			expected: &auth.User{ID: 0, Username: "newuser", Password: "newpassword"},
+			input:    &User{Id: "", Username: "newuser", Password: "newpassword"},
+			expected: &auth.User{Username: "newuser", Password: "newpassword"},
 		},
 		{
 			name:     "user with empty fields",
-			input:    &User{Id: 0, Username: "", Password: ""},
-			expected: &auth.User{ID: 0, Username: "", Password: ""},
+			input:    &User{Id: "", Username: "", Password: ""},
+			expected: &auth.User{Username: "", Password: ""},
 		},
 		{
 			name:     "user with special characters",
-			input:    &User{Id: 3, Username: "user@example.com", Password: "p@$$w0rd!"},
-			expected: &auth.User{ID: 3, Username: "user@example.com", Password: "p@$$w0rd!"},
+			input:    &User{Id: "00000000-0000-0000-0000-000000000003", Username: "user@example.com", Password: "p@$$w0rd!"},
+			expected: &auth.User{Username: "user@example.com", Password: "p@$$w0rd!"},
 		},
 	}
 
@@ -90,7 +92,7 @@ func TestAToUser(t *testing.T) {
 			result := aToUser(tt.input)
 
 			if result.ID != tt.expected.ID {
-				t.Errorf("ID mismatch: got %d, want %d", result.ID, tt.expected.ID)
+				t.Errorf("ID mismatch: got %s, want %s", result.ID, tt.expected.ID)
 			}
 
 			if result.Username != tt.expected.Username {
@@ -141,7 +143,7 @@ func TestUserHandlerEdgeCases(t *testing.T) {
 			longUsername[i] = 'a'
 		}
 
-		user := &User{Id: 1, Username: string(longUsername), Password: "password"}
+		user := &User{Id: "00000000-0000-0000-0000-000000000001", Username: string(longUsername), Password: "password"}
 
 		result := aToUser(user)
 		if len(result.Username) != len(user.GetUsername()) {
@@ -153,7 +155,7 @@ func TestUserHandlerEdgeCases(t *testing.T) {
 	t.Run("unicode username", func(t *testing.T) {
 		t.Parallel()
 
-		user := &User{Id: 1, Username: "\u7528\u6237\u540d\U0001f389", Password: "password"}
+		user := &User{Id: "00000000-0000-0000-0000-000000000001", Username: "\u7528\u6237\u540d\U0001f389", Password: "password"}
 
 		result := aToUser(user)
 		if result.Username != user.GetUsername() {
@@ -162,21 +164,21 @@ func TestUserHandlerEdgeCases(t *testing.T) {
 		}
 	})
 
-	t.Run("negative user ID", func(t *testing.T) {
+	t.Run("empty user ID", func(t *testing.T) {
 		t.Parallel()
 
-		user := &User{Id: -1, Username: "testuser", Password: "password"}
+		user := &User{Id: "", Username: "testuser", Password: "password"}
 
 		result := aToUser(user)
-		if result.ID != -1 {
-			t.Errorf("Expected negative ID to be preserved, got %d", result.ID)
+		if result.ID != uuid.Nil {
+			t.Errorf("Expected nil UUID ID, got %s", result.ID)
 		}
 	})
 
 	t.Run("password security check", func(t *testing.T) {
 		t.Parallel()
 
-		authUser := &auth.User{ID: 1, Username: "testuser", Password: "supersecretpassword"}
+		authUser := &auth.User{ID: uuid.MustParse("00000000-0000-0000-0000-000000000001"), Username: "testuser", Password: "supersecretpassword"}
 
 		apiUser := userToA(authUser)
 		if apiUser.GetPassword() != "" {

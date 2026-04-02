@@ -13,7 +13,7 @@ import (
 )
 
 func newStartCmd() *cobra.Command {
-	var ticketID int64
+	var ticketID string
 
 	cmd := &cobra.Command{
 		Use:   "start",
@@ -22,7 +22,7 @@ func newStartCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			app := appFromCmd(cmd)
 
-			if ticketID == 0 {
+			if ticketID == "" {
 				selected, err := pickTicket(app)
 				if err != nil {
 					if errors.Is(err, ui.ErrSelectionCanceled) {
@@ -41,28 +41,28 @@ func newStartCmd() *cobra.Command {
 		},
 	}
 
-	cmd.Flags().Int64Var(&ticketID, "ticket-id", 0, "the ID of the ticket to start")
+	cmd.Flags().StringVar(&ticketID, "ticket-id", "", "the ID of the ticket to start")
 
 	return cmd
 }
 
-func pickTicket(app *App) (int64, error) {
+func pickTicket(app *App) (string, error) {
 	apiTickets, err := app.Client.GetTickets()
 	if err != nil {
-		return 0, fmt.Errorf("failed to fetch tickets: %w", err)
+		return "", fmt.Errorf("failed to fetch tickets: %w", err)
 	}
 
 	items := make([]picker.Item, len(apiTickets))
 	for i := range apiTickets {
 		items[i] = picker.Item{
 			ID:    apiTickets[i].GetId(),
-			Label: fmt.Sprintf("%d - %s", apiTickets[i].GetId(), apiTickets[i].GetDescription()),
+			Label: fmt.Sprintf("%s - %s", apiTickets[i].GetId(), apiTickets[i].GetDescription()),
 		}
 	}
 
 	id, err := picker.Pick(app.UI, items, "open tickets")
 	if err != nil {
-		return 0, fmt.Errorf("ticket selection failed: %w", err)
+		return "", fmt.Errorf("ticket selection failed: %w", err)
 	}
 
 	return id, nil

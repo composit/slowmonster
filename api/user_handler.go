@@ -21,14 +21,15 @@ func (s *Server) CreateUser(ctx context.Context, u *User) (*User, error) {
 
 func userToA(u *auth.User) *User {
 	return &User{
-		Id:       u.ID,
-		Username: u.Username,
+		Id:        u.ID.String(),
+		Username:  u.Username,
+		CreatedAt: u.CreatedAt.UnixNano(),
+		UpdatedAt: u.UpdatedAt.UnixNano(),
 	}
 }
 
 func aToUser(u *User) *auth.User {
 	return &auth.User{
-		ID:       u.GetId(),
 		Username: u.GetUsername(),
 		Password: u.GetPassword(),
 	}
