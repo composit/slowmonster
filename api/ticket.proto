@@ -6,6 +6,7 @@ service TicketServ {
   rpc GetTickets(TicketQuery) returns (stream Ticket) {}
   rpc CreateTicket(Ticket) returns (Ticket) {}
   rpc UpdateTicket(Ticket) returns (Ticket) {}
+  rpc ReorderTickets(ReorderTicketsRequest) returns (ReorderTicketsResponse) {}
 }
 
 message Ticket {
@@ -13,7 +14,7 @@ message Ticket {
   string description = 2;
   optional int64 closed_at = 3;
   double days_in_week = 4;
-  int64 priority = 5;
+  optional int64 priority = 5;
   optional string parent_id = 6;
   optional int64 start_time = 7;
   optional int64 due_date = 8;
@@ -25,3 +26,10 @@ message Ticket {
 message TicketQuery {
   string user_id = 1;
 }
+
+message ReorderTicketsRequest {
+  repeated string ticket_ids = 1;
+  repeated string clear_ids = 2;
+}
+
+message ReorderTicketsResponse {}

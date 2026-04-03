@@ -28,7 +28,7 @@ type Ticket struct {
 	Notes       string     `db:"notes" json:"notes"`
 	ID          uuid.UUID  `db:"id" json:"id"`
 	UserID      uuid.UUID  `db:"user_id" json:"user_id"`
-	Priority    int64      `db:"priority" json:"priority"`
+	Priority    *int64     `db:"priority" json:"priority"`
 	DaysInWeek  float32    `db:"days_in_week" json:"days_in_week"`
 }
 

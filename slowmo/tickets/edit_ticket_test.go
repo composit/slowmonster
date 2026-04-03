@@ -18,10 +18,11 @@ func TestEditTicketRoundTrip(t *testing.T) {
 	dd := int64(1744000000000000000)
 	parentID := "42"
 
+	p := int64(3)
 	original := &api.Ticket{
 		Id:          "1",
 		Description: "Test ticket",
-		Priority:    3,
+		Priority:    &p,
 		DaysInWeek:  5,
 		ParentId:    &parentID,
 		StartTime:   &st,
@@ -44,10 +45,11 @@ func TestEditTicketRoundTrip(t *testing.T) {
 func TestEditTicketEmptyDescriptionRejected(t *testing.T) {
 	t.Parallel()
 
+	p := int64(3)
 	original := &api.Ticket{
 		Id:          "1",
 		Description: "Test ticket",
-		Priority:    3,
+		Priority:    &p,
 		DaysInWeek:  5,
 	}
 
@@ -67,10 +69,11 @@ func TestEditTicketEmptyDescriptionRejected(t *testing.T) {
 func TestEditTicketDaysInWeekOutOfRange(t *testing.T) {
 	t.Parallel()
 
+	p := int64(3)
 	original := &api.Ticket{
 		Id:          "1",
 		Description: "Test ticket",
-		Priority:    3,
+		Priority:    &p,
 		DaysInWeek:  5,
 	}
 
@@ -90,10 +93,11 @@ func TestEditTicketDaysInWeekOutOfRange(t *testing.T) {
 func TestEditTicketDueDateBeforeStartTime(t *testing.T) {
 	t.Parallel()
 
+	p := int64(3)
 	original := &api.Ticket{
 		Id:          "1",
 		Description: "Test ticket",
-		Priority:    3,
+		Priority:    &p,
 		DaysInWeek:  5,
 	}
 
@@ -134,7 +138,7 @@ func buildExpectedYAML(t *testing.T, ticket *api.Ticket, loc *time.Location) []b
 		StartTime    string   `yaml:"start_time"`
 		DueDate      string   `yaml:"due_date"`
 		ClosedAt     string   `yaml:"closed_at"`
-		Priority     int64    `yaml:"priority"`
+		Priority     *int64   `yaml:"priority"`
 		DaysInWeek   float32  `yaml:"days_in_week"`
 		ChildTickets []string `yaml:"child_tickets"`
 	}
@@ -142,7 +146,7 @@ func buildExpectedYAML(t *testing.T, ticket *api.Ticket, loc *time.Location) []b
 	et := editableTicket{
 		Description: ticket.GetDescription(),
 		Notes:       ticket.GetNotes(),
-		Priority:    ticket.GetPriority(),
+		Priority:    ticket.Priority,
 		DaysInWeek:  float32(ticket.GetDaysInWeek()),
 		ParentID:    ticket.ParentId,
 	}

@@ -77,6 +77,7 @@ func NewRootCmd() *cobra.Command {
 		newReportCmd(),
 		newEditTimesCmd(),
 		newEditAmountsCmd(),
+		newReorderCmd(),
 	)
 
 	return cmd

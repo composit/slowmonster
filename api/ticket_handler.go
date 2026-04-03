@@ -111,7 +111,7 @@ func aToTicket(a *Ticket) (*tickets.Ticket, error) {
 		Description: a.GetDescription(),
 		Notes:       a.GetNotes(),
 		DaysInWeek:  float32(a.GetDaysInWeek()),
-		Priority:    a.GetPriority(),
+		Priority:    a.Priority,
 		ParentID:    parentID,
 	}
 
@@ -144,6 +144,7 @@ func ticketToA(t *tickets.Ticket) *Ticket {
 		UpdatedAt:   t.UpdatedAt.UnixNano(),
 	}
 
+
 	if t.ParentID != nil {
 		s := t.ParentID.String()
 		a.ParentId = &s
@@ -165,6 +166,45 @@ func ticketToA(t *tickets.Ticket) *Ticket {
 	}
 
 	return a
+}
+
+// ReorderTickets sets priorities for tickets based on ordered lists.
+func (s *Server) ReorderTickets(ctx context.Context, req *ReorderTicketsRequest) (*ReorderTicketsResponse, error) {
+	userID, err := getUserIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	orderedIDs, err := parseUUIDs(req.GetTicketIds())
+	if err != nil {
+		return nil, fmt.Errorf("parsing ordered ticket IDs: %w", err)
+	}
+
+	clearIDs, err := parseUUIDs(req.GetClearIds())
+	if err != nil {
+		return nil, fmt.Errorf("parsing clear ticket IDs: %w", err)
+	}
+
+	if err := tickets.ReorderTickets(ctx, userID, orderedIDs, clearIDs); err != nil {
+		return nil, fmt.Errorf("reordering tickets: %w", err)
+	}
+
+	return &ReorderTicketsResponse{}, nil
+}
+
+func parseUUIDs(strs []string) ([]uuid.UUID, error) {
+	ids := make([]uuid.UUID, len(strs))
+
+	for i, s := range strs {
+		id, err := uuid.Parse(s)
+		if err != nil {
+			return nil, fmt.Errorf("parsing UUID %q: %w", s, err)
+		}
+
+		ids[i] = id
+	}
+
+	return ids, nil
 }
 
 func getUserIDFromContext(ctx context.Context) (uuid.UUID, error) {

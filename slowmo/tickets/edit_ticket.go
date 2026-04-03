@@ -22,7 +22,7 @@ type editableTicket struct {
 	StartTime    string   `yaml:"start_time"`
 	DueDate      string   `yaml:"due_date"`
 	ClosedAt     string   `yaml:"closed_at"`
-	Priority     int64    `yaml:"priority"`
+	Priority     *int64   `yaml:"priority"`
 	DaysInWeek   float32  `yaml:"days_in_week"`
 	ChildTickets []string `yaml:"child_tickets"`
 }
@@ -282,6 +282,7 @@ func editableToAPI(et *editableTicket, id string) *api.Ticket {
 		DaysInWeek:  float64(et.DaysInWeek),
 		ParentId:    et.ParentID,
 	}
+
 
 	if et.StartTime != "" {
 		st, err := time.Parse(display.EditFormat, et.StartTime)

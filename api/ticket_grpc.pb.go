@@ -19,9 +19,10 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	TicketServ_GetTickets_FullMethodName   = "/api.TicketServ/GetTickets"
-	TicketServ_CreateTicket_FullMethodName = "/api.TicketServ/CreateTicket"
-	TicketServ_UpdateTicket_FullMethodName = "/api.TicketServ/UpdateTicket"
+	TicketServ_GetTickets_FullMethodName     = "/api.TicketServ/GetTickets"
+	TicketServ_CreateTicket_FullMethodName   = "/api.TicketServ/CreateTicket"
+	TicketServ_UpdateTicket_FullMethodName   = "/api.TicketServ/UpdateTicket"
+	TicketServ_ReorderTickets_FullMethodName = "/api.TicketServ/ReorderTickets"
 )
 
 // TicketServClient is the client API for TicketServ service.
@@ -31,6 +32,7 @@ type TicketServClient interface {
 	GetTickets(ctx context.Context, in *TicketQuery, opts ...grpc.CallOption) (grpc.ServerStreamingClient[Ticket], error)
 	CreateTicket(ctx context.Context, in *Ticket, opts ...grpc.CallOption) (*Ticket, error)
 	UpdateTicket(ctx context.Context, in *Ticket, opts ...grpc.CallOption) (*Ticket, error)
+	ReorderTickets(ctx context.Context, in *ReorderTicketsRequest, opts ...grpc.CallOption) (*ReorderTicketsResponse, error)
 }
 
 type ticketServClient struct {
@@ -80,6 +82,16 @@ func (c *ticketServClient) UpdateTicket(ctx context.Context, in *Ticket, opts ..
 	return out, nil
 }
 
+func (c *ticketServClient) ReorderTickets(ctx context.Context, in *ReorderTicketsRequest, opts ...grpc.CallOption) (*ReorderTicketsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReorderTicketsResponse)
+	err := c.cc.Invoke(ctx, TicketServ_ReorderTickets_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // TicketServServer is the server API for TicketServ service.
 // All implementations must embed UnimplementedTicketServServer
 // for forward compatibility.
@@ -87,6 +99,7 @@ type TicketServServer interface {
 	GetTickets(*TicketQuery, grpc.ServerStreamingServer[Ticket]) error
 	CreateTicket(context.Context, *Ticket) (*Ticket, error)
 	UpdateTicket(context.Context, *Ticket) (*Ticket, error)
+	ReorderTickets(context.Context, *ReorderTicketsRequest) (*ReorderTicketsResponse, error)
 	mustEmbedUnimplementedTicketServServer()
 }
 
@@ -105,6 +118,9 @@ func (UnimplementedTicketServServer) CreateTicket(context.Context, *Ticket) (*Ti
 }
 func (UnimplementedTicketServServer) UpdateTicket(context.Context, *Ticket) (*Ticket, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateTicket not implemented")
+}
+func (UnimplementedTicketServServer) ReorderTickets(context.Context, *ReorderTicketsRequest) (*ReorderTicketsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReorderTickets not implemented")
 }
 func (UnimplementedTicketServServer) mustEmbedUnimplementedTicketServServer() {}
 func (UnimplementedTicketServServer) testEmbeddedByValue()                    {}
@@ -174,6 +190,24 @@ func _TicketServ_UpdateTicket_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _TicketServ_ReorderTickets_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReorderTicketsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TicketServServer).ReorderTickets(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TicketServ_ReorderTickets_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TicketServServer).ReorderTickets(ctx, req.(*ReorderTicketsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // TicketServ_ServiceDesc is the grpc.ServiceDesc for TicketServ service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -188,6 +222,10 @@ var TicketServ_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpdateTicket",
 			Handler:    _TicketServ_UpdateTicket_Handler,
+		},
+		{
+			MethodName: "ReorderTickets",
+			Handler:    _TicketServ_ReorderTickets_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

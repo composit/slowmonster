@@ -27,7 +27,7 @@ type Ticket struct {
 	Description   string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
 	ClosedAt      *int64                 `protobuf:"varint,3,opt,name=closed_at,json=closedAt,proto3,oneof" json:"closed_at,omitempty"`
 	DaysInWeek    float64                `protobuf:"fixed64,4,opt,name=days_in_week,json=daysInWeek,proto3" json:"days_in_week,omitempty"`
-	Priority      int64                  `protobuf:"varint,5,opt,name=priority,proto3" json:"priority,omitempty"`
+	Priority      *int64                 `protobuf:"varint,5,opt,name=priority,proto3,oneof" json:"priority,omitempty"`
 	ParentId      *string                `protobuf:"bytes,6,opt,name=parent_id,json=parentId,proto3,oneof" json:"parent_id,omitempty"`
 	StartTime     *int64                 `protobuf:"varint,7,opt,name=start_time,json=startTime,proto3,oneof" json:"start_time,omitempty"`
 	DueDate       *int64                 `protobuf:"varint,8,opt,name=due_date,json=dueDate,proto3,oneof" json:"due_date,omitempty"`
@@ -97,8 +97,8 @@ func (x *Ticket) GetDaysInWeek() float64 {
 }
 
 func (x *Ticket) GetPriority() int64 {
-	if x != nil {
-		return x.Priority
+	if x != nil && x.Priority != nil {
+		return *x.Priority
 	}
 	return 0
 }
@@ -189,22 +189,110 @@ func (x *TicketQuery) GetUserId() string {
 	return ""
 }
 
+type ReorderTicketsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TicketIds     []string               `protobuf:"bytes,1,rep,name=ticket_ids,json=ticketIds,proto3" json:"ticket_ids,omitempty"`
+	ClearIds      []string               `protobuf:"bytes,2,rep,name=clear_ids,json=clearIds,proto3" json:"clear_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReorderTicketsRequest) Reset() {
+	*x = ReorderTicketsRequest{}
+	mi := &file_api_ticket_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReorderTicketsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReorderTicketsRequest) ProtoMessage() {}
+
+func (x *ReorderTicketsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_api_ticket_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReorderTicketsRequest.ProtoReflect.Descriptor instead.
+func (*ReorderTicketsRequest) Descriptor() ([]byte, []int) {
+	return file_api_ticket_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ReorderTicketsRequest) GetTicketIds() []string {
+	if x != nil {
+		return x.TicketIds
+	}
+	return nil
+}
+
+func (x *ReorderTicketsRequest) GetClearIds() []string {
+	if x != nil {
+		return x.ClearIds
+	}
+	return nil
+}
+
+type ReorderTicketsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReorderTicketsResponse) Reset() {
+	*x = ReorderTicketsResponse{}
+	mi := &file_api_ticket_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReorderTicketsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReorderTicketsResponse) ProtoMessage() {}
+
+func (x *ReorderTicketsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_api_ticket_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReorderTicketsResponse.ProtoReflect.Descriptor instead.
+func (*ReorderTicketsResponse) Descriptor() ([]byte, []int) {
+	return file_api_ticket_proto_rawDescGZIP(), []int{3}
+}
+
 var File_api_ticket_proto protoreflect.FileDescriptor
 
 const file_api_ticket_proto_rawDesc = "" +
 	"\n" +
-	"\x10api/ticket.proto\x12\x03api\"\x8c\x03\n" +
+	"\x10api/ticket.proto\x12\x03api\"\x9e\x03\n" +
 	"\x06Ticket\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12 \n" +
 	"\tclosed_at\x18\x03 \x01(\x03H\x00R\bclosedAt\x88\x01\x01\x12 \n" +
 	"\fdays_in_week\x18\x04 \x01(\x01R\n" +
-	"daysInWeek\x12\x1a\n" +
-	"\bpriority\x18\x05 \x01(\x03R\bpriority\x12 \n" +
-	"\tparent_id\x18\x06 \x01(\tH\x01R\bparentId\x88\x01\x01\x12\"\n" +
+	"daysInWeek\x12\x1f\n" +
+	"\bpriority\x18\x05 \x01(\x03H\x01R\bpriority\x88\x01\x01\x12 \n" +
+	"\tparent_id\x18\x06 \x01(\tH\x02R\bparentId\x88\x01\x01\x12\"\n" +
 	"\n" +
-	"start_time\x18\a \x01(\x03H\x02R\tstartTime\x88\x01\x01\x12\x1e\n" +
-	"\bdue_date\x18\b \x01(\x03H\x03R\adueDate\x88\x01\x01\x12\x14\n" +
+	"start_time\x18\a \x01(\x03H\x03R\tstartTime\x88\x01\x01\x12\x1e\n" +
+	"\bdue_date\x18\b \x01(\x03H\x04R\adueDate\x88\x01\x01\x12\x14\n" +
 	"\x05notes\x18\t \x01(\tR\x05notes\x12\x1d\n" +
 	"\n" +
 	"created_at\x18\n" +
@@ -212,19 +300,26 @@ const file_api_ticket_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\v \x01(\x03R\tupdatedAtB\f\n" +
 	"\n" +
-	"_closed_atB\f\n" +
+	"_closed_atB\v\n" +
+	"\t_priorityB\f\n" +
 	"\n" +
 	"_parent_idB\r\n" +
 	"\v_start_timeB\v\n" +
 	"\t_due_date\"&\n" +
 	"\vTicketQuery\x12\x17\n" +
-	"\auser_id\x18\x01 \x01(\tR\x06userId2\x95\x01\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\"S\n" +
+	"\x15ReorderTicketsRequest\x12\x1d\n" +
+	"\n" +
+	"ticket_ids\x18\x01 \x03(\tR\tticketIds\x12\x1b\n" +
+	"\tclear_ids\x18\x02 \x03(\tR\bclearIds\"\x18\n" +
+	"\x16ReorderTicketsResponse2\xe2\x01\n" +
 	"\n" +
 	"TicketServ\x12/\n" +
 	"\n" +
 	"GetTickets\x12\x10.api.TicketQuery\x1a\v.api.Ticket\"\x000\x01\x12*\n" +
 	"\fCreateTicket\x12\v.api.Ticket\x1a\v.api.Ticket\"\x00\x12*\n" +
-	"\fUpdateTicket\x12\v.api.Ticket\x1a\v.api.Ticket\"\x00B%Z#git.sr.ht/~mr_mattr/slowmonster/apib\x06proto3"
+	"\fUpdateTicket\x12\v.api.Ticket\x1a\v.api.Ticket\"\x00\x12K\n" +
+	"\x0eReorderTickets\x12\x1a.api.ReorderTicketsRequest\x1a\x1b.api.ReorderTicketsResponse\"\x00B%Z#git.sr.ht/~mr_mattr/slowmonster/apib\x06proto3"
 
 var (
 	file_api_ticket_proto_rawDescOnce sync.Once
@@ -238,20 +333,24 @@ func file_api_ticket_proto_rawDescGZIP() []byte {
 	return file_api_ticket_proto_rawDescData
 }
 
-var file_api_ticket_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_api_ticket_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_api_ticket_proto_goTypes = []any{
-	(*Ticket)(nil),      // 0: api.Ticket
-	(*TicketQuery)(nil), // 1: api.TicketQuery
+	(*Ticket)(nil),                 // 0: api.Ticket
+	(*TicketQuery)(nil),            // 1: api.TicketQuery
+	(*ReorderTicketsRequest)(nil),  // 2: api.ReorderTicketsRequest
+	(*ReorderTicketsResponse)(nil), // 3: api.ReorderTicketsResponse
 }
 var file_api_ticket_proto_depIdxs = []int32{
 	1, // 0: api.TicketServ.GetTickets:input_type -> api.TicketQuery
 	0, // 1: api.TicketServ.CreateTicket:input_type -> api.Ticket
 	0, // 2: api.TicketServ.UpdateTicket:input_type -> api.Ticket
-	0, // 3: api.TicketServ.GetTickets:output_type -> api.Ticket
-	0, // 4: api.TicketServ.CreateTicket:output_type -> api.Ticket
-	0, // 5: api.TicketServ.UpdateTicket:output_type -> api.Ticket
-	3, // [3:6] is the sub-list for method output_type
-	0, // [0:3] is the sub-list for method input_type
+	2, // 3: api.TicketServ.ReorderTickets:input_type -> api.ReorderTicketsRequest
+	0, // 4: api.TicketServ.GetTickets:output_type -> api.Ticket
+	0, // 5: api.TicketServ.CreateTicket:output_type -> api.Ticket
+	0, // 6: api.TicketServ.UpdateTicket:output_type -> api.Ticket
+	3, // 7: api.TicketServ.ReorderTickets:output_type -> api.ReorderTicketsResponse
+	4, // [4:8] is the sub-list for method output_type
+	0, // [0:4] is the sub-list for method input_type
 	0, // [0:0] is the sub-list for extension type_name
 	0, // [0:0] is the sub-list for extension extendee
 	0, // [0:0] is the sub-list for field type_name
@@ -269,7 +368,7 @@ func file_api_ticket_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_ticket_proto_rawDesc), len(file_api_ticket_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

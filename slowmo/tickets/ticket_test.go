@@ -76,12 +76,13 @@ func TestListTickets(t *testing.T) {
 	t.Parallel()
 
 	closedAt := time.Now().UnixNano()
+	p := int64(456)
 	s := &TestTicketClient{
 		Tickets: []*api.Ticket{{
 			Id:          "123",
 			Description: "pretty good ticket",
 			ClosedAt:    &closedAt,
-			Priority:    456,
+			Priority:    &p,
 		}},
 	}
 	u := testhelper.NewReturner()
@@ -96,6 +97,8 @@ type TestTicketClient struct {
 	Error          error
 	Tickets        []*api.Ticket
 	CreatedTickets []*api.Ticket
+	ReorderedIDs   []string
+	ClearedIDs     []string
 }
 
 // GetTickets implements client.TicketClient.
@@ -116,5 +119,12 @@ func (c *TestTicketClient) UpdateTicket(_ *api.Ticket) error {
 
 // DeleteTicket implements client.TicketClient.
 func (c *TestTicketClient) DeleteTicket(_ *api.Ticket) error {
+	return c.Error
+}
+
+// ReorderTickets implements client.TicketClient.
+func (c *TestTicketClient) ReorderTickets(ticketIDs, clearIDs []string) error {
+	c.ReorderedIDs = ticketIDs
+	c.ClearedIDs = clearIDs
 	return c.Error
 }

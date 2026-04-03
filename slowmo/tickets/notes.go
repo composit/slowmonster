@@ -33,7 +33,7 @@ func EditNotes(c client.TicketClient, u ui.Interactor, ticketID string) error {
 		Notes:       newNotes,
 		ClosedAt:    ticket.ClosedAt,
 		DaysInWeek:  ticket.GetDaysInWeek(),
-		Priority:    ticket.GetPriority(),
+		Priority:    ticket.Priority,
 		ParentId:    ticket.ParentId,
 		StartTime:   ticket.StartTime,
 		DueDate:     ticket.DueDate,

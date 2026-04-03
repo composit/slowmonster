@@ -29,14 +29,14 @@ func TestAToTicket(t *testing.T) { //nolint:funlen // table-driven test
 				Description: "Test ticket",
 				ClosedAt:    &closedAtNanos,
 				DaysInWeek:  5.5,
-				Priority:    2,
+				Priority:    int64Ptr(2),
 			},
 			expected: &tickets.Ticket{
 				ID:          uuid.MustParse("00000000-0000-0000-0000-000000000001"),
 				Description: "Test ticket",
 				ClosedAt:    &closedAtTime,
 				DaysInWeek:  5.5,
-				Priority:    2,
+				Priority:    int64Ptr(2),
 			},
 		},
 		{
@@ -45,13 +45,13 @@ func TestAToTicket(t *testing.T) { //nolint:funlen // table-driven test
 				Id:          "00000000-0000-0000-0000-000000000002",
 				Description: "Open ticket",
 				DaysInWeek:  7,
-				Priority:    1,
+				Priority:    int64Ptr(1),
 			},
 			expected: &tickets.Ticket{
 				ID:          uuid.MustParse("00000000-0000-0000-0000-000000000002"),
 				Description: "Open ticket",
 				DaysInWeek:  7,
-				Priority:    1,
+				Priority:    int64Ptr(1),
 			},
 		},
 		{
@@ -60,13 +60,11 @@ func TestAToTicket(t *testing.T) { //nolint:funlen // table-driven test
 				Id:          "00000000-0000-0000-0000-000000000003",
 				Description: "",
 				DaysInWeek:  0,
-				Priority:    0,
 			},
 			expected: &tickets.Ticket{
 				ID:          uuid.MustParse("00000000-0000-0000-0000-000000000003"),
 				Description: "",
 				DaysInWeek:  0,
-				Priority:    0,
 			},
 		},
 		{
@@ -124,8 +122,13 @@ func assertTicketFieldsMatch(t *testing.T, result, expected *tickets.Ticket) {
 		t.Errorf("DaysInWeek mismatch: got %f, want %f", result.DaysInWeek, expected.DaysInWeek)
 	}
 
-	if result.Priority != expected.Priority {
-		t.Errorf("Priority mismatch: got %d, want %d", result.Priority, expected.Priority)
+	switch {
+	case result.Priority == nil && expected.Priority == nil:
+		// both nil, ok
+	case result.Priority == nil || expected.Priority == nil:
+		t.Errorf("Priority mismatch: got %v, want %v", result.Priority, expected.Priority)
+	case *result.Priority != *expected.Priority:
+		t.Errorf("Priority mismatch: got %d, want %d", *result.Priority, *expected.Priority)
 	}
 
 	switch {
@@ -165,14 +168,14 @@ func TestTicketToA(t *testing.T) { //nolint:funlen // table-driven test
 				Description: "Test ticket",
 				ClosedAt:    &closedTime,
 				DaysInWeek:  5.5,
-				Priority:    2,
+				Priority:    int64Ptr(2),
 			},
 			expected: &Ticket{
 				Id:          "00000000-0000-0000-0000-000000000001",
 				Description: "Test ticket",
 				ClosedAt:    &closedTimeNanos,
 				DaysInWeek:  5.5,
-				Priority:    2,
+				Priority:    int64Ptr(2),
 			},
 		},
 		{
@@ -181,13 +184,13 @@ func TestTicketToA(t *testing.T) { //nolint:funlen // table-driven test
 				ID:          uuid.MustParse("00000000-0000-0000-0000-000000000002"),
 				Description: "Open ticket",
 				DaysInWeek:  7,
-				Priority:    1,
+				Priority:    int64Ptr(1),
 			},
 			expected: &Ticket{
 				Id:          "00000000-0000-0000-0000-000000000002",
 				Description: "Open ticket",
 				DaysInWeek:  7,
-				Priority:    1,
+				Priority:    int64Ptr(1),
 			},
 		},
 		{
@@ -196,13 +199,11 @@ func TestTicketToA(t *testing.T) { //nolint:funlen // table-driven test
 				ID:          uuid.MustParse("00000000-0000-0000-0000-000000000003"),
 				Description: "",
 				DaysInWeek:  0,
-				Priority:    0,
 			},
 			expected: &Ticket{
 				Id:          "00000000-0000-0000-0000-000000000003",
 				Description: "",
 				DaysInWeek:  0,
-				Priority:    0,
 			},
 		},
 		{
@@ -378,15 +379,15 @@ func TestTicketHandlerEdgeCases(t *testing.T) {
 
 		ticket := &Ticket{
 			Id:       "00000000-0000-0000-0000-000000000001",
-			Priority: -1,
+			Priority: int64Ptr(-1),
 		}
 
 		result, err := aToTicket(ticket)
 		if err != nil {
 			t.Fatalf("aToTicket returned error: %v", err)
 		}
-		if result.Priority != -1 {
-			t.Errorf("Expected negative priority to be preserved, got %d", result.Priority)
+		if result.Priority == nil || *result.Priority != -1 {
+			t.Errorf("Expected negative priority to be preserved, got %v", result.Priority)
 		}
 	})
 
@@ -420,4 +421,8 @@ func strPtr(s string) *string {
 
 func uuidPtr(u uuid.UUID) *uuid.UUID {
 	return &u
+}
+
+func int64Ptr(i int64) *int64 {
+	return &i
 }
