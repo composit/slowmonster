@@ -16,6 +16,7 @@ type TicketClient interface {
 	CreateTicket(ticket *api.Ticket) error
 	UpdateTicket(ticket *api.Ticket) error
 	DeleteTicket(ticket *api.Ticket) error
+	ReorderTickets(ticketIDs, clearIDs []string) error
 }
 
 // GetTickets calls the API to get tickets for the current user
@@ -78,5 +79,20 @@ func (s *Session) UpdateTicket(t *api.Ticket) error {
 //nolint:godox // known improvement
 func (s *Session) DeleteTicket(_ *api.Ticket) error {
 	// TODO: implement this method
+	return nil
+}
+
+// ReorderTickets calls the API to reorder ticket priorities.
+func (s *Session) ReorderTickets(ticketIDs, clearIDs []string) error {
+	c := api.NewTicketServClient(s.Conn)
+
+	_, err := c.ReorderTickets(context.Background(), &api.ReorderTicketsRequest{
+		TicketIds: ticketIDs,
+		ClearIds:  clearIDs,
+	})
+	if err != nil {
+		return fmt.Errorf("failed to reorder tickets: %w", err)
+	}
+
 	return nil
 }
