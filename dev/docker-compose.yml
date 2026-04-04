@@ -82,6 +82,29 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  claude:
+    build:
+      context: ..
+      dockerfile: dev/Dockerfile.claude
+      network: host
+    command: ["claude", "remote-control"]
+    working_dir: /src
+    volumes:
+      - ..:/src
+      - keys:/keys:ro
+      - ~/.claude:/root/.claude
+      - ~/.claude.json:/root/.claude.json
+    environment:
+      SLOWMOSRV_DB_USER: slowmonster
+      SLOWMOSRV_DB_PASSWORD: slowmonster
+      SLOWMOSRV_DB_DBNAME: slowmonster
+      SLOWMOSRV_DB_HOST: db
+      SLOWMOSRV_DB_PORT: "5432"
+      SLOWMOSRV_DB_SSLMODE: disable
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   pgdata:
   keys:
