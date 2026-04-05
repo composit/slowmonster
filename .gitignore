@@ -12,3 +12,5 @@ docker
 tmp/
 
 build/
+
+.superpowers/

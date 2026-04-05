@@ -45,6 +45,14 @@ build:
         -ldflags '-extldflags "-static"' \
         -o build/migrate ./cmd/migrate
 
+# Start interactive Claude Code session
+claude:
+    docker compose --file dev/docker-compose.yml run --build --rm claude
+
+# Start Claude Code remote control
+claude-remote:
+    docker compose --file dev/docker-compose.yml up --build claude-remote
+
 # Deploy to prod or staging (e.g. `just deploy staging`)
 deploy env:
     ./scripts/deploy {{ env }}

@@ -1,6 +1,9 @@
 FROM golang:1.26-alpine
-RUN apk add --no-cache nodejs npm
+RUN apk add --no-cache nodejs npm git openssh
 RUN npm i -g @anthropic-ai/claude-code
+RUN adduser -D -u 1000 -G users claude
+USER claude
+ENV GOPATH=/home/claude/go
 WORKDIR /src
-COPY go.mod go.sum ./
+COPY --chown=claude go.mod go.sum ./
 RUN go mod download

@@ -1,3 +1,30 @@
+x-claude: &claude-base
+  profiles: ["claude"]
+  stdin_open: true
+  tty: true
+  build:
+    context: ..
+    dockerfile: dev/Dockerfile.claude
+    network: host
+  command: ["claude"]
+  working_dir: /src
+  volumes:
+    - ..:/src
+    - keys:/keys:ro
+    - claude-home:/home/claude
+    - /etc/claude-code/managed-settings.json:/etc/claude-code/managed-settings.json:ro
+    - /run/agenix/claude-code-github-ssh:/home/claude/.ssh/id_ed25519:ro
+  environment:
+    SLOWMOSRV_DB_USER: slowmonster
+    SLOWMOSRV_DB_PASSWORD: slowmonster
+    SLOWMOSRV_DB_DBNAME: slowmonster
+    SLOWMOSRV_DB_HOST: db
+    SLOWMOSRV_DB_PORT: "5432"
+    SLOWMOSRV_DB_SSLMODE: disable
+  depends_on:
+    db:
+      condition: service_healthy
+
 services:
   db:
     image: postgres:17-alpine
@@ -83,28 +110,15 @@ services:
         condition: service_completed_successfully
 
   claude:
-    build:
-      context: ..
-      dockerfile: dev/Dockerfile.claude
-      network: host
-    command: ["claude", "remote-control"]
-    working_dir: /src
-    volumes:
-      - ..:/src
-      - keys:/keys:ro
-      - ~/.claude:/root/.claude
-      - ~/.claude.json:/root/.claude.json
-    environment:
-      SLOWMOSRV_DB_USER: slowmonster
-      SLOWMOSRV_DB_PASSWORD: slowmonster
-      SLOWMOSRV_DB_DBNAME: slowmonster
-      SLOWMOSRV_DB_HOST: db
-      SLOWMOSRV_DB_PORT: "5432"
-      SLOWMOSRV_DB_SSLMODE: disable
-    depends_on:
-      db:
-        condition: service_healthy
+    <<: *claude-base
+    #command: ["sh", "-c", "claude --permission-mode bypassPermissions"]
+
+  claude-remote:
+    <<: *claude-base
+    command:
+      ["sh", "-c", "claude remote-control --permission-mode bypassPermissions"]
 
 volumes:
   pgdata:
   keys:
+  claude-home:
