@@ -1,0 +1,43 @@
+x-podman:
+  in_pod: false
+
+x-claude: &claude-base
+  stdin_open: true
+  tty: true
+  userns_mode: keep-id
+  network_mode: host
+  build:
+    context: ..
+    dockerfile: dev/Dockerfile.claude
+    network: host
+  command: ["claude"]
+  working_dir: /src
+  volumes:
+    - ..:/src
+    - keys:/keys:ro
+    - claude-home:/home/user
+    - /etc/claude-code/managed-settings.json:/etc/claude-code/managed-settings.json:ro
+    - /run/agenix/claude-code-github-ssh:/home/user/.ssh/id_ed25519:ro
+  environment:
+    HOME: /home/user
+    SLOWMOSRV_DB_USER: slowmonster
+    SLOWMOSRV_DB_PASSWORD: slowmonster
+    SLOWMOSRV_DB_DBNAME: slowmonster
+    SLOWMOSRV_DB_HOST: localhost
+    SLOWMOSRV_DB_PORT: "5432"
+    SLOWMOSRV_DB_SSLMODE: disable
+
+services:
+  claude:
+    <<: *claude-base
+
+  claude-remote:
+    <<: *claude-base
+    command:
+      ["sh", "-c", "claude remote-control --permission-mode bypassPermissions"]
+
+volumes:
+  keys:
+    external: true
+    name: dev_keys
+  claude-home:

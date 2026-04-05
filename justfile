@@ -24,11 +24,11 @@ generate:
 
 # Start local dev environment
 dev:
-    docker compose --file dev/docker-compose.yml up --build
+    podman-compose --file dev/docker-compose.yml up --build
 
 # Seed the local dev database
 seed:
-    docker compose --file dev/docker-compose.yml exec -T db \
+    podman-compose --file dev/docker-compose.yml exec -T db \
         psql -U slowmonster -d slowmonster < dev/seed.sql
 
 # Install slowmo CLI locally
@@ -47,11 +47,11 @@ build:
 
 # Start interactive Claude Code session
 claude:
-    docker compose --file dev/docker-compose.yml run --build --rm claude
+    podman-compose --file dev/docker-compose.claude.yml run --rm --build claude
 
 # Start Claude Code remote control
 claude-remote:
-    docker compose --file dev/docker-compose.yml up --build claude-remote
+    podman-compose --file dev/docker-compose.claude.yml up --build claude-remote
 
 # Deploy to prod or staging (e.g. `just deploy staging`)
 deploy env:
