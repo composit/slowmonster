@@ -28,6 +28,7 @@ type Time struct {
 type TimeQuery struct {
 	StartedAfter  *time.Time
 	StartedBefore *time.Time
+	TicketIDs     []uuid.UUID
 	UserID        uuid.UUID
 	OmitEnded     bool
 }
@@ -37,6 +38,11 @@ func GetTimesByUserID(ctx context.Context, userID uuid.UUID, query *TimeQuery) (
 	queryStr := "SELECT times.id, times.user_id, ticket_id, tickets.description, started_at, ended_at, times.created_at, times.updated_at FROM times LEFT OUTER JOIN tickets ON times.ticket_id = tickets.id WHERE times.user_id = @user_id"
 
 	args := pgx.NamedArgs{"user_id": userID}
+
+	if len(query.TicketIDs) > 0 {
+		queryStr += " AND ticket_id = ANY(@ticket_ids)"
+		args["ticket_ids"] = query.TicketIDs
+	}
 
 	if query.StartedAfter != nil {
 		queryStr += " AND started_at >= @started_after"

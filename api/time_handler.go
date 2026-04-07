@@ -161,6 +161,12 @@ func aToTimeQuery(a *TimeQuery) *tickets.TimeQuery {
 		OmitEnded: a.GetOmitEnded(),
 	}
 
+	for _, id := range a.GetTicketIds() {
+		if parsed, err := uuid.Parse(id); err == nil {
+			t.TicketIDs = append(t.TicketIDs, parsed)
+		}
+	}
+
 	if a.GetStartedAfter() > 0 {
 		sa := time.Unix(0, a.GetStartedAfter())
 		t.StartedAfter = &sa
