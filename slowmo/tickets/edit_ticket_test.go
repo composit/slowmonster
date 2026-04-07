@@ -404,13 +404,10 @@ func TestEditTicketWithTimesUpdate(t *testing.T) {
 
 	u := testhelper.NewReturner()
 
-	// Return edited content with an updated time (changed start date)
 	edited := []byte("description: Test ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\n" +
 		"\n# --- Times ---\n" +
-		"# ID | TicketID | Description | StartedAt | EndedAt\n" +
-		"t1 | 1 | Test ticket | 2017-01-02 00:01:01 | 2017-01-02 00:01:03\n" +
-		"\n# --- Amounts ---\n" +
-		"# ID | TicketID | Description | Amount | AmountedAt\n")
+		"- id: t1\n  started_at: \"2017-01-02 00:01:01\"\n  ended_at: \"2017-01-02 00:01:03\"\n" +
+		"\n# --- Amounts ---\n")
 	u.SetEditQueue(edited)
 
 	if err := tickets.EditTicket(c, u, "1"); err != nil {
@@ -433,10 +430,9 @@ func TestEditTicketTimesCreate(t *testing.T) {
 	c := newTestEditClient(original)
 	u := testhelper.NewReturner()
 
-	// Return content with a new time (blank ID = create)
 	edited := []byte("description: Test ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\n" +
 		"\n# --- Times ---\n" +
-		" | 1 | Test ticket | 2017-01-01 00:01:01 | 2017-01-01 00:01:03\n" +
+		"- started_at: \"2017-01-01 00:01:01\"\n  ended_at: \"2017-01-01 00:01:03\"\n" +
 		"\n# --- Amounts ---\n")
 	u.SetEditQueue(edited)
 
@@ -468,7 +464,6 @@ func TestEditTicketTimesDelete(t *testing.T) {
 
 	u := testhelper.NewReturner()
 
-	// Return content with no times (line removed = delete)
 	edited := []byte("description: Test ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\n" +
 		"\n# --- Times ---\n" +
 		"\n# --- Amounts ---\n")
@@ -494,7 +489,6 @@ func TestEditTicketNoTimesOrAmounts(t *testing.T) {
 	c := newTestEditClient(original)
 	u := testhelper.NewReturner()
 
-	// Return just ticket YAML with empty sections
 	edited := []byte("description: Test ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\n" +
 		"\n# --- Times ---\n" +
 		"\n# --- Amounts ---\n")

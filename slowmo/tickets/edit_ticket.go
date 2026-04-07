@@ -1,7 +1,6 @@
 package tickets
 
 import (
-	"bufio"
 	"bytes"
 	"errors"
 	"fmt"
@@ -15,6 +14,20 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/display"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
 )
+
+// editableTime is the YAML representation of a time entry for the combined edit.
+type editableTime struct {
+	ID        string `yaml:"id,omitempty"`
+	StartedAt string `yaml:"started_at"`
+	EndedAt   string `yaml:"ended_at"`
+}
+
+// editableAmount is the YAML representation of an amount entry for the combined edit.
+type editableAmount struct {
+	ID         string  `yaml:"id,omitempty"`
+	Amount     float64 `yaml:"amount"`
+	AmountedAt string  `yaml:"amounted_at"`
+}
 
 const (
 	timesSectionHeader   = "# --- Times ---"
@@ -152,7 +165,7 @@ func editLoop(c EditClient, u ui.Interactor, content []byte, ticketID string, or
 			continue
 		}
 
-		newTimes, parseErr := debyteifyTimes(cleanSection(timesSection), u.Location())
+		newTimes, parseErr := parseEditableTimes(timesSection, ticketID, u.Location())
 		if parseErr != nil {
 			u.Displayf("Error: %s\n", parseErr)
 			content = prependError(edited, parseErr)
@@ -160,7 +173,7 @@ func editLoop(c EditClient, u ui.Interactor, content []byte, ticketID string, or
 			continue
 		}
 
-		newAmounts, parseErr := debyteifyAmounts(cleanSection(amountsSection), u.Location())
+		newAmounts, parseErr := parseEditableAmounts(amountsSection, ticketID, u.Location())
 		if parseErr != nil {
 			u.Displayf("Error: %s\n", parseErr)
 			content = prependError(edited, parseErr)
@@ -427,14 +440,52 @@ func buildCombinedContent(ticketYAML []byte, times []Time, amounts []Amount, loc
 	b := bytes.NewBuffer(ticketYAML)
 
 	fmt.Fprintf(b, "\n%s\n", timesSectionHeader)
-	b.WriteString("# ID | TicketID | Description | StartedAt | EndedAt\n")
-	b.Write(byteifyTimes(times, loc))
+
+	if len(times) > 0 {
+		et := timesToEditable(times, loc)
+
+		tb, _ := yaml.Marshal(et)
+		b.Write(tb)
+	}
 
 	fmt.Fprintf(b, "\n%s\n", amountsSectionHeader)
-	b.WriteString("# ID | TicketID | Description | Amount | AmountedAt\n")
-	b.Write(byteifyAmounts(amounts, loc))
+
+	if len(amounts) > 0 {
+		ea := amountsToEditable(amounts, loc)
+
+		ab, _ := yaml.Marshal(ea)
+		b.Write(ab)
+	}
 
 	return b.Bytes()
+}
+
+func timesToEditable(times []Time, loc *time.Location) []editableTime {
+	et := make([]editableTime, 0, len(times))
+
+	for _, t := range times {
+		et = append(et, editableTime{
+			ID:        t.ID,
+			StartedAt: display.EditTimeStr(t.StartedAt, loc),
+			EndedAt:   display.EditTimeStr(t.EndedAt, loc),
+		})
+	}
+
+	return et
+}
+
+func amountsToEditable(amounts []Amount, loc *time.Location) []editableAmount {
+	ea := make([]editableAmount, 0, len(amounts))
+
+	for _, a := range amounts {
+		ea = append(ea, editableAmount{
+			ID:         a.ID,
+			Amount:     a.Amount,
+			AmountedAt: display.EditTimeStr(&a.AmountedAt, loc),
+		})
+	}
+
+	return ea
 }
 
 func splitSections(content []byte) (ticketSection, timesSection, amountsSection []byte) {
@@ -457,23 +508,89 @@ func splitSections(content []byte) (ticketSection, timesSection, amountsSection 
 	}
 }
 
-// cleanSection removes blank lines and comment lines from a section
-// so it can be passed to debyteifyTimes/debyteifyAmounts which don't handle them.
-func cleanSection(section []byte) []byte {
-	var b bytes.Buffer
-
-	scanner := bufio.NewScanner(bytes.NewReader(section))
-	for scanner.Scan() {
-		line := scanner.Text()
-		trimmed := strings.TrimSpace(line)
-
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
-			continue
-		}
-
-		b.WriteString(line)
-		b.WriteByte('\n')
+func parseEditableTimes(data []byte, ticketID string, loc *time.Location) ([]Time, error) {
+	data = stripCommentLines(data)
+	if len(bytes.TrimSpace(data)) == 0 {
+		return nil, nil
 	}
 
-	return b.Bytes()
+	var ets []editableTime
+	if err := yaml.Unmarshal(data, &ets); err != nil {
+		return nil, fmt.Errorf("invalid times YAML: %w", err)
+	}
+
+	times := make([]Time, 0, len(ets))
+
+	for _, et := range ets {
+		t := Time{
+			ID:       et.ID,
+			TicketID: ticketID,
+		}
+
+		var err error
+
+		t.StartedAt, err = parseOptionalTime(strings.TrimSpace(et.StartedAt), loc)
+		if err != nil {
+			return nil, fmt.Errorf("invalid started_at %q: %w", et.StartedAt, err)
+		}
+
+		t.EndedAt, err = parseOptionalTime(strings.TrimSpace(et.EndedAt), loc)
+		if err != nil {
+			return nil, fmt.Errorf("invalid ended_at %q: %w", et.EndedAt, err)
+		}
+
+		times = append(times, t)
+	}
+
+	return times, nil
+}
+
+func parseEditableAmounts(data []byte, ticketID string, loc *time.Location) ([]Amount, error) {
+	data = stripCommentLines(data)
+	if len(bytes.TrimSpace(data)) == 0 {
+		return nil, nil
+	}
+
+	var eas []editableAmount
+	if err := yaml.Unmarshal(data, &eas); err != nil {
+		return nil, fmt.Errorf("invalid amounts YAML: %w", err)
+	}
+
+	amounts := make([]Amount, 0, len(eas))
+
+	for _, ea := range eas {
+		a := Amount{
+			ID:       ea.ID,
+			TicketID: ticketID,
+			Amount:   ea.Amount,
+		}
+
+		t, err := parseOptionalTime(strings.TrimSpace(ea.AmountedAt), loc)
+		if err != nil {
+			return nil, fmt.Errorf("invalid amounted_at %q: %w", ea.AmountedAt, err)
+		}
+
+		if t != nil {
+			a.AmountedAt = *t
+		}
+
+		amounts = append(amounts, a)
+	}
+
+	return amounts, nil
+}
+
+func parseOptionalTime(s string, loc *time.Location) (*time.Time, error) {
+	if s == "" {
+		return nil, nil
+	}
+
+	t, err := time.ParseInLocation(display.EditFormat, s, loc)
+	if err != nil {
+		return nil, err
+	}
+
+	t = t.UTC()
+
+	return &t, nil
 }
