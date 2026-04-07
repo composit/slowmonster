@@ -1,5 +1,7 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
+compose_dir := justfile_directory() / "dev"
+
 # Format Go source files (excluding protobuf)
 format:
     fd -e go -E '*.pb.go' | xargs gofumpt -w
@@ -24,11 +26,11 @@ generate:
 
 # Start local dev environment
 dev:
-    podman-compose --file dev/docker-compose.yml up --build
+    podman-compose --file {{compose_dir}}/docker-compose.yml up --build
 
 # Seed the local dev database
 seed:
-    podman-compose --file dev/docker-compose.yml exec -T db \
+    podman-compose --file {{compose_dir}}/docker-compose.yml exec -T db \
         psql -U slowmonster -d slowmonster < dev/seed.sql
 
 # Install slowmo CLI locally
@@ -47,11 +49,11 @@ build:
 
 # Start interactive Claude Code session
 claude:
-    podman-compose --file dev/docker-compose.claude.yml run --rm --build claude
+    podman-compose --file {{compose_dir}}/docker-compose.claude.yml run --rm --build claude
 
 # Start Claude Code remote control
 claude-remote:
-    podman-compose --file dev/docker-compose.claude.yml up --build claude-remote
+    podman-compose --file {{compose_dir}}/docker-compose.claude.yml up --build claude-remote
 
 # Deploy to prod or staging (e.g. `just deploy staging`)
 deploy env:

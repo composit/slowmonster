@@ -1,0 +1,15 @@
+{{define "ticket_detail_page.html"}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  {{template "head"}}
+  <title>{{.Title}} - slowmonster</title>
+</head>
+<body>
+  {{template "nav"}}
+  <main>
+    {{template "ticket_detail_partial.html" .}}
+  </main>
+</body>
+</html>
+{{end}}

@@ -10,12 +10,14 @@ import (
 
 	homedir "github.com/mitchellh/go-homedir"
 	"github.com/spf13/viper"
+	"golang.org/x/sync/errgroup"
 	"google.golang.org/grpc"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/auth"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/logging"
+	"git.sr.ht/~mr_mattr/slowmonster/web"
 )
 
 func main() {
@@ -34,27 +36,27 @@ func main() {
 		os.Exit(1)
 	}
 
-	if errServe := serve(ctx, viper.GetInt("listen_port"), viper.GetString("private_key_file")); errServe != nil {
+	if errServe := serve(ctx, viper.GetInt("listen_port"), viper.GetInt("http_port"), viper.GetString("private_key_file"), viper.GetString("public_key_file")); errServe != nil {
 		slog.ErrorContext(ctx, "failed to serve", "error", errServe)
 		os.Exit(1)
 	}
 }
 
-func serve(ctx context.Context, port int, keyFile string) error {
+func serve(ctx context.Context, grpcPort, httpPort int, privateKeyFile, publicKeyFile string) error {
 	lc := net.ListenConfig{}
 
-	lis, err := lc.Listen(ctx, "tcp", fmt.Sprintf(":%d", port))
+	lis, err := lc.Listen(ctx, "tcp", fmt.Sprintf(":%d", grpcPort))
 	if err != nil {
-		return fmt.Errorf("error listening on port %d: %w", port, err)
+		return fmt.Errorf("error listening on port %d: %w", grpcPort, err)
 	}
 
 	s := api.Server{
-		PrivateKeyFile: keyFile,
+		PrivateKeyFile: privateKeyFile,
 		Auth:           api.RealAuth{},
 	}
 
 	interceptor := &auth.Interceptor{
-		PublicKeyFile: viper.GetString("public_key_file"),
+		PublicKeyFile: publicKeyFile,
 	}
 
 	grpcServer := grpc.NewServer(
@@ -69,13 +71,37 @@ func serve(ctx context.Context, port int, keyFile string) error {
 	api.RegisterTimeServServer(grpcServer, &s)
 	api.RegisterUserServServer(grpcServer, &s)
 
-	slog.InfoContext(ctx, "gRPC server ready for incoming connections", "address", lis.Addr().String())
-
-	if errGRPC := grpcServer.Serve(lis); errGRPC != nil {
-		return fmt.Errorf("error starting GRPC server: %w", errGRPC)
+	httpServer, err := web.NewServer(httpPort, web.Config{
+		PublicKeyFile:  publicKeyFile,
+		PrivateKeyFile: privateKeyFile,
+	})
+	if err != nil {
+		return fmt.Errorf("creating HTTP server: %w", err)
 	}
 
-	return nil
+	g, _ := errgroup.WithContext(ctx)
+
+	g.Go(func() error {
+		slog.InfoContext(ctx, "gRPC server ready", "address", lis.Addr().String())
+
+		if errGRPC := grpcServer.Serve(lis); errGRPC != nil {
+			return fmt.Errorf("gRPC server error: %w", errGRPC)
+		}
+
+		return nil
+	})
+
+	g.Go(func() error {
+		slog.InfoContext(ctx, "HTTP server ready", "address", httpServer.Addr)
+
+		if errHTTP := httpServer.ListenAndServe(); errHTTP != nil {
+			return fmt.Errorf("HTTP server error: %w", errHTTP)
+		}
+
+		return nil
+	})
+
+	return g.Wait()
 }
 
 func dbConfig(ctx context.Context) (*database.Config, error) {
@@ -99,6 +125,8 @@ func getConfig(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("failed to get home dir: %w", err)
 	}
+
+	viper.SetDefault("http_port", 8080)
 
 	viper.AddConfigPath(home)
 	viper.AddConfigPath(".")

@@ -4,7 +4,7 @@ tmp_dir = "tmp"
 [build]
   cmd = "go build -o ./tmp/server ./cmd/server"
   entrypoint = "./tmp/server"
-  include_ext = ["go"]
+  include_ext = ["go", "html", "css"]
   exclude_dir = ["tmp", "dev", "vendor"]
 
 [misc]

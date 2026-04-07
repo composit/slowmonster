@@ -1,0 +1,17 @@
+{{define "ticket_list"}}
+{{if .Tickets}}
+<ul class="ticket-list">
+  {{range .Tickets}}
+  <li>
+    <a href="/tickets/{{.ID}}" hx-get="/tickets/{{.ID}}" hx-target="main" hx-push-url="true">
+      <span class="ticket-description">{{.Description}}</span>
+      {{if .Priority}}<span class="badge priority">P{{.Priority}}</span>{{end}}
+      {{if .DueDate}}<span class="badge due">Due {{formatDate .DueDate}}</span>{{end}}
+    </a>
+  </li>
+  {{end}}
+</ul>
+{{else}}
+<p class="empty">No tickets yet.</p>
+{{end}}
+{{end}}

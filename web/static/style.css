@@ -1,0 +1,374 @@
+/* slowmonster web — minimal stylesheet */
+
+:root {
+  --color-bg: #121212;
+  --color-surface: #1e1e1e;
+  --color-text: #e0e0e0;
+  --color-muted: #9a9a9a;
+  --color-border: #333;
+  --color-primary: #5b9bf5;
+  --color-primary-hover: #4a8ae6;
+  --color-danger: #ef5350;
+  --color-danger-hover: #e53935;
+  --color-badge: #2a2a2a;
+  --color-badge-due: #3d2e00;
+  --color-badge-priority: #1a2744;
+  --color-running: #0f2e1a;
+  --radius: 6px;
+  --max-width: 720px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: var(--color-bg);
+  color: var(--color-text);
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* Nav */
+header nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.logo {
+  font-weight: 700;
+  font-size: 1.1rem;
+  text-decoration: none;
+  color: var(--color-text);
+}
+
+.nav-links {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+
+.nav-links a {
+  color: var(--color-muted);
+  text-decoration: none;
+}
+
+.nav-links a:hover {
+  color: var(--color-text);
+}
+
+.inline { display: inline; }
+
+.link-button {
+  background: none;
+  border: none;
+  color: var(--color-muted);
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+}
+
+.link-button:hover { color: var(--color-text); }
+
+/* Main */
+main {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 0 1rem 2rem;
+}
+
+/* Page header */
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.page-header h1 {
+  font-size: 1.5rem;
+  margin: 0;
+}
+
+/* Buttons */
+.button {
+  display: inline-block;
+  padding: 0.5rem 1rem;
+  background: var(--color-primary);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius);
+  text-decoration: none;
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.button:hover { background: var(--color-primary-hover); }
+.button.secondary { background: var(--color-border); color: var(--color-text); }
+.button.secondary:hover { background: #444; }
+.button.danger { background: var(--color-danger); }
+.button.danger:hover { background: var(--color-danger-hover); }
+.button.small { padding: 0.3rem 0.7rem; font-size: 0.8rem; }
+
+/* Ticket list */
+.ticket-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.ticket-list li {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.ticket-list li:first-child {
+  border-top: 1px solid var(--color-border);
+}
+
+.ticket-list a {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 0.5rem;
+  text-decoration: none;
+  color: var(--color-text);
+}
+
+.ticket-list a:hover {
+  background: var(--color-badge);
+}
+
+.ticket-description {
+  flex: 1;
+}
+
+/* Badges */
+.badge {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--radius);
+  font-size: 0.75rem;
+  background: var(--color-badge);
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+.badge.priority { background: var(--color-badge-priority); color: #93bbfc; }
+.badge.due { background: var(--color-badge-due); color: #fbbf24; }
+
+/* Ticket detail */
+.ticket-detail h1 {
+  font-size: 1.5rem;
+  margin: 0 0 0.5rem;
+}
+
+.ticket-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.ticket-meta {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.ticket-notes {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.ticket-notes h2 {
+  font-size: 1rem;
+  margin: 0 0 0.5rem;
+  color: var(--color-muted);
+}
+
+.ticket-notes pre {
+  margin: 0;
+  white-space: pre-wrap;
+  font-family: inherit;
+}
+
+/* Timer */
+.timer-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  margin-bottom: 1.5rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.timer-running {
+  color: #4ade80;
+  font-size: 0.875rem;
+  flex: 1;
+}
+
+/* Children section */
+.children {
+  margin-top: 1.5rem;
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.section-header h2 {
+  font-size: 1.1rem;
+  margin: 0;
+}
+
+/* Breadcrumbs */
+.breadcrumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
+.breadcrumbs li + li::before {
+  content: "/";
+  margin: 0 0.4rem;
+}
+
+.breadcrumbs a {
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+.breadcrumbs a:hover {
+  text-decoration: underline;
+}
+
+.breadcrumbs [aria-current] {
+  color: var(--color-text);
+}
+
+/* Forms */
+.ticket-form {
+  max-width: 500px;
+}
+
+.ticket-form label {
+  display: block;
+  margin-top: 1rem;
+  margin-bottom: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.ticket-form input[type="text"],
+.ticket-form input[type="number"],
+.ticket-form textarea {
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font: inherit;
+  font-size: 0.95rem;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.ticket-form textarea {
+  resize: vertical;
+}
+
+.form-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+}
+
+/* Login */
+.login-page {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 360px;
+  padding: 2rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.login-card h1 {
+  margin: 0 0 1.5rem;
+  font-size: 1.5rem;
+  text-align: center;
+}
+
+.login-card label {
+  display: block;
+  margin-top: 1rem;
+  margin-bottom: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.login-card input {
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font: inherit;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.login-card button {
+  width: 100%;
+  margin-top: 1.5rem;
+  padding: 0.6rem;
+  background: var(--color-primary);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius);
+  font: inherit;
+  cursor: pointer;
+}
+
+.login-card button:hover { background: var(--color-primary-hover); }
+
+/* Error */
+.error {
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 1rem;
+  background: #2d1515;
+  border: 1px solid #5c2020;
+  border-radius: var(--radius);
+  color: var(--color-danger);
+  font-size: 0.875rem;
+}
+
+/* Empty state */
+.empty {
+  color: var(--color-muted);
+  font-style: italic;
+}

@@ -61,6 +61,7 @@ services:
     working_dir: /src
     ports:
       - "50051:50051"
+      - "8080:8080"
     volumes:
       - ..:/src
       - keys:/keys:ro
@@ -72,6 +73,7 @@ services:
       SLOWMOSRV_DB_PORT: "5432"
       SLOWMOSRV_DB_SSLMODE: disable
       SLOWMOSRV_LISTEN_PORT: "50051"
+      SLOWMOSRV_HTTP_PORT: "8080"
       SLOWMOSRV_PRIVATE_KEY_FILE: /keys/private.pem
       SLOWMOSRV_PUBLIC_KEY_FILE: /keys/public.pem
     depends_on:
@@ -85,3 +87,4 @@ services:
 volumes:
   pgdata:
   keys:
+    name: slowmonster-keys

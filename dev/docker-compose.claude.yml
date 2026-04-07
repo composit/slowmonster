@@ -38,6 +38,5 @@ services:
 
 volumes:
   keys:
-    external: true
-    name: dev_keys
+    name: slowmonster-keys
   claude-home:

@@ -1,0 +1,38 @@
+{{define "ticket_detail_partial.html"}}
+{{template "breadcrumbs" .}}
+
+<article class="ticket-detail">
+  <div class="ticket-header">
+    <h1>{{.Ticket.Description}}</h1>
+    <div class="ticket-actions">
+      <a href="/tickets/{{.Ticket.ID}}/edit" class="button secondary">Edit</a>
+    </div>
+  </div>
+
+  <div class="ticket-meta">
+    {{if .Ticket.Priority}}<span class="badge priority">Priority {{.Ticket.Priority}}</span>{{end}}
+    {{if .Ticket.StartTime}}<span class="badge">Starts {{formatDate .Ticket.StartTime}}</span>{{end}}
+    {{if .Ticket.DueDate}}<span class="badge due">Due {{formatDate .Ticket.DueDate}}</span>{{end}}
+    {{if gt .Ticket.DaysInWeek 0.0}}<span class="badge">{{printf "%.1f" .Ticket.DaysInWeek}} days/week</span>{{end}}
+  </div>
+
+  {{if .Ticket.Notes}}
+  <div class="ticket-notes">
+    <h2>Notes</h2>
+    <pre>{{.Ticket.Notes}}</pre>
+  </div>
+  {{end}}
+
+  <div id="timer-controls">
+    {{template "timer_controls.html" .}}
+  </div>
+
+  <section class="children">
+    <div class="section-header">
+      <h2>Child Tickets</h2>
+      <a href="/tickets/new?parent_id={{.Ticket.ID}}" class="button small">Add Child</a>
+    </div>
+    {{template "ticket_list" .}}
+  </section>
+</article>
+{{end}}

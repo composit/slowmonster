@@ -1,6 +1,8 @@
 package tickets
 
 import (
+	"bufio"
+	"bytes"
 	"errors"
 	"fmt"
 	"strings"
@@ -13,6 +15,18 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/display"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
 )
+
+const (
+	timesSectionHeader   = "# --- Times ---"
+	amountsSectionHeader = "# --- Amounts ---"
+)
+
+// EditClient combines the client interfaces needed for the combined ticket edit.
+type EditClient interface {
+	client.TicketClient
+	client.TimeClient
+	client.AmountClient
+}
 
 // editableTicket is the YAML-friendly representation of a ticket for editing.
 type editableTicket struct {
@@ -36,8 +50,9 @@ var (
 	errEmptyChildDescription  = errors.New("child ticket descriptions must not be empty")
 )
 
-// EditTicket opens a ticket in the user's editor for YAML-based editing.
-func EditTicket(c client.TicketClient, u ui.Interactor, ticketID string) error {
+// EditTicket opens a ticket in the user's editor for YAML-based editing,
+// including the ticket's times and amounts.
+func EditTicket(c EditClient, u ui.Interactor, ticketID string) error {
 	allTickets, err := c.GetTickets()
 	if err != nil {
 		return fmt.Errorf("fetching tickets: %w", err)
@@ -53,12 +68,34 @@ func EditTicket(c client.TicketClient, u ui.Interactor, ticketID string) error {
 	internal := aToTicket(ticket)
 	et := ticketToEditable(&internal, u.Location())
 
-	content, err := marshalWithChildren(et, children)
+	ticketYAML, err := marshalWithChildren(et, children)
 	if err != nil {
 		return fmt.Errorf("marshaling ticket to YAML: %w", err)
 	}
 
-	return editLoop(c, u, content, ticket.GetId())
+	apiTimes, err := c.GetTimes(&api.TimeQuery{TicketIds: []string{ticketID}})
+	if err != nil {
+		return fmt.Errorf("fetching times: %w", err)
+	}
+
+	times := make([]Time, 0, len(apiTimes))
+	for _, t := range apiTimes {
+		times = append(times, aToTime(t))
+	}
+
+	apiAmounts, err := c.GetAmounts(&api.AmountQuery{TicketIds: []string{ticketID}})
+	if err != nil {
+		return fmt.Errorf("fetching amounts: %w", err)
+	}
+
+	amounts := make([]Amount, 0, len(apiAmounts))
+	for _, a := range apiAmounts {
+		amounts = append(amounts, aToAmount(a))
+	}
+
+	content := buildCombinedContent(ticketYAML, times, amounts, u.Location())
+
+	return editLoop(c, u, content, ticket.GetId(), times, amounts)
 }
 
 func findTicket(c client.TicketClient, ticketID string) (*api.Ticket, error) {
@@ -92,7 +129,7 @@ func findChildren(tickets []*api.Ticket, parentID string) []*api.Ticket {
 	return children
 }
 
-func editLoop(c client.TicketClient, u ui.Interactor, content []byte, ticketID string) error {
+func editLoop(c EditClient, u ui.Interactor, content []byte, ticketID string, origTimes []Time, origAmounts []Amount) error {
 	for {
 		edited, editErr := u.Edit(content, ".yaml")
 		if editErr != nil {
@@ -105,7 +142,25 @@ func editLoop(c client.TicketClient, u ui.Interactor, content []byte, ticketID s
 			return nil
 		}
 
-		parsed, parseErr := parseEditableTicket(edited, u.Location())
+		ticketSection, timesSection, amountsSection := splitSections(edited)
+
+		parsed, parseErr := parseEditableTicket(ticketSection, u.Location())
+		if parseErr != nil {
+			u.Displayf("Error: %s\n", parseErr)
+			content = prependError(edited, parseErr)
+
+			continue
+		}
+
+		newTimes, parseErr := debyteifyTimes(cleanSection(timesSection), u.Location())
+		if parseErr != nil {
+			u.Displayf("Error: %s\n", parseErr)
+			content = prependError(edited, parseErr)
+
+			continue
+		}
+
+		newAmounts, parseErr := debyteifyAmounts(cleanSection(amountsSection), u.Location())
 		if parseErr != nil {
 			u.Displayf("Error: %s\n", parseErr)
 			content = prependError(edited, parseErr)
@@ -123,6 +178,33 @@ func editLoop(c client.TicketClient, u ui.Interactor, content []byte, ticketID s
 
 		if err := createChildTickets(c, u, ticketID, parsed.ChildTickets); err != nil {
 			return err
+		}
+
+		td := diffTimes(origTimes, newTimes)
+		ad := diffAmounts(origAmounts, newAmounts)
+
+		displayTimeDiff(u, td)
+		displayAmountDiff(u, ad)
+
+		hasTimeChanges := len(td.Creates)+len(td.Updates)+len(td.Deletes) > 0
+		hasAmountChanges := len(ad.Creates)+len(ad.Updates)+len(ad.Deletes) > 0
+
+		if hasTimeChanges || hasAmountChanges {
+			if waitErr := u.Wait(); waitErr != nil {
+				return fmt.Errorf("error getting user input on diff: %w", waitErr)
+			}
+		}
+
+		if hasTimeChanges {
+			if err := submitTimeUpdates(c, td); err != nil {
+				return fmt.Errorf("submitting time updates: %w", err)
+			}
+		}
+
+		if hasAmountChanges {
+			if err := submitAmountUpdates(c, ad); err != nil {
+				return fmt.Errorf("submitting amount updates: %w", err)
+			}
 		}
 
 		return nil
@@ -339,4 +421,59 @@ func prependError(content []byte, err error) []byte {
 	b.WriteString("# Fix the issue below and save, or empty the file to abort.\n")
 
 	return []byte(b.String() + string(content))
+}
+
+func buildCombinedContent(ticketYAML []byte, times []Time, amounts []Amount, loc *time.Location) []byte {
+	b := bytes.NewBuffer(ticketYAML)
+
+	fmt.Fprintf(b, "\n%s\n", timesSectionHeader)
+	b.WriteString("# ID | TicketID | Description | StartedAt | EndedAt\n")
+	b.Write(byteifyTimes(times, loc))
+
+	fmt.Fprintf(b, "\n%s\n", amountsSectionHeader)
+	b.WriteString("# ID | TicketID | Description | Amount | AmountedAt\n")
+	b.Write(byteifyAmounts(amounts, loc))
+
+	return b.Bytes()
+}
+
+func splitSections(content []byte) (ticketSection, timesSection, amountsSection []byte) {
+	str := string(content)
+
+	timesIdx := strings.Index(str, timesSectionHeader)
+	amountsIdx := strings.Index(str, amountsSectionHeader)
+
+	switch {
+	case timesIdx < 0 && amountsIdx < 0:
+		return content, nil, nil
+	case timesIdx < 0:
+		return []byte(str[:amountsIdx]), nil, []byte(str[amountsIdx+len(amountsSectionHeader):])
+	case amountsIdx < 0:
+		return []byte(str[:timesIdx]), []byte(str[timesIdx+len(timesSectionHeader):]), nil
+	default:
+		return []byte(str[:timesIdx]),
+			[]byte(str[timesIdx+len(timesSectionHeader) : amountsIdx]),
+			[]byte(str[amountsIdx+len(amountsSectionHeader):])
+	}
+}
+
+// cleanSection removes blank lines and comment lines from a section
+// so it can be passed to debyteifyTimes/debyteifyAmounts which don't handle them.
+func cleanSection(section []byte) []byte {
+	var b bytes.Buffer
+
+	scanner := bufio.NewScanner(bytes.NewReader(section))
+	for scanner.Scan() {
+		line := scanner.Text()
+		trimmed := strings.TrimSpace(line)
+
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+
+		b.WriteString(line)
+		b.WriteByte('\n')
+	}
+
+	return b.Bytes()
 }

@@ -1,0 +1,19 @@
+{{define "ticket_list_page.html"}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  {{template "head"}}
+  <title>Tickets - slowmonster</title>
+</head>
+<body>
+  {{template "nav"}}
+  <main>
+    <div class="page-header">
+      <h1>Tickets</h1>
+      <a href="/tickets/new" class="button">New Ticket</a>
+    </div>
+    {{template "ticket_list" .}}
+  </main>
+</body>
+</html>
+{{end}}

@@ -1,0 +1,16 @@
+{{define "timer_controls.html"}}
+{{if .Ticket}}
+<div class="timer-controls">
+  {{if .RunningTime}}
+    <span class="timer-running">Timer running since {{formatDateTime .RunningTime.StartedAt}}</span>
+    <button hx-post="/tickets/{{.Ticket.ID}}/stop" hx-target="#timer-controls" hx-swap="innerHTML" class="button danger small">
+      Stop
+    </button>
+  {{else}}
+    <button hx-post="/tickets/{{.Ticket.ID}}/start" hx-target="#timer-controls" hx-swap="innerHTML" class="button small">
+      Start Timer
+    </button>
+  {{end}}
+</div>
+{{end}}
+{{end}}

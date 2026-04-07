@@ -1,0 +1,13 @@
+{{define "breadcrumbs"}}
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="/">Tickets</a></li>
+    {{range .Breadcrumbs}}
+    <li><a href="/tickets/{{.ID}}" hx-get="/tickets/{{.ID}}" hx-target="main" hx-push-url="true">{{.Description}}</a></li>
+    {{end}}
+    {{if .Ticket}}
+    <li aria-current="page">{{.Ticket.Description}}</li>
+    {{end}}
+  </ol>
+</nav>
+{{end}}

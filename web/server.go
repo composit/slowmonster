@@ -1,0 +1,83 @@
+// Package web provides the HTTP frontend for slowmonster.
+package web
+
+import (
+	"embed"
+	"fmt"
+	"html/template"
+	"io/fs"
+	"log/slog"
+	"net/http"
+	"time"
+)
+
+//go:embed templates/*.html
+var templateFS embed.FS
+
+//go:embed static/*
+var staticFS embed.FS
+
+const readHeaderTimeout = 10 * time.Second
+
+// Config holds configuration for the web server.
+type Config struct {
+	PublicKeyFile  string
+	PrivateKeyFile string
+}
+
+// NewServer creates a configured HTTP server.
+func NewServer(port int, cfg Config) (*http.Server, error) {
+	tmpl, err := template.New("").Funcs(templateFuncs()).ParseFS(templateFS, "templates/*.html")
+	if err != nil {
+		return nil, fmt.Errorf("parsing templates: %w", err)
+	}
+
+	publicKey, err := parsePublicKey(cfg.PublicKeyFile)
+	if err != nil {
+		return nil, fmt.Errorf("parsing public key: %w", err)
+	}
+
+	h := &handlers{
+		tmpl:           tmpl,
+		publicKey:      publicKey,
+		privateKeyFile: cfg.PrivateKeyFile,
+	}
+
+	mux := http.NewServeMux()
+
+	// Static files
+	staticSub, err := fs.Sub(staticFS, "static")
+	if err != nil {
+		return nil, fmt.Errorf("creating static sub-filesystem: %w", err)
+	}
+
+	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.FS(staticSub))))
+
+	// Auth routes (no auth middleware)
+	mux.HandleFunc("GET /login", h.loginPage)
+	mux.HandleFunc("POST /login", h.loginSubmit)
+	mux.HandleFunc("POST /logout", h.logout)
+
+	// Protected routes
+	mux.Handle("GET /", h.requireAuth(http.HandlerFunc(h.rootTickets)))
+	mux.Handle("GET /tickets/new", h.requireAuth(http.HandlerFunc(h.newTicketForm)))
+	mux.Handle("POST /tickets", h.requireAuth(http.HandlerFunc(h.createTicket)))
+	mux.Handle("GET /tickets/{id}", h.requireAuth(http.HandlerFunc(h.ticketDetail)))
+	mux.Handle("GET /tickets/{id}/edit", h.requireAuth(http.HandlerFunc(h.editTicketForm)))
+	mux.Handle("POST /tickets/{id}", h.requireAuth(http.HandlerFunc(h.updateTicket)))
+	mux.Handle("POST /tickets/{id}/start", h.requireAuth(http.HandlerFunc(h.startTimer)))
+	mux.Handle("POST /tickets/{id}/stop", h.requireAuth(http.HandlerFunc(h.stopTimer)))
+	mux.Handle("GET /current", h.requireAuth(http.HandlerFunc(h.currentTimers)))
+
+	loggedMux := requestLogger(mux)
+
+	server := &http.Server{
+		Addr:              fmt.Sprintf(":%d", port),
+		Handler:           loggedMux,
+		ReadHeaderTimeout: readHeaderTimeout,
+	}
+
+	slog.Info("HTTP server configured", "port", port)
+
+	return server, nil
+}

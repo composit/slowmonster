@@ -11,6 +11,63 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 )
 
+// testEditClient implements tickets.EditClient for testing.
+type testEditClient struct {
+	*TestTicketClient
+	Times        []*api.Time
+	Amounts      []*api.Amount
+	timeCreates  int
+	timeUpdates  int
+	timeDeletes  int
+	amountCreates int
+	amountUpdates int
+	amountDeletes int
+}
+
+func (c *testEditClient) GetTimes(_ *api.TimeQuery) ([]*api.Time, error) {
+	return c.Times, nil
+}
+
+func (c *testEditClient) CreateTime(_ *api.Time) error {
+	c.timeCreates++
+	return nil
+}
+
+func (c *testEditClient) UpdateTime(_ *api.Time) error {
+	c.timeUpdates++
+	return nil
+}
+
+func (c *testEditClient) DeleteTime(_ *api.Time) error {
+	c.timeDeletes++
+	return nil
+}
+
+func (c *testEditClient) GetAmounts(_ *api.AmountQuery) ([]*api.Amount, error) {
+	return c.Amounts, nil
+}
+
+func (c *testEditClient) CreateAmount(_ *api.Amount) error {
+	c.amountCreates++
+	return nil
+}
+
+func (c *testEditClient) UpdateAmount(_ *api.Amount) error {
+	c.amountUpdates++
+	return nil
+}
+
+func (c *testEditClient) DeleteAmount(_ *api.Amount) error {
+	c.amountDeletes++
+	return nil
+}
+
+func newTestEditClient(tickets ...*api.Ticket) *testEditClient {
+	return &testEditClient{
+		TestTicketClient: &TestTicketClient{Tickets: tickets},
+	}
+}
+
 func TestEditTicketRoundTrip(t *testing.T) {
 	t.Parallel()
 
@@ -29,9 +86,7 @@ func TestEditTicketRoundTrip(t *testing.T) {
 		DueDate:     &dd,
 	}
 
-	c := &TestTicketClient{
-		Tickets: []*api.Ticket{original},
-	}
+	c := newTestEditClient(original)
 	u := testhelper.NewReturner()
 
 	yamlContent := buildExpectedYAML(t, original, u.Location())
@@ -53,9 +108,7 @@ func TestEditTicketEmptyDescriptionRejected(t *testing.T) {
 		DaysInWeek:  5,
 	}
 
-	c := &TestTicketClient{
-		Tickets: []*api.Ticket{original},
-	}
+	c := newTestEditClient(original)
 	u := testhelper.NewReturner()
 
 	invalidYAML := []byte("description: \"\"\npriority: 3\ndays_in_week: 5\nparent_id: null\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\n")
@@ -77,9 +130,7 @@ func TestEditTicketDaysInWeekOutOfRange(t *testing.T) {
 		DaysInWeek:  5,
 	}
 
-	c := &TestTicketClient{
-		Tickets: []*api.Ticket{original},
-	}
+	c := newTestEditClient(original)
 	u := testhelper.NewReturner()
 
 	invalidYAML := []byte("description: Test\npriority: 3\ndays_in_week: 10\nparent_id: null\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\n")
@@ -101,9 +152,7 @@ func TestEditTicketDueDateBeforeStartTime(t *testing.T) {
 		DaysInWeek:  5,
 	}
 
-	c := &TestTicketClient{
-		Tickets: []*api.Ticket{original},
-	}
+	c := newTestEditClient(original)
 	u := testhelper.NewReturner()
 
 	invalidYAML := []byte("description: Test\npriority: 3\ndays_in_week: 5\nparent_id: null\nstart_time: \"2026-04-15 09:00:00\"\ndue_date: \"2026-04-01 09:00:00\"\nclosed_at: \"\"\n")
@@ -117,9 +166,7 @@ func TestEditTicketDueDateBeforeStartTime(t *testing.T) {
 func TestEditTicketNotFound(t *testing.T) {
 	t.Parallel()
 
-	c := &TestTicketClient{
-		Tickets: []*api.Ticket{},
-	}
+	c := newTestEditClient()
 	u := testhelper.NewReturner()
 
 	err := tickets.EditTicket(c, u, "999")
@@ -231,9 +278,7 @@ func TestEditTicketCreatesChildTickets(t *testing.T) {
 		Description: "Parent ticket",
 	}
 
-	c := &TestTicketClient{
-		Tickets: []*api.Ticket{original},
-	}
+	c := newTestEditClient(original)
 	u := testhelper.NewReturner()
 
 	editedYAML := []byte("description: Parent ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets:\n  - \"Task A\"\n  - \"Task B\"\n")
@@ -269,9 +314,7 @@ func TestEditTicketEmptyChildTicketsList(t *testing.T) {
 		Description: "Parent ticket",
 	}
 
-	c := &TestTicketClient{
-		Tickets: []*api.Ticket{original},
-	}
+	c := newTestEditClient(original)
 	u := testhelper.NewReturner()
 
 	editedYAML := []byte("description: Parent ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\n")
@@ -294,9 +337,7 @@ func TestEditTicketEmptyChildDescriptionRejected(t *testing.T) {
 		Description: "Parent ticket",
 	}
 
-	c := &TestTicketClient{
-		Tickets: []*api.Ticket{original},
-	}
+	c := newTestEditClient(original)
 	u := testhelper.NewReturner()
 
 	invalidYAML := []byte("description: Parent ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets:\n  - \"\"\n")
@@ -333,18 +374,141 @@ func TestEditTicketShowsExistingChildren(t *testing.T) {
 		ClosedAt:    &closedAt,
 	}
 
-	c := &TestTicketClient{
-		Tickets: []*api.Ticket{parent, child1, child2},
-	}
+	c := newTestEditClient(parent, child1, child2)
 	u := testhelper.NewReturner()
 
-	// The edit queue: first return unchanged YAML to check what was presented,
-	// but since we can't inspect the input with SetEditQueue, we just verify
-	// the round-trip works with children present.
 	editedYAML := []byte("description: Parent ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\n")
 	u.SetEditQueue(editedYAML)
 
 	if err := tickets.EditTicket(c, u, "1"); err != nil {
 		t.Fatalf("EditTicket failed: %v", err)
+	}
+}
+
+func TestEditTicketWithTimesUpdate(t *testing.T) {
+	t.Parallel()
+
+	original := &api.Ticket{
+		Id:          "1",
+		Description: "Test ticket",
+	}
+
+	c := newTestEditClient(original)
+	c.Times = []*api.Time{{
+		Id:          "t1",
+		TicketId:    "1",
+		Description: "Test ticket",
+		StartedAt:   1483228861000000000, // 2017-01-01 00:01:01 UTC
+		EndedAt:     1483228863000000000, // 2017-01-01 00:01:03 UTC
+	}}
+
+	u := testhelper.NewReturner()
+
+	// Return edited content with an updated time (changed start date)
+	edited := []byte("description: Test ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\n" +
+		"\n# --- Times ---\n" +
+		"# ID | TicketID | Description | StartedAt | EndedAt\n" +
+		"t1 | 1 | Test ticket | 2017-01-02 00:01:01 | 2017-01-02 00:01:03\n" +
+		"\n# --- Amounts ---\n" +
+		"# ID | TicketID | Description | Amount | AmountedAt\n")
+	u.SetEditQueue(edited)
+
+	if err := tickets.EditTicket(c, u, "1"); err != nil {
+		t.Fatalf("EditTicket failed: %v", err)
+	}
+
+	if c.timeUpdates != 1 {
+		t.Errorf("expected 1 time update, got %d", c.timeUpdates)
+	}
+}
+
+func TestEditTicketTimesCreate(t *testing.T) {
+	t.Parallel()
+
+	original := &api.Ticket{
+		Id:          "1",
+		Description: "Test ticket",
+	}
+
+	c := newTestEditClient(original)
+	u := testhelper.NewReturner()
+
+	// Return content with a new time (blank ID = create)
+	edited := []byte("description: Test ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\n" +
+		"\n# --- Times ---\n" +
+		" | 1 | Test ticket | 2017-01-01 00:01:01 | 2017-01-01 00:01:03\n" +
+		"\n# --- Amounts ---\n")
+	u.SetEditQueue(edited)
+
+	if err := tickets.EditTicket(c, u, "1"); err != nil {
+		t.Fatalf("EditTicket failed: %v", err)
+	}
+
+	if c.timeCreates != 1 {
+		t.Errorf("expected 1 time create, got %d", c.timeCreates)
+	}
+}
+
+func TestEditTicketTimesDelete(t *testing.T) {
+	t.Parallel()
+
+	original := &api.Ticket{
+		Id:          "1",
+		Description: "Test ticket",
+	}
+
+	c := newTestEditClient(original)
+	c.Times = []*api.Time{{
+		Id:          "t1",
+		TicketId:    "1",
+		Description: "Test ticket",
+		StartedAt:   1483228861000000000,
+		EndedAt:     1483228863000000000,
+	}}
+
+	u := testhelper.NewReturner()
+
+	// Return content with no times (line removed = delete)
+	edited := []byte("description: Test ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\n" +
+		"\n# --- Times ---\n" +
+		"\n# --- Amounts ---\n")
+	u.SetEditQueue(edited)
+
+	if err := tickets.EditTicket(c, u, "1"); err != nil {
+		t.Fatalf("EditTicket failed: %v", err)
+	}
+
+	if c.timeDeletes != 1 {
+		t.Errorf("expected 1 time delete, got %d", c.timeDeletes)
+	}
+}
+
+func TestEditTicketNoTimesOrAmounts(t *testing.T) {
+	t.Parallel()
+
+	original := &api.Ticket{
+		Id:          "1",
+		Description: "Test ticket",
+	}
+
+	c := newTestEditClient(original)
+	u := testhelper.NewReturner()
+
+	// Return just ticket YAML with empty sections
+	edited := []byte("description: Test ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\n" +
+		"\n# --- Times ---\n" +
+		"\n# --- Amounts ---\n")
+	u.SetEditQueue(edited)
+
+	if err := tickets.EditTicket(c, u, "1"); err != nil {
+		t.Fatalf("EditTicket failed: %v", err)
+	}
+
+	if c.timeCreates+c.timeUpdates+c.timeDeletes != 0 {
+		t.Error("expected no time operations")
+	}
+
+	if c.amountCreates+c.amountUpdates+c.amountDeletes != 0 {
+		t.Error("expected no amount operations")
 	}
 }

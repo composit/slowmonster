@@ -49,6 +49,80 @@ func GetTicketsByUserID(ctx context.Context, id uuid.UUID) ([]Ticket, error) {
 	return tickets, nil
 }
 
+// GetTicketByID returns a single ticket by its ID, scoped to the given user.
+func GetTicketByID(ctx context.Context, userID, ticketID uuid.UUID) (*Ticket, error) {
+	rows, err := database.Pool.Query(ctx,
+		"SELECT id, user_id, description, notes, closed_at, days_in_week, priority, parent_id, start_time, due_date, created_at, updated_at FROM tickets WHERE id = @id AND user_id = @user_id",
+		pgx.NamedArgs{"id": ticketID, "user_id": userID})
+	if err != nil {
+		return nil, fmt.Errorf("error fetching ticket by id: %w", err)
+	}
+
+	ticket, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[Ticket])
+	if err != nil {
+		return nil, fmt.Errorf("error collecting ticket row: %w", err)
+	}
+
+	return &ticket, nil
+}
+
+// GetTicketsByParent returns tickets for a user filtered by parent.
+// If parentID is nil, returns root tickets (where parent_id IS NULL).
+func GetTicketsByParent(ctx context.Context, userID uuid.UUID, parentID *uuid.UUID) ([]Ticket, error) {
+	query := "SELECT id, user_id, description, notes, closed_at, days_in_week, priority, parent_id, start_time, due_date, created_at, updated_at FROM tickets WHERE user_id = @user_id"
+	args := pgx.NamedArgs{"user_id": userID}
+
+	if parentID == nil {
+		query += " AND parent_id IS NULL"
+	} else {
+		query += " AND parent_id = @parent_id"
+		args["parent_id"] = *parentID
+	}
+
+	query += " ORDER BY CASE WHEN priority IS NOT NULL THEN 0 ELSE 1 END, priority, id"
+
+	rows, err := database.Pool.Query(ctx, query, args)
+	if err != nil {
+		return []Ticket{}, fmt.Errorf("error fetching tickets by parent: %w", err)
+	}
+
+	tickets, err := pgx.CollectRows(rows, pgx.RowToStructByName[Ticket])
+	if err != nil {
+		return []Ticket{}, fmt.Errorf("error collecting ticket rows: %w", err)
+	}
+
+	return tickets, nil
+}
+
+// GetAncestors returns the chain of ancestors for a ticket, from immediate parent to root.
+func GetAncestors(ctx context.Context, userID, ticketID uuid.UUID) ([]Ticket, error) {
+	rows, err := database.Pool.Query(ctx,
+		`WITH RECURSIVE ancestors AS (
+			SELECT id, user_id, description, notes, closed_at, days_in_week, priority, parent_id, start_time, due_date, created_at, updated_at
+			FROM tickets WHERE id = (SELECT parent_id FROM tickets WHERE id = @ticket_id AND user_id = @user_id)
+			UNION ALL
+			SELECT t.id, t.user_id, t.description, t.notes, t.closed_at, t.days_in_week, t.priority, t.parent_id, t.start_time, t.due_date, t.created_at, t.updated_at
+			FROM tickets t JOIN ancestors a ON t.id = a.parent_id
+		)
+		SELECT id, user_id, description, notes, closed_at, days_in_week, priority, parent_id, start_time, due_date, created_at, updated_at FROM ancestors`,
+		pgx.NamedArgs{"ticket_id": ticketID, "user_id": userID})
+	if err != nil {
+		return nil, fmt.Errorf("error fetching ancestors: %w", err)
+	}
+
+	ancestors, err := pgx.CollectRows(rows, pgx.RowToStructByName[Ticket])
+	if err != nil {
+		return nil, fmt.Errorf("error collecting ancestor rows: %w", err)
+	}
+
+	// Reverse so root is first
+	for i, j := 0, len(ancestors)-1; i < j; i, j = i+1, j-1 {
+		ancestors[i], ancestors[j] = ancestors[j], ancestors[i]
+	}
+
+	return ancestors, nil
+}
+
 // CreateTicket adds a ticket record to the database.
 func CreateTicket(ctx context.Context, userID uuid.UUID, ticket *Ticket) (*Ticket, error) {
 	ticket.UserID = userID
