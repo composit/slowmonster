@@ -193,13 +193,14 @@ const file_api_amount_proto_rawDesc = "" +
 	"\n" +
 	"ticket_ids\x18\x01 \x03(\tR\tticketIds\x12%\n" +
 	"\x0eamounted_after\x18\x02 \x01(\x03R\ramountedAfter\x12'\n" +
-	"\x0famounted_before\x18\x03 \x01(\x03R\x0eamountedBefore2\x95\x01\n" +
+	"\x0famounted_before\x18\x03 \x01(\x03R\x0eamountedBefore2\xc1\x01\n" +
 	"\n" +
 	"AmountServ\x12/\n" +
 	"\n" +
 	"GetAmounts\x12\x10.api.AmountQuery\x1a\v.api.Amount\"\x000\x01\x12*\n" +
 	"\fCreateAmount\x12\v.api.Amount\x1a\v.api.Amount\"\x00\x12*\n" +
-	"\fUpdateAmount\x12\v.api.Amount\x1a\v.api.Amount\"\x00B%Z#git.sr.ht/~mr_mattr/slowmonster/apib\x06proto3"
+	"\fUpdateAmount\x12\v.api.Amount\x1a\v.api.Amount\"\x00\x12*\n" +
+	"\fDeleteAmount\x12\v.api.Amount\x1a\v.api.Amount\"\x00B%Z#git.sr.ht/~mr_mattr/slowmonster/apib\x06proto3"
 
 var (
 	file_api_amount_proto_rawDescOnce sync.Once
@@ -222,11 +223,13 @@ var file_api_amount_proto_depIdxs = []int32{
 	1, // 0: api.AmountServ.GetAmounts:input_type -> api.AmountQuery
 	0, // 1: api.AmountServ.CreateAmount:input_type -> api.Amount
 	0, // 2: api.AmountServ.UpdateAmount:input_type -> api.Amount
-	0, // 3: api.AmountServ.GetAmounts:output_type -> api.Amount
-	0, // 4: api.AmountServ.CreateAmount:output_type -> api.Amount
-	0, // 5: api.AmountServ.UpdateAmount:output_type -> api.Amount
-	3, // [3:6] is the sub-list for method output_type
-	0, // [0:3] is the sub-list for method input_type
+	0, // 3: api.AmountServ.DeleteAmount:input_type -> api.Amount
+	0, // 4: api.AmountServ.GetAmounts:output_type -> api.Amount
+	0, // 5: api.AmountServ.CreateAmount:output_type -> api.Amount
+	0, // 6: api.AmountServ.UpdateAmount:output_type -> api.Amount
+	0, // 7: api.AmountServ.DeleteAmount:output_type -> api.Amount
+	4, // [4:8] is the sub-list for method output_type
+	0, // [0:4] is the sub-list for method input_type
 	0, // [0:0] is the sub-list for extension type_name
 	0, // [0:0] is the sub-list for extension extendee
 	0, // [0:0] is the sub-list for field type_name

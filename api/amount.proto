@@ -6,6 +6,7 @@ service AmountServ {
   rpc GetAmounts(AmountQuery) returns (stream Amount) {}
   rpc CreateAmount(Amount) returns (Amount) {}
   rpc UpdateAmount(Amount) returns (Amount) {}
+  rpc DeleteAmount(Amount) returns (Amount) {}
 }
 
 message Amount {

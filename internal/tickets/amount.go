@@ -29,6 +29,7 @@ type Amount struct {
 type AmountQuery struct {
 	AmountedAfter  *time.Time
 	AmountedBefore *time.Time
+	TicketIDs      []uuid.UUID
 	UserID         uuid.UUID
 }
 
@@ -37,6 +38,11 @@ func GetAmountsByUserID(ctx context.Context, userID uuid.UUID, query *AmountQuer
 	queryStr := "SELECT amounts.id, amounts.user_id, ticket_id, tickets.description, amount, amounted_at, amounts.created_at, amounts.updated_at FROM amounts LEFT OUTER JOIN tickets ON amounts.ticket_id = tickets.id WHERE amounts.user_id = @user_id"
 
 	args := pgx.NamedArgs{"user_id": userID}
+
+	if len(query.TicketIDs) > 0 {
+		queryStr += " AND ticket_id = ANY(@ticket_ids)"
+		args["ticket_ids"] = query.TicketIDs
+	}
 
 	if query.AmountedAfter != nil {
 		queryStr += " AND amounted_at >= @amounted_after"
@@ -128,6 +134,25 @@ func UpdateAmount(ctx context.Context, userID uuid.UUID, amount *Amount) (*Amoun
 	slog.DebugContext(ctx, "amount updated", "id", newAmount.ID)
 
 	return newAmount, nil
+}
+
+// DeleteAmount deletes an amount record from the database.
+func DeleteAmount(ctx context.Context, userID uuid.UUID, amount *Amount) (*Amount, error) {
+	amount.UserID = userID
+
+	res, err := database.Pool.Exec(ctx,
+		"DELETE FROM amounts WHERE user_id = @user_id AND id = @id",
+		pgx.NamedArgs{
+			"user_id": amount.UserID,
+			"id":      amount.ID,
+		})
+	if err != nil {
+		return &Amount{}, fmt.Errorf("failed to delete amount record: %w", err)
+	}
+
+	slog.DebugContext(ctx, "amount delete result", "result", res.String())
+
+	return amount, nil
 }
 
 func mergeAmount(old, updated *Amount) *Amount {

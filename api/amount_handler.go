@@ -77,6 +77,26 @@ func (s *Server) UpdateAmount(ctx context.Context, m *Amount) (*Amount, error) {
 	return amountToA(updT), nil
 }
 
+// DeleteAmount deletes an existing amount record.
+func (s *Server) DeleteAmount(ctx context.Context, m *Amount) (*Amount, error) {
+	userID, err := getUserIDFromContext(ctx)
+	if err != nil {
+		return &Amount{}, err
+	}
+
+	amount, err := aToAmount(m)
+	if err != nil {
+		return &Amount{}, fmt.Errorf("parsing amount: %w", err)
+	}
+
+	delA, err := tickets.DeleteAmount(ctx, userID, amount)
+	if err != nil {
+		return &Amount{}, fmt.Errorf("deleting amount: %w", err)
+	}
+
+	return amountToA(delA), nil
+}
+
 func aToAmount(a *Amount) (*tickets.Amount, error) {
 	var id uuid.UUID
 
@@ -135,6 +155,12 @@ func amountToA(m *tickets.Amount) *Amount {
 
 func aToAmountQuery(a *AmountQuery) *tickets.AmountQuery {
 	m := &tickets.AmountQuery{}
+
+	for _, id := range a.GetTicketIds() {
+		if parsed, err := uuid.Parse(id); err == nil {
+			m.TicketIDs = append(m.TicketIDs, parsed)
+		}
+	}
 
 	if a.GetAmountedAfter() > 0 {
 		sa := time.Unix(0, a.GetAmountedAfter())

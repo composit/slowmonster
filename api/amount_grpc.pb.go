@@ -22,6 +22,7 @@ const (
 	AmountServ_GetAmounts_FullMethodName   = "/api.AmountServ/GetAmounts"
 	AmountServ_CreateAmount_FullMethodName = "/api.AmountServ/CreateAmount"
 	AmountServ_UpdateAmount_FullMethodName = "/api.AmountServ/UpdateAmount"
+	AmountServ_DeleteAmount_FullMethodName = "/api.AmountServ/DeleteAmount"
 )
 
 // AmountServClient is the client API for AmountServ service.
@@ -31,6 +32,7 @@ type AmountServClient interface {
 	GetAmounts(ctx context.Context, in *AmountQuery, opts ...grpc.CallOption) (grpc.ServerStreamingClient[Amount], error)
 	CreateAmount(ctx context.Context, in *Amount, opts ...grpc.CallOption) (*Amount, error)
 	UpdateAmount(ctx context.Context, in *Amount, opts ...grpc.CallOption) (*Amount, error)
+	DeleteAmount(ctx context.Context, in *Amount, opts ...grpc.CallOption) (*Amount, error)
 }
 
 type amountServClient struct {
@@ -80,6 +82,16 @@ func (c *amountServClient) UpdateAmount(ctx context.Context, in *Amount, opts ..
 	return out, nil
 }
 
+func (c *amountServClient) DeleteAmount(ctx context.Context, in *Amount, opts ...grpc.CallOption) (*Amount, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Amount)
+	err := c.cc.Invoke(ctx, AmountServ_DeleteAmount_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AmountServServer is the server API for AmountServ service.
 // All implementations must embed UnimplementedAmountServServer
 // for forward compatibility.
@@ -87,6 +99,7 @@ type AmountServServer interface {
 	GetAmounts(*AmountQuery, grpc.ServerStreamingServer[Amount]) error
 	CreateAmount(context.Context, *Amount) (*Amount, error)
 	UpdateAmount(context.Context, *Amount) (*Amount, error)
+	DeleteAmount(context.Context, *Amount) (*Amount, error)
 	mustEmbedUnimplementedAmountServServer()
 }
 
@@ -105,6 +118,9 @@ func (UnimplementedAmountServServer) CreateAmount(context.Context, *Amount) (*Am
 }
 func (UnimplementedAmountServServer) UpdateAmount(context.Context, *Amount) (*Amount, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateAmount not implemented")
+}
+func (UnimplementedAmountServServer) DeleteAmount(context.Context, *Amount) (*Amount, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteAmount not implemented")
 }
 func (UnimplementedAmountServServer) mustEmbedUnimplementedAmountServServer() {}
 func (UnimplementedAmountServServer) testEmbeddedByValue()                    {}
@@ -174,6 +190,24 @@ func _AmountServ_UpdateAmount_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AmountServ_DeleteAmount_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(Amount)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AmountServServer).DeleteAmount(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AmountServ_DeleteAmount_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AmountServServer).DeleteAmount(ctx, req.(*Amount))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AmountServ_ServiceDesc is the grpc.ServiceDesc for AmountServ service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -188,6 +222,10 @@ var AmountServ_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "UpdateAmount",
 			Handler:    _AmountServ_UpdateAmount_Handler,
+		},
+		{
+			MethodName: "DeleteAmount",
+			Handler:    _AmountServ_DeleteAmount_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{
