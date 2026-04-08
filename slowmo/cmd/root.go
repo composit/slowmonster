@@ -9,11 +9,13 @@ import (
 	"os"
 	"time"
 
+	tea "github.com/charmbracelet/bubbletea"
 	homedir "github.com/mitchellh/go-homedir"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tui"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
 )
 
@@ -38,6 +40,23 @@ func NewRootCmd() *cobra.Command {
 		Long: `A tracker of the following:
   * times
   * things`,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			app := appFromCmd(cmd)
+
+			allTickets, err := app.Client.GetTickets()
+			if err != nil {
+				return fmt.Errorf("fetching tickets: %w", err)
+			}
+
+			m := tui.NewModel(allTickets, app.Client, app.UI)
+
+			p := tea.NewProgram(m)
+			if _, err := p.Run(); err != nil {
+				return fmt.Errorf("TUI error: %w", err)
+			}
+
+			return nil
+		},
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
 			app, err := initApp(cmd.Context(), cfgFile, verbose)
 			if err != nil {
