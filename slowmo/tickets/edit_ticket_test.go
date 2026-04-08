@@ -363,12 +363,12 @@ func TestEditTicketShowsExistingChildren(t *testing.T) {
 		Description: "Parent ticket",
 	}
 	child1 := &api.Ticket{
-		Id:          "10",
+		Id:          "aabbccdd-open",
 		Description: "Open child",
 		ParentId:    &parentID,
 	}
 	child2 := &api.Ticket{
-		Id:          "12",
+		Id:          "eeff1122-closed",
 		Description: "Closed child",
 		ParentId:    &parentID,
 		ClosedAt:    &closedAt,
@@ -377,7 +377,8 @@ func TestEditTicketShowsExistingChildren(t *testing.T) {
 	c := newTestEditClient(parent, child1, child2)
 	u := testhelper.NewReturner()
 
-	editedYAML := []byte("description: Parent ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\n")
+	// The edited YAML must include both existing children as ID-prefixed entries.
+	editedYAML := []byte("description: Parent ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets:\n  - \"aabbccdd: Open child\"\n  - \"eeff1122: Closed child\"\n")
 	u.SetEditQueue(editedYAML)
 
 	if err := tickets.EditTicket(c, u, "1"); err != nil {

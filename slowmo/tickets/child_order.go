@@ -4,7 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"sort"
 	"strings"
+
+	"git.sr.ht/~mr_mattr/slowmonster/api"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
 )
 
 var (
@@ -227,4 +232,106 @@ func formatChildEntries(children []childInfo) []string {
 	}
 
 	return entries
+}
+
+func apiChildrenToInfo(tickets []*api.Ticket) []childInfo {
+	children := make([]childInfo, len(tickets))
+
+	for i, t := range tickets {
+		children[i] = childInfo{
+			id:          t.GetId(),
+			description: t.GetDescription(),
+			order:       t.Order,
+		}
+	}
+
+	sort.Slice(children, func(i, j int) bool {
+		oi, oj := children[i].order, children[j].order
+
+		switch {
+		case oi != nil && oj != nil:
+			return *oi < *oj
+		case oi != nil:
+			return true
+		case oj != nil:
+			return false
+		default:
+			return children[i].id < children[j].id
+		}
+	})
+
+	return children
+}
+
+func buildOrderedItems(entries []string, existingChildren []childInfo) ([]orderItem, map[int]string) {
+	matched := make(map[string]bool)
+	items := make([]orderItem, 0, len(entries))
+	newDescs := make(map[int]string)
+
+	for _, entry := range entries {
+		m := childPrefixRe.FindStringSubmatch(entry)
+		if m == nil {
+			idx := len(items)
+			items = append(items, orderItem{id: "", existingOrder: nil})
+			newDescs[idx] = entry
+			continue
+		}
+
+		prefix := m[1]
+		desc := m[2]
+
+		child, err := matchChild(prefix, desc, existingChildren, matched)
+		if err != nil {
+			continue
+		}
+
+		matched[child.id] = true
+		items = append(items, orderItem{id: child.id, existingOrder: child.order})
+	}
+
+	return items, newDescs
+}
+
+func applyOrderUpdates(c client.TicketClient, results []orderItem) error {
+	for _, r := range results {
+		if r.id == "" || !r.changed {
+			continue
+		}
+
+		order := r.newOrder
+
+		if err := c.UpdateTicket(&api.Ticket{
+			Id:    r.id,
+			Order: &order,
+		}); err != nil {
+			return fmt.Errorf("updating order for ticket %s: %w", r.id, err)
+		}
+	}
+
+	return nil
+}
+
+func createOrderedChildTickets(c client.TicketClient, u ui.Interactor, parentID string, results []orderItem, newDescs map[int]string) error {
+	for i, r := range results {
+		desc, isNew := newDescs[i]
+		if !isNew {
+			continue
+		}
+
+		order := r.newOrder
+
+		t := &api.Ticket{
+			Description: desc,
+			ParentId:    &parentID,
+			Order:       &order,
+		}
+
+		if err := c.CreateTicket(t); err != nil {
+			return fmt.Errorf("creating child ticket %q: %w", desc, err)
+		}
+
+		u.Displayf("  Created child ticket: %s\n", desc)
+	}
+
+	return nil
 }

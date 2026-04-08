@@ -72,7 +72,8 @@ func EditTicket(c EditClient, u ui.Interactor, ticketID string) error {
 		return err
 	}
 
-	children := findChildren(allTickets, ticketID)
+	apiChildren := findChildren(allTickets, ticketID)
+	children := apiChildrenToInfo(apiChildren)
 
 	internal := aToTicket(ticket)
 	et := ticketToEditable(&internal, u.Location())
@@ -105,7 +106,7 @@ func EditTicket(c EditClient, u ui.Interactor, ticketID string) error {
 		return fmt.Errorf("marshaling ticket to YAML: %w", err)
 	}
 
-	return editLoop(c, u, content, ticket.GetId(), times, amounts)
+	return editLoop(c, u, content, ticket.GetId(), children, times, amounts)
 }
 
 func findTicket(c client.TicketClient, ticketID string) (*api.Ticket, error) {
@@ -139,7 +140,7 @@ func findChildren(tickets []*api.Ticket, parentID string) []*api.Ticket {
 	return children
 }
 
-func editLoop(c EditClient, u ui.Interactor, content []byte, ticketID string, origTimes []Time, origAmounts []Amount) error {
+func editLoop(c EditClient, u ui.Interactor, content []byte, ticketID string, children []childInfo, origTimes []Time, origAmounts []Amount) error {
 	for {
 		edited, editErr := u.Edit(content, ".yaml")
 		if editErr != nil {
@@ -153,6 +154,15 @@ func editLoop(c EditClient, u ui.Interactor, content []byte, ticketID string, or
 		}
 
 		parsed, parseErr := parseEditableTicket(edited, u.Location())
+		if parseErr != nil {
+			u.Displayf("Error: %s\n", parseErr)
+			content = prependError(edited, parseErr)
+
+			continue
+		}
+
+		// Validate all existing children are still present.
+		_, _, parseErr = parseChildEntries(parsed.ChildTickets, children)
 		if parseErr != nil {
 			u.Displayf("Error: %s\n", parseErr)
 			content = prependError(edited, parseErr)
@@ -176,6 +186,10 @@ func editLoop(c EditClient, u ui.Interactor, content []byte, ticketID string, or
 			continue
 		}
 
+		// Build unified order list and compute minimal order changes.
+		allItems, newDescs := buildOrderedItems(parsed.ChildTickets, children)
+		results := calculateOrderValues(allItems)
+
 		updated := editableToAPI(&parsed, ticketID)
 
 		if err := c.UpdateTicket(updated); err != nil {
@@ -184,7 +198,11 @@ func editLoop(c EditClient, u ui.Interactor, content []byte, ticketID string, or
 
 		u.Displayf("Ticket %s updated.\n", ticketID)
 
-		if err := createChildTickets(c, u, ticketID, parsed.ChildTickets); err != nil {
+		if err := applyOrderUpdates(c, results); err != nil {
+			return fmt.Errorf("updating child order: %w", err)
+		}
+
+		if err := createOrderedChildTickets(c, u, ticketID, results, newDescs); err != nil {
 			return err
 		}
 
@@ -219,31 +237,10 @@ func editLoop(c EditClient, u ui.Interactor, content []byte, ticketID string, or
 	}
 }
 
-func marshalWithChildren(et editableTicket, children []*api.Ticket) ([]byte, error) {
-	content, err := yaml.Marshal(et)
-	if err != nil {
-		return nil, err
-	}
+func marshalWithChildren(et editableTicket, children []childInfo) ([]byte, error) {
+	et.ChildTickets = formatChildEntries(children)
 
-	if len(children) == 0 {
-		return content, nil
-	}
-
-	var b strings.Builder
-
-	b.Write(content)
-	b.WriteString("# Existing children:\n")
-
-	for _, c := range children {
-		status := "open"
-		if c.ClosedAt != nil {
-			status = "closed"
-		}
-
-		fmt.Fprintf(&b, "#   %s: %s (%s)\n", c.GetId(), c.GetDescription(), status)
-	}
-
-	return []byte(b.String()), nil
+	return yaml.Marshal(et)
 }
 
 func ticketToEditable(t *Ticket, loc *time.Location) editableTicket {
@@ -401,22 +398,6 @@ func editableToAPI(et *editableTicket, id string) *api.Ticket {
 	return t
 }
 
-func createChildTickets(c client.TicketClient, u ui.Interactor, parentID string, descriptions []string) error {
-	for _, desc := range descriptions {
-		t := &api.Ticket{
-			Description: desc,
-			ParentId:    &parentID,
-		}
-
-		if err := c.CreateTicket(t); err != nil {
-			return fmt.Errorf("creating child ticket %q: %w", desc, err)
-		}
-
-		u.Displayf("  Created child ticket: %s\n", desc)
-	}
-
-	return nil
-}
 
 func prependError(content []byte, err error) []byte {
 	lines := strings.Split(err.Error(), "\n")
