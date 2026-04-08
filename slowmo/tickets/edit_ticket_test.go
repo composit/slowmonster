@@ -404,10 +404,7 @@ func TestEditTicketWithTimesUpdate(t *testing.T) {
 
 	u := testhelper.NewReturner()
 
-	edited := []byte("description: Test ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\n" +
-		"\n# --- Times ---\n" +
-		"- id: t1\n  started_at: \"2017-01-02 00:01:01\"\n  ended_at: \"2017-01-02 00:01:03\"\n" +
-		"\n# --- Amounts ---\n")
+	edited := []byte("description: Test ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\ntimes:\n- id: t1\n  started_at: \"2017-01-02 00:01:01\"\n  ended_at: \"2017-01-02 00:01:03\"\namounts: []\n")
 	u.SetEditQueue(edited)
 
 	if err := tickets.EditTicket(c, u, "1"); err != nil {
@@ -430,10 +427,7 @@ func TestEditTicketTimesCreate(t *testing.T) {
 	c := newTestEditClient(original)
 	u := testhelper.NewReturner()
 
-	edited := []byte("description: Test ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\n" +
-		"\n# --- Times ---\n" +
-		"- started_at: \"2017-01-01 00:01:01\"\n  ended_at: \"2017-01-01 00:01:03\"\n" +
-		"\n# --- Amounts ---\n")
+	edited := []byte("description: Test ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\ntimes:\n- started_at: \"2017-01-01 00:01:01\"\n  ended_at: \"2017-01-01 00:01:03\"\namounts: []\n")
 	u.SetEditQueue(edited)
 
 	if err := tickets.EditTicket(c, u, "1"); err != nil {
@@ -464,9 +458,7 @@ func TestEditTicketTimesDelete(t *testing.T) {
 
 	u := testhelper.NewReturner()
 
-	edited := []byte("description: Test ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\n" +
-		"\n# --- Times ---\n" +
-		"\n# --- Amounts ---\n")
+	edited := []byte("description: Test ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\ntimes: []\namounts: []\n")
 	u.SetEditQueue(edited)
 
 	if err := tickets.EditTicket(c, u, "1"); err != nil {
@@ -489,9 +481,7 @@ func TestEditTicketNoTimesOrAmounts(t *testing.T) {
 	c := newTestEditClient(original)
 	u := testhelper.NewReturner()
 
-	edited := []byte("description: Test ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\n" +
-		"\n# --- Times ---\n" +
-		"\n# --- Amounts ---\n")
+	edited := []byte("description: Test ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\ntimes: []\namounts: []\n")
 	u.SetEditQueue(edited)
 
 	if err := tickets.EditTicket(c, u, "1"); err != nil {
