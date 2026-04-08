@@ -3,8 +3,6 @@ package tui
 import (
 	"io"
 
-	tea "github.com/charmbracelet/bubbletea"
-
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
 )
@@ -24,5 +22,3 @@ func (e editExec) Run() error {
 func (e editExec) SetStdin(r io.Reader)  { _ = r }
 func (e editExec) SetStdout(w io.Writer) { _ = w }
 func (e editExec) SetStderr(w io.Writer) { _ = w }
-
-var _ tea.ExecCommand = editExec{}

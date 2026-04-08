@@ -195,9 +195,9 @@ func (m Model) editTicket(ticketID string) tea.Cmd {
 				return ticketsRefreshedMsg{err: err}
 			}
 
-			tickets, fetchErr := m.client.GetTickets()
+			refreshed, fetchErr := m.client.GetTickets()
 
-			return ticketsRefreshedMsg{tickets: tickets, err: fetchErr}
+			return ticketsRefreshedMsg{tickets: refreshed, err: fetchErr}
 		},
 	)
 }
