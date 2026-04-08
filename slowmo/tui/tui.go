@@ -11,6 +11,7 @@ import (
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
 )
 
@@ -23,6 +24,7 @@ var (
 type TUIClient interface {
 	client.TicketClient
 	client.TimeClient
+	client.AmountClient
 }
 
 // Model is the bubbletea model for the TUI.
@@ -185,9 +187,19 @@ func (m *Model) clampCursor() {
 	}
 }
 
-func (m Model) editTicket(_ string) tea.Cmd {
-	// Replaced with real implementation in Task 4 (exec.go).
-	return nil
+func (m Model) editTicket(ticketID string) tea.Cmd {
+	return tea.Exec(
+		editExec{client: m.client.(tickets.EditClient), ui: m.ui, id: ticketID},
+		func(err error) tea.Msg {
+			if err != nil {
+				return ticketsRefreshedMsg{err: err}
+			}
+
+			tickets, fetchErr := m.client.GetTickets()
+
+			return ticketsRefreshedMsg{tickets: tickets, err: fetchErr}
+		},
+	)
 }
 
 func (m Model) startTime(t *api.Ticket) tea.Cmd {
