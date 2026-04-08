@@ -49,7 +49,7 @@ build:
 
 # Start interactive Claude Code session
 claude:
-    podman-compose --file {{compose_dir}}/docker-compose.claude.yml run --rm --build claude
+    podman-compose --file {{compose_dir}}/docker-compose.claude.yml run --rm --build claude --permission-mode bypassPermissions
 
 # Start Claude Code remote control
 claude-remote:
