@@ -146,7 +146,6 @@ func ticketToA(t *tickets.Ticket) *Ticket {
 		Order:       t.Order,
 	}
 
-
 	if t.ParentID != nil {
 		s := t.ParentID.String()
 		a.ParentId = &s

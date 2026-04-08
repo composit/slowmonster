@@ -37,14 +37,14 @@ type EditClient interface {
 
 // editableTicket is the YAML-friendly representation of a ticket for editing.
 type editableTicket struct {
-	ParentID     *string  `yaml:"parent_id"`
-	Description  string   `yaml:"description"`
-	Notes        string   `yaml:"notes"`
-	StartTime    string   `yaml:"start_time"`
-	DueDate      string   `yaml:"due_date"`
-	ClosedAt     string   `yaml:"closed_at"`
-	Priority     *int64   `yaml:"priority"`
-	DaysInWeek   float32  `yaml:"days_in_week"`
+	ParentID     *string          `yaml:"parent_id"`
+	Description  string           `yaml:"description"`
+	Notes        string           `yaml:"notes"`
+	StartTime    string           `yaml:"start_time"`
+	DueDate      string           `yaml:"due_date"`
+	ClosedAt     string           `yaml:"closed_at"`
+	Priority     *int64           `yaml:"priority"`
+	DaysInWeek   float32          `yaml:"days_in_week"`
 	ChildTickets []string         `yaml:"child_tickets"`
 	Times        []editableTime   `yaml:"times"`
 	Amounts      []editableAmount `yaml:"amounts"`
@@ -52,11 +52,11 @@ type editableTicket struct {
 
 var (
 	// ErrTicketNotFound is returned when a ticket ID does not match any ticket.
-	ErrTicketNotFound         = errors.New("ticket not found")
-	errEmptyDescription       = errors.New("description must not be empty")
-	errDaysInWeekRange        = errors.New("days_in_week must be between 0 and 7")
-	errDueDateBeforeStart     = errors.New("due_date must be after start_time")
-	errEmptyChildDescription  = errors.New("child ticket descriptions must not be empty")
+	ErrTicketNotFound        = errors.New("ticket not found")
+	errEmptyDescription      = errors.New("description must not be empty")
+	errDaysInWeekRange       = errors.New("days_in_week must be between 0 and 7")
+	errDueDateBeforeStart    = errors.New("due_date must be after start_time")
+	errEmptyChildDescription = errors.New("child ticket descriptions must not be empty")
 )
 
 // EditTicket opens a ticket in the user's editor for YAML-based editing,
@@ -370,7 +370,6 @@ func editableToAPI(et *editableTicket, id string) *api.Ticket {
 		ParentId:    et.ParentID,
 	}
 
-
 	if et.StartTime != "" {
 		st, err := time.Parse(display.EditFormat, et.StartTime)
 		if err == nil {
@@ -397,7 +396,6 @@ func editableToAPI(et *editableTicket, id string) *api.Ticket {
 
 	return t
 }
-
 
 func prependError(content []byte, err error) []byte {
 	lines := strings.Split(err.Error(), "\n")

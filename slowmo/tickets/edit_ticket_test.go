@@ -14,11 +14,11 @@ import (
 // testEditClient implements tickets.EditClient for testing.
 type testEditClient struct {
 	*TestTicketClient
-	Times        []*api.Time
-	Amounts      []*api.Amount
-	timeCreates  int
-	timeUpdates  int
-	timeDeletes  int
+	Times         []*api.Time
+	Amounts       []*api.Amount
+	timeCreates   int
+	timeUpdates   int
+	timeDeletes   int
 	amountCreates int
 	amountUpdates int
 	amountDeletes int
