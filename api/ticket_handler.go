@@ -113,6 +113,7 @@ func aToTicket(a *Ticket) (*tickets.Ticket, error) {
 		DaysInWeek:  float32(a.GetDaysInWeek()),
 		Priority:    a.Priority,
 		ParentID:    parentID,
+		Order:       a.Order,
 	}
 
 	if a.ClosedAt != nil {
@@ -142,6 +143,7 @@ func ticketToA(t *tickets.Ticket) *Ticket {
 		Priority:    t.Priority,
 		CreatedAt:   t.CreatedAt.UnixNano(),
 		UpdatedAt:   t.UpdatedAt.UnixNano(),
+		Order:       t.Order,
 	}
 
 
