@@ -14,11 +14,11 @@ import (
 // testEditClient implements tickets.EditClient for testing.
 type testEditClient struct {
 	*TestTicketClient
-	Times        []*api.Time
-	Amounts      []*api.Amount
-	timeCreates  int
-	timeUpdates  int
-	timeDeletes  int
+	Times         []*api.Time
+	Amounts       []*api.Amount
+	timeCreates   int
+	timeUpdates   int
+	timeDeletes   int
 	amountCreates int
 	amountUpdates int
 	amountDeletes int
@@ -281,7 +281,7 @@ func TestEditTicketCreatesChildTickets(t *testing.T) {
 	c := newTestEditClient(original)
 	u := testhelper.NewReturner()
 
-	editedYAML := []byte("description: Parent ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets:\n  - \"Task A\"\n  - \"Task B\"\n")
+	editedYAML := []byte("description: Parent ticket\nnotes: \"\"\nparent_id: null\npriority: null\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets:\n- \"Task A\"\n- \"Task B\"\ntimes: []\namounts: []\n")
 	u.SetEditQueue(editedYAML)
 
 	if err := tickets.EditTicket(c, u, "1"); err != nil {
@@ -304,6 +304,22 @@ func TestEditTicketCreatesChildTickets(t *testing.T) {
 	if c.CreatedTickets[0].ParentId == nil || *c.CreatedTickets[0].ParentId != parentID {
 		t.Errorf("expected first child parent_id %s, got %v", parentID, c.CreatedTickets[0].ParentId)
 	}
+
+	// New children should have order values
+	if c.CreatedTickets[0].Order == nil {
+		t.Error("expected first child to have order value")
+	}
+
+	if c.CreatedTickets[1].Order == nil {
+		t.Error("expected second child to have order value")
+	}
+
+	if c.CreatedTickets[0].Order != nil && c.CreatedTickets[1].Order != nil {
+		if *c.CreatedTickets[0].Order >= *c.CreatedTickets[1].Order {
+			t.Errorf("expected first child order < second, got %f >= %f",
+				*c.CreatedTickets[0].Order, *c.CreatedTickets[1].Order)
+		}
+	}
 }
 
 func TestEditTicketEmptyChildTicketsList(t *testing.T) {
@@ -317,7 +333,7 @@ func TestEditTicketEmptyChildTicketsList(t *testing.T) {
 	c := newTestEditClient(original)
 	u := testhelper.NewReturner()
 
-	editedYAML := []byte("description: Parent ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\n")
+	editedYAML := []byte("description: Parent ticket\nnotes: \"\"\nparent_id: null\npriority: null\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\ntimes: []\namounts: []\n")
 	u.SetEditQueue(editedYAML)
 
 	if err := tickets.EditTicket(c, u, "1"); err != nil {
@@ -340,7 +356,7 @@ func TestEditTicketEmptyChildDescriptionRejected(t *testing.T) {
 	c := newTestEditClient(original)
 	u := testhelper.NewReturner()
 
-	invalidYAML := []byte("description: Parent ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets:\n  - \"\"\n")
+	invalidYAML := []byte("description: Parent ticket\nnotes: \"\"\nparent_id: null\npriority: null\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets:\n  - \"\"\ntimes: []\namounts: []\n")
 	u.SetEditQueue(invalidYAML, []byte(""))
 
 	if err := tickets.EditTicket(c, u, "1"); err != nil {
@@ -363,12 +379,12 @@ func TestEditTicketShowsExistingChildren(t *testing.T) {
 		Description: "Parent ticket",
 	}
 	child1 := &api.Ticket{
-		Id:          "10",
+		Id:          "019632ab-1234-7000-8000-000000000001",
 		Description: "Open child",
 		ParentId:    &parentID,
 	}
 	child2 := &api.Ticket{
-		Id:          "12",
+		Id:          "019632ab-5678-7000-8000-000000000002",
 		Description: "Closed child",
 		ParentId:    &parentID,
 		ClosedAt:    &closedAt,
@@ -377,7 +393,7 @@ func TestEditTicketShowsExistingChildren(t *testing.T) {
 	c := newTestEditClient(parent, child1, child2)
 	u := testhelper.NewReturner()
 
-	editedYAML := []byte("description: Parent ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\n")
+	editedYAML := []byte("description: Parent ticket\nnotes: \"\"\nparent_id: null\npriority: null\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets:\n- \"019632ab: Open child\"\n- \"019632ab: Closed child\"\ntimes: []\namounts: []\n")
 	u.SetEditQueue(editedYAML)
 
 	if err := tickets.EditTicket(c, u, "1"); err != nil {
@@ -404,7 +420,7 @@ func TestEditTicketWithTimesUpdate(t *testing.T) {
 
 	u := testhelper.NewReturner()
 
-	edited := []byte("description: Test ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\ntimes:\n- id: t1\n  started_at: \"2017-01-02 00:01:01\"\n  ended_at: \"2017-01-02 00:01:03\"\namounts: []\n")
+	edited := []byte("description: Test ticket\nnotes: \"\"\nparent_id: null\npriority: null\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\ntimes:\n- id: t1\n  started_at: \"2017-01-02 00:01:01\"\n  ended_at: \"2017-01-02 00:01:03\"\namounts: []\n")
 	u.SetEditQueue(edited)
 
 	if err := tickets.EditTicket(c, u, "1"); err != nil {
@@ -427,7 +443,7 @@ func TestEditTicketTimesCreate(t *testing.T) {
 	c := newTestEditClient(original)
 	u := testhelper.NewReturner()
 
-	edited := []byte("description: Test ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\ntimes:\n- started_at: \"2017-01-01 00:01:01\"\n  ended_at: \"2017-01-01 00:01:03\"\namounts: []\n")
+	edited := []byte("description: Test ticket\nnotes: \"\"\nparent_id: null\npriority: null\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\ntimes:\n- started_at: \"2017-01-01 00:01:01\"\n  ended_at: \"2017-01-01 00:01:03\"\namounts: []\n")
 	u.SetEditQueue(edited)
 
 	if err := tickets.EditTicket(c, u, "1"); err != nil {
@@ -458,7 +474,7 @@ func TestEditTicketTimesDelete(t *testing.T) {
 
 	u := testhelper.NewReturner()
 
-	edited := []byte("description: Test ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\ntimes: []\namounts: []\n")
+	edited := []byte("description: Test ticket\nnotes: \"\"\nparent_id: null\npriority: null\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\ntimes: []\namounts: []\n")
 	u.SetEditQueue(edited)
 
 	if err := tickets.EditTicket(c, u, "1"); err != nil {
@@ -481,7 +497,7 @@ func TestEditTicketNoTimesOrAmounts(t *testing.T) {
 	c := newTestEditClient(original)
 	u := testhelper.NewReturner()
 
-	edited := []byte("description: Test ticket\nnotes: \"\"\nparent_id: null\npriority: 0\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\ntimes: []\namounts: []\n")
+	edited := []byte("description: Test ticket\nnotes: \"\"\nparent_id: null\npriority: null\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\ntimes: []\namounts: []\n")
 	u.SetEditQueue(edited)
 
 	if err := tickets.EditTicket(c, u, "1"); err != nil {
@@ -494,5 +510,125 @@ func TestEditTicketNoTimesOrAmounts(t *testing.T) {
 
 	if c.amountCreates+c.amountUpdates+c.amountDeletes != 0 {
 		t.Error("expected no amount operations")
+	}
+}
+
+func TestEditTicketReordersExistingChildren(t *testing.T) {
+	t.Parallel()
+
+	parentID := "1"
+	order1 := float64(1.0)
+	order2 := float64(2.0)
+
+	parent := &api.Ticket{
+		Id:          "1",
+		Description: "Parent ticket",
+	}
+	child1 := &api.Ticket{
+		Id:          "019632ab-1234-7000-8000-000000000001",
+		Description: "First child",
+		ParentId:    &parentID,
+		Order:       &order1,
+	}
+	child2 := &api.Ticket{
+		Id:          "019632ab-5678-7000-8000-000000000002",
+		Description: "Second child",
+		ParentId:    &parentID,
+		Order:       &order2,
+	}
+
+	c := newTestEditClient(parent, child1, child2)
+	u := testhelper.NewReturner()
+
+	// Reverse the order of children
+	editedYAML := []byte("description: Parent ticket\nnotes: \"\"\nparent_id: null\npriority: null\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets:\n- \"019632ab: Second child\"\n- \"019632ab: First child\"\ntimes: []\namounts: []\n")
+	u.SetEditQueue(editedYAML)
+
+	if err := tickets.EditTicket(c, u, "1"); err != nil {
+		t.Fatalf("EditTicket failed: %v", err)
+	}
+
+	// The parent ticket update plus order updates for moved children
+	if len(c.UpdatedTickets) < 2 {
+		t.Errorf("expected at least 2 updates (parent + order changes), got %d", len(c.UpdatedTickets))
+	}
+}
+
+func TestEditTicketNewChildBetweenExisting(t *testing.T) {
+	t.Parallel()
+
+	parentID := "1"
+	order1 := float64(1.0)
+	order2 := float64(2.0)
+
+	parent := &api.Ticket{
+		Id:          "1",
+		Description: "Parent ticket",
+	}
+	child1 := &api.Ticket{
+		Id:          "019632ab-1234-7000-8000-000000000001",
+		Description: "First child",
+		ParentId:    &parentID,
+		Order:       &order1,
+	}
+	child2 := &api.Ticket{
+		Id:          "019632ab-5678-7000-8000-000000000002",
+		Description: "Second child",
+		ParentId:    &parentID,
+		Order:       &order2,
+	}
+
+	c := newTestEditClient(parent, child1, child2)
+	u := testhelper.NewReturner()
+
+	// Insert new child between existing ones
+	editedYAML := []byte("description: Parent ticket\nnotes: \"\"\nparent_id: null\npriority: null\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets:\n- \"019632ab: First child\"\n- \"New middle child\"\n- \"019632ab: Second child\"\ntimes: []\namounts: []\n")
+	u.SetEditQueue(editedYAML)
+
+	if err := tickets.EditTicket(c, u, "1"); err != nil {
+		t.Fatalf("EditTicket failed: %v", err)
+	}
+
+	if len(c.CreatedTickets) != 1 {
+		t.Fatalf("expected 1 created ticket, got %d", len(c.CreatedTickets))
+	}
+
+	if c.CreatedTickets[0].GetDescription() != "New middle child" {
+		t.Errorf("expected 'New middle child', got %q", c.CreatedTickets[0].GetDescription())
+	}
+
+	if c.CreatedTickets[0].Order == nil {
+		t.Fatal("expected new child to have order value")
+	}
+
+	if *c.CreatedTickets[0].Order != 1.5 {
+		t.Errorf("expected order 1.5 (between 1.0 and 2.0), got %f", *c.CreatedTickets[0].Order)
+	}
+}
+
+func TestEditTicketMissingExistingChildRejected(t *testing.T) {
+	t.Parallel()
+
+	parentID := "1"
+
+	parent := &api.Ticket{
+		Id:          "1",
+		Description: "Parent ticket",
+	}
+	child1 := &api.Ticket{
+		Id:          "019632ab-1234-7000-8000-000000000001",
+		Description: "First child",
+		ParentId:    &parentID,
+	}
+
+	c := newTestEditClient(parent, child1)
+	u := testhelper.NewReturner()
+
+	// Missing child1 from the list — should re-prompt, then empty file aborts
+	invalidYAML := []byte("description: Parent ticket\nnotes: \"\"\nparent_id: null\npriority: null\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets: []\ntimes: []\namounts: []\n")
+	u.SetEditQueue(invalidYAML, []byte(""))
+
+	if err := tickets.EditTicket(c, u, "1"); err != nil {
+		t.Fatalf("EditTicket should abort gracefully on empty file: %v", err)
 	}
 }

@@ -91,6 +91,19 @@ func TestAToTicket(t *testing.T) { //nolint:funlen // table-driven test
 				Description: "Root ticket",
 			},
 		},
+		{
+			name: "ticket with order",
+			input: &Ticket{
+				Id:          "00000000-0000-0000-0000-000000000006",
+				Description: "Ordered ticket",
+				Order:       float64Ptr(3.5),
+			},
+			expected: &tickets.Ticket{
+				ID:          uuid.MustParse("00000000-0000-0000-0000-000000000006"),
+				Description: "Ordered ticket",
+				Order:       float64Ptr(3.5),
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -147,6 +160,15 @@ func assertTicketFieldsMatch(t *testing.T, result, expected *tickets.Ticket) {
 		t.Errorf("ParentID mismatch: got %v, want %v", result.ParentID, expected.ParentID)
 	case *result.ParentID != *expected.ParentID:
 		t.Errorf("ParentID mismatch: got %s, want %s", *result.ParentID, *expected.ParentID)
+	}
+
+	switch {
+	case result.Order == nil && expected.Order == nil:
+		// both nil, ok
+	case result.Order == nil || expected.Order == nil:
+		t.Errorf("Order mismatch: got %v, want %v", result.Order, expected.Order)
+	case *result.Order != *expected.Order:
+		t.Errorf("Order mismatch: got %f, want %f", *result.Order, *expected.Order)
 	}
 }
 
@@ -230,6 +252,19 @@ func TestTicketToA(t *testing.T) { //nolint:funlen // table-driven test
 				Description: "Root ticket",
 			},
 		},
+		{
+			name: "ticket with order",
+			input: &tickets.Ticket{
+				ID:          uuid.MustParse("00000000-0000-0000-0000-000000000006"),
+				Description: "Ordered ticket",
+				Order:       float64Ptr(3.5),
+			},
+			expected: &Ticket{
+				Id:          "00000000-0000-0000-0000-000000000006",
+				Description: "Ordered ticket",
+				Order:       float64Ptr(3.5),
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -268,6 +303,15 @@ func assertTicketToAFieldsMatch(t *testing.T, result, expected *Ticket) {
 
 	if result.GetPriority() != expected.GetPriority() {
 		t.Errorf("Priority mismatch: got %d, want %d", result.GetPriority(), expected.GetPriority())
+	}
+
+	switch {
+	case result.Order == nil && expected.Order == nil:
+		// both nil, ok
+	case result.Order == nil || expected.Order == nil:
+		t.Errorf("Order mismatch: got %v, want %v", result.Order, expected.Order)
+	case *result.Order != *expected.Order:
+		t.Errorf("Order mismatch: got %f, want %f", *result.Order, *expected.Order)
 	}
 
 	assertParentIDMatch(t, result, expected)
@@ -425,4 +469,8 @@ func uuidPtr(u uuid.UUID) *uuid.UUID {
 
 func int64Ptr(i int64) *int64 {
 	return &i
+}
+
+func float64Ptr(f float64) *float64 {
+	return &f
 }
