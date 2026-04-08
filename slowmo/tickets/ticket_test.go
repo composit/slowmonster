@@ -97,6 +97,7 @@ type TestTicketClient struct {
 	Error          error
 	Tickets        []*api.Ticket
 	CreatedTickets []*api.Ticket
+	UpdatedTickets []*api.Ticket
 	ReorderedIDs   []string
 	ClearedIDs     []string
 }
@@ -113,7 +114,8 @@ func (c *TestTicketClient) CreateTicket(t *api.Ticket) error {
 }
 
 // UpdateTicket implements client.TicketClient.
-func (c *TestTicketClient) UpdateTicket(_ *api.Ticket) error {
+func (c *TestTicketClient) UpdateTicket(t *api.Ticket) error {
+	c.UpdatedTickets = append(c.UpdatedTickets, t)
 	return c.Error
 }
 
