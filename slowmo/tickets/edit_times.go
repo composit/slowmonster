@@ -348,8 +348,6 @@ OUTER:
 
 func displayTimeDiff(u ui.Interactor, td timeDiff) {
 	if len(td.Creates)+len(td.Updates)+len(td.Deletes) == 0 {
-		u.Displayln("No changes made")
-
 		return
 	}
 

@@ -292,6 +292,16 @@ func buildOrderedItems(entries []string, existingChildren []childInfo) ([]orderI
 	return items, newDescs
 }
 
+func hasOrderUpdates(results []orderItem) bool {
+	for _, r := range results {
+		if r.changed {
+			return true
+		}
+	}
+
+	return false
+}
+
 func applyOrderUpdates(c client.TicketClient, results []orderItem, childByID map[string]*api.Ticket) error {
 	for _, r := range results {
 		if r.id == "" || !r.changed {

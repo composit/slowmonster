@@ -22,6 +22,7 @@ message Ticket {
   int64 created_at = 10;
   int64 updated_at = 11;
   optional double order = 12;
+  optional int64 completed_at = 13;
 }
 
 message TicketQuery {

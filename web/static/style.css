@@ -129,13 +129,30 @@ main {
   border-top: 1px solid var(--color-border);
 }
 
+.ticket-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.5rem;
+}
+
+.ticket-list input[type="checkbox"] {
+  flex-shrink: 0;
+  width: 1.1rem;
+  height: 1.1rem;
+  cursor: pointer;
+  accent-color: var(--color-primary);
+}
+
 .ticket-list a {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.75rem 0.5rem;
+  padding: 0.75rem 0;
   text-decoration: none;
   color: var(--color-text);
+  flex: 1;
+  min-width: 0;
 }
 
 .ticket-list a:hover {
@@ -144,6 +161,11 @@ main {
 
 .ticket-description {
   flex: 1;
+}
+
+.ticket-description.completed {
+  text-decoration: line-through;
+  color: var(--color-muted);
 }
 
 /* Badges */

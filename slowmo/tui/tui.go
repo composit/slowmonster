@@ -303,8 +303,8 @@ func (m Model) headerText() string {
 
 func (m Model) helpText() string {
 	if m.parentID != nil {
-		return "j/k: move  t: children  e: edit  n: notes  s: start  b: back  q: back"
+		return "j/k: move  enter: children  e: edit  n: notes  s: start  ctrl-o: back  q: back"
 	}
 
-	return "j/k: move  t: children  e: edit  n: notes  s: start  q: quit"
+	return "j/k: move  enter: children  e: edit  n: notes  s: start  q: quit"
 }

@@ -19,6 +19,7 @@ var ErrCycleDetected = errors.New("setting this parent would create a cycle")
 // Ticket is an activity that a user can log time or amounts against.
 type Ticket struct {
 	ClosedAt    *time.Time `db:"closed_at" json:"closed_at"`
+	CompletedAt *time.Time `db:"completed_at" json:"completed_at"`
 	StartTime   *time.Time `db:"start_time" json:"start_time"`
 	DueDate     *time.Time `db:"due_date" json:"due_date"`
 	CreatedAt   time.Time  `db:"created_at" json:"created_at"`
@@ -36,7 +37,7 @@ type Ticket struct {
 // GetTicketsByUserID returns all tickets in the database associated with a user id.
 func GetTicketsByUserID(ctx context.Context, id uuid.UUID) ([]Ticket, error) {
 	rows, err := database.Pool.Query(ctx,
-		`SELECT id, user_id, description, notes, closed_at, days_in_week, priority, "order", parent_id, start_time, due_date, created_at, updated_at FROM tickets WHERE user_id = @user_id`,
+		`SELECT id, user_id, description, notes, closed_at, completed_at, days_in_week, priority, "order", parent_id, start_time, due_date, created_at, updated_at FROM tickets WHERE user_id = @user_id`,
 		pgx.NamedArgs{"user_id": id})
 	if err != nil {
 		return []Ticket{}, fmt.Errorf("error fetching tickets by user id: %w", err)
@@ -53,7 +54,7 @@ func GetTicketsByUserID(ctx context.Context, id uuid.UUID) ([]Ticket, error) {
 // GetTicketByID returns a single ticket by its ID, scoped to the given user.
 func GetTicketByID(ctx context.Context, userID, ticketID uuid.UUID) (*Ticket, error) {
 	rows, err := database.Pool.Query(ctx,
-		`SELECT id, user_id, description, notes, closed_at, days_in_week, priority, "order", parent_id, start_time, due_date, created_at, updated_at FROM tickets WHERE id = @id AND user_id = @user_id`,
+		`SELECT id, user_id, description, notes, closed_at, completed_at, days_in_week, priority, "order", parent_id, start_time, due_date, created_at, updated_at FROM tickets WHERE id = @id AND user_id = @user_id`,
 		pgx.NamedArgs{"id": ticketID, "user_id": userID})
 	if err != nil {
 		return nil, fmt.Errorf("error fetching ticket by id: %w", err)
@@ -70,7 +71,7 @@ func GetTicketByID(ctx context.Context, userID, ticketID uuid.UUID) (*Ticket, er
 // GetTicketsByParent returns tickets for a user filtered by parent.
 // If parentID is nil, returns root tickets (where parent_id IS NULL).
 func GetTicketsByParent(ctx context.Context, userID uuid.UUID, parentID *uuid.UUID) ([]Ticket, error) {
-	query := `SELECT id, user_id, description, notes, closed_at, days_in_week, priority, "order", parent_id, start_time, due_date, created_at, updated_at FROM tickets WHERE user_id = @user_id`
+	query := `SELECT id, user_id, description, notes, closed_at, completed_at, days_in_week, priority, "order", parent_id, start_time, due_date, created_at, updated_at FROM tickets WHERE user_id = @user_id`
 	args := pgx.NamedArgs{"user_id": userID}
 
 	if parentID == nil {
@@ -99,13 +100,13 @@ func GetTicketsByParent(ctx context.Context, userID uuid.UUID, parentID *uuid.UU
 func GetAncestors(ctx context.Context, userID, ticketID uuid.UUID) ([]Ticket, error) {
 	rows, err := database.Pool.Query(ctx,
 		`WITH RECURSIVE ancestors AS (
-			SELECT id, user_id, description, notes, closed_at, days_in_week, priority, "order", parent_id, start_time, due_date, created_at, updated_at
+			SELECT id, user_id, description, notes, closed_at, completed_at, days_in_week, priority, "order", parent_id, start_time, due_date, created_at, updated_at
 			FROM tickets WHERE id = (SELECT parent_id FROM tickets WHERE id = @ticket_id AND user_id = @user_id)
 			UNION ALL
 			SELECT t.id, t.user_id, t.description, t.notes, t.closed_at, t.days_in_week, t.priority, t."order", t.parent_id, t.start_time, t.due_date, t.created_at, t.updated_at
 			FROM tickets t JOIN ancestors a ON t.id = a.parent_id
 		)
-		SELECT id, user_id, description, notes, closed_at, days_in_week, priority, "order", parent_id, start_time, due_date, created_at, updated_at FROM ancestors`,
+		SELECT id, user_id, description, notes, closed_at, completed_at, days_in_week, priority, "order", parent_id, start_time, due_date, created_at, updated_at FROM ancestors`,
 		pgx.NamedArgs{"ticket_id": ticketID, "user_id": userID})
 	if err != nil {
 		return nil, fmt.Errorf("error fetching ancestors: %w", err)
@@ -130,13 +131,14 @@ func CreateTicket(ctx context.Context, userID uuid.UUID, ticket *Ticket) (*Ticke
 	ticket.ID = uuid.Must(uuid.NewV7())
 
 	err := database.Pool.QueryRow(ctx,
-		`INSERT INTO tickets (id, user_id, description, notes, closed_at, days_in_week, priority, "order", parent_id, start_time, due_date) VALUES (@id, @user_id, @description, @notes, @closed_at, @days_in_week, @priority, @order, @parent_id, @start_time, @due_date) RETURNING created_at, updated_at`,
+		`INSERT INTO tickets (id, user_id, description, notes, closed_at, completed_at, days_in_week, priority, "order", parent_id, start_time, due_date) VALUES (@id, @user_id, @description, @notes, @closed_at, @completed_at, @days_in_week, @priority, @order, @parent_id, @start_time, @due_date) RETURNING created_at, updated_at`,
 		pgx.NamedArgs{
 			"id":           ticket.ID,
 			"user_id":      ticket.UserID,
 			"description":  ticket.Description,
 			"notes":        ticket.Notes,
 			"closed_at":    ticket.ClosedAt,
+			"completed_at": ticket.CompletedAt,
 			"days_in_week": ticket.DaysInWeek,
 			"priority":     ticket.Priority,
 			"order":        ticket.Order,
@@ -157,7 +159,7 @@ func UpdateTicket(ctx context.Context, userID uuid.UUID, ticket *Ticket) (*Ticke
 	ticket.UserID = userID
 
 	rows, err := database.Pool.Query(ctx,
-		`SELECT id, user_id, description, notes, closed_at, days_in_week, priority, "order", parent_id, start_time, due_date, created_at, updated_at FROM tickets WHERE id = @id AND user_id = @user_id`,
+		`SELECT id, user_id, description, notes, closed_at, completed_at, days_in_week, priority, "order", parent_id, start_time, due_date, created_at, updated_at FROM tickets WHERE id = @id AND user_id = @user_id`,
 		pgx.NamedArgs{
 			"id":      ticket.ID,
 			"user_id": ticket.UserID,
@@ -186,11 +188,12 @@ func UpdateTicket(ctx context.Context, userID uuid.UUID, ticket *Ticket) (*Ticke
 	}
 
 	err = database.Pool.QueryRow(ctx,
-		`UPDATE tickets SET description = @description, notes = @notes, closed_at = @closed_at, days_in_week = @days_in_week, priority = @priority, "order" = @order, parent_id = @parent_id, start_time = @start_time, due_date = @due_date WHERE user_id = @user_id AND id = @id RETURNING updated_at`,
+		`UPDATE tickets SET description = @description, notes = @notes, closed_at = @closed_at, completed_at = @completed_at, days_in_week = @days_in_week, priority = @priority, "order" = @order, parent_id = @parent_id, start_time = @start_time, due_date = @due_date WHERE user_id = @user_id AND id = @id RETURNING updated_at`,
 		pgx.NamedArgs{
 			"description":  newTicket.Description,
 			"notes":        newTicket.Notes,
 			"closed_at":    newTicket.ClosedAt,
+			"completed_at": newTicket.CompletedAt,
 			"days_in_week": newTicket.DaysInWeek,
 			"priority":     newTicket.Priority,
 			"order":        newTicket.Order,
@@ -217,6 +220,7 @@ func mergeTicket(old, updated *Ticket) *Ticket {
 	old.DaysInWeek = updated.DaysInWeek
 	old.ParentID = updated.ParentID
 	old.ClosedAt = updated.ClosedAt
+	old.CompletedAt = updated.CompletedAt
 	old.StartTime = updated.StartTime
 	old.DueDate = updated.DueDate
 

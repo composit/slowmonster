@@ -1,14 +1,22 @@
+{{define "ticket_list_item"}}
+<li id="ticket-{{.Ticket.ID}}">
+  <input type="checkbox" {{if .Ticket.CompletedAt}}checked{{end}}
+    hx-post="/tickets/{{.Ticket.ID}}/complete"
+    hx-target="#ticket-{{.Ticket.ID}}"
+    hx-swap="outerHTML">
+  <a href="/tickets/{{.Ticket.ID}}" hx-get="/tickets/{{.Ticket.ID}}" hx-target="main" hx-push-url="true">
+    <span class="ticket-description{{if .Ticket.CompletedAt}} completed{{end}}">{{.Ticket.Description}}</span>
+    {{if .Ticket.Priority}}<span class="badge priority">P{{.Ticket.Priority}}</span>{{end}}
+    {{if .Ticket.DueDate}}<span class="badge due">Due {{formatDate .Ticket.DueDate}}</span>{{end}}
+  </a>
+</li>
+{{end}}
+
 {{define "ticket_list"}}
 {{if .Tickets}}
 <ul class="ticket-list">
   {{range .Tickets}}
-  <li>
-    <a href="/tickets/{{.ID}}" hx-get="/tickets/{{.ID}}" hx-target="main" hx-push-url="true">
-      <span class="ticket-description">{{.Description}}</span>
-      {{if .Priority}}<span class="badge priority">P{{.Priority}}</span>{{end}}
-      {{if .DueDate}}<span class="badge due">Due {{formatDate .DueDate}}</span>{{end}}
-    </a>
-  </li>
+  {{template "ticket_list_item" (dict "Ticket" .)}}
   {{end}}
 </ul>
 {{else}}

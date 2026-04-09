@@ -196,8 +196,6 @@ func editLoop(c EditClient, u ui.Interactor, content []byte, ticketID string, ch
 			return fmt.Errorf("updating ticket: %w", err)
 		}
 
-		u.Displayf("Ticket %s updated.\n", ticketID)
-
 		childByID := make(map[string]*api.Ticket, len(apiChildren))
 		for _, ch := range apiChildren {
 			childByID[ch.GetId()] = ch
@@ -214,11 +212,21 @@ func editLoop(c EditClient, u ui.Interactor, content []byte, ticketID string, ch
 		td := diffTimes(origTimes, newTimes)
 		ad := diffAmounts(origAmounts, newAmounts)
 
-		displayTimeDiff(u, td)
-		displayAmountDiff(u, ad)
-
+		hasOrderChanges := hasOrderUpdates(results) || len(newDescs) > 0
 		hasTimeChanges := len(td.Creates)+len(td.Updates)+len(td.Deletes) > 0
 		hasAmountChanges := len(ad.Creates)+len(ad.Updates)+len(ad.Deletes) > 0
+		hasTicketChanges := string(edited) != string(content)
+
+		if !hasTicketChanges && !hasOrderChanges && !hasTimeChanges && !hasAmountChanges {
+			u.Displayln("No changes made.")
+
+			return nil
+		}
+
+		u.Displayf("Ticket %s updated.\n", ticketID)
+
+		displayTimeDiff(u, td)
+		displayAmountDiff(u, ad)
 
 		if hasTimeChanges || hasAmountChanges {
 			if waitErr := u.Wait(); waitErr != nil {

@@ -256,6 +256,38 @@ func (h *handlers) updateTicket(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, redirectTo, http.StatusSeeOther)
 }
 
+// toggleComplete toggles the completed_at timestamp on a ticket.
+func (h *handlers) toggleComplete(w http.ResponseWriter, r *http.Request) {
+	userID := userIDFromRequest(r)
+
+	ticketID, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	ticket, err := tickets.GetTicketByID(r.Context(), userID, ticketID)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	if ticket.CompletedAt == nil {
+		now := time.Now()
+		ticket.CompletedAt = &now
+	} else {
+		ticket.CompletedAt = nil
+	}
+
+	ticket, err = tickets.UpdateTicket(r.Context(), userID, ticket)
+	if err != nil {
+		h.serverError(w, "toggling completion", err)
+		return
+	}
+
+	h.render(w, "ticket_list_item", pageData{Ticket: ticket})
+}
+
 // startTimer starts a new time entry for a ticket.
 func (h *handlers) startTimer(w http.ResponseWriter, r *http.Request) {
 	userID := userIDFromRequest(r)

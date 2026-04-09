@@ -35,6 +35,7 @@ type Ticket struct {
 	CreatedAt     int64                  `protobuf:"varint,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt     int64                  `protobuf:"varint,11,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	Order         *float64               `protobuf:"fixed64,12,opt,name=order,proto3,oneof" json:"order,omitempty"`
+	CompletedAt   *int64                 `protobuf:"varint,13,opt,name=completed_at,json=completedAt,proto3,oneof" json:"completed_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -149,6 +150,13 @@ func (x *Ticket) GetUpdatedAt() int64 {
 func (x *Ticket) GetOrder() float64 {
 	if x != nil && x.Order != nil {
 		return *x.Order
+	}
+	return 0
+}
+
+func (x *Ticket) GetCompletedAt() int64 {
+	if x != nil && x.CompletedAt != nil {
+		return *x.CompletedAt
 	}
 	return 0
 }
@@ -289,7 +297,7 @@ var File_api_ticket_proto protoreflect.FileDescriptor
 
 const file_api_ticket_proto_rawDesc = "" +
 	"\n" +
-	"\x10api/ticket.proto\x12\x03api\"\xc3\x03\n" +
+	"\x10api/ticket.proto\x12\x03api\"\xfc\x03\n" +
 	"\x06Ticket\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12 \n" +
@@ -307,7 +315,8 @@ const file_api_ticket_proto_rawDesc = "" +
 	" \x01(\x03R\tcreatedAt\x12\x1d\n" +
 	"\n" +
 	"updated_at\x18\v \x01(\x03R\tupdatedAt\x12\x19\n" +
-	"\x05order\x18\f \x01(\x01H\x05R\x05order\x88\x01\x01B\f\n" +
+	"\x05order\x18\f \x01(\x01H\x05R\x05order\x88\x01\x01\x12&\n" +
+	"\fcompleted_at\x18\r \x01(\x03H\x06R\vcompletedAt\x88\x01\x01B\f\n" +
 	"\n" +
 	"_closed_atB\v\n" +
 	"\t_priorityB\f\n" +
@@ -315,7 +324,8 @@ const file_api_ticket_proto_rawDesc = "" +
 	"_parent_idB\r\n" +
 	"\v_start_timeB\v\n" +
 	"\t_due_dateB\b\n" +
-	"\x06_order\"&\n" +
+	"\x06_orderB\x0f\n" +
+	"\r_completed_at\"&\n" +
 	"\vTicketQuery\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\"S\n" +
 	"\x15ReorderTicketsRequest\x12\x1d\n" +

@@ -121,6 +121,11 @@ func aToTicket(a *Ticket) (*tickets.Ticket, error) {
 		t.ClosedAt = &c
 	}
 
+	if a.CompletedAt != nil {
+		c := time.Unix(0, a.GetCompletedAt())
+		t.CompletedAt = &c
+	}
+
 	if a.StartTime != nil {
 		st := time.Unix(0, a.GetStartTime())
 		t.StartTime = &st
@@ -154,6 +159,11 @@ func ticketToA(t *tickets.Ticket) *Ticket {
 	if t.ClosedAt != nil {
 		closedAt := t.ClosedAt.UnixNano()
 		a.ClosedAt = &closedAt
+	}
+
+	if t.CompletedAt != nil {
+		completedAt := t.CompletedAt.UnixNano()
+		a.CompletedAt = &completedAt
 	}
 
 	if t.StartTime != nil {

@@ -276,8 +276,6 @@ OUTER:
 
 func displayAmountDiff(u ui.Interactor, ad amountDiff) {
 	if len(ad.Creates)+len(ad.Updates)+len(ad.Deletes) == 0 {
-		u.Displayln("No changes made")
-
 		return
 	}
 
