@@ -292,23 +292,43 @@ func buildOrderedItems(entries []string, existingChildren []childInfo) ([]orderI
 	return items, newDescs
 }
 
-func applyOrderUpdates(c client.TicketClient, results []orderItem) error {
+func applyOrderUpdates(c client.TicketClient, results []orderItem, childByID map[string]*api.Ticket) error {
 	for _, r := range results {
 		if r.id == "" || !r.changed {
 			continue
 		}
 
-		order := r.newOrder
+		child, ok := childByID[r.id]
+		if !ok {
+			continue
+		}
 
-		if err := c.UpdateTicket(&api.Ticket{
-			Id:    r.id,
-			Order: &order,
-		}); err != nil {
+		order := r.newOrder
+		update := cloneTicketWithOrder(child, &order)
+
+		if err := c.UpdateTicket(update); err != nil {
 			return fmt.Errorf("updating order for ticket %s: %w", r.id, err)
 		}
 	}
 
 	return nil
+}
+
+// cloneTicketWithOrder creates a new api.Ticket with all fields copied from
+// the source and the Order field replaced with the given value.
+func cloneTicketWithOrder(src *api.Ticket, order *float64) *api.Ticket {
+	return &api.Ticket{
+		Id:          src.Id,
+		Description: src.Description,
+		Notes:       src.Notes,
+		DaysInWeek:  src.DaysInWeek,
+		Priority:    src.Priority,
+		ParentId:    src.ParentId,
+		ClosedAt:    src.ClosedAt,
+		StartTime:   src.StartTime,
+		DueDate:     src.DueDate,
+		Order:       order,
+	}
 }
 
 func createOrderedChildTickets(c client.TicketClient, u ui.Interactor, parentID string, results []orderItem, newDescs map[int]string) error {

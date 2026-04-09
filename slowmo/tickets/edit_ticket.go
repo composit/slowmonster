@@ -106,7 +106,7 @@ func EditTicket(c EditClient, u ui.Interactor, ticketID string) error {
 		return fmt.Errorf("marshaling ticket to YAML: %w", err)
 	}
 
-	return editLoop(c, u, content, ticket.GetId(), children, times, amounts)
+	return editLoop(c, u, content, ticket.GetId(), children, apiChildren, times, amounts)
 }
 
 func findTicket(c client.TicketClient, ticketID string) (*api.Ticket, error) {
@@ -140,7 +140,7 @@ func findChildren(tickets []*api.Ticket, parentID string) []*api.Ticket {
 	return children
 }
 
-func editLoop(c EditClient, u ui.Interactor, content []byte, ticketID string, children []childInfo, origTimes []Time, origAmounts []Amount) error {
+func editLoop(c EditClient, u ui.Interactor, content []byte, ticketID string, children []childInfo, apiChildren []*api.Ticket, origTimes []Time, origAmounts []Amount) error {
 	for {
 		edited, editErr := u.Edit(content, ".yaml")
 		if editErr != nil {
@@ -198,7 +198,12 @@ func editLoop(c EditClient, u ui.Interactor, content []byte, ticketID string, ch
 
 		u.Displayf("Ticket %s updated.\n", ticketID)
 
-		if err := applyOrderUpdates(c, results); err != nil {
+		childByID := make(map[string]*api.Ticket, len(apiChildren))
+		for _, ch := range apiChildren {
+			childByID[ch.GetId()] = ch
+		}
+
+		if err := applyOrderUpdates(c, results, childByID); err != nil {
 			return fmt.Errorf("updating child order: %w", err)
 		}
 

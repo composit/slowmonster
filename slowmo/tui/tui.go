@@ -160,6 +160,10 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if t := m.selectedTicket(); t != nil {
 			return m, m.editTicket(t.GetId())
 		}
+	case "n":
+		if t := m.selectedTicket(); t != nil {
+			return m, m.editNotes(t.GetId())
+		}
 	case "s":
 		if t := m.selectedTicket(); t != nil {
 			return m, m.startTime(t)
@@ -190,6 +194,21 @@ func (m *Model) clampCursor() {
 func (m Model) editTicket(ticketID string) tea.Cmd {
 	return tea.Exec(
 		editExec{client: m.client.(tickets.EditClient), ui: m.ui, id: ticketID},
+		func(err error) tea.Msg {
+			if err != nil {
+				return ticketsRefreshedMsg{err: err}
+			}
+
+			refreshed, fetchErr := m.client.GetTickets()
+
+			return ticketsRefreshedMsg{tickets: refreshed, err: fetchErr}
+		},
+	)
+}
+
+func (m Model) editNotes(ticketID string) tea.Cmd {
+	return tea.Exec(
+		notesExec{client: m.client, ui: m.ui, id: ticketID},
 		func(err error) tea.Msg {
 			if err != nil {
 				return ticketsRefreshedMsg{err: err}
@@ -268,8 +287,8 @@ func (m Model) headerText() string {
 
 func (m Model) helpText() string {
 	if m.parentID != nil {
-		return "j/k: move  t: children  e: edit  s: start  b: back  q: back"
+		return "j/k: move  t: children  e: edit  n: notes  s: start  b: back  q: back"
 	}
 
-	return "j/k: move  t: children  e: edit  s: start  q: quit"
+	return "j/k: move  t: children  e: edit  n: notes  s: start  q: quit"
 }

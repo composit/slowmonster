@@ -550,7 +550,18 @@ func TestEditTicketReordersExistingChildren(t *testing.T) {
 
 	// The parent ticket update plus order updates for moved children
 	if len(c.UpdatedTickets) < 2 {
-		t.Errorf("expected at least 2 updates (parent + order changes), got %d", len(c.UpdatedTickets))
+		t.Fatalf("expected at least 2 updates (parent + order changes), got %d", len(c.UpdatedTickets))
+	}
+
+	// Order updates must preserve child ticket data (description, parent_id).
+	for _, u := range c.UpdatedTickets[1:] {
+		if u.GetDescription() == "" {
+			t.Errorf("order update for %s has empty description", u.GetId())
+		}
+
+		if u.ParentId == nil {
+			t.Errorf("order update for %s lost parent_id", u.GetId())
+		}
 	}
 }
 
