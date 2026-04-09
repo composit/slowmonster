@@ -3,6 +3,7 @@ package tui
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -69,6 +70,21 @@ func (m Model) VisibleTickets() []*api.Ticket {
 			}
 		}
 	}
+
+	sort.Slice(visible, func(i, j int) bool {
+		oi, oj := visible[i].Order, visible[j].Order
+
+		switch {
+		case oi != nil && oj != nil:
+			return *oi < *oj
+		case oi != nil:
+			return true
+		case oj != nil:
+			return false
+		default:
+			return visible[i].GetId() < visible[j].GetId()
+		}
+	})
 
 	return visible
 }
@@ -145,14 +161,14 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if m.cursor < len(visible)-1 {
 			m.cursor++
 		}
-	case "t":
+	case "enter":
 		if t := m.selectedTicket(); t != nil {
 			m.stack = append(m.stack, stackEntry{parentID: m.parentID, cursor: m.cursor})
 			id := t.GetId()
 			m.parentID = &id
 			m.cursor = 0
 		}
-	case "b", "esc":
+	case "ctrl+o", "esc":
 		if m.parentID != nil {
 			return m.goBack(), nil
 		}
