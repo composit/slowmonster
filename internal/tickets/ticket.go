@@ -103,7 +103,7 @@ func GetAncestors(ctx context.Context, userID, ticketID uuid.UUID) ([]Ticket, er
 			SELECT id, user_id, description, notes, closed_at, completed_at, days_in_week, priority, "order", parent_id, start_time, due_date, created_at, updated_at
 			FROM tickets WHERE id = (SELECT parent_id FROM tickets WHERE id = @ticket_id AND user_id = @user_id)
 			UNION ALL
-			SELECT t.id, t.user_id, t.description, t.notes, t.closed_at, t.days_in_week, t.priority, t."order", t.parent_id, t.start_time, t.due_date, t.created_at, t.updated_at
+			SELECT t.id, t.user_id, t.description, t.notes, t.closed_at, t.completed_at, t.days_in_week, t.priority, t."order", t.parent_id, t.start_time, t.due_date, t.created_at, t.updated_at
 			FROM tickets t JOIN ancestors a ON t.id = a.parent_id
 		)
 		SELECT id, user_id, description, notes, closed_at, completed_at, days_in_week, priority, "order", parent_id, start_time, due_date, created_at, updated_at FROM ancestors`,
