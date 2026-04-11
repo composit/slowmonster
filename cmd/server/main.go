@@ -79,7 +79,7 @@ func serve(ctx context.Context, grpcPort, httpPort int, privateKeyFile, publicKe
 		return fmt.Errorf("creating HTTP server: %w", err)
 	}
 
-	g, _ := errgroup.WithContext(ctx)
+	g, gctx := errgroup.WithContext(ctx)
 
 	g.Go(func() error {
 		slog.InfoContext(ctx, "gRPC server ready", "address", lis.Addr().String())
@@ -99,6 +99,13 @@ func serve(ctx context.Context, grpcPort, httpPort int, privateKeyFile, publicKe
 		}
 
 		return nil
+	})
+
+	g.Go(func() error {
+		<-gctx.Done()
+		slog.InfoContext(ctx, "shutting down servers")
+		grpcServer.GracefulStop()
+		return httpServer.Shutdown(context.Background())
 	})
 
 	return g.Wait()
