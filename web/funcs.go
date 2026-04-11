@@ -48,7 +48,7 @@ func templateFuncs() template.FuncMap { //nolint:funlen // template func registr
 		},
 		"shortID": func(id string) string {
 			if len(id) >= 8 {
-				return id[:8]
+				return id[len(id)-8:]
 			}
 
 			return id

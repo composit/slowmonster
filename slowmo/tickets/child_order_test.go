@@ -13,8 +13,8 @@ func TestParseChildEntries(t *testing.T) {
 	}
 
 	entries := []string{
-		"019632ab: Fix login bug",
-		"019632ab: Add caching",
+		"00000001: Fix login bug",
+		"00000002: Add caching",
 		"Write documentation",
 	}
 
@@ -53,7 +53,7 @@ func TestParseChildEntriesMissingExistingChild(t *testing.T) {
 	}
 
 	entries := []string{
-		"019632ab: Fix login bug",
+		"00000001: Fix login bug",
 		"Write documentation",
 	}
 
@@ -63,17 +63,17 @@ func TestParseChildEntriesMissingExistingChild(t *testing.T) {
 	}
 }
 
-func TestParseChildEntriesAmbiguousPrefix(t *testing.T) {
+func TestParseChildEntriesAmbiguousShortID(t *testing.T) {
 	t.Parallel()
 
 	children := []childInfo{
-		{id: "019632ab-1234-7000-8000-000000000001", description: "Fix login bug"},
-		{id: "019632ab-5678-7000-8000-000000000002", description: "Add caching"},
+		{id: "019632ab-1234-7000-8000-aabb00000001", description: "Fix login bug"},
+		{id: "019632ab-5678-7000-8000-ccdd00000001", description: "Add caching"},
 	}
 
 	entries := []string{
-		"019632ab: Fix login bug",
-		"019632ab: Add caching",
+		"00000001: Fix login bug",
+		"00000001: Add caching",
 	}
 
 	existing, _, err := parseChildEntries(entries, children)
@@ -242,11 +242,11 @@ func TestFormatChildEntries(t *testing.T) {
 		t.Fatalf("expected 2 entries, got %d", len(entries))
 	}
 
-	if entries[0] != "019632ab: Fix login bug" {
-		t.Errorf("expected '019632ab: Fix login bug', got %q", entries[0])
+	if entries[0] != "00000001: Fix login bug" {
+		t.Errorf("expected '00000001: Fix login bug', got %q", entries[0])
 	}
 
-	if entries[1] != "019632ab: Add caching" {
-		t.Errorf("expected '019632ab: Add caching', got %q", entries[1])
+	if entries[1] != "00000002: Add caching" {
+		t.Errorf("expected '00000002: Add caching', got %q", entries[1])
 	}
 }

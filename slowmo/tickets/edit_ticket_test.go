@@ -393,7 +393,7 @@ func TestEditTicketShowsExistingChildren(t *testing.T) {
 	c := newTestEditClient(parent, child1, child2)
 	u := testhelper.NewReturner()
 
-	editedYAML := []byte("description: Parent ticket\nnotes: \"\"\nparent_id: null\npriority: null\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets:\n- \"019632ab: Open child\"\n- \"019632ab: Closed child\"\ntimes: []\namounts: []\n")
+	editedYAML := []byte("description: Parent ticket\nnotes: \"\"\nparent_id: null\npriority: null\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets:\n- \"00000001: Open child\"\n- \"00000002: Closed child\"\ntimes: []\namounts: []\n")
 	u.SetEditQueue(editedYAML)
 
 	if err := tickets.EditTicket(c, u, "1"); err != nil {
@@ -541,7 +541,7 @@ func TestEditTicketReordersExistingChildren(t *testing.T) {
 	u := testhelper.NewReturner()
 
 	// Reverse the order of children
-	editedYAML := []byte("description: Parent ticket\nnotes: \"\"\nparent_id: null\npriority: null\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets:\n- \"019632ab: Second child\"\n- \"019632ab: First child\"\ntimes: []\namounts: []\n")
+	editedYAML := []byte("description: Parent ticket\nnotes: \"\"\nparent_id: null\npriority: null\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets:\n- \"00000002: Second child\"\n- \"00000001: First child\"\ntimes: []\namounts: []\n")
 	u.SetEditQueue(editedYAML)
 
 	if err := tickets.EditTicket(c, u, "1"); err != nil {
@@ -593,7 +593,7 @@ func TestEditTicketNewChildBetweenExisting(t *testing.T) {
 	u := testhelper.NewReturner()
 
 	// Insert new child between existing ones
-	editedYAML := []byte("description: Parent ticket\nnotes: \"\"\nparent_id: null\npriority: null\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets:\n- \"019632ab: First child\"\n- \"New middle child\"\n- \"019632ab: Second child\"\ntimes: []\namounts: []\n")
+	editedYAML := []byte("description: Parent ticket\nnotes: \"\"\nparent_id: null\npriority: null\ndays_in_week: 0\nstart_time: \"\"\ndue_date: \"\"\nclosed_at: \"\"\nchild_tickets:\n- \"00000001: First child\"\n- \"New middle child\"\n- \"00000002: Second child\"\ntimes: []\namounts: []\n")
 	u.SetEditQueue(editedYAML)
 
 	if err := tickets.EditTicket(c, u, "1"); err != nil {

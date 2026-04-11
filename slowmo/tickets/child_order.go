@@ -14,7 +14,7 @@ import (
 
 var (
 	errMissingChild = errors.New("existing child ticket missing from list")
-	childPrefixRe   = regexp.MustCompile(`^([0-9a-f]{8}): (.+)$`)
+	childShortIDRe = regexp.MustCompile(`^([0-9a-f]{8}): (.+)$`)
 )
 
 type childInfo struct {
@@ -30,7 +30,7 @@ func parseChildEntries(entries []string, existingChildren []childInfo) ([]childI
 	var newDescs []string
 
 	for _, entry := range entries {
-		m := childPrefixRe.FindStringSubmatch(entry)
+		m := childShortIDRe.FindStringSubmatch(entry)
 		if m == nil {
 			newDescs = append(newDescs, entry)
 			continue
@@ -57,17 +57,17 @@ func parseChildEntries(entries []string, existingChildren []childInfo) ([]childI
 	return existing, newDescs, nil
 }
 
-func matchChild(prefix, desc string, children []childInfo, alreadyMatched map[string]bool) (childInfo, error) {
+func matchChild(shortID, desc string, children []childInfo, alreadyMatched map[string]bool) (childInfo, error) {
 	var candidates []childInfo
 
 	for _, c := range children {
-		if strings.HasPrefix(c.id, prefix) && !alreadyMatched[c.id] {
+		if strings.HasSuffix(c.id, shortID) && !alreadyMatched[c.id] {
 			candidates = append(candidates, c)
 		}
 	}
 
 	if len(candidates) == 0 {
-		return childInfo{}, fmt.Errorf("no existing child matches prefix %q", prefix)
+		return childInfo{}, fmt.Errorf("no existing child matches short ID %q", shortID)
 	}
 
 	if len(candidates) == 1 {
@@ -80,7 +80,7 @@ func matchChild(prefix, desc string, children []childInfo, alreadyMatched map[st
 		}
 	}
 
-	return childInfo{}, fmt.Errorf("ambiguous prefix %q with description %q: no exact match", prefix, desc)
+	return childInfo{}, fmt.Errorf("ambiguous short ID %q with description %q: no exact match", shortID, desc)
 }
 
 type orderItem struct {
@@ -227,8 +227,8 @@ func formatChildEntries(children []childInfo) []string {
 	entries := make([]string, len(children))
 
 	for i, c := range children {
-		prefix := c.id[:8]
-		entries[i] = fmt.Sprintf("%s: %s", prefix, c.description)
+		shortID := c.id[len(c.id)-8:]
+		entries[i] = fmt.Sprintf("%s: %s", shortID, c.description)
 	}
 
 	return entries
@@ -269,7 +269,7 @@ func buildOrderedItems(entries []string, existingChildren []childInfo) ([]orderI
 	newDescs := make(map[int]string)
 
 	for _, entry := range entries {
-		m := childPrefixRe.FindStringSubmatch(entry)
+		m := childShortIDRe.FindStringSubmatch(entry)
 		if m == nil {
 			idx := len(items)
 			items = append(items, orderItem{id: "", existingOrder: nil})
