@@ -1,0 +1,198 @@
+package sync
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"gopkg.in/yaml.v3"
+
+	"git.sr.ht/~mr_mattr/slowmonster/api"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/display"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
+)
+
+// FileTicket is the YAML representation of a ticket stored on the filesystem.
+type FileTicket struct {
+	ID           string                  `yaml:"id"`
+	Description  string                  `yaml:"description"`
+	Notes        string                  `yaml:"notes"`
+	StartTime    string                  `yaml:"start_time"`
+	DueDate      string                  `yaml:"due_date"`
+	ClosedAt     string                  `yaml:"closed_at"`
+	CompletedAt  string                  `yaml:"completed_at"`
+	Priority     *int64                  `yaml:"priority"`
+	DaysInWeek   float32                 `yaml:"days_in_week"`
+	ChildTickets []string                `yaml:"child_tickets"`
+	Times        []tickets.EditableTime   `yaml:"times"`
+	Amounts      []tickets.EditableAmount `yaml:"amounts"`
+}
+
+// MarshalFileTicket converts an API ticket, its children, times, and amounts
+// into a FileTicket and marshals it to YAML bytes.
+func MarshalFileTicket(t *api.Ticket, children []*api.Ticket, times []*api.Time, amounts []*api.Amount, loc *time.Location) ([]byte, error) {
+	ft := apiToFileTicket(t, loc)
+	ft.ChildTickets = formatChildPaths(children)
+	ft.Times = tickets.TimesToEditable(apiTimesToInternal(times), loc)
+	ft.Amounts = tickets.AmountsToEditable(apiAmountsToInternal(amounts), loc)
+
+	data, err := yaml.Marshal(ft)
+	if err != nil {
+		return nil, fmt.Errorf("marshaling file ticket: %w", err)
+	}
+
+	return data, nil
+}
+
+// ParseFileTicket unmarshals YAML bytes into a FileTicket and validates it.
+func ParseFileTicket(data []byte, loc *time.Location) (FileTicket, error) {
+	cleaned := stripCommentLines(data)
+
+	var ft FileTicket
+	if err := yaml.Unmarshal(cleaned, &ft); err != nil {
+		return FileTicket{}, fmt.Errorf("invalid YAML: %w", err)
+	}
+
+	if err := validateFileTicket(&ft, loc); err != nil {
+		return FileTicket{}, err
+	}
+
+	return ft, nil
+}
+
+// FileTicketToAPI builds an api.Ticket from a FileTicket and full UUID.
+func FileTicketToAPI(ft *FileTicket, fullID string, parentFullID *string, loc *time.Location) *api.Ticket {
+	t := &api.Ticket{
+		Id:          fullID,
+		Description: ft.Description,
+		Priority:    ft.Priority,
+		DaysInWeek:  float64(ft.DaysInWeek),
+		ParentId:    parentFullID,
+	}
+
+	setOptionalNanos := func(field string, target **int64) {
+		if field == "" {
+			return
+		}
+
+		parsed, err := time.ParseInLocation(display.EditFormat, field, loc)
+		if err == nil {
+			ns := parsed.UnixNano()
+			*target = &ns
+		}
+	}
+
+	setOptionalNanos(ft.StartTime, &t.StartTime)
+	setOptionalNanos(ft.DueDate, &t.DueDate)
+	setOptionalNanos(ft.ClosedAt, &t.ClosedAt)
+	setOptionalNanos(ft.CompletedAt, &t.CompletedAt)
+
+	return t
+}
+
+func apiToFileTicket(t *api.Ticket, loc *time.Location) FileTicket {
+	internal := tickets.AToTicket(t)
+
+	return FileTicket{
+		ID:          ShortID(t.GetId()),
+		Description: internal.Description,
+		Notes:       "./notes.md",
+		Priority:    internal.Priority,
+		DaysInWeek:  internal.DaysInWeek,
+		StartTime:   tickets.OptionalTimeStr(internal.StartTime, loc),
+		DueDate:     tickets.OptionalTimeStr(internal.DueDate, loc),
+		ClosedAt:    tickets.OptionalTimeStr(internal.ClosedAt, loc),
+		CompletedAt: tickets.OptionalTimeStr(internal.CompletedAt, loc),
+	}
+}
+
+func formatChildPaths(children []*api.Ticket) []string {
+	if len(children) == 0 {
+		return nil
+	}
+
+	paths := make([]string, len(children))
+	for i, c := range children {
+		paths[i] = fmt.Sprintf("%s - %s", ChildPath(ShortID(c.GetId())), c.GetDescription())
+	}
+
+	return paths
+}
+
+func apiTimesToInternal(apiTimes []*api.Time) []tickets.Time {
+	times := make([]tickets.Time, 0, len(apiTimes))
+	for _, t := range apiTimes {
+		times = append(times, tickets.AToTime(t))
+	}
+
+	return times
+}
+
+func apiAmountsToInternal(apiAmounts []*api.Amount) []tickets.Amount {
+	amounts := make([]tickets.Amount, 0, len(apiAmounts))
+	for _, a := range apiAmounts {
+		amounts = append(amounts, tickets.AToAmount(a))
+	}
+
+	return amounts
+}
+
+func validateFileTicket(ft *FileTicket, loc *time.Location) error {
+	if strings.TrimSpace(ft.Description) == "" {
+		return fmt.Errorf("description must not be empty")
+	}
+
+	if ft.DaysInWeek < 0 || ft.DaysInWeek > 7 {
+		return fmt.Errorf("days_in_week must be between 0 and 7")
+	}
+
+	timeFields := []struct {
+		value string
+		name  string
+	}{
+		{ft.StartTime, "start_time"},
+		{ft.DueDate, "due_date"},
+		{ft.ClosedAt, "closed_at"},
+		{ft.CompletedAt, "completed_at"},
+	}
+
+	for _, f := range timeFields {
+		if f.value == "" {
+			continue
+		}
+
+		if _, err := time.ParseInLocation(display.EditFormat, f.value, loc); err != nil {
+			return fmt.Errorf("invalid %s %q: %w", f.name, f.value, err)
+		}
+	}
+
+	if ft.StartTime != "" && ft.DueDate != "" {
+		st, _ := time.ParseInLocation(display.EditFormat, ft.StartTime, loc)
+		dd, _ := time.ParseInLocation(display.EditFormat, ft.DueDate, loc)
+
+		if !dd.After(st) {
+			return fmt.Errorf("due_date must be after start_time")
+		}
+	}
+
+	for _, entry := range ft.ChildTickets {
+		if !IsChildPath(ChildPathFromEntry(entry)) && strings.TrimSpace(entry) == "" {
+			return fmt.Errorf("child ticket entries must not be empty")
+		}
+	}
+
+	return nil
+}
+
+func stripCommentLines(data []byte) []byte {
+	lines := strings.Split(string(data), "\n")
+	filtered := make([]string, 0, len(lines))
+
+	for _, line := range lines {
+		if !strings.HasPrefix(strings.TrimSpace(line), "#") {
+			filtered = append(filtered, line)
+		}
+	}
+
+	return []byte(strings.Join(filtered, "\n"))
+}

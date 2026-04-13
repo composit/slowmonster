@@ -35,7 +35,7 @@ func Add(c client.AmountClient, u ui.Interactor, ticketID string, a float64, amo
 	return nil
 }
 
-func aToAmount(a *api.Amount) Amount {
+func AToAmount(a *api.Amount) Amount {
 	return Amount{
 		ID:          a.GetId(),
 		TicketID:    a.GetTicketId(),

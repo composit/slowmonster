@@ -32,7 +32,7 @@ func EditTimes(c client.TimeClient, u ui.Interactor, tIDs []string, start, end t
 
 	times := []Time{}
 	for _, t := range r {
-		times = append(times, aToTime(t))
+		times = append(times, AToTime(t))
 	}
 
 	if len(times) < 1 {
@@ -53,14 +53,14 @@ func EditTimes(c client.TimeClient, u ui.Interactor, tIDs []string, start, end t
 		return fmt.Errorf("error converting bytes to times: %w", err)
 	}
 
-	diff := diffTimes(times, newTimes)
-	displayTimeDiff(u, diff)
+	diff := DiffTimes(times, newTimes)
+	DisplayTimeDiff(u, diff)
 
 	if waitErr := u.Wait(); waitErr != nil {
 		return fmt.Errorf("error getting user input on diff: %w", waitErr)
 	}
 
-	return submitTimeUpdates(c, diff)
+	return SubmitTimeUpdates(c, diff)
 }
 
 func submitTimeCreates(c client.TimeClient, wg *sync.WaitGroup, ec chan<- error, creates []Time) {
@@ -77,7 +77,7 @@ func submitTimeCreates(c client.TimeClient, wg *sync.WaitGroup, ec chan<- error,
 	}
 }
 
-func submitTimeUpdatesAsync(c client.TimeClient, wg *sync.WaitGroup, ec chan<- error, updates []Time) {
+func SubmitTimeUpdatesAsync(c client.TimeClient, wg *sync.WaitGroup, ec chan<- error, updates []Time) {
 	for _, t := range updates {
 		wg.Add(1)
 
@@ -105,14 +105,14 @@ func submitTimeDeletes(c client.TimeClient, wg *sync.WaitGroup, ec chan<- error,
 	}
 }
 
-func submitTimeUpdates(c client.TimeClient, d timeDiff) error {
+func SubmitTimeUpdates(c client.TimeClient, d TimeDiff) error {
 	//nolint:godox // known improvement
 	// TODO combine all this into one call
 	wg := &sync.WaitGroup{}
 	ec := make(chan error)
 
 	submitTimeCreates(c, wg, ec, d.Creates)
-	submitTimeUpdatesAsync(c, wg, ec, d.Updates)
+	SubmitTimeUpdatesAsync(c, wg, ec, d.Updates)
 	submitTimeDeletes(c, wg, ec, d.Deletes)
 
 	done := make(chan struct{})
@@ -277,14 +277,16 @@ func getTime(str string, loc *time.Location) (*time.Time, error) {
 	return &t, nil
 }
 
-type timeDiff struct {
+// TimeDiff holds the creates, updates, and deletes computed from comparing
+// original and edited time entries.
+type TimeDiff struct {
 	Creates []Time
 	Updates []Time
 	Deletes []Time
 }
 
-func diffTimes(ot, nt []Time) timeDiff {
-	td := timeDiff{
+func DiffTimes(ot, nt []Time) TimeDiff {
+	td := TimeDiff{
 		Deletes: findTimeDeletes(ot, nt),
 	}
 
@@ -346,7 +348,7 @@ OUTER:
 	return d
 }
 
-func displayTimeDiff(u ui.Interactor, td timeDiff) {
+func DisplayTimeDiff(u ui.Interactor, td TimeDiff) {
 	if len(td.Creates)+len(td.Updates)+len(td.Deletes) == 0 {
 		return
 	}

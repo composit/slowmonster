@@ -1,0 +1,269 @@
+package sync
+
+import (
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"time"
+
+	"git.sr.ht/~mr_mattr/slowmonster/api"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
+)
+
+// PushClient combines the client interfaces needed for pushing.
+type PushClient interface {
+	client.TicketClient
+	client.TimeClient
+	client.AmountClient
+}
+
+// Push reads a ticket.yaml file, diffs against the server, and pushes changes.
+// If dataDirOverride is non-empty it is used instead of the default XDG path.
+func Push(c PushClient, yamlPath string, loc *time.Location, dataDirOverride string) error {
+	baseDir, err := ResolveDataDir(dataDirOverride)
+	if err != nil {
+		return fmt.Errorf("resolving data directory: %w", err)
+	}
+
+	absPath, err := filepath.Abs(yamlPath)
+	if err != nil {
+		return fmt.Errorf("resolving absolute path: %w", err)
+	}
+
+	// Extract short ID from path.
+	ticketDir := filepath.Dir(absPath)
+	shortID := ShortIDFromPath(ticketDir)
+
+	// Load state.
+	state, err := LoadState(baseDir)
+	if err != nil {
+		return fmt.Errorf("loading state: %w", err)
+	}
+
+	fullID := state.FullID(shortID)
+	if fullID == "" {
+		return fmt.Errorf("unknown ticket %s: run 'slowmo sync pull' first", shortID)
+	}
+
+	// Read and parse the local ticket.yaml.
+	data, err := os.ReadFile(absPath)
+	if err != nil {
+		return fmt.Errorf("reading ticket file: %w", err)
+	}
+
+	ft, err := ParseFileTicket(data, loc)
+	if err != nil {
+		return fmt.Errorf("parsing ticket file: %w", err)
+	}
+
+	// Read notes.md content.
+	notesPath := filepath.Join(ticketDir, "notes.md")
+
+	notesContent, err := os.ReadFile(notesPath)
+	if err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("reading notes file: %w", err)
+	}
+
+	// Fetch current ticket from server for conflict check and diffing.
+	allTickets, err := c.GetTickets()
+	if err != nil {
+		return fmt.Errorf("fetching tickets: %w", err)
+	}
+
+	var serverTicket *api.Ticket
+
+	for _, t := range allTickets {
+		if t.GetId() == fullID {
+			serverTicket = t
+			break
+		}
+	}
+
+	if serverTicket == nil {
+		return fmt.Errorf("ticket %s no longer exists on server", shortID)
+	}
+
+	// Conflict check.
+	storedState, ok := state.Tickets[shortID]
+	if ok && serverTicket.GetUpdatedAt() > storedState.UpdatedAt {
+		return fmt.Errorf("ticket %s has been updated on the server since last pull; run 'slowmo sync pull' first", shortID)
+	}
+
+	// Resolve parent ID from directory structure.
+	parentShortID := ParentShortIDFromPath(baseDir, absPath)
+
+	var parentFullID *string
+
+	if parentShortID != "" {
+		pid := state.FullID(parentShortID)
+		if pid == "" {
+			return fmt.Errorf("unknown parent ticket %s: run 'slowmo sync pull' first", parentShortID)
+		}
+
+		parentFullID = &pid
+	}
+
+	// Build API ticket from local state.
+	updated := FileTicketToAPI(&ft, fullID, parentFullID, loc)
+	updated.Notes = string(notesContent)
+
+	// Update the ticket.
+	if err := c.UpdateTicket(updated); err != nil {
+		return fmt.Errorf("updating ticket: %w", err)
+	}
+
+	slog.Info("ticket updated", "id", shortID)
+
+	// Handle child ticket ordering and creation.
+	if err := pushChildChanges(c, &ft, fullID, allTickets, state, loc); err != nil {
+		return fmt.Errorf("updating children: %w", err)
+	}
+
+	// Handle time and amount changes.
+	if err := pushTimeAndAmountChanges(c, &ft, fullID, loc); err != nil {
+		return err
+	}
+
+	// Update local state with new updated_at.
+	// Re-fetch the ticket to get the new updated_at.
+	refreshed, err := c.GetTickets()
+	if err == nil {
+		for _, t := range refreshed {
+			if t.GetId() == fullID {
+				state.SetTicket(shortID, fullID, t.GetUpdatedAt())
+				break
+			}
+		}
+	}
+
+	if err := state.Save(baseDir); err != nil {
+		return fmt.Errorf("saving state: %w", err)
+	}
+
+	return nil
+}
+
+func pushChildChanges(c PushClient, ft *FileTicket, ticketID string, allTickets []*api.Ticket, state *State, loc *time.Location) error {
+	// Find existing children on server.
+	serverChildren := tickets.FindChildren(allTickets, ticketID)
+	existingChildren := tickets.APIChildrenToInfo(serverChildren)
+
+	// Separate child paths from new descriptions.
+	var existingEntries []string
+
+	var newDescs []string
+
+	for _, entry := range ft.ChildTickets {
+		path := ChildPathFromEntry(entry)
+		if IsChildPath(path) {
+			childShortID := ShortIDFromChildPath(path)
+			childFullID := state.FullID(childShortID)
+
+			if childFullID == "" {
+				slog.Warn("unknown child ticket, skipping", "shortID", childShortID)
+				continue
+			}
+
+			// Find the child's description from existing children.
+			var desc string
+			for _, c := range existingChildren {
+				if c.ID == childFullID {
+					desc = c.Description
+					break
+				}
+			}
+
+			// Convert to the format parseChildEntries expects: "shortID: description"
+			existingEntries = append(existingEntries, fmt.Sprintf("%s: %s", childShortID, desc))
+		} else {
+			newDescs = append(newDescs, entry)
+		}
+	}
+
+	// Create new child tickets.
+	for i, desc := range newDescs {
+		order := float64(len(existingChildren) + i + 1)
+
+		t := &api.Ticket{
+			Description: desc,
+			ParentId:    &ticketID,
+			Order:       &order,
+		}
+
+		if err := c.CreateTicket(t); err != nil {
+			return fmt.Errorf("creating child ticket %q: %w", desc, err)
+		}
+
+		slog.Info("created child ticket", "description", desc)
+	}
+
+	return nil
+}
+
+func pushTimeAndAmountChanges(c PushClient, ft *FileTicket, ticketID string, loc *time.Location) error {
+	// Fetch current times and amounts from server.
+	serverTimes, err := c.GetTimes(&api.TimeQuery{TicketIds: []string{ticketID}})
+	if err != nil {
+		return fmt.Errorf("fetching times: %w", err)
+	}
+
+	serverAmounts, err := c.GetAmounts(&api.AmountQuery{TicketIds: []string{ticketID}})
+	if err != nil {
+		return fmt.Errorf("fetching amounts: %w", err)
+	}
+
+	// Convert server data to internal types.
+	origTimes := make([]tickets.Time, 0, len(serverTimes))
+	for _, t := range serverTimes {
+		origTimes = append(origTimes, tickets.AToTime(t))
+	}
+
+	origAmounts := make([]tickets.Amount, 0, len(serverAmounts))
+	for _, a := range serverAmounts {
+		origAmounts = append(origAmounts, tickets.AToAmount(a))
+	}
+
+	// Convert local editable entries to internal types.
+	newTimes, err := tickets.ConvertEditableTimes(ft.Times, ticketID, loc)
+	if err != nil {
+		return fmt.Errorf("parsing times: %w", err)
+	}
+
+	newAmounts, err := tickets.ConvertEditableAmounts(ft.Amounts, ticketID, loc)
+	if err != nil {
+		return fmt.Errorf("parsing amounts: %w", err)
+	}
+
+	// Diff and submit.
+	td := tickets.DiffTimes(origTimes, newTimes)
+
+	hasTimeChanges := len(td.Creates)+len(td.Updates)+len(td.Deletes) > 0
+	if hasTimeChanges {
+		if err := tickets.SubmitTimeUpdates(c, td); err != nil {
+			return fmt.Errorf("submitting time updates: %w", err)
+		}
+
+		slog.Info("time entries updated",
+			"created", len(td.Creates),
+			"updated", len(td.Updates),
+			"deleted", len(td.Deletes))
+	}
+
+	ad := tickets.DiffAmounts(origAmounts, newAmounts)
+
+	hasAmountChanges := len(ad.Creates)+len(ad.Updates)+len(ad.Deletes) > 0
+	if hasAmountChanges {
+		if err := tickets.SubmitAmountUpdates(c, ad); err != nil {
+			return fmt.Errorf("submitting amount updates: %w", err)
+		}
+
+		slog.Info("amount entries updated",
+			"created", len(ad.Creates),
+			"updated", len(ad.Updates),
+			"deleted", len(ad.Deletes))
+	}
+
+	return nil
+}

@@ -32,7 +32,7 @@ func EditAmounts(c client.AmountClient, u ui.Interactor, tIDs []string, amounted
 
 	amounts := []Amount{}
 	for _, a := range r {
-		amounts = append(amounts, aToAmount(a))
+		amounts = append(amounts, AToAmount(a))
 	}
 
 	b := byteifyAmounts(amounts, u.Location())
@@ -47,14 +47,14 @@ func EditAmounts(c client.AmountClient, u ui.Interactor, tIDs []string, amounted
 		return fmt.Errorf("error converting bytes to amounts: %w", err)
 	}
 
-	diff := diffAmounts(amounts, newAmounts)
-	displayAmountDiff(u, diff)
+	diff := DiffAmounts(amounts, newAmounts)
+	DisplayAmountDiff(u, diff)
 
 	if waitErr := u.Wait(); waitErr != nil {
 		return fmt.Errorf("error getting user input on diff: %w", waitErr)
 	}
 
-	return submitAmountUpdates(c, diff)
+	return SubmitAmountUpdates(c, diff)
 }
 
 func submitAmountCreates(c client.AmountClient, wg *sync.WaitGroup, ec chan<- error, creates []Amount) {
@@ -71,7 +71,7 @@ func submitAmountCreates(c client.AmountClient, wg *sync.WaitGroup, ec chan<- er
 	}
 }
 
-func submitAmountUpdatesAsync(c client.AmountClient, wg *sync.WaitGroup, ec chan<- error, updates []Amount) {
+func SubmitAmountUpdatesAsync(c client.AmountClient, wg *sync.WaitGroup, ec chan<- error, updates []Amount) {
 	for _, a := range updates {
 		wg.Add(1)
 
@@ -99,14 +99,14 @@ func submitAmountDeletes(c client.AmountClient, wg *sync.WaitGroup, ec chan<- er
 	}
 }
 
-func submitAmountUpdates(c client.AmountClient, d amountDiff) error {
+func SubmitAmountUpdates(c client.AmountClient, d AmountDiff) error {
 	//nolint:godox // known improvement
 	// TODO combine all this into one call
 	wg := &sync.WaitGroup{}
 	ec := make(chan error)
 
 	submitAmountCreates(c, wg, ec, d.Creates)
-	submitAmountUpdatesAsync(c, wg, ec, d.Updates)
+	SubmitAmountUpdatesAsync(c, wg, ec, d.Updates)
 	submitAmountDeletes(c, wg, ec, d.Deletes)
 
 	done := make(chan struct{})
@@ -220,14 +220,14 @@ func lineToAmount(line string, loc *time.Location) (Amount, error) {
 	return a, nil
 }
 
-type amountDiff struct {
+type AmountDiff struct {
 	Creates []Amount
 	Updates []Amount
 	Deletes []Amount
 }
 
-func diffAmounts(oa, na []Amount) amountDiff {
-	ad := amountDiff{
+func DiffAmounts(oa, na []Amount) AmountDiff {
+	ad := AmountDiff{
 		Deletes: findAmountDeletes(oa, na),
 	}
 
@@ -274,7 +274,7 @@ OUTER:
 	return d
 }
 
-func displayAmountDiff(u ui.Interactor, ad amountDiff) {
+func DisplayAmountDiff(u ui.Interactor, ad AmountDiff) {
 	if len(ad.Creates)+len(ad.Updates)+len(ad.Deletes) == 0 {
 		return
 	}

@@ -7,9 +7,9 @@ import (
 func TestParseChildEntries(t *testing.T) {
 	t.Parallel()
 
-	children := []childInfo{
-		{id: "019632ab-1234-7000-8000-000000000001", description: "Fix login bug"},
-		{id: "019632ab-1234-7000-8000-000000000002", description: "Add caching"},
+	children := []ChildInfo{
+		{ID: "019632ab-1234-7000-8000-000000000001", Description: "Fix login bug"},
+		{ID: "019632ab-1234-7000-8000-000000000002", Description: "Add caching"},
 	}
 
 	entries := []string{
@@ -27,12 +27,12 @@ func TestParseChildEntries(t *testing.T) {
 		t.Fatalf("expected 2 existing, got %d", len(existing))
 	}
 
-	if existing[0].id != children[0].id {
-		t.Errorf("expected first existing id %s, got %s", children[0].id, existing[0].id)
+	if existing[0].ID != children[0].ID {
+		t.Errorf("expected first existing id %s, got %s", children[0].ID, existing[0].ID)
 	}
 
-	if existing[1].id != children[1].id {
-		t.Errorf("expected second existing id %s, got %s", children[1].id, existing[1].id)
+	if existing[1].ID != children[1].ID {
+		t.Errorf("expected second existing id %s, got %s", children[1].ID, existing[1].ID)
 	}
 
 	if len(newDescs) != 1 {
@@ -47,9 +47,9 @@ func TestParseChildEntries(t *testing.T) {
 func TestParseChildEntriesMissingExistingChild(t *testing.T) {
 	t.Parallel()
 
-	children := []childInfo{
-		{id: "019632ab-1234-7000-8000-000000000001", description: "Fix login bug"},
-		{id: "019632ab-1234-7000-8000-000000000002", description: "Add caching"},
+	children := []ChildInfo{
+		{ID: "019632ab-1234-7000-8000-000000000001", Description: "Fix login bug"},
+		{ID: "019632ab-1234-7000-8000-000000000002", Description: "Add caching"},
 	}
 
 	entries := []string{
@@ -66,9 +66,9 @@ func TestParseChildEntriesMissingExistingChild(t *testing.T) {
 func TestParseChildEntriesAmbiguousShortID(t *testing.T) {
 	t.Parallel()
 
-	children := []childInfo{
-		{id: "019632ab-1234-7000-8000-aabb00000001", description: "Fix login bug"},
-		{id: "019632ab-5678-7000-8000-ccdd00000001", description: "Add caching"},
+	children := []ChildInfo{
+		{ID: "019632ab-1234-7000-8000-aabb00000001", Description: "Fix login bug"},
+		{ID: "019632ab-5678-7000-8000-ccdd00000001", Description: "Add caching"},
 	}
 
 	entries := []string{
@@ -81,12 +81,12 @@ func TestParseChildEntriesAmbiguousShortID(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	if existing[0].id != children[0].id {
-		t.Errorf("expected first to match %s, got %s", children[0].id, existing[0].id)
+	if existing[0].ID != children[0].ID {
+		t.Errorf("expected first to match %s, got %s", children[0].ID, existing[0].ID)
 	}
 
-	if existing[1].id != children[1].id {
-		t.Errorf("expected second to match %s, got %s", children[1].id, existing[1].id)
+	if existing[1].ID != children[1].ID {
+		t.Errorf("expected second to match %s, got %s", children[1].ID, existing[1].ID)
 	}
 }
 
@@ -231,12 +231,12 @@ func TestCalculateOrderValuesNewItemBetween(t *testing.T) {
 func TestFormatChildEntries(t *testing.T) {
 	t.Parallel()
 
-	children := []childInfo{
-		{id: "019632ab-1234-7000-8000-000000000001", description: "Fix login bug", order: float64Ptr(1.0)},
-		{id: "019632ab-5678-7000-8000-000000000002", description: "Add caching", order: float64Ptr(2.0)},
+	children := []ChildInfo{
+		{ID: "019632ab-1234-7000-8000-000000000001", Description: "Fix login bug", Order: float64Ptr(1.0)},
+		{ID: "019632ab-5678-7000-8000-000000000002", Description: "Add caching", Order: float64Ptr(2.0)},
 	}
 
-	entries := formatChildEntries(children)
+	entries := FormatChildEntries(children)
 
 	if len(entries) != 2 {
 		t.Fatalf("expected 2 entries, got %d", len(entries))

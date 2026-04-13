@@ -17,16 +17,17 @@ var (
 	childShortIDRe = regexp.MustCompile(`^([0-9a-f]{8}): (.+)$`)
 )
 
-type childInfo struct {
-	id          string
-	description string
-	order       *float64
+// ChildInfo holds the metadata for a child ticket used in ordering.
+type ChildInfo struct {
+	ID          string
+	Description string
+	Order       *float64
 }
 
-func parseChildEntries(entries []string, existingChildren []childInfo) ([]childInfo, []string, error) {
+func parseChildEntries(entries []string, existingChildren []ChildInfo) ([]ChildInfo, []string, error) {
 	matched := make(map[string]bool, len(existingChildren))
 
-	var existing []childInfo
+	var existing []ChildInfo
 	var newDescs []string
 
 	for _, entry := range entries {
@@ -44,30 +45,30 @@ func parseChildEntries(entries []string, existingChildren []childInfo) ([]childI
 			return nil, nil, err
 		}
 
-		matched[child.id] = true
+		matched[child.ID] = true
 		existing = append(existing, child)
 	}
 
 	for _, c := range existingChildren {
-		if !matched[c.id] {
-			return nil, nil, fmt.Errorf("%w: %s (%s)", errMissingChild, c.id, c.description)
+		if !matched[c.ID] {
+			return nil, nil, fmt.Errorf("%w: %s (%s)", errMissingChild, c.ID, c.Description)
 		}
 	}
 
 	return existing, newDescs, nil
 }
 
-func matchChild(shortID, desc string, children []childInfo, alreadyMatched map[string]bool) (childInfo, error) {
-	var candidates []childInfo
+func matchChild(shortID, desc string, children []ChildInfo, alreadyMatched map[string]bool) (ChildInfo, error) {
+	var candidates []ChildInfo
 
 	for _, c := range children {
-		if strings.HasSuffix(c.id, shortID) && !alreadyMatched[c.id] {
+		if strings.HasSuffix(c.ID, shortID) && !alreadyMatched[c.ID] {
 			candidates = append(candidates, c)
 		}
 	}
 
 	if len(candidates) == 0 {
-		return childInfo{}, fmt.Errorf("no existing child matches short ID %q", shortID)
+		return ChildInfo{}, fmt.Errorf("no existing child matches short ID %q", shortID)
 	}
 
 	if len(candidates) == 1 {
@@ -75,12 +76,12 @@ func matchChild(shortID, desc string, children []childInfo, alreadyMatched map[s
 	}
 
 	for _, c := range candidates {
-		if c.description == desc {
+		if c.Description == desc {
 			return c, nil
 		}
 	}
 
-	return childInfo{}, fmt.Errorf("ambiguous short ID %q with description %q: no exact match", shortID, desc)
+	return ChildInfo{}, fmt.Errorf("ambiguous short ID %q with description %q: no exact match", shortID, desc)
 }
 
 type orderItem struct {
@@ -223,30 +224,32 @@ func orderBetween(items []orderItem, i int, inPlace []bool) float64 {
 	}
 }
 
-func formatChildEntries(children []childInfo) []string {
+// FormatChildEntries formats child tickets as "shortID: description" strings.
+func FormatChildEntries(children []ChildInfo) []string {
 	entries := make([]string, len(children))
 
 	for i, c := range children {
-		shortID := c.id[len(c.id)-8:]
-		entries[i] = fmt.Sprintf("%s: %s", shortID, c.description)
+		shortID := c.ID[len(c.ID)-8:]
+		entries[i] = fmt.Sprintf("%s: %s", shortID, c.Description)
 	}
 
 	return entries
 }
 
-func apiChildrenToInfo(tickets []*api.Ticket) []childInfo {
-	children := make([]childInfo, len(tickets))
+// APIChildrenToInfo converts API tickets to ChildInfo structs sorted by order.
+func APIChildrenToInfo(tickets []*api.Ticket) []ChildInfo {
+	children := make([]ChildInfo, len(tickets))
 
 	for i, t := range tickets {
-		children[i] = childInfo{
-			id:          t.GetId(),
-			description: t.GetDescription(),
-			order:       t.Order,
+		children[i] = ChildInfo{
+			ID:          t.GetId(),
+			Description: t.GetDescription(),
+			Order:       t.Order,
 		}
 	}
 
 	sort.Slice(children, func(i, j int) bool {
-		oi, oj := children[i].order, children[j].order
+		oi, oj := children[i].Order, children[j].Order
 
 		switch {
 		case oi != nil && oj != nil:
@@ -256,14 +259,14 @@ func apiChildrenToInfo(tickets []*api.Ticket) []childInfo {
 		case oj != nil:
 			return false
 		default:
-			return children[i].id < children[j].id
+			return children[i].ID < children[j].ID
 		}
 	})
 
 	return children
 }
 
-func buildOrderedItems(entries []string, existingChildren []childInfo) ([]orderItem, map[int]string) {
+func buildOrderedItems(entries []string, existingChildren []ChildInfo) ([]orderItem, map[int]string) {
 	matched := make(map[string]bool)
 	items := make([]orderItem, 0, len(entries))
 	newDescs := make(map[int]string)
@@ -285,8 +288,8 @@ func buildOrderedItems(entries []string, existingChildren []childInfo) ([]orderI
 			continue
 		}
 
-		matched[child.id] = true
-		items = append(items, orderItem{id: child.id, existingOrder: child.order})
+		matched[child.ID] = true
+		items = append(items, orderItem{id: child.ID, existingOrder: child.Order})
 	}
 
 	return items, newDescs

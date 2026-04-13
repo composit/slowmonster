@@ -66,7 +66,7 @@ func ListTimes(c client.TimeClient, u ui.Interactor) error {
 
 	times := []Time{}
 	for _, a := range r {
-		times = append(times, aToTime(a))
+		times = append(times, AToTime(a))
 	}
 
 	for _, t := range times {
@@ -84,7 +84,7 @@ func ListTimes(c client.TimeClient, u ui.Interactor) error {
 	return nil
 }
 
-func aToTime(a *api.Time) Time {
+func AToTime(a *api.Time) Time {
 	t := Time{
 		ID:          a.GetId(),
 		TicketID:    a.GetTicketId(),
