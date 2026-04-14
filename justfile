@@ -26,12 +26,18 @@ generate:
 
 # Start local dev environment
 dev:
-    podman-compose --file {{compose_dir}}/docker-compose.yml up --build
+    podman-compose --file {{compose_dir}}/docker-compose.yml down --remove-orphans -v
+    podman pod rm -f -a
+    podman-compose --file {{compose_dir}}/docker-compose.yml up --build --force-recreate
 
 # Seed the local dev database
 seed:
     podman-compose --file {{compose_dir}}/docker-compose.yml exec -T db \
         psql -U slowmonster -d slowmonster < dev/seed.sql
+
+# Clear stuck podman state
+clear-dev:
+    podman-compose --file {{compose_dir}}/docker-compose.yml down --remove-orphans
 
 # Install slowmo CLI locally
 install:
