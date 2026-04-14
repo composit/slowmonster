@@ -61,14 +61,14 @@ func TicketDir(baseDir string, shortIDs ...string) string {
 	return filepath.Join(parts...)
 }
 
-// TicketYAMLPath returns the path to ticket.yaml within a ticket directory.
+// TicketYAMLPath returns the path to ticket.slowmo.yaml within a ticket directory.
 func TicketYAMLPath(ticketDir string) string {
-	return filepath.Join(ticketDir, "ticket.yaml")
+	return filepath.Join(ticketDir, "ticket.slowmo.yaml")
 }
 
-// NotesPath returns the path to notes.md within a ticket directory.
+// NotesPath returns the path to notes.slowmo.md within a ticket directory.
 func NotesPath(ticketDir string) string {
-	return filepath.Join(ticketDir, "notes.md")
+	return filepath.Join(ticketDir, "notes.slowmo.md")
 }
 
 // TrashDir returns the .trash directory under the base data directory.
@@ -83,7 +83,7 @@ func ShortIDFromPath(ticketDir string) string {
 }
 
 // ParentShortIDFromPath extracts the parent ticket's short ID from a
-// ticket.yaml path. Returns empty string if the ticket is at the root level.
+// ticket.slowmo.yaml path. Returns empty string if the ticket is at the root level.
 func ParentShortIDFromPath(baseDir, yamlPath string) string {
 	ticketDir := filepath.Dir(yamlPath)
 	parentDir := filepath.Dir(ticketDir)
@@ -96,30 +96,30 @@ func ParentShortIDFromPath(baseDir, yamlPath string) string {
 }
 
 // IsChildPath returns true if the string looks like a relative child
-// ticket path (e.g., "./abcd1234/ticket.yaml").
+// ticket path (e.g., "./abcd1234/ticket.slowmo.yaml").
 func IsChildPath(entry string) bool {
-	return strings.HasPrefix(entry, "./") && strings.HasSuffix(entry, "/ticket.yaml")
+	return strings.HasPrefix(entry, "./") && strings.HasSuffix(entry, "/ticket.slowmo.yaml")
 }
 
 // ChildPathFromEntry extracts the child path from a child_tickets entry,
-// which may include a description suffix (e.g., "./abcd1234/ticket.yaml - Description").
+// which may include a description suffix (e.g., "./abcd1234/ticket.slowmo.yaml - Description").
 func ChildPathFromEntry(entry string) string {
 	path, _, _ := strings.Cut(entry, " - ")
 	return path
 }
 
 // ShortIDFromChildPath extracts the short ID from a child ticket path
-// like "./abcd1234/ticket.yaml".
+// like "./abcd1234/ticket.slowmo.yaml".
 func ShortIDFromChildPath(entry string) string {
-	// Strip "./" prefix and "/ticket.yaml" suffix
+	// Strip "./" prefix and "/ticket.slowmo.yaml" suffix
 	trimmed := strings.TrimPrefix(entry, "./")
-	trimmed = strings.TrimSuffix(trimmed, "/ticket.yaml")
+	trimmed = strings.TrimSuffix(trimmed, "/ticket.slowmo.yaml")
 
 	return trimmed
 }
 
 // ChildPath formats a short ID as a relative child ticket path
-// suitable for use in ticket.yaml child_tickets entries.
+// suitable for use in ticket.slowmo.yaml child_tickets entries.
 func ChildPath(shortID string) string {
-	return fmt.Sprintf("./%s/ticket.yaml", shortID)
+	return fmt.Sprintf("./%s/ticket.slowmo.yaml", shortID)
 }

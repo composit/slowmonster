@@ -147,19 +147,19 @@ func writeTicketTree(
 	// Sort children by order for this ticket.
 	children := childrenByParent[t.GetId()]
 
-	// Marshal and write ticket.yaml.
+	// Marshal and write ticket.slowmo.yaml.
 	data, err := MarshalFileTicket(t, children, timesByTicket[t.GetId()], amountsByTicket[t.GetId()], loc)
 	if err != nil {
 		return fmt.Errorf("marshaling ticket %s: %w", shortID, err)
 	}
 
 	if err := os.WriteFile(TicketYAMLPath(ticketDir), data, 0o600); err != nil {
-		return fmt.Errorf("writing ticket.yaml for %s: %w", shortID, err)
+		return fmt.Errorf("writing ticket.slowmo.yaml for %s: %w", shortID, err)
 	}
 
-	// Write notes.md.
+	// Write notes.slowmo.md.
 	if err := os.WriteFile(NotesPath(ticketDir), []byte(t.GetNotes()), 0o600); err != nil {
-		return fmt.Errorf("writing notes.md for %s: %w", shortID, err)
+		return fmt.Errorf("writing notes.slowmo.md for %s: %w", shortID, err)
 	}
 
 	// Update state.

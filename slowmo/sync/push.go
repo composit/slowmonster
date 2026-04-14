@@ -19,7 +19,7 @@ type PushClient interface {
 	client.AmountClient
 }
 
-// Push reads a ticket.yaml file, diffs against the server, and pushes changes.
+// Push reads a ticket.slowmo.yaml file, diffs against the server, and pushes changes.
 // If dataDirOverride is non-empty it is used instead of the default XDG path.
 func Push(c PushClient, yamlPath string, loc *time.Location, dataDirOverride string) error {
 	baseDir, err := ResolveDataDir(dataDirOverride)
@@ -47,7 +47,7 @@ func Push(c PushClient, yamlPath string, loc *time.Location, dataDirOverride str
 		return fmt.Errorf("unknown ticket %s: run 'slowmo sync pull' first", shortID)
 	}
 
-	// Read and parse the local ticket.yaml.
+	// Read and parse the local ticket.slowmo.yaml.
 	data, err := os.ReadFile(absPath)
 	if err != nil {
 		return fmt.Errorf("reading ticket file: %w", err)
@@ -58,8 +58,8 @@ func Push(c PushClient, yamlPath string, loc *time.Location, dataDirOverride str
 		return fmt.Errorf("parsing ticket file: %w", err)
 	}
 
-	// Read notes.md content.
-	notesPath := filepath.Join(ticketDir, "notes.md")
+	// Read notes.slowmo.md content.
+	notesPath := filepath.Join(ticketDir, "notes.slowmo.md")
 
 	notesContent, err := os.ReadFile(notesPath)
 	if err != nil && !os.IsNotExist(err) {

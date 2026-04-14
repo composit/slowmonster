@@ -41,7 +41,7 @@ func newSyncPushCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "push",
 		Short: "Push local ticket changes to server",
-		Long:  `Read a local ticket.yaml file, diff against the server, and push changes.`,
+		Long:  `Read a local ticket.slowmo.yaml file, diff against the server, and push changes.`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			app := appFromCmd(cmd)
 
@@ -53,7 +53,7 @@ func newSyncPushCmd() *cobra.Command {
 		},
 	}
 
-	cmd.Flags().StringVar(&filePath, "file", "", "path to the ticket.yaml file to push")
+	cmd.Flags().StringVar(&filePath, "file", "", "path to the ticket.slowmo.yaml file to push")
 
 	return cmd
 }

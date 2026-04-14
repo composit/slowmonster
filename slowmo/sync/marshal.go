@@ -96,7 +96,7 @@ func apiToFileTicket(t *api.Ticket, loc *time.Location) FileTicket {
 	return FileTicket{
 		ID:          ShortID(t.GetId()),
 		Description: internal.Description,
-		Notes:       "./notes.md",
+		Notes:       "./notes.slowmo.md",
 		Priority:    internal.Priority,
 		DaysInWeek:  internal.DaysInWeek,
 		StartTime:   tickets.OptionalTimeStr(internal.StartTime, loc),
