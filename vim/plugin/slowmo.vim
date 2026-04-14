@@ -12,11 +12,6 @@ let g:loaded_slowmo = 1
 augroup slowmo
   autocmd!
 
-  " Filetype detection for ticket files under the slowmo data directory.
-  " Matches slowmo, slowmo-dev, slowmo-staging, etc.
-  autocmd BufRead,BufNewFile */slowmo*/tickets/*/ticket.yaml setfiletype slowmo_ticket
-  autocmd BufRead,BufNewFile */slowmo*/tickets/*/notes.md    setfiletype slowmo_notes
-
   " Ticket files: push on save, configure gf navigation.
   autocmd FileType slowmo_ticket setlocal suffixesadd=.yaml,.md
   autocmd FileType slowmo_ticket setlocal path+=.
