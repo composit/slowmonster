@@ -36,7 +36,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	if errServe := serve(ctx, viper.GetInt("listen_port"), viper.GetInt("http_port"), viper.GetString("private_key_file"), viper.GetString("public_key_file")); errServe != nil {
+	if errServe := serve(ctx, viper.GetInt("grpc_port"), viper.GetInt("http_port"), viper.GetString("private_key_file"), viper.GetString("public_key_file")); errServe != nil {
 		slog.ErrorContext(ctx, "failed to serve", "error", errServe)
 		os.Exit(1)
 	}
@@ -133,7 +133,14 @@ func getConfig(ctx context.Context) error {
 		return fmt.Errorf("failed to get home dir: %w", err)
 	}
 
+	configHome := os.Getenv("XDG_CONFIG_HOME")
+	if configHome == "" {
+		configHome = fmt.Sprintf("%s/.config", home)
+	}
+
 	viper.SetDefault("http_port", 8080)
+	viper.SetDefault("private_key_file", fmt.Sprintf("%s/slowmonster/keys/private.pem", configHome))
+	viper.SetDefault("public_key_file", fmt.Sprintf("%s/slowmonster/keys/public.pem", configHome))
 
 	viper.AddConfigPath(home)
 	viper.AddConfigPath(".")

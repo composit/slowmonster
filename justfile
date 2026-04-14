@@ -40,10 +40,10 @@ install:
 # Build server and migrate binaries
 build:
     mkdir -p build
-    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
+    CGO_ENABLED=0 go build \
         -ldflags '-extldflags "-static"' \
         -o build/server ./cmd/server
-    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
+    CGO_ENABLED=0 go build \
         -ldflags '-extldflags "-static"' \
         -o build/migrate ./cmd/migrate
 
