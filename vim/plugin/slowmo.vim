@@ -13,10 +13,10 @@ augroup slowmo
   autocmd!
 
   " Ticket files: push on save, configure gf navigation.
-  autocmd FileType slowmo_ticket setlocal suffixesadd=.slowmo.yaml,.slowmo.md
-  autocmd FileType slowmo_ticket setlocal path+=.
-  autocmd BufWritePost */slowmo*/tickets/*/ticket.slowmo.yaml silent !slowmo sync push --file %:p
+  autocmd BufRead,BufNewFile *.slowmo.yaml setlocal suffixesadd=.slowmo.yaml,.slowmo.md
+  autocmd BufRead,BufNewFile *.slowmo.yaml setlocal path+=.
+  autocmd BufWritePost */ticket.slowmo.yaml silent !slowmo sync push --file %:p
 
   " Notes files: push the parent ticket on save.
-  autocmd BufWritePost */slowmo*/tickets/*/notes.slowmo.md silent !slowmo sync push --file %:p:h/ticket.slowmo.yaml
+  autocmd BufWritePost */notes.slowmo.md silent !slowmo sync push --file %:p:h/ticket.slowmo.yaml
 augroup END
