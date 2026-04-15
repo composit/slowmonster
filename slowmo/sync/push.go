@@ -1,11 +1,14 @@
 package sync
 
 import (
+	"bytes"
 	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"time"
+
+	"gopkg.in/yaml.v3"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
@@ -22,14 +25,23 @@ type PushClient interface {
 // Push reads a ticket.slowmo.yaml file, diffs against the server, and pushes changes.
 // If dataDirOverride is non-empty it is used instead of the default XDG path.
 func Push(c PushClient, yamlPath string, loc *time.Location, dataDirOverride string) error {
-	baseDir, err := ResolveDataDir(dataDirOverride)
-	if err != nil {
-		return fmt.Errorf("resolving data directory: %w", err)
-	}
-
 	absPath, err := filepath.Abs(yamlPath)
 	if err != nil {
 		return fmt.Errorf("resolving absolute path: %w", err)
+	}
+
+	pushErr := doPush(c, absPath, loc, dataDirOverride)
+	if pushErr != nil {
+		writeSyncErrors(absPath, pushErr, loc)
+	}
+
+	return pushErr
+}
+
+func doPush(c PushClient, absPath string, loc *time.Location, dataDirOverride string) error {
+	baseDir, err := ResolveDataDir(dataDirOverride)
+	if err != nil {
+		return fmt.Errorf("resolving data directory: %w", err)
 	}
 
 	// Extract short ID from path.
@@ -217,10 +229,11 @@ func pushChildChanges(c PushClient, ft *FileTicket, ticketID string, allTickets 
 	serverChildren := tickets.FindChildren(allTickets, ticketID)
 	existingChildren := tickets.APIChildrenToInfo(serverChildren)
 
-	// Separate child paths from new descriptions.
-	var existingEntries []string
-
-	var newDescs []string
+	// Convert child_tickets entries to the "shortID: description" format that
+	// BuildOrderedItems expects.  File-path entries (e.g.
+	// "./abcd1234/ticket.slowmo.yaml - Do something") are converted; plain-text
+	// entries are kept as-is (new child descriptions).
+	entries := make([]string, 0, len(ft.ChildTickets))
 
 	for _, entry := range ft.ChildTickets {
 		path := ChildPathFromEntry(entry)
@@ -233,7 +246,6 @@ func pushChildChanges(c PushClient, ft *FileTicket, ticketID string, allTickets 
 				continue
 			}
 
-			// Find the child's description from existing children.
 			var desc string
 			for _, c := range existingChildren {
 				if c.ID == childFullID {
@@ -242,16 +254,34 @@ func pushChildChanges(c PushClient, ft *FileTicket, ticketID string, allTickets 
 				}
 			}
 
-			// Convert to the format parseChildEntries expects: "shortID: description"
-			existingEntries = append(existingEntries, fmt.Sprintf("%s: %s", childShortID, desc))
+			entries = append(entries, fmt.Sprintf("%s: %s", childShortID, desc))
 		} else {
-			newDescs = append(newDescs, entry)
+			entries = append(entries, entry)
 		}
 	}
 
-	// Create new child tickets.
-	for i, desc := range newDescs {
-		order := float64(len(existingChildren) + i + 1)
+	// Compute ordering and identify new children.
+	items, newDescs := tickets.BuildOrderedItems(entries, existingChildren)
+	results := tickets.CalculateOrderValues(items)
+
+	// Apply order changes to existing children.
+	childByID := make(map[string]*api.Ticket, len(serverChildren))
+	for _, ch := range serverChildren {
+		childByID[ch.GetId()] = ch
+	}
+
+	if err := tickets.ApplyOrderUpdates(c, results, childByID); err != nil {
+		return fmt.Errorf("updating child order: %w", err)
+	}
+
+	// Create new child tickets with computed order values.
+	for i, r := range results {
+		desc, isNew := newDescs[i]
+		if !isNew {
+			continue
+		}
+
+		order := r.NewOrder
 
 		t := &api.Ticket{
 			Description: desc,
@@ -333,4 +363,34 @@ func pushTimeAndAmountChanges(c PushClient, ft *FileTicket, ticketID string, loc
 	}
 
 	return nil
+}
+
+// writeSyncErrors reads the ticket YAML file, sets the sync_errors field, and
+// writes it back. The existing last_synced value is preserved since the sync
+// failed. Best-effort: errors here are silently ignored.
+func writeSyncErrors(yamlPath string, pushErr error, loc *time.Location) {
+	data, err := os.ReadFile(yamlPath)
+	if err != nil {
+		return
+	}
+
+	cleaned := stripCommentLines(data)
+
+	var ft FileTicket
+	if err := yaml.Unmarshal(cleaned, &ft); err != nil {
+		return
+	}
+
+	ft.SyncErrors = []string{pushErr.Error()}
+
+	var buf bytes.Buffer
+
+	enc := yaml.NewEncoder(&buf)
+	enc.SetIndent(2)
+
+	if err := enc.Encode(ft); err != nil {
+		return
+	}
+
+	_ = os.WriteFile(yamlPath, buf.Bytes(), 0o600)
 }

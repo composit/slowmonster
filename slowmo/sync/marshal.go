@@ -27,6 +27,8 @@ type FileTicket struct {
 	ChildTickets []string                `yaml:"child_tickets"`
 	Times        []tickets.EditableTime   `yaml:"times"`
 	Amounts      []tickets.EditableAmount `yaml:"amounts"`
+	LastSynced   string                  `yaml:"last_synced,omitempty"`
+	SyncErrors   []string                `yaml:"sync_errors,omitempty"`
 }
 
 // MarshalFileTicket converts an API ticket, its children, times, and amounts
@@ -36,6 +38,7 @@ func MarshalFileTicket(t *api.Ticket, children []*api.Ticket, times []*api.Time,
 	ft.ChildTickets = formatChildPaths(children)
 	ft.Times = tickets.TimesToEditable(apiTimesToInternal(times), loc)
 	ft.Amounts = tickets.AmountsToEditable(apiAmountsToInternal(amounts), loc)
+	ft.LastSynced = time.Now().In(loc).Format(display.EditFormat)
 
 	var buf bytes.Buffer
 

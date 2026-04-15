@@ -12,7 +12,6 @@ import (
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
-	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
 )
 
@@ -172,10 +171,6 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if m.parentID != nil {
 			return m.goBack(), nil
 		}
-	case "e":
-		if t := m.selectedTicket(); t != nil {
-			return m, m.editTicket(t.GetId())
-		}
 	case "n":
 		if t := m.selectedTicket(); t != nil {
 			return m, m.editNotes(t.GetId())
@@ -205,21 +200,6 @@ func (m *Model) clampCursor() {
 	if m.cursor >= len(visible) {
 		m.cursor = max(0, len(visible)-1)
 	}
-}
-
-func (m Model) editTicket(ticketID string) tea.Cmd {
-	return tea.Exec(
-		editExec{client: m.client.(tickets.EditClient), ui: m.ui, id: ticketID},
-		func(err error) tea.Msg {
-			if err != nil {
-				return ticketsRefreshedMsg{err: err}
-			}
-
-			refreshed, fetchErr := m.client.GetTickets()
-
-			return ticketsRefreshedMsg{tickets: refreshed, err: fetchErr}
-		},
-	)
 }
 
 func (m Model) editNotes(ticketID string) tea.Cmd {

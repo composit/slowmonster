@@ -4,92 +4,6 @@ import (
 	"testing"
 )
 
-func TestParseChildEntries(t *testing.T) {
-	t.Parallel()
-
-	children := []ChildInfo{
-		{ID: "019632ab-1234-7000-8000-000000000001", Description: "Fix login bug"},
-		{ID: "019632ab-1234-7000-8000-000000000002", Description: "Add caching"},
-	}
-
-	entries := []string{
-		"00000001: Fix login bug",
-		"00000002: Add caching",
-		"Write documentation",
-	}
-
-	existing, newDescs, err := parseChildEntries(entries, children)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	if len(existing) != 2 {
-		t.Fatalf("expected 2 existing, got %d", len(existing))
-	}
-
-	if existing[0].ID != children[0].ID {
-		t.Errorf("expected first existing id %s, got %s", children[0].ID, existing[0].ID)
-	}
-
-	if existing[1].ID != children[1].ID {
-		t.Errorf("expected second existing id %s, got %s", children[1].ID, existing[1].ID)
-	}
-
-	if len(newDescs) != 1 {
-		t.Fatalf("expected 1 new, got %d", len(newDescs))
-	}
-
-	if newDescs[0] != "Write documentation" {
-		t.Errorf("expected new desc 'Write documentation', got %q", newDescs[0])
-	}
-}
-
-func TestParseChildEntriesMissingExistingChild(t *testing.T) {
-	t.Parallel()
-
-	children := []ChildInfo{
-		{ID: "019632ab-1234-7000-8000-000000000001", Description: "Fix login bug"},
-		{ID: "019632ab-1234-7000-8000-000000000002", Description: "Add caching"},
-	}
-
-	entries := []string{
-		"00000001: Fix login bug",
-		"Write documentation",
-	}
-
-	_, _, err := parseChildEntries(entries, children)
-	if err == nil {
-		t.Fatal("expected error for missing existing child")
-	}
-}
-
-func TestParseChildEntriesAmbiguousShortID(t *testing.T) {
-	t.Parallel()
-
-	children := []ChildInfo{
-		{ID: "019632ab-1234-7000-8000-aabb00000001", Description: "Fix login bug"},
-		{ID: "019632ab-5678-7000-8000-ccdd00000001", Description: "Add caching"},
-	}
-
-	entries := []string{
-		"00000001: Fix login bug",
-		"00000001: Add caching",
-	}
-
-	existing, _, err := parseChildEntries(entries, children)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	if existing[0].ID != children[0].ID {
-		t.Errorf("expected first to match %s, got %s", children[0].ID, existing[0].ID)
-	}
-
-	if existing[1].ID != children[1].ID {
-		t.Errorf("expected second to match %s, got %s", children[1].ID, existing[1].ID)
-	}
-}
-
 func float64Ptr(f float64) *float64 {
 	return &f
 }
@@ -97,18 +11,18 @@ func float64Ptr(f float64) *float64 {
 func TestCalculateOrderValuesFirstTime(t *testing.T) {
 	t.Parallel()
 
-	items := []orderItem{
-		{id: "a", existingOrder: nil},
-		{id: "b", existingOrder: nil},
-		{id: "c", existingOrder: nil},
+	items := []OrderItem{
+		{ID: "a", ExistingOrder: nil},
+		{ID: "b", ExistingOrder: nil},
+		{ID: "c", ExistingOrder: nil},
 	}
 
-	result := calculateOrderValues(items)
+	result := CalculateOrderValues(items)
 
 	expected := []float64{1.0, 2.0, 3.0}
 	for i, r := range result {
-		if r.newOrder != expected[i] {
-			t.Errorf("item %d: expected order %f, got %f", i, expected[i], r.newOrder)
+		if r.NewOrder != expected[i] {
+			t.Errorf("item %d: expected order %f, got %f", i, expected[i], r.NewOrder)
 		}
 	}
 }
@@ -116,17 +30,17 @@ func TestCalculateOrderValuesFirstTime(t *testing.T) {
 func TestCalculateOrderValuesNoChange(t *testing.T) {
 	t.Parallel()
 
-	items := []orderItem{
-		{id: "a", existingOrder: float64Ptr(1.0)},
-		{id: "b", existingOrder: float64Ptr(2.0)},
-		{id: "c", existingOrder: float64Ptr(3.0)},
+	items := []OrderItem{
+		{ID: "a", ExistingOrder: float64Ptr(1.0)},
+		{ID: "b", ExistingOrder: float64Ptr(2.0)},
+		{ID: "c", ExistingOrder: float64Ptr(3.0)},
 	}
 
-	result := calculateOrderValues(items)
+	result := CalculateOrderValues(items)
 
 	for _, r := range result {
-		if r.changed {
-			t.Errorf("item %s should not have changed, got new order %f", r.id, r.newOrder)
+		if r.Changed {
+			t.Errorf("item %s should not have changed, got new order %f", r.ID, r.NewOrder)
 		}
 	}
 }
@@ -135,23 +49,23 @@ func TestCalculateOrderValuesInsertBetween(t *testing.T) {
 	t.Parallel()
 
 	// Move item c between a and b
-	items := []orderItem{
-		{id: "a", existingOrder: float64Ptr(1.0)},
-		{id: "c", existingOrder: float64Ptr(3.0)},
-		{id: "b", existingOrder: float64Ptr(2.0)},
+	items := []OrderItem{
+		{ID: "a", ExistingOrder: float64Ptr(1.0)},
+		{ID: "c", ExistingOrder: float64Ptr(3.0)},
+		{ID: "b", ExistingOrder: float64Ptr(2.0)},
 	}
 
-	result := calculateOrderValues(items)
+	result := CalculateOrderValues(items)
 
-	if result[0].changed {
+	if result[0].Changed {
 		t.Errorf("item a should not have changed")
 	}
 
-	if !result[1].changed || result[1].newOrder != 1.5 {
-		t.Errorf("item c: expected changed=true, order=1.5, got changed=%v, order=%f", result[1].changed, result[1].newOrder)
+	if !result[1].Changed || result[1].NewOrder != 1.5 {
+		t.Errorf("item c: expected changed=true, order=1.5, got changed=%v, order=%f", result[1].Changed, result[1].NewOrder)
 	}
 
-	if result[2].changed {
+	if result[2].Changed {
 		t.Errorf("item b should not have changed")
 	}
 }
@@ -159,23 +73,23 @@ func TestCalculateOrderValuesInsertBetween(t *testing.T) {
 func TestCalculateOrderValuesInsertAtStart(t *testing.T) {
 	t.Parallel()
 
-	items := []orderItem{
-		{id: "c", existingOrder: float64Ptr(3.0)},
-		{id: "a", existingOrder: float64Ptr(1.0)},
-		{id: "b", existingOrder: float64Ptr(2.0)},
+	items := []OrderItem{
+		{ID: "c", ExistingOrder: float64Ptr(3.0)},
+		{ID: "a", ExistingOrder: float64Ptr(1.0)},
+		{ID: "b", ExistingOrder: float64Ptr(2.0)},
 	}
 
-	result := calculateOrderValues(items)
+	result := CalculateOrderValues(items)
 
-	if !result[0].changed || result[0].newOrder != 0.0 {
-		t.Errorf("item c: expected changed=true, order=0.0, got changed=%v, order=%f", result[0].changed, result[0].newOrder)
+	if !result[0].Changed || result[0].NewOrder != 0.0 {
+		t.Errorf("item c: expected changed=true, order=0.0, got changed=%v, order=%f", result[0].Changed, result[0].NewOrder)
 	}
 
-	if result[1].changed {
+	if result[1].Changed {
 		t.Errorf("item a should not have changed")
 	}
 
-	if result[2].changed {
+	if result[2].Changed {
 		t.Errorf("item b should not have changed")
 	}
 }
@@ -183,47 +97,47 @@ func TestCalculateOrderValuesInsertAtStart(t *testing.T) {
 func TestCalculateOrderValuesInsertAtEnd(t *testing.T) {
 	t.Parallel()
 
-	items := []orderItem{
-		{id: "b", existingOrder: float64Ptr(2.0)},
-		{id: "c", existingOrder: float64Ptr(3.0)},
-		{id: "a", existingOrder: float64Ptr(1.0)},
+	items := []OrderItem{
+		{ID: "b", ExistingOrder: float64Ptr(2.0)},
+		{ID: "c", ExistingOrder: float64Ptr(3.0)},
+		{ID: "a", ExistingOrder: float64Ptr(1.0)},
 	}
 
-	result := calculateOrderValues(items)
+	result := CalculateOrderValues(items)
 
-	if result[0].changed {
+	if result[0].Changed {
 		t.Errorf("item b should not have changed")
 	}
 
-	if result[1].changed {
+	if result[1].Changed {
 		t.Errorf("item c should not have changed")
 	}
 
-	if !result[2].changed || result[2].newOrder != 4.0 {
-		t.Errorf("item a: expected changed=true, order=4.0, got changed=%v, order=%f", result[2].changed, result[2].newOrder)
+	if !result[2].Changed || result[2].NewOrder != 4.0 {
+		t.Errorf("item a: expected changed=true, order=4.0, got changed=%v, order=%f", result[2].Changed, result[2].NewOrder)
 	}
 }
 
 func TestCalculateOrderValuesNewItemBetween(t *testing.T) {
 	t.Parallel()
 
-	items := []orderItem{
-		{id: "a", existingOrder: float64Ptr(1.0)},
-		{id: "new", existingOrder: nil},
-		{id: "b", existingOrder: float64Ptr(2.0)},
+	items := []OrderItem{
+		{ID: "a", ExistingOrder: float64Ptr(1.0)},
+		{ID: "new", ExistingOrder: nil},
+		{ID: "b", ExistingOrder: float64Ptr(2.0)},
 	}
 
-	result := calculateOrderValues(items)
+	result := CalculateOrderValues(items)
 
-	if result[0].changed {
+	if result[0].Changed {
 		t.Errorf("item a should not have changed")
 	}
 
-	if !result[1].changed || result[1].newOrder != 1.5 {
-		t.Errorf("new item: expected changed=true, order=1.5, got changed=%v, order=%f", result[1].changed, result[1].newOrder)
+	if !result[1].Changed || result[1].NewOrder != 1.5 {
+		t.Errorf("new item: expected changed=true, order=1.5, got changed=%v, order=%f", result[1].Changed, result[1].NewOrder)
 	}
 
-	if result[2].changed {
+	if result[2].Changed {
 		t.Errorf("item b should not have changed")
 	}
 }

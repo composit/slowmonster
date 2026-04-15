@@ -1,7 +1,6 @@
 package tickets
 
 import (
-	"errors"
 	"fmt"
 	"regexp"
 	"sort"
@@ -9,13 +8,9 @@ import (
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
-	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
 )
 
-var (
-	errMissingChild = errors.New("existing child ticket missing from list")
-	childShortIDRe = regexp.MustCompile(`^([0-9a-f]{8}): (.+)$`)
-)
+var childShortIDRe = regexp.MustCompile(`^([0-9a-f]{8}): (.+)$`)
 
 // ChildInfo holds the metadata for a child ticket used in ordering.
 type ChildInfo struct {
@@ -24,38 +19,13 @@ type ChildInfo struct {
 	Order       *float64
 }
 
-func parseChildEntries(entries []string, existingChildren []ChildInfo) ([]ChildInfo, []string, error) {
-	matched := make(map[string]bool, len(existingChildren))
-
-	var existing []ChildInfo
-	var newDescs []string
-
-	for _, entry := range entries {
-		m := childShortIDRe.FindStringSubmatch(entry)
-		if m == nil {
-			newDescs = append(newDescs, entry)
-			continue
-		}
-
-		prefix := m[1]
-		desc := m[2]
-
-		child, err := matchChild(prefix, desc, existingChildren, matched)
-		if err != nil {
-			return nil, nil, err
-		}
-
-		matched[child.ID] = true
-		existing = append(existing, child)
-	}
-
-	for _, c := range existingChildren {
-		if !matched[c.ID] {
-			return nil, nil, fmt.Errorf("%w: %s (%s)", errMissingChild, c.ID, c.Description)
-		}
-	}
-
-	return existing, newDescs, nil
+// OrderItem represents a child ticket's position in an ordered list,
+// tracking its existing and computed order values.
+type OrderItem struct {
+	ID            string
+	ExistingOrder *float64
+	NewOrder      float64
+	Changed       bool
 }
 
 func matchChild(shortID, desc string, children []ChildInfo, alreadyMatched map[string]bool) (ChildInfo, error) {
@@ -84,21 +54,17 @@ func matchChild(shortID, desc string, children []ChildInfo, alreadyMatched map[s
 	return ChildInfo{}, fmt.Errorf("ambiguous short ID %q with description %q: no exact match", shortID, desc)
 }
 
-type orderItem struct {
-	id            string
-	existingOrder *float64
-	newOrder      float64
-	changed       bool
-}
-
-func calculateOrderValues(items []orderItem) []orderItem {
+// CalculateOrderValues computes optimal order values for a list of items,
+// minimizing updates by finding the longest non-decreasing subsequence of
+// existing orders that can stay in place.
+func CalculateOrderValues(items []OrderItem) []OrderItem {
 	if len(items) == 0 {
 		return items
 	}
 
 	allNil := true
 	for _, item := range items {
-		if item.existingOrder != nil {
+		if item.ExistingOrder != nil {
 			allNil = false
 			break
 		}
@@ -106,8 +72,8 @@ func calculateOrderValues(items []orderItem) []orderItem {
 
 	if allNil {
 		for i := range items {
-			items[i].newOrder = float64(i + 1)
-			items[i].changed = true
+			items[i].NewOrder = float64(i + 1)
+			items[i].Changed = true
 		}
 		return items
 	}
@@ -116,11 +82,11 @@ func calculateOrderValues(items []orderItem) []orderItem {
 
 	for i := range items {
 		if inPlace[i] {
-			items[i].newOrder = *items[i].existingOrder
-			items[i].changed = false
+			items[i].NewOrder = *items[i].ExistingOrder
+			items[i].Changed = false
 		} else {
-			items[i].newOrder = orderBetween(items, i, inPlace)
-			items[i].changed = true
+			items[i].NewOrder = orderBetween(items, i, inPlace)
+			items[i].Changed = true
 		}
 	}
 
@@ -132,13 +98,13 @@ type seqEntry struct {
 	order float64
 }
 
-func findInPlaceItems(items []orderItem) []bool {
+func findInPlaceItems(items []OrderItem) []bool {
 	inPlace := make([]bool, len(items))
 
 	var seq []seqEntry
 	for i, item := range items {
-		if item.existingOrder != nil {
-			seq = append(seq, seqEntry{index: i, order: *item.existingOrder})
+		if item.ExistingOrder != nil {
+			seq = append(seq, seqEntry{index: i, order: *item.ExistingOrder})
 		}
 	}
 
@@ -193,12 +159,12 @@ func longestNonDecreasingSubseq(seq []seqEntry) []int {
 	return result
 }
 
-func orderBetween(items []orderItem, i int, inPlace []bool) float64 {
+func orderBetween(items []OrderItem, i int, inPlace []bool) float64 {
 	var prevOrder, nextOrder *float64
 
 	for j := i - 1; j >= 0; j-- {
-		if inPlace[j] || items[j].changed {
-			o := items[j].newOrder
+		if inPlace[j] || items[j].Changed {
+			o := items[j].NewOrder
 			prevOrder = &o
 			break
 		}
@@ -206,7 +172,7 @@ func orderBetween(items []orderItem, i int, inPlace []bool) float64 {
 
 	for j := i + 1; j < len(items); j++ {
 		if inPlace[j] {
-			o := *items[j].existingOrder
+			o := *items[j].ExistingOrder
 			nextOrder = &o
 			break
 		}
@@ -266,16 +232,20 @@ func APIChildrenToInfo(tickets []*api.Ticket) []ChildInfo {
 	return children
 }
 
-func buildOrderedItems(entries []string, existingChildren []ChildInfo) ([]orderItem, map[int]string) {
+// BuildOrderedItems takes child_tickets entries (either "shortID: description"
+// for existing children or plain text for new children) and builds an ordered
+// list of items with their existing order values. newDescs maps item indices to
+// descriptions for new children that need to be created.
+func BuildOrderedItems(entries []string, existingChildren []ChildInfo) ([]OrderItem, map[int]string) {
 	matched := make(map[string]bool)
-	items := make([]orderItem, 0, len(entries))
+	items := make([]OrderItem, 0, len(entries))
 	newDescs := make(map[int]string)
 
 	for _, entry := range entries {
 		m := childShortIDRe.FindStringSubmatch(entry)
 		if m == nil {
 			idx := len(items)
-			items = append(items, orderItem{id: "", existingOrder: nil})
+			items = append(items, OrderItem{ID: "", ExistingOrder: nil})
 			newDescs[idx] = entry
 			continue
 		}
@@ -289,38 +259,30 @@ func buildOrderedItems(entries []string, existingChildren []ChildInfo) ([]orderI
 		}
 
 		matched[child.ID] = true
-		items = append(items, orderItem{id: child.ID, existingOrder: child.Order})
+		items = append(items, OrderItem{ID: child.ID, ExistingOrder: child.Order})
 	}
 
 	return items, newDescs
 }
 
-func hasOrderUpdates(results []orderItem) bool {
+// ApplyOrderUpdates sends order updates to the server for existing children
+// whose order has changed.
+func ApplyOrderUpdates(c client.TicketClient, results []OrderItem, childByID map[string]*api.Ticket) error {
 	for _, r := range results {
-		if r.changed {
-			return true
-		}
-	}
-
-	return false
-}
-
-func applyOrderUpdates(c client.TicketClient, results []orderItem, childByID map[string]*api.Ticket) error {
-	for _, r := range results {
-		if r.id == "" || !r.changed {
+		if r.ID == "" || !r.Changed {
 			continue
 		}
 
-		child, ok := childByID[r.id]
+		child, ok := childByID[r.ID]
 		if !ok {
 			continue
 		}
 
-		order := r.newOrder
+		order := r.NewOrder
 		update := cloneTicketWithOrder(child, &order)
 
 		if err := c.UpdateTicket(update); err != nil {
-			return fmt.Errorf("updating order for ticket %s: %w", r.id, err)
+			return fmt.Errorf("updating order for ticket %s: %w", r.ID, err)
 		}
 	}
 
@@ -342,29 +304,4 @@ func cloneTicketWithOrder(src *api.Ticket, order *float64) *api.Ticket {
 		DueDate:     src.DueDate,
 		Order:       order,
 	}
-}
-
-func createOrderedChildTickets(c client.TicketClient, u ui.Interactor, parentID string, results []orderItem, newDescs map[int]string) error {
-	for i, r := range results {
-		desc, isNew := newDescs[i]
-		if !isNew {
-			continue
-		}
-
-		order := r.newOrder
-
-		t := &api.Ticket{
-			Description: desc,
-			ParentId:    &parentID,
-			Order:       &order,
-		}
-
-		if err := c.CreateTicket(t); err != nil {
-			return fmt.Errorf("creating child ticket %q: %w", desc, err)
-		}
-
-		u.Displayf("  Created child ticket: %s\n", desc)
-	}
-
-	return nil
 }
