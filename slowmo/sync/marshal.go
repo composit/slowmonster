@@ -1,6 +1,7 @@
 package sync
 
 import (
+	"bytes"
 	"fmt"
 	"strings"
 	"time"
@@ -36,12 +37,16 @@ func MarshalFileTicket(t *api.Ticket, children []*api.Ticket, times []*api.Time,
 	ft.Times = tickets.TimesToEditable(apiTimesToInternal(times), loc)
 	ft.Amounts = tickets.AmountsToEditable(apiAmountsToInternal(amounts), loc)
 
-	data, err := yaml.Marshal(ft)
-	if err != nil {
+	var buf bytes.Buffer
+
+	enc := yaml.NewEncoder(&buf)
+	enc.SetIndent(2)
+
+	if err := enc.Encode(ft); err != nil {
 		return nil, fmt.Errorf("marshaling file ticket: %w", err)
 	}
 
-	return data, nil
+	return buf.Bytes(), nil
 }
 
 // ParseFileTicket unmarshals YAML bytes into a FileTicket and validates it.
