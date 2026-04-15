@@ -126,17 +126,84 @@ func Push(c PushClient, yamlPath string, loc *time.Location, dataDirOverride str
 		return err
 	}
 
-	// Update local state with new updated_at.
-	// Re-fetch the ticket to get the new updated_at.
+	// Refresh local files from server to reflect changes (e.g. new child IDs,
+	// server-assigned times/amounts IDs).
 	refreshed, err := c.GetTickets()
-	if err == nil {
-		for _, t := range refreshed {
-			if t.GetId() == fullID {
-				state.SetTicket(shortID, fullID, t.GetUpdatedAt())
-				break
-			}
+	if err != nil {
+		return fmt.Errorf("re-fetching tickets after push: %w", err)
+	}
+
+	var refreshedTicket *api.Ticket
+
+	var children []*api.Ticket
+
+	for _, t := range refreshed {
+		if t.GetId() == fullID {
+			refreshedTicket = t
+		}
+
+		if t.ParentId != nil && *t.ParentId == fullID {
+			children = append(children, t)
 		}
 	}
+
+	if refreshedTicket == nil {
+		return fmt.Errorf("ticket %s not found after push", shortID)
+	}
+
+	sortByOrder(children)
+
+	// Fetch updated times and amounts for the ticket.
+	refreshedTimes, err := c.GetTimes(&api.TimeQuery{TicketIds: []string{fullID}})
+	if err != nil {
+		return fmt.Errorf("re-fetching times after push: %w", err)
+	}
+
+	refreshedAmounts, err := c.GetAmounts(&api.AmountQuery{TicketIds: []string{fullID}})
+	if err != nil {
+		return fmt.Errorf("re-fetching amounts after push: %w", err)
+	}
+
+	// Rewrite the ticket file with server-canonical data.
+	refreshedData, err := MarshalFileTicket(refreshedTicket, children, refreshedTimes, refreshedAmounts, loc)
+	if err != nil {
+		return fmt.Errorf("marshaling refreshed ticket: %w", err)
+	}
+
+	if err := os.WriteFile(absPath, refreshedData, 0o600); err != nil {
+		return fmt.Errorf("rewriting ticket file: %w", err)
+	}
+
+	// Create local directories and files for newly created children.
+	for _, child := range children {
+		childShortID := ShortID(child.GetId())
+		childDir := filepath.Join(ticketDir, childShortID)
+
+		if _, statErr := os.Stat(childDir); os.IsNotExist(statErr) {
+			if err := os.MkdirAll(childDir, 0o700); err != nil {
+				return fmt.Errorf("creating child directory %s: %w", childShortID, err)
+			}
+
+			childData, err := MarshalFileTicket(child, nil, nil, nil, loc)
+			if err != nil {
+				return fmt.Errorf("marshaling new child %s: %w", childShortID, err)
+			}
+
+			if err := os.WriteFile(TicketYAMLPath(childDir), childData, 0o600); err != nil {
+				return fmt.Errorf("writing child ticket file %s: %w", childShortID, err)
+			}
+
+			if err := os.WriteFile(NotesPath(childDir), []byte(child.GetNotes()), 0o600); err != nil {
+				return fmt.Errorf("writing child notes file %s: %w", childShortID, err)
+			}
+
+			slog.Info("created local files for new child", "id", childShortID)
+		}
+
+		state.SetTicket(childShortID, child.GetId(), child.GetUpdatedAt())
+	}
+
+	state.SetTicket(shortID, fullID, refreshedTicket.GetUpdatedAt())
 
 	if err := state.Save(baseDir); err != nil {
 		return fmt.Errorf("saving state: %w", err)

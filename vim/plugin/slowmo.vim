@@ -9,13 +9,20 @@ if exists('g:loaded_slowmo')
 endif
 let g:loaded_slowmo = 1
 
+function! s:SlowmoPushAndReload() abort
+  let l:view = winsaveview()
+  execute 'silent !slowmo sync push --file ' . shellescape(expand('%:p'))
+  silent! edit!
+  call winrestview(l:view)
+endfunction
+
 augroup slowmo
   autocmd!
 
-  " Ticket files: push on save, configure gf navigation.
+  " Ticket files: push on save, reload to pick up server-assigned IDs.
   autocmd BufRead,BufNewFile *.slowmo.yaml setlocal suffixesadd=.slowmo.yaml,.slowmo.md
   autocmd BufRead,BufNewFile *.slowmo.yaml setlocal path+=.
-  autocmd BufWritePost */ticket.slowmo.yaml silent !slowmo sync push --file %:p
+  autocmd BufWritePost */ticket.slowmo.yaml call s:SlowmoPushAndReload()
 
   " Notes files: push the parent ticket on save.
   autocmd BufWritePost */notes.slowmo.md silent !slowmo sync push --file %:p:h/ticket.slowmo.yaml
