@@ -16,6 +16,8 @@ import (
 // ErrCycleDetected is returned when setting a parent would create a cycle in the ticket hierarchy.
 var ErrCycleDetected = errors.New("setting this parent would create a cycle")
 
+const ticketColumns = `id, user_id, description, notes, closed_at, completed_at, days_in_week, priority, "order", parent_id, start_time, due_date, created_at, updated_at`
+
 // Ticket is an activity that a user can log time or amounts against.
 type Ticket struct {
 	ClosedAt    *time.Time `db:"closed_at" json:"closed_at"`
@@ -37,7 +39,7 @@ type Ticket struct {
 // GetTicketsByUserID returns all tickets in the database associated with a user id.
 func GetTicketsByUserID(ctx context.Context, id uuid.UUID) ([]Ticket, error) {
 	rows, err := database.Pool.Query(ctx,
-		`SELECT id, user_id, description, notes, closed_at, completed_at, days_in_week, priority, "order", parent_id, start_time, due_date, created_at, updated_at FROM tickets WHERE user_id = @user_id`,
+		`SELECT `+ticketColumns+` FROM tickets WHERE user_id = @user_id`,
 		pgx.NamedArgs{"user_id": id})
 	if err != nil {
 		return []Ticket{}, fmt.Errorf("error fetching tickets by user id: %w", err)
@@ -54,7 +56,7 @@ func GetTicketsByUserID(ctx context.Context, id uuid.UUID) ([]Ticket, error) {
 // GetTicketByID returns a single ticket by its ID, scoped to the given user.
 func GetTicketByID(ctx context.Context, userID, ticketID uuid.UUID) (*Ticket, error) {
 	rows, err := database.Pool.Query(ctx,
-		`SELECT id, user_id, description, notes, closed_at, completed_at, days_in_week, priority, "order", parent_id, start_time, due_date, created_at, updated_at FROM tickets WHERE id = @id AND user_id = @user_id`,
+		`SELECT `+ticketColumns+` FROM tickets WHERE id = @id AND user_id = @user_id`,
 		pgx.NamedArgs{"id": ticketID, "user_id": userID})
 	if err != nil {
 		return nil, fmt.Errorf("error fetching ticket by id: %w", err)
@@ -71,7 +73,7 @@ func GetTicketByID(ctx context.Context, userID, ticketID uuid.UUID) (*Ticket, er
 // GetTicketsByParent returns tickets for a user filtered by parent.
 // If parentID is nil, returns root tickets (where parent_id IS NULL).
 func GetTicketsByParent(ctx context.Context, userID uuid.UUID, parentID *uuid.UUID) ([]Ticket, error) {
-	query := `SELECT id, user_id, description, notes, closed_at, completed_at, days_in_week, priority, "order", parent_id, start_time, due_date, created_at, updated_at FROM tickets WHERE user_id = @user_id`
+	query := `SELECT ` + ticketColumns + ` FROM tickets WHERE user_id = @user_id`
 	args := pgx.NamedArgs{"user_id": userID}
 
 	if parentID == nil {
@@ -100,13 +102,13 @@ func GetTicketsByParent(ctx context.Context, userID uuid.UUID, parentID *uuid.UU
 func GetAncestors(ctx context.Context, userID, ticketID uuid.UUID) ([]Ticket, error) {
 	rows, err := database.Pool.Query(ctx,
 		`WITH RECURSIVE ancestors AS (
-			SELECT id, user_id, description, notes, closed_at, completed_at, days_in_week, priority, "order", parent_id, start_time, due_date, created_at, updated_at
+			SELECT `+ticketColumns+`
 			FROM tickets WHERE id = (SELECT parent_id FROM tickets WHERE id = @ticket_id AND user_id = @user_id)
 			UNION ALL
 			SELECT t.id, t.user_id, t.description, t.notes, t.closed_at, t.completed_at, t.days_in_week, t.priority, t."order", t.parent_id, t.start_time, t.due_date, t.created_at, t.updated_at
 			FROM tickets t JOIN ancestors a ON t.id = a.parent_id
 		)
-		SELECT id, user_id, description, notes, closed_at, completed_at, days_in_week, priority, "order", parent_id, start_time, due_date, created_at, updated_at FROM ancestors`,
+		SELECT `+ticketColumns+` FROM ancestors`,
 		pgx.NamedArgs{"ticket_id": ticketID, "user_id": userID})
 	if err != nil {
 		return nil, fmt.Errorf("error fetching ancestors: %w", err)
@@ -159,7 +161,7 @@ func UpdateTicket(ctx context.Context, userID uuid.UUID, ticket *Ticket) (*Ticke
 	ticket.UserID = userID
 
 	rows, err := database.Pool.Query(ctx,
-		`SELECT id, user_id, description, notes, closed_at, completed_at, days_in_week, priority, "order", parent_id, start_time, due_date, created_at, updated_at FROM tickets WHERE id = @id AND user_id = @user_id`,
+		`SELECT `+ticketColumns+` FROM tickets WHERE id = @id AND user_id = @user_id`,
 		pgx.NamedArgs{
 			"id":      ticket.ID,
 			"user_id": ticket.UserID,

@@ -10,7 +10,6 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	homedir "github.com/mitchellh/go-homedir"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 
@@ -128,7 +127,7 @@ func initApp(ctx context.Context, cfgFile string, verbose bool) (*App, error) {
 	} else {
 		configHome := os.Getenv("XDG_CONFIG_HOME")
 		if configHome == "" {
-			home, err := homedir.Dir()
+			home, err := os.UserHomeDir()
 			if err != nil {
 				return nil, fmt.Errorf("failed to get home dir: %w", err)
 			}
@@ -197,7 +196,7 @@ func newClient() (*client.Session, error) {
 	if tokenFile == "" {
 		stateHome := os.Getenv("XDG_STATE_HOME")
 		if stateHome == "" {
-			home, err := homedir.Dir()
+			home, err := os.UserHomeDir()
 			if err != nil {
 				return nil, fmt.Errorf("failed to get home dir: %w", err)
 			}

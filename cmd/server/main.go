@@ -8,7 +8,6 @@ import (
 	"net"
 	"os"
 
-	homedir "github.com/mitchellh/go-homedir"
 	"github.com/spf13/viper"
 	"golang.org/x/sync/errgroup"
 	"google.golang.org/grpc"
@@ -128,7 +127,7 @@ func dbConfig(ctx context.Context) (*database.Config, error) {
 }
 
 func getConfig(ctx context.Context) error {
-	home, err := homedir.Dir()
+	home, err := os.UserHomeDir()
 	if err != nil {
 		return fmt.Errorf("failed to get home dir: %w", err)
 	}

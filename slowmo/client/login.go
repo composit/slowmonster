@@ -15,9 +15,7 @@ type SessionClient interface {
 
 // Login calls the login method on the API
 func (s *Session) Login(l *api.Login) (*api.Session, error) {
-	c := api.NewSessionServClient(s.Conn)
-
-	resp, err := c.Create(context.Background(), l)
+	resp, err := s.sessions.Create(context.Background(), l)
 	if err != nil {
 		return &api.Session{}, fmt.Errorf("failed logging in to the server: %w", err)
 	}

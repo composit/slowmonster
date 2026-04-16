@@ -43,15 +43,51 @@ type ticketRowTotal struct {
 	TicketID    uuid.UUID `db:"ticket_id"`
 }
 
+// reportAggConfig describes the table-specific parts of a totals aggregation query.
+type reportAggConfig struct {
+	table   string
+	dateCol string
+	sumExpr string
+	apply   func(tt *TicketTotals, row ticketRowTotal)
+}
+
 // GetTotals returns aggregated time and amount totals for tickets within a date range.
 func GetTotals(ctx context.Context, userID uuid.UUID, ticketIDs []uuid.UUID, start, end time.Time, reportType string) ([]TicketTotals, error) {
 	results := map[uuid.UUID]*TicketTotals{}
 
-	if err := getTimeTotals(ctx, userID, ticketIDs, start, end, reportType, results); err != nil {
+	timeCfg := reportAggConfig{
+		table:   "times",
+		dateCol: "started_at",
+		sumExpr: "SUM(EXTRACT(EPOCH FROM (COALESCE(ended_at, NOW()) - started_at)) / 3600)",
+		apply: func(tt *TicketTotals, row ticketRowTotal) {
+			tt.TimeTotal += row.Total
+			tt.TimeTotals = append(tt.TimeTotals, ReportTotal{
+				StartTime: row.PeriodStart,
+				EndTime:   row.PeriodEnd,
+				Total:     row.Total,
+			})
+		},
+	}
+
+	amountCfg := reportAggConfig{
+		table:   "amounts",
+		dateCol: "amounted_at",
+		sumExpr: "SUM(amount)",
+		apply: func(tt *TicketTotals, row ticketRowTotal) {
+			tt.AmountTotal += row.Total
+			tt.AmountTotals = append(tt.AmountTotals, ReportTotal{
+				StartTime: row.PeriodStart,
+				EndTime:   row.PeriodEnd,
+				Total:     row.Total,
+			})
+		},
+	}
+
+	if err := aggregateTotals(ctx, userID, ticketIDs, start, end, reportType, results, timeCfg); err != nil {
 		return nil, fmt.Errorf("getting time totals: %w", err)
 	}
 
-	if err := getAmountTotals(ctx, userID, ticketIDs, start, end, reportType, results); err != nil {
+	if err := aggregateTotals(ctx, userID, ticketIDs, start, end, reportType, results, amountCfg); err != nil {
 		return nil, fmt.Errorf("getting amount totals: %w", err)
 	}
 
@@ -63,105 +99,47 @@ func GetTotals(ctx context.Context, userID uuid.UUID, ticketIDs []uuid.UUID, sta
 	return totals, nil
 }
 
-//nolint:dupl // getTimeTotals and getAmountTotals share a pattern but operate on different tables and aggregations
-func getTimeTotals(ctx context.Context, userID uuid.UUID, ticketIDs []uuid.UUID, start, end time.Time, reportType string, results map[uuid.UUID]*TicketTotals) error {
+func aggregateTotals(ctx context.Context, userID uuid.UUID, ticketIDs []uuid.UUID, start, end time.Time, reportType string, results map[uuid.UUID]*TicketTotals, cfg reportAggConfig) error {
 	args := pgx.NamedArgs{
 		"user_id": userID,
 		"start":   start,
 		"end":     end,
 	}
 
-	selectCols := periodColumns("started_at", reportType, start, end)
+	selectCols := periodColumns(cfg.dateCol, reportType, start, end)
 
 	queryStr := fmt.Sprintf(`SELECT
-		times.ticket_id,
+		%[1]s.ticket_id,
 		tickets.description,
-		%s
-		SUM(EXTRACT(EPOCH FROM (COALESCE(ended_at, NOW()) - started_at)) / 3600) AS total
-	FROM times
-	LEFT OUTER JOIN tickets ON times.ticket_id = tickets.id
-	WHERE times.user_id = @user_id
-		AND started_at >= @start
-		AND started_at < @end`, selectCols)
+		%[2]s
+		%[3]s AS total
+	FROM %[1]s
+	LEFT OUTER JOIN tickets ON %[1]s.ticket_id = tickets.id
+	WHERE %[1]s.user_id = @user_id
+		AND %[4]s >= @start
+		AND %[4]s < @end`, cfg.table, selectCols, cfg.sumExpr, cfg.dateCol)
 
 	if len(ticketIDs) > 0 {
-		queryStr += " AND times.ticket_id = ANY(@ticket_ids)"
+		queryStr += fmt.Sprintf(" AND %s.ticket_id = ANY(@ticket_ids)", cfg.table)
 		args["ticket_ids"] = ticketIDs
 	}
 
-	queryStr += " GROUP BY " + groupByColumns("times.ticket_id", reportType)
-	queryStr += " ORDER BY times.ticket_id, period_start"
+	queryStr += " GROUP BY " + groupByColumns(cfg.table+".ticket_id", reportType)
+	queryStr += fmt.Sprintf(" ORDER BY %s.ticket_id, period_start", cfg.table)
 
 	rows, err := database.Pool.Query(ctx, queryStr, args)
 	if err != nil {
-		return fmt.Errorf("querying time totals: %w", err)
+		return fmt.Errorf("querying %s totals: %w", cfg.table, err)
 	}
 
-	timeRows, err := pgx.CollectRows(rows, pgx.RowToStructByName[ticketRowTotal])
+	rowTotals, err := pgx.CollectRows(rows, pgx.RowToStructByName[ticketRowTotal])
 	if err != nil {
-		return fmt.Errorf("collecting time total rows: %w", err)
+		return fmt.Errorf("collecting %s total rows: %w", cfg.table, err)
 	}
 
-	for _, row := range timeRows {
+	for _, row := range rowTotals {
 		tt := ensureTicket(results, row.TicketID, row.Description)
-		tt.TimeTotal += row.Total
-		tt.TimeTotals = append(tt.TimeTotals, ReportTotal{
-			StartTime: row.PeriodStart,
-			EndTime:   row.PeriodEnd,
-			Total:     row.Total,
-		})
-	}
-
-	return nil
-}
-
-//nolint:dupl // getAmountTotals and getTimeTotals share a pattern but operate on different tables and aggregations
-func getAmountTotals(ctx context.Context, userID uuid.UUID, ticketIDs []uuid.UUID, start, end time.Time, reportType string, results map[uuid.UUID]*TicketTotals) error {
-	args := pgx.NamedArgs{
-		"user_id": userID,
-		"start":   start,
-		"end":     end,
-	}
-
-	selectCols := periodColumns("amounted_at", reportType, start, end)
-
-	queryStr := fmt.Sprintf(`SELECT
-		amounts.ticket_id,
-		tickets.description,
-		%s
-		SUM(amount) AS total
-	FROM amounts
-	LEFT OUTER JOIN tickets ON amounts.ticket_id = tickets.id
-	WHERE amounts.user_id = @user_id
-		AND amounted_at >= @start
-		AND amounted_at < @end`, selectCols)
-
-	if len(ticketIDs) > 0 {
-		queryStr += " AND amounts.ticket_id = ANY(@ticket_ids)"
-		args["ticket_ids"] = ticketIDs
-	}
-
-	queryStr += " GROUP BY " + groupByColumns("amounts.ticket_id", reportType)
-	queryStr += " ORDER BY amounts.ticket_id, period_start"
-
-	rows, err := database.Pool.Query(ctx, queryStr, args)
-	if err != nil {
-		return fmt.Errorf("querying amount totals: %w", err)
-	}
-
-	amountRows, err := pgx.CollectRows(rows, pgx.RowToStructByName[ticketRowTotal])
-	if err != nil {
-		return fmt.Errorf("collecting amount total rows: %w", err)
-	}
-
-	for _, row := range amountRows {
-		tt := ensureTicket(results, row.TicketID, row.Description)
-		tt.AmountTotal += row.Total
-		tt.AmountTotals = append(tt.AmountTotals, ReportTotal{
-			StartTime: row.PeriodStart,
-			EndTime:   row.PeriodEnd,
-			Total:     row.Total,
-		})
+		cfg.apply(tt, row)
 	}
 
 	return nil

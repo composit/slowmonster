@@ -186,13 +186,13 @@ func groupTickets(tickets []*api.Ticket, now time.Time) []ticketGroup {
 
 	if len(group1) > 0 {
 		p := int64(1)
-		sortByOrder(group1)
+		SortByOrder(group1)
 		groups = append(groups, ticketGroup{Priority: &p, Tickets: group1})
 	}
 
 	if len(group2) > 0 {
 		p := int64(2)
-		sortByOrder(group2)
+		SortByOrder(group2)
 		groups = append(groups, ticketGroup{Priority: &p, Tickets: group2})
 	}
 
@@ -204,20 +204,21 @@ func groupTickets(tickets []*api.Ticket, now time.Time) []ticketGroup {
 
 	for _, p := range priorities {
 		tix := higherGroups[p]
-		sortByOrder(tix)
+		SortByOrder(tix)
 		pp := p
 		groups = append(groups, ticketGroup{Priority: &pp, Tickets: tix})
 	}
 
 	if len(unprioritized) > 0 {
-		sortByOrder(unprioritized)
+		SortByOrder(unprioritized)
 		groups = append(groups, ticketGroup{Priority: nil, Tickets: unprioritized})
 	}
 
 	return groups
 }
 
-func sortByOrder(tickets []*api.Ticket) {
+// SortByOrder sorts tickets by their Order field, falling back to ID for stability.
+func SortByOrder(tickets []*api.Ticket) {
 	sort.SliceStable(tickets, func(i, j int) bool {
 		oi, oj := tickets[i].Order, tickets[j].Order
 		switch {

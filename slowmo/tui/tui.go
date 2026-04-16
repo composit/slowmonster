@@ -3,7 +3,6 @@ package tui
 
 import (
 	"fmt"
-	"sort"
 	"strings"
 	"time"
 
@@ -12,6 +11,7 @@ import (
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
 )
 
@@ -70,20 +70,7 @@ func (m Model) VisibleTickets() []*api.Ticket {
 		}
 	}
 
-	sort.Slice(visible, func(i, j int) bool {
-		oi, oj := visible[i].Order, visible[j].Order
-
-		switch {
-		case oi != nil && oj != nil:
-			return *oi < *oj
-		case oi != nil:
-			return true
-		case oj != nil:
-			return false
-		default:
-			return visible[i].GetId() < visible[j].GetId()
-		}
-	})
+	tickets.SortByOrder(visible)
 
 	return visible
 }

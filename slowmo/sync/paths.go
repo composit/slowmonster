@@ -7,8 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-
-	homedir "github.com/mitchellh/go-homedir"
 )
 
 const (
@@ -19,7 +17,7 @@ const (
 // ResolveDataDir returns override if non-empty, otherwise falls back to DataDir.
 func ResolveDataDir(override string) (string, error) {
 	if override != "" {
-		return homedir.Expand(override)
+		return expandHome(override)
 	}
 
 	return DataDir()
@@ -30,7 +28,7 @@ func ResolveDataDir(override string) (string, error) {
 func DataDir() (string, error) {
 	dataHome := os.Getenv("XDG_DATA_HOME")
 	if dataHome == "" {
-		home, err := homedir.Dir()
+		home, err := os.UserHomeDir()
 		if err != nil {
 			return "", fmt.Errorf("failed to get home dir: %w", err)
 		}
@@ -39,6 +37,23 @@ func DataDir() (string, error) {
 	}
 
 	return filepath.Join(dataHome, ticketsDir), nil
+}
+
+func expandHome(path string) (string, error) {
+	if path == "~" {
+		return os.UserHomeDir()
+	}
+
+	if strings.HasPrefix(path, "~/") {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", fmt.Errorf("failed to get home dir: %w", err)
+		}
+
+		return filepath.Join(home, path[2:]), nil
+	}
+
+	return path, nil
 }
 
 // ShortID returns the last 8 characters of a full UUID string.

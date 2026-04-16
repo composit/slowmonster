@@ -5,11 +5,11 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"sort"
 	"time"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 )
 
 // PullClient combines the client interfaces needed for pulling.
@@ -87,10 +87,10 @@ func Pull(c PullClient, loc *time.Location, dataDirOverride string) error {
 
 	// Sort children by order within each parent.
 	for _, children := range childrenByParent {
-		sortByOrder(children)
+		tickets.SortByOrder(children)
 	}
 
-	sortByOrder(rootTickets)
+	tickets.SortByOrder(rootTickets)
 
 	// Load existing state.
 	state, err := LoadState(baseDir)
@@ -233,19 +233,3 @@ func findTicketDir(baseDir, shortID string) (string, bool) {
 	return result, result != ""
 }
 
-func sortByOrder(tickets []*api.Ticket) {
-	sort.Slice(tickets, func(i, j int) bool {
-		oi, oj := tickets[i].Order, tickets[j].Order
-
-		switch {
-		case oi != nil && oj != nil:
-			return *oi < *oj
-		case oi != nil:
-			return true
-		case oj != nil:
-			return false
-		default:
-			return tickets[i].GetId() < tickets[j].GetId()
-		}
-	})
-}

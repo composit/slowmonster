@@ -14,9 +14,7 @@ type UserClient interface {
 
 // Signup calls the signup method on the API
 func (s *Session) Signup(u *api.User) (*api.User, error) {
-	c := api.NewUserServClient(s.Conn)
-
-	resp, err := c.CreateUser(context.Background(), u)
+	resp, err := s.users.CreateUser(context.Background(), u)
 	if err != nil {
 		return &api.User{}, fmt.Errorf("failed creating user: %w", err)
 	}

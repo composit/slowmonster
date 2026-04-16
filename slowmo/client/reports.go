@@ -14,9 +14,7 @@ type ReportClient interface {
 
 // TicketTotals calls the report API and returns totals for the given query.
 func (s *Session) TicketTotals(query *api.TotalsQuery) ([]*api.TotalReport, error) {
-	c := api.NewReportServClient(s.Conn)
-
-	resp, err := c.Totals(context.Background(), query)
+	resp, err := s.reports.Totals(context.Background(), query)
 	if err != nil {
 		return nil, fmt.Errorf("calling totals API: %w", err)
 	}

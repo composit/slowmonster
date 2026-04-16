@@ -2,9 +2,7 @@ package client
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
@@ -28,36 +26,17 @@ type TicketClient interface {
 
 // GetTickets calls the API to get tickets for the current user
 func (s *Session) GetTickets() ([]*api.Ticket, error) {
-	c := api.NewTicketServClient(s.Conn)
-
-	stream, err := c.GetTickets(context.Background(), &api.TicketQuery{})
+	stream, err := s.tickets.GetTickets(context.Background(), &api.TicketQuery{})
 	if err != nil {
-		return []*api.Ticket{}, fmt.Errorf("there was an error connecting to the tickets API: %w", err)
+		return nil, fmt.Errorf("there was an error connecting to the tickets API: %w", err)
 	}
 
-	tickets := []*api.Ticket{}
-
-	for {
-		t, recvErr := stream.Recv()
-		if errors.Is(recvErr, io.EOF) {
-			break
-		}
-
-		if recvErr != nil {
-			return tickets, fmt.Errorf("there was an error receiving tickets from the API: %w", recvErr)
-		}
-
-		tickets = append(tickets, t)
-	}
-
-	return tickets, nil
+	return collectStream(stream)
 }
 
 // CreateTicket calls the API to create an amount
 func (s *Session) CreateTicket(t *api.Ticket) error {
-	c := api.NewTicketServClient(s.Conn)
-
-	ticket, err := c.CreateTicket(context.Background(), t)
+	ticket, err := s.tickets.CreateTicket(context.Background(), t)
 	if err != nil {
 		return fmt.Errorf("failed to create ticket: %w", err)
 	}
@@ -69,9 +48,7 @@ func (s *Session) CreateTicket(t *api.Ticket) error {
 
 // UpdateTicket calls the API to update a ticket
 func (s *Session) UpdateTicket(t *api.Ticket) error {
-	c := api.NewTicketServClient(s.Conn)
-
-	ticket, err := c.UpdateTicket(context.Background(), t)
+	ticket, err := s.tickets.UpdateTicket(context.Background(), t)
 	if err != nil {
 		return fmt.Errorf("failed to update ticket: %w", err)
 	}
@@ -91,8 +68,6 @@ func (s *Session) DeleteTicket(_ *api.Ticket) error {
 
 // ReorderTickets calls the API to reorder ticket priorities and orders.
 func (s *Session) ReorderTickets(orders []TicketOrder, clearIDs []string) error {
-	c := api.NewTicketServClient(s.Conn)
-
 	protoOrders := make([]*api.TicketPriorityOrder, len(orders))
 	for i, o := range orders {
 		protoOrders[i] = &api.TicketPriorityOrder{
@@ -102,7 +77,7 @@ func (s *Session) ReorderTickets(orders []TicketOrder, clearIDs []string) error 
 		}
 	}
 
-	_, err := c.ReorderTickets(context.Background(), &api.ReorderTicketsRequest{
+	_, err := s.tickets.ReorderTickets(context.Background(), &api.ReorderTicketsRequest{
 		TicketOrders: protoOrders,
 		ClearIds:     clearIDs,
 	})

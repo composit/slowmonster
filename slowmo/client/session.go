@@ -8,13 +8,15 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"path/filepath"
+	"strings"
 
-	homedir "github.com/mitchellh/go-homedir"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 
+	"git.sr.ht/~mr_mattr/slowmonster/api"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/keys"
 )
 
@@ -22,11 +24,18 @@ import (
 type Session struct {
 	Conn      *grpc.ClientConn
 	TokenFile string
+
+	tickets  api.TicketServClient
+	times    api.TimeServClient
+	amounts  api.AmountServClient
+	reports  api.ReportServClient
+	users    api.UserServClient
+	sessions api.SessionServClient
 }
 
 // NewSession opens a connection to the API and returns a populated session
 func NewSession(baseURL string, port int, tokenFile string, skipTLS bool) (*Session, error) {
-	expandedTokenFile, err := homedir.Expand(tokenFile)
+	expandedTokenFile, err := expandHome(tokenFile)
 	if err != nil {
 		return &Session{}, fmt.Errorf("failed to expand token file path: %w", err)
 	}
@@ -50,6 +59,13 @@ func NewSession(baseURL string, port int, tokenFile string, skipTLS bool) (*Sess
 	if err != nil {
 		return &Session{}, fmt.Errorf("failed to dial server: %w", err)
 	}
+
+	s.tickets = api.NewTicketServClient(s.Conn)
+	s.times = api.NewTimeServClient(s.Conn)
+	s.amounts = api.NewAmountServClient(s.Conn)
+	s.reports = api.NewReportServClient(s.Conn)
+	s.users = api.NewUserServClient(s.Conn)
+	s.sessions = api.NewSessionServClient(s.Conn)
 
 	return s, nil
 }
@@ -92,6 +108,23 @@ func (s *Session) StreamInterceptor(
 	opts ...grpc.CallOption,
 ) (grpc.ClientStream, error) {
 	return streamer(s.setRequestMetadata(ctx), desc, cc, method, opts...)
+}
+
+func expandHome(path string) (string, error) {
+	if path == "~" {
+		return os.UserHomeDir()
+	}
+
+	if strings.HasPrefix(path, "~/") {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", fmt.Errorf("failed to get home dir: %w", err)
+		}
+
+		return filepath.Join(home, path[2:]), nil
+	}
+
+	return path, nil
 }
 
 func (s *Session) setRequestMetadata(ctx context.Context) context.Context {

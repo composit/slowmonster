@@ -163,7 +163,7 @@ func doPush(c PushClient, absPath string, loc *time.Location, dataDirOverride st
 		return fmt.Errorf("ticket %s not found after push", shortID)
 	}
 
-	sortByOrder(children)
+	tickets.SortByOrder(children)
 
 	// Fetch updated times and amounts for the ticket.
 	refreshedTimes, err := c.GetTimes(&api.TimeQuery{TicketIds: []string{fullID}})

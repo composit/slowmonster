@@ -11,7 +11,6 @@ import (
 	"github.com/golang-migrate/migrate/v4"
 	_ "github.com/golang-migrate/migrate/v4/database/pgx/v5"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
-	homedir "github.com/mitchellh/go-homedir"
 	"github.com/spf13/viper"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
@@ -62,7 +61,7 @@ func dbConfig(ctx context.Context) (*database.Config, error) {
 }
 
 func getConfig(ctx context.Context) error {
-	home, err := homedir.Dir()
+	home, err := os.UserHomeDir()
 	if err != nil {
 		return fmt.Errorf("failed to get home dir: %w", err)
 	}
