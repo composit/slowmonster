@@ -15,20 +15,20 @@ import (
 
 // FileTicket is the YAML representation of a ticket stored on the filesystem.
 type FileTicket struct {
-	ID           string                  `yaml:"id"`
-	Description  string                  `yaml:"description"`
-	Notes        string                  `yaml:"notes"`
-	StartTime    string                  `yaml:"start_time"`
-	DueDate      string                  `yaml:"due_date"`
-	ClosedAt     string                  `yaml:"closed_at"`
-	CompletedAt  string                  `yaml:"completed_at"`
-	Priority     *int64                  `yaml:"priority"`
-	DaysInWeek   float32                 `yaml:"days_in_week"`
-	ChildTickets []string                `yaml:"child_tickets"`
+	ID           string                   `yaml:"id"`
+	Description  string                   `yaml:"description"`
+	Notes        string                   `yaml:"notes"`
+	StartTime    string                   `yaml:"start_time"`
+	DueDate      string                   `yaml:"due_date"`
+	ClosedAt     string                   `yaml:"closed_at"`
+	CompletedAt  string                   `yaml:"completed_at"`
+	Priority     *int64                   `yaml:"priority"`
+	DaysInWeek   float32                  `yaml:"days_in_week"`
+	ChildTickets []string                 `yaml:"child_tickets"`
 	Times        []tickets.EditableTime   `yaml:"times"`
 	Amounts      []tickets.EditableAmount `yaml:"amounts"`
-	LastSynced   string                  `yaml:"last_synced,omitempty"`
-	SyncErrors   []string                `yaml:"sync_errors,omitempty"`
+	LastSynced   string                   `yaml:"last_synced,omitempty"`
+	SyncErrors   []string                 `yaml:"sync_errors,omitempty"`
 }
 
 // MarshalFileTicket converts an API ticket, its children, times, and amounts

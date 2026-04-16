@@ -179,16 +179,16 @@ func ticketToA(t *tickets.Ticket) *Ticket {
 	return a
 }
 
-// ReorderTickets sets priorities for tickets based on ordered lists.
+// ReorderTickets sets priorities and orders for tickets based on grouped lists.
 func (s *Server) ReorderTickets(ctx context.Context, req *ReorderTicketsRequest) (*ReorderTicketsResponse, error) {
 	userID, err := getUserIDFromContext(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	orderedIDs, err := parseUUIDs(req.GetTicketIds())
+	items, err := parseReorderItems(req.GetTicketOrders())
 	if err != nil {
-		return nil, fmt.Errorf("parsing ordered ticket IDs: %w", err)
+		return nil, fmt.Errorf("parsing ticket orders: %w", err)
 	}
 
 	clearIDs, err := parseUUIDs(req.GetClearIds())
@@ -196,11 +196,30 @@ func (s *Server) ReorderTickets(ctx context.Context, req *ReorderTicketsRequest)
 		return nil, fmt.Errorf("parsing clear ticket IDs: %w", err)
 	}
 
-	if err := tickets.ReorderTickets(ctx, userID, orderedIDs, clearIDs); err != nil {
+	if err := tickets.ReorderTickets(ctx, userID, items, clearIDs); err != nil {
 		return nil, fmt.Errorf("reordering tickets: %w", err)
 	}
 
 	return &ReorderTicketsResponse{}, nil
+}
+
+func parseReorderItems(orders []*TicketPriorityOrder) ([]tickets.TicketReorderItem, error) {
+	items := make([]tickets.TicketReorderItem, len(orders))
+
+	for i, o := range orders {
+		id, err := uuid.Parse(o.GetTicketId())
+		if err != nil {
+			return nil, fmt.Errorf("parsing UUID %q: %w", o.GetTicketId(), err)
+		}
+
+		items[i] = tickets.TicketReorderItem{
+			ID:       id,
+			Priority: o.GetPriority(),
+			Order:    o.GetOrder(),
+		}
+	}
+
+	return items, nil
 }
 
 func parseUUIDs(strs []string) ([]uuid.UUID, error) {

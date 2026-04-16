@@ -25,10 +25,8 @@ type EditableAmount struct {
 	AmountedAt string  `yaml:"amounted_at"`
 }
 
-var (
-	// ErrTicketNotFound is returned when a ticket ID does not match any ticket.
-	ErrTicketNotFound = errors.New("ticket not found")
-)
+// ErrTicketNotFound is returned when a ticket ID does not match any ticket.
+var ErrTicketNotFound = errors.New("ticket not found")
 
 func findTicket(c client.TicketClient, ticketID string) (*api.Ticket, error) {
 	allTickets, err := c.GetTickets()

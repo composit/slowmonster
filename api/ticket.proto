@@ -29,8 +29,14 @@ message TicketQuery {
   string user_id = 1;
 }
 
+message TicketPriorityOrder {
+  string ticket_id = 1;
+  int64 priority = 2;
+  int64 order = 3;
+}
+
 message ReorderTicketsRequest {
-  repeated string ticket_ids = 1;
+  repeated TicketPriorityOrder ticket_orders = 1;
   repeated string clear_ids = 2;
 }
 

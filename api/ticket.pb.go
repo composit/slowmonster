@@ -205,9 +205,69 @@ func (x *TicketQuery) GetUserId() string {
 	return ""
 }
 
+type TicketPriorityOrder struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TicketId      string                 `protobuf:"bytes,1,opt,name=ticket_id,json=ticketId,proto3" json:"ticket_id,omitempty"`
+	Priority      int64                  `protobuf:"varint,2,opt,name=priority,proto3" json:"priority,omitempty"`
+	Order         int64                  `protobuf:"varint,3,opt,name=order,proto3" json:"order,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TicketPriorityOrder) Reset() {
+	*x = TicketPriorityOrder{}
+	mi := &file_api_ticket_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TicketPriorityOrder) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TicketPriorityOrder) ProtoMessage() {}
+
+func (x *TicketPriorityOrder) ProtoReflect() protoreflect.Message {
+	mi := &file_api_ticket_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TicketPriorityOrder.ProtoReflect.Descriptor instead.
+func (*TicketPriorityOrder) Descriptor() ([]byte, []int) {
+	return file_api_ticket_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *TicketPriorityOrder) GetTicketId() string {
+	if x != nil {
+		return x.TicketId
+	}
+	return ""
+}
+
+func (x *TicketPriorityOrder) GetPriority() int64 {
+	if x != nil {
+		return x.Priority
+	}
+	return 0
+}
+
+func (x *TicketPriorityOrder) GetOrder() int64 {
+	if x != nil {
+		return x.Order
+	}
+	return 0
+}
+
 type ReorderTicketsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	TicketIds     []string               `protobuf:"bytes,1,rep,name=ticket_ids,json=ticketIds,proto3" json:"ticket_ids,omitempty"`
+	TicketOrders  []*TicketPriorityOrder `protobuf:"bytes,1,rep,name=ticket_orders,json=ticketOrders,proto3" json:"ticket_orders,omitempty"`
 	ClearIds      []string               `protobuf:"bytes,2,rep,name=clear_ids,json=clearIds,proto3" json:"clear_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -215,7 +275,7 @@ type ReorderTicketsRequest struct {
 
 func (x *ReorderTicketsRequest) Reset() {
 	*x = ReorderTicketsRequest{}
-	mi := &file_api_ticket_proto_msgTypes[2]
+	mi := &file_api_ticket_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -227,7 +287,7 @@ func (x *ReorderTicketsRequest) String() string {
 func (*ReorderTicketsRequest) ProtoMessage() {}
 
 func (x *ReorderTicketsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_api_ticket_proto_msgTypes[2]
+	mi := &file_api_ticket_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -240,12 +300,12 @@ func (x *ReorderTicketsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReorderTicketsRequest.ProtoReflect.Descriptor instead.
 func (*ReorderTicketsRequest) Descriptor() ([]byte, []int) {
-	return file_api_ticket_proto_rawDescGZIP(), []int{2}
+	return file_api_ticket_proto_rawDescGZIP(), []int{3}
 }
 
-func (x *ReorderTicketsRequest) GetTicketIds() []string {
+func (x *ReorderTicketsRequest) GetTicketOrders() []*TicketPriorityOrder {
 	if x != nil {
-		return x.TicketIds
+		return x.TicketOrders
 	}
 	return nil
 }
@@ -265,7 +325,7 @@ type ReorderTicketsResponse struct {
 
 func (x *ReorderTicketsResponse) Reset() {
 	*x = ReorderTicketsResponse{}
-	mi := &file_api_ticket_proto_msgTypes[3]
+	mi := &file_api_ticket_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -277,7 +337,7 @@ func (x *ReorderTicketsResponse) String() string {
 func (*ReorderTicketsResponse) ProtoMessage() {}
 
 func (x *ReorderTicketsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_api_ticket_proto_msgTypes[3]
+	mi := &file_api_ticket_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -290,7 +350,7 @@ func (x *ReorderTicketsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReorderTicketsResponse.ProtoReflect.Descriptor instead.
 func (*ReorderTicketsResponse) Descriptor() ([]byte, []int) {
-	return file_api_ticket_proto_rawDescGZIP(), []int{3}
+	return file_api_ticket_proto_rawDescGZIP(), []int{4}
 }
 
 var File_api_ticket_proto protoreflect.FileDescriptor
@@ -327,10 +387,13 @@ const file_api_ticket_proto_rawDesc = "" +
 	"\x06_orderB\x0f\n" +
 	"\r_completed_at\"&\n" +
 	"\vTicketQuery\x12\x17\n" +
-	"\auser_id\x18\x01 \x01(\tR\x06userId\"S\n" +
-	"\x15ReorderTicketsRequest\x12\x1d\n" +
-	"\n" +
-	"ticket_ids\x18\x01 \x03(\tR\tticketIds\x12\x1b\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\"d\n" +
+	"\x13TicketPriorityOrder\x12\x1b\n" +
+	"\tticket_id\x18\x01 \x01(\tR\bticketId\x12\x1a\n" +
+	"\bpriority\x18\x02 \x01(\x03R\bpriority\x12\x14\n" +
+	"\x05order\x18\x03 \x01(\x03R\x05order\"s\n" +
+	"\x15ReorderTicketsRequest\x12=\n" +
+	"\rticket_orders\x18\x01 \x03(\v2\x18.api.TicketPriorityOrderR\fticketOrders\x12\x1b\n" +
 	"\tclear_ids\x18\x02 \x03(\tR\bclearIds\"\x18\n" +
 	"\x16ReorderTicketsResponse2\xe2\x01\n" +
 	"\n" +
@@ -353,27 +416,29 @@ func file_api_ticket_proto_rawDescGZIP() []byte {
 	return file_api_ticket_proto_rawDescData
 }
 
-var file_api_ticket_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_api_ticket_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_api_ticket_proto_goTypes = []any{
 	(*Ticket)(nil),                 // 0: api.Ticket
 	(*TicketQuery)(nil),            // 1: api.TicketQuery
-	(*ReorderTicketsRequest)(nil),  // 2: api.ReorderTicketsRequest
-	(*ReorderTicketsResponse)(nil), // 3: api.ReorderTicketsResponse
+	(*TicketPriorityOrder)(nil),    // 2: api.TicketPriorityOrder
+	(*ReorderTicketsRequest)(nil),  // 3: api.ReorderTicketsRequest
+	(*ReorderTicketsResponse)(nil), // 4: api.ReorderTicketsResponse
 }
 var file_api_ticket_proto_depIdxs = []int32{
-	1, // 0: api.TicketServ.GetTickets:input_type -> api.TicketQuery
-	0, // 1: api.TicketServ.CreateTicket:input_type -> api.Ticket
-	0, // 2: api.TicketServ.UpdateTicket:input_type -> api.Ticket
-	2, // 3: api.TicketServ.ReorderTickets:input_type -> api.ReorderTicketsRequest
-	0, // 4: api.TicketServ.GetTickets:output_type -> api.Ticket
-	0, // 5: api.TicketServ.CreateTicket:output_type -> api.Ticket
-	0, // 6: api.TicketServ.UpdateTicket:output_type -> api.Ticket
-	3, // 7: api.TicketServ.ReorderTickets:output_type -> api.ReorderTicketsResponse
-	4, // [4:8] is the sub-list for method output_type
-	0, // [0:4] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	2, // 0: api.ReorderTicketsRequest.ticket_orders:type_name -> api.TicketPriorityOrder
+	1, // 1: api.TicketServ.GetTickets:input_type -> api.TicketQuery
+	0, // 2: api.TicketServ.CreateTicket:input_type -> api.Ticket
+	0, // 3: api.TicketServ.UpdateTicket:input_type -> api.Ticket
+	3, // 4: api.TicketServ.ReorderTickets:input_type -> api.ReorderTicketsRequest
+	0, // 5: api.TicketServ.GetTickets:output_type -> api.Ticket
+	0, // 6: api.TicketServ.CreateTicket:output_type -> api.Ticket
+	0, // 7: api.TicketServ.UpdateTicket:output_type -> api.Ticket
+	4, // 8: api.TicketServ.ReorderTickets:output_type -> api.ReorderTicketsResponse
+	5, // [5:9] is the sub-list for method output_type
+	1, // [1:5] is the sub-list for method input_type
+	1, // [1:1] is the sub-list for extension type_name
+	1, // [1:1] is the sub-list for extension extendee
+	0, // [0:1] is the sub-list for field type_name
 }
 
 func init() { file_api_ticket_proto_init() }
@@ -388,7 +453,7 @@ func file_api_ticket_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_api_ticket_proto_rawDesc), len(file_api_ticket_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

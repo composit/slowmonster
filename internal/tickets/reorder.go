@@ -14,10 +14,17 @@ import (
 // ErrTicketNotOwned is returned when a ticket does not belong to the user or is not open.
 var ErrTicketNotOwned = errors.New("ticket not owned by user or not open")
 
-// ReorderTickets atomically sets priorities for orderedIDs (1-based by position)
-// and clears priorities (NULL) for clearIDs, within a single transaction.
+// TicketReorderItem holds the priority and order to assign to a single ticket.
+type TicketReorderItem struct {
+	ID       uuid.UUID
+	Priority int64
+	Order    int64
+}
+
+// ReorderTickets atomically sets priorities and orders for the given items
+// and clears priorities and orders for clearIDs, within a single transaction.
 // All IDs must belong to userID and have closed_at IS NULL.
-func ReorderTickets(ctx context.Context, userID uuid.UUID, orderedIDs, clearIDs []uuid.UUID) error {
+func ReorderTickets(ctx context.Context, userID uuid.UUID, items []TicketReorderItem, clearIDs []uuid.UUID) error {
 	tx, err := database.Pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("beginning transaction: %w", err)
@@ -25,8 +32,10 @@ func ReorderTickets(ctx context.Context, userID uuid.UUID, orderedIDs, clearIDs 
 
 	defer tx.Rollback(ctx) //nolint:errcheck // rollback on committed tx is a no-op
 
-	allIDs := make([]uuid.UUID, 0, len(orderedIDs)+len(clearIDs))
-	allIDs = append(allIDs, orderedIDs...)
+	allIDs := make([]uuid.UUID, 0, len(items)+len(clearIDs))
+	for _, item := range items {
+		allIDs = append(allIDs, item.ID)
+	}
 	allIDs = append(allIDs, clearIDs...)
 
 	if len(allIDs) > 0 {
@@ -35,14 +44,14 @@ func ReorderTickets(ctx context.Context, userID uuid.UUID, orderedIDs, clearIDs 
 		}
 	}
 
-	if len(orderedIDs) > 0 {
-		if err := setPriorities(ctx, tx, orderedIDs); err != nil {
+	if len(items) > 0 {
+		if err := setPrioritiesAndOrders(ctx, tx, items); err != nil {
 			return err
 		}
 	}
 
 	if len(clearIDs) > 0 {
-		if err := clearPriorities(ctx, tx, clearIDs); err != nil {
+		if err := clearPrioritiesAndOrders(ctx, tx, clearIDs); err != nil {
 			return err
 		}
 	}
@@ -72,27 +81,37 @@ func validateTicketOwnership(ctx context.Context, tx pgx.Tx, userID uuid.UUID, i
 	return nil
 }
 
-func setPriorities(ctx context.Context, tx pgx.Tx, orderedIDs []uuid.UUID) error {
+func setPrioritiesAndOrders(ctx context.Context, tx pgx.Tx, items []TicketReorderItem) error {
+	ids := make([]uuid.UUID, len(items))
+	priorities := make([]int64, len(items))
+	orders := make([]int64, len(items))
+
+	for i, item := range items {
+		ids[i] = item.ID
+		priorities[i] = item.Priority
+		orders[i] = item.Order
+	}
+
 	_, err := tx.Exec(ctx,
-		`UPDATE tickets SET priority = new_priorities.priority
-		 FROM (SELECT unnest(@ids::uuid[]) AS id, generate_series(1, @count) AS priority) AS new_priorities
-		 WHERE tickets.id = new_priorities.id`,
-		pgx.NamedArgs{"ids": orderedIDs, "count": len(orderedIDs)},
+		`UPDATE tickets SET priority = vals.priority, "order" = vals.ticket_order
+		 FROM (SELECT unnest(@ids::uuid[]) AS id, unnest(@priorities::bigint[]) AS priority, unnest(@orders::bigint[]) AS ticket_order) AS vals
+		 WHERE tickets.id = vals.id`,
+		pgx.NamedArgs{"ids": ids, "priorities": priorities, "orders": orders},
 	)
 	if err != nil {
-		return fmt.Errorf("setting priorities: %w", err)
+		return fmt.Errorf("setting priorities and orders: %w", err)
 	}
 
 	return nil
 }
 
-func clearPriorities(ctx context.Context, tx pgx.Tx, clearIDs []uuid.UUID) error {
+func clearPrioritiesAndOrders(ctx context.Context, tx pgx.Tx, clearIDs []uuid.UUID) error {
 	_, err := tx.Exec(ctx,
-		"UPDATE tickets SET priority = NULL WHERE id = ANY(@ids)",
+		`UPDATE tickets SET priority = NULL, "order" = NULL WHERE id = ANY(@ids)`,
 		pgx.NamedArgs{"ids": clearIDs},
 	)
 	if err != nil {
-		return fmt.Errorf("clearing priorities: %w", err)
+		return fmt.Errorf("clearing priorities and orders: %w", err)
 	}
 
 	return nil

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/testhelper"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 )
@@ -94,12 +95,12 @@ func TestListTickets(t *testing.T) {
 
 // TestTicketClient is a test double for client.TicketClient.
 type TestTicketClient struct {
-	Error          error
-	Tickets        []*api.Ticket
-	CreatedTickets []*api.Ticket
-	UpdatedTickets []*api.Ticket
-	ReorderedIDs   []string
-	ClearedIDs     []string
+	Error           error
+	Tickets         []*api.Ticket
+	CreatedTickets  []*api.Ticket
+	UpdatedTickets  []*api.Ticket
+	ReorderedOrders []client.TicketOrder
+	ClearedIDs      []string
 }
 
 // GetTickets implements client.TicketClient.
@@ -125,8 +126,8 @@ func (c *TestTicketClient) DeleteTicket(_ *api.Ticket) error {
 }
 
 // ReorderTickets implements client.TicketClient.
-func (c *TestTicketClient) ReorderTickets(ticketIDs, clearIDs []string) error {
-	c.ReorderedIDs = ticketIDs
+func (c *TestTicketClient) ReorderTickets(orders []client.TicketOrder, clearIDs []string) error {
+	c.ReorderedOrders = orders
 	c.ClearedIDs = clearIDs
 	return c.Error
 }
