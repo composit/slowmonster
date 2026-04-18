@@ -61,11 +61,39 @@ func ParseFileTicket(data []byte, loc *time.Location) (FileTicket, error) {
 		return FileTicket{}, fmt.Errorf("invalid YAML: %w", err)
 	}
 
+	resolveNowFields(&ft, loc)
+
 	if err := validateFileTicket(&ft, loc); err != nil {
 		return FileTicket{}, err
 	}
 
 	return ft, nil
+}
+
+// resolveNowFields replaces any "NOW" values in date fields with the
+// current time formatted for editing.
+func resolveNowFields(ft *FileTicket, loc *time.Location) {
+	now := time.Now().In(loc).Format(display.EditFormat)
+
+	resolve := func(s *string) {
+		if strings.TrimSpace(strings.ToUpper(*s)) == "NOW" {
+			*s = now
+		}
+	}
+
+	resolve(&ft.StartTime)
+	resolve(&ft.DueDate)
+	resolve(&ft.ClosedAt)
+	resolve(&ft.CompletedAt)
+
+	for i := range ft.Times {
+		resolve(&ft.Times[i].StartedAt)
+		resolve(&ft.Times[i].EndedAt)
+	}
+
+	for i := range ft.Amounts {
+		resolve(&ft.Amounts[i].AmountedAt)
+	}
 }
 
 // FileTicketToAPI builds an api.Ticket from a FileTicket and full UUID.
