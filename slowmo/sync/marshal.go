@@ -119,9 +119,16 @@ func formatChildPaths(children []*api.Ticket) []string {
 		return nil
 	}
 
-	paths := make([]string, len(children))
-	for i, c := range children {
-		paths[i] = fmt.Sprintf("%s - %s", ChildPath(ShortID(c.GetId())), c.GetDescription())
+	var paths []string
+	for _, c := range children {
+		if c.ClosedAt != nil {
+			continue
+		}
+		paths = append(paths, fmt.Sprintf("%s - %s", ChildPath(ShortID(c.GetId())), c.GetDescription()))
+	}
+
+	if len(paths) == 0 {
+		return nil
 	}
 
 	return paths

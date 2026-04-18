@@ -225,8 +225,9 @@ func doPush(c PushClient, absPath string, loc *time.Location, dataDirOverride st
 }
 
 func pushChildChanges(c PushClient, ft *FileTicket, ticketID string, allTickets []*api.Ticket, state *State, loc *time.Location) error {
-	// Find existing children on server.
-	serverChildren := tickets.FindChildren(allTickets, ticketID)
+	// Find existing open children on server (closed tickets are excluded
+	// from child_tickets lists so they should not participate in ordering).
+	serverChildren := filterOpenAPI(tickets.FindChildren(allTickets, ticketID))
 	existingChildren := tickets.APIChildrenToInfo(serverChildren)
 
 	// Convert child_tickets entries to the "shortID: description" format that
@@ -297,6 +298,16 @@ func pushChildChanges(c PushClient, ft *FileTicket, ticketID string, allTickets 
 	}
 
 	return nil
+}
+
+func filterOpenAPI(tickets []*api.Ticket) []*api.Ticket {
+	open := make([]*api.Ticket, 0, len(tickets))
+	for _, t := range tickets {
+		if t.ClosedAt == nil {
+			open = append(open, t)
+		}
+	}
+	return open
 }
 
 func pushTimeAndAmountChanges(c PushClient, ft *FileTicket, ticketID string, loc *time.Location) error {
