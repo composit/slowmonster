@@ -3,6 +3,7 @@ package reports
 
 import (
 	"fmt"
+	"math"
 	"time"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
@@ -57,36 +58,84 @@ func TicketTotals(
 	for _, t := range reports {
 		u.Displayf("%s - %s\n", t.TicketID, t.Description)
 
-		if t.TimeTotal != 0.0 {
-			u.Displayf("Time: %s\n", formatHoursMinutes(t.TimeTotal))
-		}
-
-		for _, total := range t.TimeTotals {
-			u.Displayf(
-				"  %s - %s: %s\n",
-				display.ShortDateTimeStr(&total.StartTime, u.Location()),
-				display.ShortDateTimeStr(&total.EndTime, u.Location()),
-				formatHoursMinutes(total.Total),
-			)
-		}
-
-		if t.AmountTotal != 0.0 {
-			u.Displayf("Amount: %.2f\n", t.AmountTotal)
-		}
-
-		for _, total := range t.AmountTotals {
-			u.Displayf(
-				"  %s - %s: %.2f\n",
-				display.ShortDateTimeStr(&total.StartTime, u.Location()),
-				display.ShortDateTimeStr(&total.EndTime, u.Location()),
-				total.Total,
-			)
+		if reportType == "average" {
+			renderAverage(u, &t)
+		} else {
+			renderTotals(u, &t)
 		}
 
 		u.Displayln("#################")
 	}
 
 	return nil
+}
+
+func renderTotals(u ui.Interactor, t *TicketReport) {
+	if t.TimeTotal != 0.0 {
+		u.Displayf("Time: %s\n", formatHoursMinutes(t.TimeTotal))
+	}
+
+	for _, total := range t.TimeTotals {
+		u.Displayf(
+			"  %s - %s: %s\n",
+			display.ShortDateTimeStr(&total.StartTime, u.Location()),
+			display.ShortDateTimeStr(&total.EndTime, u.Location()),
+			formatHoursMinutes(total.Total),
+		)
+	}
+
+	if t.AmountTotal != 0.0 {
+		u.Displayf("Amount: %.2f\n", t.AmountTotal)
+	}
+
+	for _, total := range t.AmountTotals {
+		u.Displayf(
+			"  %s - %s: %.2f\n",
+			display.ShortDateTimeStr(&total.StartTime, u.Location()),
+			display.ShortDateTimeStr(&total.EndTime, u.Location()),
+			total.Total,
+		)
+	}
+}
+
+func renderAverage(u ui.Interactor, t *TicketReport) {
+	if len(t.TimeTotals) > 0 {
+		u.Displayln("Time:")
+
+		for _, row := range t.TimeTotals {
+			days := windowDays(row.StartTime, row.EndTime)
+			u.Displayf(
+				"  last %s: %s (avg %s/day)\n",
+				windowLabel(days),
+				formatHoursMinutes(row.Total),
+				formatHoursMinutes(row.Total/days),
+			)
+		}
+	}
+
+	if len(t.AmountTotals) > 0 {
+		u.Displayln("Amount:")
+
+		for _, row := range t.AmountTotals {
+			days := windowDays(row.StartTime, row.EndTime)
+			u.Displayf(
+				"  last %s: %.2f (avg %.2f/day)\n",
+				windowLabel(days),
+				row.Total,
+				row.Total/days,
+			)
+		}
+	}
+}
+
+const hoursPerDay = 24
+
+func windowDays(start, end time.Time) float64 {
+	return end.Sub(start).Hours() / hoursPerDay
+}
+
+func windowLabel(days float64) string {
+	return fmt.Sprintf("%dd", int(math.Round(days)))
 }
 
 func aToTicketReport(a *api.TotalReport) TicketReport {
