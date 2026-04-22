@@ -64,8 +64,8 @@ func TicketTotals(
 		for _, total := range t.TimeTotals {
 			u.Displayf(
 				"  %s - %s: %s\n",
-				display.TimeStr(&total.StartTime, u.Location()),
-				display.TimeStr(&total.EndTime, u.Location()),
+				display.ShortDateTimeStr(&total.StartTime, u.Location()),
+				display.ShortDateTimeStr(&total.EndTime, u.Location()),
 				formatHoursMinutes(total.Total),
 			)
 		}
@@ -77,8 +77,8 @@ func TicketTotals(
 		for _, total := range t.AmountTotals {
 			u.Displayf(
 				"  %s - %s: %.2f\n",
-				display.TimeStr(&total.StartTime, u.Location()),
-				display.TimeStr(&total.EndTime, u.Location()),
+				display.ShortDateTimeStr(&total.StartTime, u.Location()),
+				display.ShortDateTimeStr(&total.EndTime, u.Location()),
 				total.Total,
 			)
 		}

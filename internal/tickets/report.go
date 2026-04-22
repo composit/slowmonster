@@ -107,25 +107,7 @@ func aggregateTotals(ctx context.Context, userID uuid.UUID, ticketIDs []uuid.UUI
 	}
 
 	selectCols := periodColumns(cfg.dateCol, reportType, start, end)
-
-	queryStr := fmt.Sprintf(`SELECT
-		%[1]s.ticket_id,
-		tickets.description,
-		%[2]s
-		%[3]s AS total
-	FROM %[1]s
-	LEFT OUTER JOIN tickets ON %[1]s.ticket_id = tickets.id
-	WHERE %[1]s.user_id = @user_id
-		AND %[4]s >= @start
-		AND %[4]s < @end`, cfg.table, selectCols, cfg.sumExpr, cfg.dateCol)
-
-	if len(ticketIDs) > 0 {
-		queryStr += fmt.Sprintf(" AND %s.ticket_id = ANY(@ticket_ids)", cfg.table)
-		args["ticket_ids"] = ticketIDs
-	}
-
-	queryStr += " GROUP BY " + groupByColumns(cfg.table+".ticket_id", reportType)
-	queryStr += fmt.Sprintf(" ORDER BY %s.ticket_id, period_start", cfg.table)
+	queryStr := buildTotalsQuery(cfg.table, cfg.dateCol, selectCols, cfg.sumExpr, ticketIDs, reportType, args)
 
 	rows, err := database.Pool.Query(ctx, queryStr, args)
 	if err != nil {
@@ -143,6 +125,53 @@ func aggregateTotals(ctx context.Context, userID uuid.UUID, ticketIDs []uuid.UUI
 	}
 
 	return nil
+}
+
+// buildTotalsQuery constructs the aggregation SQL for a time/amount totals report.
+// When ticketIDs is non-empty, the query rolls each selected ticket's descendants up
+// into that ticket's totals via a recursive CTE and sets args["ticket_ids"].
+// When empty, it falls back to one row per ticket with no rollup.
+func buildTotalsQuery(table, dateCol, selectCols, sumExpr string, ticketIDs []uuid.UUID, reportType string, args pgx.NamedArgs) string {
+	if len(ticketIDs) > 0 {
+		args["ticket_ids"] = ticketIDs
+
+		return fmt.Sprintf(`WITH RECURSIVE subtree AS (
+			SELECT id AS root_id, id AS ticket_id FROM tickets
+			WHERE id = ANY(@ticket_ids) AND user_id = @user_id
+			UNION ALL
+			SELECT s.root_id, t.id FROM tickets t
+			JOIN subtree s ON t.parent_id = s.ticket_id
+			WHERE t.user_id = @user_id
+		)
+		SELECT subtree.root_id AS ticket_id,
+			tickets.description,
+			%[2]s
+			%[3]s AS total
+		FROM %[1]s
+		JOIN subtree ON %[1]s.ticket_id = subtree.ticket_id
+		LEFT OUTER JOIN tickets ON tickets.id = subtree.root_id
+		WHERE %[1]s.user_id = @user_id
+			AND %[4]s >= @start
+			AND %[4]s < @end
+		GROUP BY %[5]s
+		ORDER BY subtree.root_id, period_start`,
+			table, selectCols, sumExpr, dateCol,
+			groupByColumns("subtree.root_id", reportType))
+	}
+
+	return fmt.Sprintf(`SELECT %[1]s.ticket_id,
+		tickets.description,
+		%[2]s
+		%[3]s AS total
+	FROM %[1]s
+	LEFT OUTER JOIN tickets ON %[1]s.ticket_id = tickets.id
+	WHERE %[1]s.user_id = @user_id
+		AND %[4]s >= @start
+		AND %[4]s < @end
+	GROUP BY %[5]s
+	ORDER BY %[1]s.ticket_id, period_start`,
+		table, selectCols, sumExpr, dateCol,
+		groupByColumns(table+".ticket_id", reportType))
 }
 
 func periodColumns(dateCol, reportType string, start, end time.Time) string {
