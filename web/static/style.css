@@ -136,6 +136,27 @@ main {
   padding: 0 0.5rem;
 }
 
+/* Drag handle */
+.drag-handle {
+  cursor: grab;
+  color: var(--color-muted);
+  user-select: none;
+  touch-action: none;
+  font-size: 1.1rem;
+  line-height: 1;
+  flex-shrink: 0;
+  opacity: 0.4;
+  transition: opacity 0.15s;
+}
+
+.drag-handle:active { cursor: grabbing; }
+
+.ticket-list li:hover .drag-handle { opacity: 1; }
+
+.drag-ghost {
+  opacity: 0.3;
+}
+
 .ticket-list input[type="checkbox"] {
   flex-shrink: 0;
   width: 1.1rem;

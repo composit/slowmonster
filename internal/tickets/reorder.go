@@ -105,6 +105,47 @@ func setPrioritiesAndOrders(ctx context.Context, tx pgx.Tx, items []TicketReorde
 	return nil
 }
 
+// SetTicketOrders assigns sequential order values to the given tickets,
+// preserving their priorities. The position of each ID in the slice
+// determines its order value (1-based).
+func SetTicketOrders(ctx context.Context, userID uuid.UUID, ids []uuid.UUID) error {
+	if len(ids) == 0 {
+		return nil
+	}
+
+	tx, err := database.Pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("beginning transaction: %w", err)
+	}
+
+	defer tx.Rollback(ctx) //nolint:errcheck // rollback on committed tx is a no-op
+
+	if err := validateTicketOwnership(ctx, tx, userID, ids); err != nil {
+		return err
+	}
+
+	orders := make([]int64, len(ids))
+	for i := range ids {
+		orders[i] = int64(i + 1)
+	}
+
+	_, err = tx.Exec(ctx,
+		`UPDATE tickets SET "order" = vals.ticket_order
+		 FROM (SELECT unnest(@ids::uuid[]) AS id, unnest(@orders::bigint[]) AS ticket_order) AS vals
+		 WHERE tickets.id = vals.id`,
+		pgx.NamedArgs{"ids": ids, "orders": orders},
+	)
+	if err != nil {
+		return fmt.Errorf("setting orders: %w", err)
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("committing transaction: %w", err)
+	}
+
+	return nil
+}
+
 func clearPrioritiesAndOrders(ctx context.Context, tx pgx.Tx, clearIDs []uuid.UUID) error {
 	_, err := tx.Exec(ctx,
 		`UPDATE tickets SET priority = NULL, "order" = NULL WHERE id = ANY(@ids)`,
