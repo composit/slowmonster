@@ -232,4 +232,3 @@ func findTicketDir(baseDir, shortID string) (string, bool) {
 
 	return result, result != ""
 }
-

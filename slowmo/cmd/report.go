@@ -40,7 +40,7 @@ func newReportCmd() *cobra.Command {
 				return err
 			}
 
-			if st.IsZero() {
+			if st.IsZero() && reportType != "average" {
 				now := time.Now().In(app.UI.Location())
 				st = time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, app.UI.Location())
 			}
@@ -61,7 +61,7 @@ func newReportCmd() *cobra.Command {
 	cmd.Flags().StringVar(&ticketIDs, "ticket-ids", "", "comma-separated IDs of the tickets to include in the report")
 	cmd.Flags().StringVar(&startTime, "start", "", "start time (format: 2006-01-02T15:04:05)")
 	cmd.Flags().StringVar(&endTime, "end", "", "end time (format: 2006-01-02T15:04:05)")
-	cmd.Flags().StringVar(&reportType, "type", "total", "report type (total,daily,weekly,monthly)")
+	cmd.Flags().StringVar(&reportType, "type", "total", "report type (total,daily,weekly,monthly,average)")
 
 	return cmd
 }

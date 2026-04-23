@@ -128,3 +128,8 @@ func (r *Returner) SetLocation(l *time.Location) {
 func (r *Returner) Location() *time.Location {
 	return r.loc
 }
+
+// Output returns the captured output as a string.
+func (r *Returner) Output() string {
+	return r.printOut.String()
+}
