@@ -2,6 +2,7 @@ package web
 
 import (
 	"crypto/ecdsa"
+	"encoding/json"
 	"fmt"
 	"html/template"
 	"log/slog"
@@ -429,6 +430,39 @@ func (h *handlers) currentTimers(w http.ResponseWriter, r *http.Request) {
 
 	_ = times // TODO: render current timers template
 	h.render(w, "current_timers.html", pageData{Title: "Running Timers"})
+}
+
+// reorderTickets accepts a JSON body with an ordered list of ticket IDs
+// and persists that ordering.
+func (h *handlers) reorderTickets(w http.ResponseWriter, r *http.Request) {
+	userID := userIDFromRequest(r)
+
+	var req struct {
+		IDs []string `json:"ids"`
+	}
+
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return
+	}
+
+	ids := make([]uuid.UUID, 0, len(req.IDs))
+	for _, idStr := range req.IDs {
+		id, err := uuid.Parse(idStr)
+		if err != nil {
+			http.Error(w, "invalid ticket ID", http.StatusBadRequest)
+			return
+		}
+
+		ids = append(ids, id)
+	}
+
+	if err := tickets.SetTicketOrders(r.Context(), userID, ids); err != nil {
+		h.serverError(w, "reordering tickets", err)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *handlers) render(w http.ResponseWriter, name string, data pageData) {

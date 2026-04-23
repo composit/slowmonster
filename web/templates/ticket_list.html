@@ -1,5 +1,6 @@
 {{define "ticket_list_item"}}
-<li id="ticket-{{.Ticket.ID}}">
+<li id="ticket-{{.Ticket.ID}}" data-id="{{.Ticket.ID}}">
+  <span class="drag-handle" aria-hidden="true">⠿</span>
   <input type="checkbox" {{if .Ticket.CompletedAt}}checked{{end}}
     hx-post="/tickets/{{.Ticket.ID}}/complete"
     hx-target="#ticket-{{.Ticket.ID}}"
