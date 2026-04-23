@@ -225,9 +225,13 @@ func doPush(c PushClient, absPath string, loc *time.Location, dataDirOverride st
 }
 
 func pushChildChanges(c PushClient, ft *FileTicket, ticketID string, allTickets []*api.Ticket, state *State, loc *time.Location) error {
-	// Find existing open children on server (closed tickets are excluded
-	// from child_tickets lists so they should not participate in ordering).
-	serverChildren := filterOpenAPI(tickets.FindChildren(allTickets, ticketID))
+	// allChildren includes closed children so that path entries referencing a
+	// child closed since the last pull still resolve to a real description.
+	// existingChildren (open only) is what BuildOrderedItems matches against, so
+	// closed children do not participate in the ordering step.
+	allServerChildren := tickets.FindChildren(allTickets, ticketID)
+	allChildren := tickets.APIChildrenToInfo(allServerChildren)
+	serverChildren := filterOpenAPI(allServerChildren)
 	existingChildren := tickets.APIChildrenToInfo(serverChildren)
 
 	// Convert child_tickets entries to the "shortID: description" format that
@@ -248,7 +252,7 @@ func pushChildChanges(c PushClient, ft *FileTicket, ticketID string, allTickets 
 			}
 
 			var desc string
-			for _, c := range existingChildren {
+			for _, c := range allChildren {
 				if c.ID == childFullID {
 					desc = c.Description
 					break

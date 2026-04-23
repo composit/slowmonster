@@ -66,6 +66,7 @@ func NewServer(port int, cfg Config) (*http.Server, error) {
 	mux.Handle("GET /tickets/{id}/edit", h.requireAuth(http.HandlerFunc(h.editTicketForm)))
 	mux.Handle("POST /tickets/{id}", h.requireAuth(http.HandlerFunc(h.updateTicket)))
 	mux.Handle("POST /tickets/{id}/complete", h.requireAuth(http.HandlerFunc(h.toggleComplete)))
+	mux.Handle("POST /tickets/{id}/close", h.requireAuth(http.HandlerFunc(h.toggleClosed)))
 	mux.Handle("POST /tickets/{id}/start", h.requireAuth(http.HandlerFunc(h.startTimer)))
 	mux.Handle("POST /tickets/{id}/stop", h.requireAuth(http.HandlerFunc(h.stopTimer)))
 	mux.Handle("GET /current", h.requireAuth(http.HandlerFunc(h.currentTimers)))

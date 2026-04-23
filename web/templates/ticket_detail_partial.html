@@ -1,3 +1,16 @@
+{{define "ticket_closed_control"}}
+<div id="ticket-closed-{{.Ticket.ID}}" class="ticket-closed">
+  <label>
+    <input type="checkbox" {{if .Ticket.ClosedAt}}checked{{end}}
+      hx-post="/tickets/{{.Ticket.ID}}/close"
+      hx-target="#ticket-closed-{{.Ticket.ID}}"
+      hx-swap="outerHTML">
+    Closed
+  </label>
+  {{if .Ticket.ClosedAt}}<span class="ticket-closed-at">{{formatDateTime .Ticket.ClosedAt}}</span>{{end}}
+</div>
+{{end}}
+
 {{define "ticket_detail_partial.html"}}
 {{template "breadcrumbs" .}}
 
@@ -8,6 +21,8 @@
       <a href="/tickets/{{.Ticket.ID}}/edit" class="button secondary">Edit</a>
     </div>
   </div>
+
+  {{template "ticket_closed_control" .}}
 
   <div class="ticket-meta">
     {{if .Ticket.Priority}}<span class="badge priority">Priority {{.Ticket.Priority}}</span>{{end}}
