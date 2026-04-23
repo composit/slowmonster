@@ -154,6 +154,13 @@ func (h *handlers) createTicket(w http.ResponseWriter, r *http.Request) {
 		Notes:       r.FormValue("notes"),
 	}
 
+	if priStr := r.FormValue("priority"); priStr != "" {
+		var pri int64
+		if _, err := fmt.Sscanf(priStr, "%d", &pri); err == nil {
+			ticket.Priority = &pri
+		}
+	}
+
 	if daysStr := r.FormValue("days_in_week"); daysStr != "" {
 		var days float32
 		if _, err := fmt.Sscanf(daysStr, "%f", &days); err == nil {
@@ -220,6 +227,13 @@ func (h *handlers) updateTicket(w http.ResponseWriter, r *http.Request) {
 		ID:          ticketID,
 		Description: r.FormValue("description"),
 		Notes:       r.FormValue("notes"),
+	}
+
+	if priStr := r.FormValue("priority"); priStr != "" {
+		var pri int64
+		if _, err := fmt.Sscanf(priStr, "%d", &pri); err == nil {
+			ticket.Priority = &pri
+		}
 	}
 
 	if daysStr := r.FormValue("days_in_week"); daysStr != "" {
