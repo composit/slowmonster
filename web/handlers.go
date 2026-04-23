@@ -256,6 +256,38 @@ func (h *handlers) updateTicket(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, redirectTo, http.StatusSeeOther)
 }
 
+// toggleClosed toggles the closed_at timestamp on a ticket.
+func (h *handlers) toggleClosed(w http.ResponseWriter, r *http.Request) {
+	userID := userIDFromRequest(r)
+
+	ticketID, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	ticket, err := tickets.GetTicketByID(r.Context(), userID, ticketID)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	if ticket.ClosedAt == nil {
+		now := time.Now()
+		ticket.ClosedAt = &now
+	} else {
+		ticket.ClosedAt = nil
+	}
+
+	ticket, err = tickets.UpdateTicket(r.Context(), userID, ticket)
+	if err != nil {
+		h.serverError(w, "toggling closed", err)
+		return
+	}
+
+	h.render(w, "ticket_closed_control", pageData{Ticket: ticket})
+}
+
 // toggleComplete toggles the completed_at timestamp on a ticket.
 func (h *handlers) toggleComplete(w http.ResponseWriter, r *http.Request) {
 	userID := userIDFromRequest(r)
