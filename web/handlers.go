@@ -146,12 +146,14 @@ func (h *handlers) newTicketForm(w http.ResponseWriter, r *http.Request) {
 }
 
 // createTicket handles the ticket creation form submission.
-func (h *handlers) createTicket(w http.ResponseWriter, r *http.Request) {
+func (h *handlers) createTicket(w http.ResponseWriter, r *http.Request) { //nolint:cyclop // form parsing naturally accretes branches
 	userID := userIDFromRequest(r)
 
 	ticket := &tickets.Ticket{
 		Description: r.FormValue("description"),
 		Notes:       r.FormValue("notes"),
+		StartTime:   parseFormDateTime(r.FormValue("start_time")),
+		DueDate:     parseFormDateTime(r.FormValue("due_date")),
 	}
 
 	if priStr := r.FormValue("priority"); priStr != "" {
@@ -167,6 +169,15 @@ func (h *handlers) createTicket(w http.ResponseWriter, r *http.Request) {
 			ticket.DaysInWeek = days
 		}
 	}
+
+	count, unit, recErr := parseRecurrence(r)
+	if recErr != nil {
+		http.Error(w, recErr.Error(), http.StatusBadRequest)
+		return
+	}
+
+	ticket.RecurrenceCount = count
+	ticket.RecurrenceUnit = unit
 
 	if parentStr := r.FormValue("parent_id"); parentStr != "" {
 		pid, err := uuid.Parse(parentStr)
@@ -227,6 +238,8 @@ func (h *handlers) updateTicket(w http.ResponseWriter, r *http.Request) {
 		ID:          ticketID,
 		Description: r.FormValue("description"),
 		Notes:       r.FormValue("notes"),
+		StartTime:   parseFormDateTime(r.FormValue("start_time")),
+		DueDate:     parseFormDateTime(r.FormValue("due_date")),
 	}
 
 	if priStr := r.FormValue("priority"); priStr != "" {
@@ -242,6 +255,15 @@ func (h *handlers) updateTicket(w http.ResponseWriter, r *http.Request) {
 			ticket.DaysInWeek = days
 		}
 	}
+
+	count, unit, recErr := parseRecurrence(r)
+	if recErr != nil {
+		http.Error(w, recErr.Error(), http.StatusBadRequest)
+		return
+	}
+
+	ticket.RecurrenceCount = count
+	ticket.RecurrenceUnit = unit
 
 	if parentStr := r.FormValue("parent_id"); parentStr != "" {
 		pid, err := uuid.Parse(parentStr)
@@ -488,6 +510,52 @@ func (h *handlers) render(w http.ResponseWriter, name string, data pageData) {
 func (h *handlers) serverError(w http.ResponseWriter, action string, err error) {
 	slog.Error("server error", "action", action, "error", err)
 	http.Error(w, "Something went wrong", http.StatusInternalServerError)
+}
+
+// parseFormDateTime parses a value from an HTML datetime-local input into a
+// *time.Time, treating empty as nil. Uses time.Local — the web layer has no
+// per-user timezone today.
+func parseFormDateTime(s string) *time.Time {
+	if s == "" {
+		return nil
+	}
+
+	t, err := time.ParseInLocation("2006-01-02T15:04", s, time.Local) //nolint:gosmopolitan // no per-user timezone today
+	if err != nil {
+		return nil
+	}
+
+	return &t
+}
+
+// parseRecurrence reads recurrence_count and recurrence_unit from the form,
+// applying the rule "empty count clears recurrence regardless of unit".
+// Returns (count, unit, validationError). validationError is non-nil only
+// when the user submits an unknown unit while count is set; the
+// both-or-neither and needs-anchor invariants are enforced server-side.
+func parseRecurrence(r *http.Request) (count *int64, unit *string, err error) { //nolint:nonamedreturns // gocritic unnamedResult
+	countStr := r.FormValue("recurrence_count")
+	unitStr := r.FormValue("recurrence_unit")
+
+	if countStr == "" {
+		return nil, nil, nil
+	}
+
+	var c int64
+	if _, scanErr := fmt.Sscanf(countStr, "%d", &c); scanErr != nil {
+		return nil, nil, fmt.Errorf("invalid recurrence_count %q", countStr) //nolint:err113 // user-facing validation error
+	}
+
+	if unitStr == "" {
+		return &c, nil, nil // let validateTicket surface ErrRecurrenceIncomplete
+	}
+
+	switch unitStr {
+	case "day", "week", "month", "year":
+		return &c, &unitStr, nil
+	default:
+		return nil, nil, fmt.Errorf("invalid recurrence_unit %q", unitStr) //nolint:err113 // user-facing validation error
+	}
 }
 
 func getRunningTime(r *http.Request, userID, ticketID uuid.UUID) *tickets.Time {
