@@ -157,14 +157,13 @@ func TestAdvance(t *testing.T) {
 	}
 }
 
-func float64p(f float64) *float64 { return &f }
-
 func TestApplyRecurrence(t *testing.T) {
 	t.Parallel()
 
 	int64p := func(i int64) *int64 { return &i }
 	strp := func(s string) *string { return &s }
 	timep := func(tt time.Time) *time.Time { return &tt }
+	float64p := func(f float64) *float64 { return &f }
 
 	t.Run("daily start-only ticket advances to first future day and clears state", func(t *testing.T) {
 		t.Parallel()

@@ -160,18 +160,27 @@ func applyRecurrence(t *Ticket, now time.Time) {
 	unit := *t.RecurrenceUnit
 
 	for n := int64(1); ; n++ {
-		startOK := t.StartTimeAnchor == nil || advance(*t.StartTimeAnchor, n, count, unit).After(now)
-		dueOK := t.DueDateAnchor == nil || advance(*t.DueDateAnchor, n, count, unit).After(now)
+		var startNext, dueNext time.Time
+
+		startOK := t.StartTimeAnchor == nil
+		if !startOK {
+			startNext = advance(*t.StartTimeAnchor, n, count, unit)
+			startOK = startNext.After(now)
+		}
+
+		dueOK := t.DueDateAnchor == nil
+		if !dueOK {
+			dueNext = advance(*t.DueDateAnchor, n, count, unit)
+			dueOK = dueNext.After(now)
+		}
 
 		if startOK && dueOK {
 			if t.StartTimeAnchor != nil {
-				next := advance(*t.StartTimeAnchor, n, count, unit)
-				t.StartTime = &next
+				t.StartTime = &startNext
 			}
 
 			if t.DueDateAnchor != nil {
-				next := advance(*t.DueDateAnchor, n, count, unit)
-				t.DueDate = &next
+				t.DueDate = &dueNext
 			}
 
 			break
