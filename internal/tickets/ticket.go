@@ -16,24 +16,28 @@ import (
 // ErrCycleDetected is returned when setting a parent would create a cycle in the ticket hierarchy.
 var ErrCycleDetected = errors.New("setting this parent would create a cycle")
 
-const ticketColumns = `id, user_id, description, notes, closed_at, completed_at, days_in_week, priority, "order", parent_id, start_time, due_date, created_at, updated_at`
+const ticketColumns = `id, user_id, description, notes, closed_at, completed_at, days_in_week, priority, "order", parent_id, start_time, due_date, recurrence_count, recurrence_unit, start_time_anchor, due_date_anchor, created_at, updated_at`
 
 // Ticket is an activity that a user can log time or amounts against.
 type Ticket struct {
-	ClosedAt    *time.Time `db:"closed_at" json:"closed_at"`
-	CompletedAt *time.Time `db:"completed_at" json:"completed_at"`
-	StartTime   *time.Time `db:"start_time" json:"start_time"`
-	DueDate     *time.Time `db:"due_date" json:"due_date"`
-	CreatedAt   time.Time  `db:"created_at" json:"created_at"`
-	UpdatedAt   time.Time  `db:"updated_at" json:"updated_at"`
-	ParentID    *uuid.UUID `db:"parent_id" json:"parent_id"`
-	Description string     `db:"description" json:"description"`
-	Notes       string     `db:"notes" json:"notes"`
-	ID          uuid.UUID  `db:"id" json:"id"`
-	UserID      uuid.UUID  `db:"user_id" json:"user_id"`
-	Priority    *int64     `db:"priority" json:"priority"`
-	Order       *float64   `db:"order" json:"order"`
-	DaysInWeek  float32    `db:"days_in_week" json:"days_in_week"`
+	ClosedAt        *time.Time `db:"closed_at" json:"closed_at"`
+	CompletedAt     *time.Time `db:"completed_at" json:"completed_at"`
+	StartTime       *time.Time `db:"start_time" json:"start_time"`
+	DueDate         *time.Time `db:"due_date" json:"due_date"`
+	StartTimeAnchor *time.Time `db:"start_time_anchor" json:"start_time_anchor"`
+	DueDateAnchor   *time.Time `db:"due_date_anchor" json:"due_date_anchor"`
+	CreatedAt       time.Time  `db:"created_at" json:"created_at"`
+	UpdatedAt       time.Time  `db:"updated_at" json:"updated_at"`
+	ParentID        *uuid.UUID `db:"parent_id" json:"parent_id"`
+	Description     string     `db:"description" json:"description"`
+	Notes           string     `db:"notes" json:"notes"`
+	RecurrenceUnit  *string    `db:"recurrence_unit" json:"recurrence_unit"`
+	ID              uuid.UUID  `db:"id" json:"id"`
+	UserID          uuid.UUID  `db:"user_id" json:"user_id"`
+	Priority        *int64     `db:"priority" json:"priority"`
+	RecurrenceCount *int64     `db:"recurrence_count" json:"recurrence_count"`
+	Order           *float64   `db:"order" json:"order"`
+	DaysInWeek      float32    `db:"days_in_week" json:"days_in_week"`
 }
 
 // GetTicketsByUserID returns all tickets in the database associated with a user id.
@@ -105,7 +109,7 @@ func GetAncestors(ctx context.Context, userID, ticketID uuid.UUID) ([]Ticket, er
 			SELECT `+ticketColumns+`
 			FROM tickets WHERE id = (SELECT parent_id FROM tickets WHERE id = @ticket_id AND user_id = @user_id)
 			UNION ALL
-			SELECT t.id, t.user_id, t.description, t.notes, t.closed_at, t.completed_at, t.days_in_week, t.priority, t."order", t.parent_id, t.start_time, t.due_date, t.created_at, t.updated_at
+			SELECT t.id, t.user_id, t.description, t.notes, t.closed_at, t.completed_at, t.days_in_week, t.priority, t."order", t.parent_id, t.start_time, t.due_date, t.recurrence_count, t.recurrence_unit, t.start_time_anchor, t.due_date_anchor, t.created_at, t.updated_at
 			FROM tickets t JOIN ancestors a ON t.id = a.parent_id
 		)
 		SELECT `+ticketColumns+` FROM ancestors`,
@@ -133,20 +137,24 @@ func CreateTicket(ctx context.Context, userID uuid.UUID, ticket *Ticket) (*Ticke
 	ticket.ID = uuid.Must(uuid.NewV7())
 
 	err := database.Pool.QueryRow(ctx,
-		`INSERT INTO tickets (id, user_id, description, notes, closed_at, completed_at, days_in_week, priority, "order", parent_id, start_time, due_date) VALUES (@id, @user_id, @description, @notes, @closed_at, @completed_at, @days_in_week, @priority, @order, @parent_id, @start_time, @due_date) RETURNING created_at, updated_at`,
+		`INSERT INTO tickets (id, user_id, description, notes, closed_at, completed_at, days_in_week, priority, "order", parent_id, start_time, due_date, recurrence_count, recurrence_unit, start_time_anchor, due_date_anchor) VALUES (@id, @user_id, @description, @notes, @closed_at, @completed_at, @days_in_week, @priority, @order, @parent_id, @start_time, @due_date, @recurrence_count, @recurrence_unit, @start_time_anchor, @due_date_anchor) RETURNING created_at, updated_at`,
 		pgx.NamedArgs{
-			"id":           ticket.ID,
-			"user_id":      ticket.UserID,
-			"description":  ticket.Description,
-			"notes":        ticket.Notes,
-			"closed_at":    ticket.ClosedAt,
-			"completed_at": ticket.CompletedAt,
-			"days_in_week": ticket.DaysInWeek,
-			"priority":     ticket.Priority,
-			"order":        ticket.Order,
-			"parent_id":    ticket.ParentID,
-			"start_time":   ticket.StartTime,
-			"due_date":     ticket.DueDate,
+			"id":                ticket.ID,
+			"user_id":           ticket.UserID,
+			"description":       ticket.Description,
+			"notes":             ticket.Notes,
+			"closed_at":         ticket.ClosedAt,
+			"completed_at":      ticket.CompletedAt,
+			"days_in_week":      ticket.DaysInWeek,
+			"priority":          ticket.Priority,
+			"order":             ticket.Order,
+			"parent_id":         ticket.ParentID,
+			"start_time":        ticket.StartTime,
+			"due_date":          ticket.DueDate,
+			"recurrence_count":  ticket.RecurrenceCount,
+			"recurrence_unit":   ticket.RecurrenceUnit,
+			"start_time_anchor": ticket.StartTimeAnchor,
+			"due_date_anchor":   ticket.DueDateAnchor,
 		},
 	).Scan(&ticket.CreatedAt, &ticket.UpdatedAt)
 	if err != nil {
@@ -190,20 +198,24 @@ func UpdateTicket(ctx context.Context, userID uuid.UUID, ticket *Ticket) (*Ticke
 	}
 
 	err = database.Pool.QueryRow(ctx,
-		`UPDATE tickets SET description = @description, notes = @notes, closed_at = @closed_at, completed_at = @completed_at, days_in_week = @days_in_week, priority = @priority, "order" = @order, parent_id = @parent_id, start_time = @start_time, due_date = @due_date WHERE user_id = @user_id AND id = @id RETURNING updated_at`,
+		`UPDATE tickets SET description = @description, notes = @notes, closed_at = @closed_at, completed_at = @completed_at, days_in_week = @days_in_week, priority = @priority, "order" = @order, parent_id = @parent_id, start_time = @start_time, due_date = @due_date, recurrence_count = @recurrence_count, recurrence_unit = @recurrence_unit, start_time_anchor = @start_time_anchor, due_date_anchor = @due_date_anchor WHERE user_id = @user_id AND id = @id RETURNING updated_at`,
 		pgx.NamedArgs{
-			"description":  newTicket.Description,
-			"notes":        newTicket.Notes,
-			"closed_at":    newTicket.ClosedAt,
-			"completed_at": newTicket.CompletedAt,
-			"days_in_week": newTicket.DaysInWeek,
-			"priority":     newTicket.Priority,
-			"order":        newTicket.Order,
-			"parent_id":    newTicket.ParentID,
-			"start_time":   newTicket.StartTime,
-			"due_date":     newTicket.DueDate,
-			"user_id":      newTicket.UserID,
-			"id":           newTicket.ID,
+			"description":       newTicket.Description,
+			"notes":             newTicket.Notes,
+			"closed_at":         newTicket.ClosedAt,
+			"completed_at":      newTicket.CompletedAt,
+			"days_in_week":      newTicket.DaysInWeek,
+			"priority":          newTicket.Priority,
+			"order":             newTicket.Order,
+			"parent_id":         newTicket.ParentID,
+			"start_time":        newTicket.StartTime,
+			"due_date":          newTicket.DueDate,
+			"recurrence_count":  newTicket.RecurrenceCount,
+			"recurrence_unit":   newTicket.RecurrenceUnit,
+			"start_time_anchor": newTicket.StartTimeAnchor,
+			"due_date_anchor":   newTicket.DueDateAnchor,
+			"user_id":           newTicket.UserID,
+			"id":                newTicket.ID,
 		}).Scan(&newTicket.UpdatedAt)
 	if err != nil {
 		return &Ticket{}, fmt.Errorf("failed to update ticket record: %w", err)
@@ -225,6 +237,10 @@ func mergeTicket(old, updated *Ticket) *Ticket {
 	old.CompletedAt = updated.CompletedAt
 	old.StartTime = updated.StartTime
 	old.DueDate = updated.DueDate
+	old.RecurrenceCount = updated.RecurrenceCount
+	old.RecurrenceUnit = updated.RecurrenceUnit
+	// Anchors are server-owned and not merged from user input.
+	// They are managed by applyAnchorLifecycle (Task 8).
 
 	return old
 }
