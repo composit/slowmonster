@@ -189,6 +189,62 @@ func assertTicketFieldsMatch(t *testing.T, result, expected *tickets.Ticket) {
 	case *result.Order != *expected.Order:
 		t.Errorf("Order mismatch: got %f, want %f", *result.Order, *expected.Order)
 	}
+
+	switch {
+	case result.StartTime == nil && expected.StartTime == nil:
+	case result.StartTime == nil || expected.StartTime == nil:
+		t.Errorf("StartTime mismatch: got %v, want %v", result.StartTime, expected.StartTime)
+	case !result.StartTime.Equal(*expected.StartTime):
+		t.Errorf("StartTime mismatch: got %v, want %v", *result.StartTime, *expected.StartTime)
+	}
+
+	switch {
+	case result.DueDate == nil && expected.DueDate == nil:
+	case result.DueDate == nil || expected.DueDate == nil:
+		t.Errorf("DueDate mismatch: got %v, want %v", result.DueDate, expected.DueDate)
+	case !result.DueDate.Equal(*expected.DueDate):
+		t.Errorf("DueDate mismatch: got %v, want %v", *result.DueDate, *expected.DueDate)
+	}
+
+	switch {
+	case result.CompletedAt == nil && expected.CompletedAt == nil:
+	case result.CompletedAt == nil || expected.CompletedAt == nil:
+		t.Errorf("CompletedAt mismatch: got %v, want %v", result.CompletedAt, expected.CompletedAt)
+	case !result.CompletedAt.Equal(*expected.CompletedAt):
+		t.Errorf("CompletedAt mismatch: got %v, want %v", *result.CompletedAt, *expected.CompletedAt)
+	}
+
+	switch {
+	case result.StartTimeAnchor == nil && expected.StartTimeAnchor == nil:
+	case result.StartTimeAnchor == nil || expected.StartTimeAnchor == nil:
+		t.Errorf("StartTimeAnchor mismatch: got %v, want %v", result.StartTimeAnchor, expected.StartTimeAnchor)
+	case !result.StartTimeAnchor.Equal(*expected.StartTimeAnchor):
+		t.Errorf("StartTimeAnchor mismatch: got %v, want %v", *result.StartTimeAnchor, *expected.StartTimeAnchor)
+	}
+
+	switch {
+	case result.DueDateAnchor == nil && expected.DueDateAnchor == nil:
+	case result.DueDateAnchor == nil || expected.DueDateAnchor == nil:
+		t.Errorf("DueDateAnchor mismatch: got %v, want %v", result.DueDateAnchor, expected.DueDateAnchor)
+	case !result.DueDateAnchor.Equal(*expected.DueDateAnchor):
+		t.Errorf("DueDateAnchor mismatch: got %v, want %v", *result.DueDateAnchor, *expected.DueDateAnchor)
+	}
+
+	switch {
+	case result.RecurrenceCount == nil && expected.RecurrenceCount == nil:
+	case result.RecurrenceCount == nil || expected.RecurrenceCount == nil:
+		t.Errorf("RecurrenceCount mismatch: got %v, want %v", result.RecurrenceCount, expected.RecurrenceCount)
+	case *result.RecurrenceCount != *expected.RecurrenceCount:
+		t.Errorf("RecurrenceCount mismatch: got %d, want %d", *result.RecurrenceCount, *expected.RecurrenceCount)
+	}
+
+	switch {
+	case result.RecurrenceUnit == nil && expected.RecurrenceUnit == nil:
+	case result.RecurrenceUnit == nil || expected.RecurrenceUnit == nil:
+		t.Errorf("RecurrenceUnit mismatch: got %v, want %v", result.RecurrenceUnit, expected.RecurrenceUnit)
+	case *result.RecurrenceUnit != *expected.RecurrenceUnit:
+		t.Errorf("RecurrenceUnit mismatch: got %s, want %s", *result.RecurrenceUnit, *expected.RecurrenceUnit)
+	}
 }
 
 func TestTicketToA(t *testing.T) { //nolint:funlen // table-driven test
