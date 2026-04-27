@@ -9,6 +9,7 @@ var (
 	ErrRecurrenceNonPositive = errors.New("recurrence_count must be at least 1")
 	ErrRecurrenceUnitInvalid = errors.New("recurrence_unit must be one of: day, week, month, year")
 	ErrRecurrenceNeedsAnchor = errors.New("a recurring ticket requires start_time or due_date")
+	ErrAnchorMissing         = errors.New("recurrence anchor not set; this is a server-side bug")
 	ErrDueBeforeStart        = errors.New("due_date must be strictly after start_time")
 )
 
@@ -44,6 +45,14 @@ func validateTicket(t *Ticket) error {
 
 		if t.StartTime == nil && t.DueDate == nil {
 			return ErrRecurrenceNeedsAnchor
+		}
+
+		if t.StartTime != nil && t.StartTimeAnchor == nil {
+			return ErrAnchorMissing
+		}
+
+		if t.DueDate != nil && t.DueDateAnchor == nil {
+			return ErrAnchorMissing
 		}
 	}
 

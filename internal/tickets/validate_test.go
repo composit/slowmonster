@@ -89,6 +89,7 @@ func TestValidateTicket(t *testing.T) {
 				RecurrenceCount: int64p(1),
 				RecurrenceUnit:  strp("day"),
 				StartTime:       &now,
+				StartTimeAnchor: &now,
 			},
 			wantErr: nil,
 		},
@@ -99,6 +100,7 @@ func TestValidateTicket(t *testing.T) {
 				RecurrenceCount: int64p(1),
 				RecurrenceUnit:  strp("day"),
 				DueDate:         &now,
+				DueDateAnchor:   &now,
 			},
 			wantErr: nil,
 		},
@@ -109,6 +111,7 @@ func TestValidateTicket(t *testing.T) {
 				RecurrenceCount: int64p(1),
 				RecurrenceUnit:  strp("month"),
 				StartTime:       &now,
+				StartTimeAnchor: &now,
 			},
 			wantErr: nil,
 		},
@@ -119,6 +122,7 @@ func TestValidateTicket(t *testing.T) {
 				RecurrenceCount: int64p(2),
 				RecurrenceUnit:  strp("week"),
 				StartTime:       &now,
+				StartTimeAnchor: &now,
 			},
 			wantErr: nil,
 		},
@@ -129,6 +133,7 @@ func TestValidateTicket(t *testing.T) {
 				RecurrenceCount: int64p(1),
 				RecurrenceUnit:  strp("year"),
 				DueDate:         &now,
+				DueDateAnchor:   &now,
 			},
 			wantErr: nil,
 		},
@@ -149,6 +154,28 @@ func TestValidateTicket(t *testing.T) {
 				DueDate:     &now,
 			},
 			wantErr: ErrDueBeforeStart,
+		},
+		{
+			name: "recurrence + start_time without start_time_anchor fails",
+			ticket: Ticket{
+				Description:     "x",
+				RecurrenceCount: int64p(1),
+				RecurrenceUnit:  strp("day"),
+				StartTime:       &now,
+				// StartTimeAnchor missing — bug
+			},
+			wantErr: ErrAnchorMissing,
+		},
+		{
+			name: "recurrence + due_date without due_date_anchor fails",
+			ticket: Ticket{
+				Description:     "x",
+				RecurrenceCount: int64p(1),
+				RecurrenceUnit:  strp("day"),
+				DueDate:         &now,
+				// DueDateAnchor missing — bug
+			},
+			wantErr: ErrAnchorMissing,
 		},
 	}
 
