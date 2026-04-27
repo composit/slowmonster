@@ -28,6 +28,7 @@ func advance(anchor time.Time, n, count int64, unit string) time.Time {
 		return addYearsClamped(anchor, steps)
 	}
 
+	// Unreachable in production — validateTicket rejects unknown units.
 	return anchor
 }
 
@@ -36,6 +37,8 @@ func advance(anchor time.Time, n, count int64, unit string) time.Time {
 // day and location are preserved.
 //
 // Example: Jan 30 + 1 month → Feb 28 (or Feb 29 in a leap year), not Mar 2.
+//
+// `months` must be non-negative; negative values produce undefined results.
 func addMonthsClamped(t time.Time, months int) time.Time {
 	year, month, day := t.Date()
 	totalMonth := int(month) - 1 + months
@@ -53,6 +56,8 @@ func addMonthsClamped(t time.Time, months int) time.Time {
 
 // addYearsClamped advances t by `years` calendar years. Only Feb 29 into a
 // non-leap year requires clamping (to Feb 28); all other dates pass through.
+//
+// `years` must be non-negative; negative values produce undefined results.
 func addYearsClamped(t time.Time, years int) time.Time {
 	year, month, day := t.Date()
 	newYear := year + years
@@ -64,6 +69,7 @@ func addYearsClamped(t time.Time, years int) time.Time {
 	return time.Date(newYear, month, day, t.Hour(), t.Minute(), t.Second(), t.Nanosecond(), t.Location())
 }
 
+// isLeapYear reports whether year is a leap year under the proleptic Gregorian calendar.
 func isLeapYear(year int) bool {
 	if year%400 == 0 {
 		return true

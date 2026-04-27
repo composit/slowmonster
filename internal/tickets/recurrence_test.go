@@ -103,6 +103,12 @@ func TestAddYearsClamped(t *testing.T) {
 			years: 3,
 			want:  time.Date(2028, time.July, 15, 12, 0, 0, 0, time.UTC),
 		},
+		{
+			name:  "Feb 29 leap to century non-leap year clamps to Feb 28",
+			in:    time.Date(2096, time.February, 29, 0, 0, 0, 0, time.UTC),
+			years: 4,
+			want:  time.Date(2100, time.February, 28, 0, 0, 0, 0, time.UTC),
+		},
 	}
 
 	for _, tc := range tests {
@@ -136,6 +142,7 @@ func TestAdvance(t *testing.T) {
 		{"month n=1 count=1 clamps", 1, 1, "month", time.Date(2025, time.February, 28, 9, 0, 0, 0, time.UTC)},
 		{"month n=2 count=1 sticky", 2, 1, "month", time.Date(2025, time.March, 30, 9, 0, 0, 0, time.UTC)},
 		{"year n=1 count=1", 1, 1, "year", time.Date(2026, time.January, 30, 9, 0, 0, 0, time.UTC)},
+		{"year n=2 count=3 (6 years)", 2, 3, "year", time.Date(2031, time.January, 30, 9, 0, 0, 0, time.UTC)},
 	}
 
 	for _, tc := range tests {
