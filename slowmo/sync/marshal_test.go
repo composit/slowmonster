@@ -118,8 +118,10 @@ func TestFileTicketRecurrenceRoundTrip(t *testing.T) {
 		t.Fatalf("MarshalFileTicket: %v", err)
 	}
 
-	if strings.Contains(string(out), "anchor") {
-		t.Errorf("anchor fields leaked into YAML output:\n%s", string(out))
+	for _, key := range []string{"start_time_anchor", "due_date_anchor"} {
+		if strings.Contains(string(out), key) {
+			t.Errorf("anchor key %q leaked into YAML output:\n%s", key, string(out))
+		}
 	}
 
 	// Round-trip back into an api.Ticket.

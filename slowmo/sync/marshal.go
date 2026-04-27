@@ -232,7 +232,7 @@ func validateFileTicket(ft *FileTicket, loc *time.Location) error {
 		dd, _ := time.ParseInLocation(display.EditFormat, ft.DueDate, loc)
 
 		if !dd.After(st) {
-			return fmt.Errorf("due_date must be after start_time")
+			return fmt.Errorf("due_date must be strictly after start_time")
 		}
 	}
 
@@ -272,7 +272,7 @@ func validateFileRecurrence(ft *FileTicket) error {
 	}
 
 	if ft.StartTime == "" && ft.DueDate == "" {
-		return fmt.Errorf("recurring tickets require start_time or due_date")
+		return fmt.Errorf("a recurring ticket requires start_time or due_date")
 	}
 
 	return nil
