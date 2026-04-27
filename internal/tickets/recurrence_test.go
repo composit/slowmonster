@@ -156,3 +156,120 @@ func TestAdvance(t *testing.T) {
 		})
 	}
 }
+
+func TestApplyAnchorLifecycle(t *testing.T) {
+	t.Parallel()
+
+	jan1 := time.Date(2025, time.January, 1, 9, 0, 0, 0, time.UTC)
+	feb1 := time.Date(2025, time.February, 1, 9, 0, 0, 0, time.UTC)
+
+	int64p := func(i int64) *int64 { return &i }
+	strp := func(s string) *string { return &s }
+	timep := func(tt time.Time) *time.Time { return &tt }
+
+	tests := []struct {
+		name            string
+		old             Ticket
+		merged          Ticket
+		wantStartAnchor *time.Time
+		wantDueAnchor   *time.Time
+	}{
+		{
+			name: "recurrence newly added with start_time snapshots anchor",
+			old:  Ticket{StartTime: timep(jan1)},
+			merged: Ticket{
+				StartTime:       timep(jan1),
+				RecurrenceCount: int64p(1),
+				RecurrenceUnit:  strp("month"),
+			},
+			wantStartAnchor: timep(jan1),
+			wantDueAnchor:   nil,
+		},
+		{
+			name: "recurrence newly added with due_date snapshots anchor",
+			old:  Ticket{DueDate: timep(feb1)},
+			merged: Ticket{
+				DueDate:         timep(feb1),
+				RecurrenceCount: int64p(2),
+				RecurrenceUnit:  strp("week"),
+			},
+			wantStartAnchor: nil,
+			wantDueAnchor:   timep(feb1),
+		},
+		{
+			name: "recurrence removed clears anchors",
+			old: Ticket{
+				StartTime:       timep(jan1),
+				StartTimeAnchor: timep(jan1),
+				RecurrenceCount: int64p(1),
+				RecurrenceUnit:  strp("day"),
+			},
+			merged: Ticket{
+				StartTime:       timep(jan1),
+				StartTimeAnchor: timep(jan1), // stale carryover from old, should be cleared
+			},
+			wantStartAnchor: nil,
+			wantDueAnchor:   nil,
+		},
+		{
+			name: "start_time changed under active recurrence updates anchor",
+			old: Ticket{
+				StartTime:       timep(jan1),
+				StartTimeAnchor: timep(jan1),
+				RecurrenceCount: int64p(1),
+				RecurrenceUnit:  strp("month"),
+			},
+			merged: Ticket{
+				StartTime:       timep(feb1),
+				StartTimeAnchor: timep(jan1), // user input never carries anchor; it's old's value pre-lifecycle
+				RecurrenceCount: int64p(1),
+				RecurrenceUnit:  strp("month"),
+			},
+			wantStartAnchor: timep(feb1),
+			wantDueAnchor:   nil,
+		},
+		{
+			name: "unchanged ticket keeps anchors",
+			old: Ticket{
+				StartTime:       timep(jan1),
+				StartTimeAnchor: timep(jan1),
+				RecurrenceCount: int64p(1),
+				RecurrenceUnit:  strp("month"),
+			},
+			merged: Ticket{
+				StartTime:       timep(jan1),
+				StartTimeAnchor: timep(jan1),
+				RecurrenceCount: int64p(1),
+				RecurrenceUnit:  strp("month"),
+			},
+			wantStartAnchor: timep(jan1),
+			wantDueAnchor:   nil,
+		},
+		{
+			name: "no recurrence and no anchors stays clean",
+			old:  Ticket{StartTime: timep(jan1)},
+			merged: Ticket{
+				StartTime: timep(feb1),
+			},
+			wantStartAnchor: nil,
+			wantDueAnchor:   nil,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			merged := tc.merged
+			applyAnchorLifecycle(&tc.old, &merged)
+
+			if !timeEqualPtr(merged.StartTimeAnchor, tc.wantStartAnchor) {
+				t.Errorf("StartTimeAnchor: got %v, want %v", merged.StartTimeAnchor, tc.wantStartAnchor)
+			}
+
+			if !timeEqualPtr(merged.DueDateAnchor, tc.wantDueAnchor) {
+				t.Errorf("DueDateAnchor: got %v, want %v", merged.DueDateAnchor, tc.wantDueAnchor)
+			}
+		})
+	}
+}

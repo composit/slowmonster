@@ -81,3 +81,63 @@ func isLeapYear(year int) bool {
 
 	return year%4 == 0
 }
+
+// applyAnchorLifecycle maintains the start_time_anchor and due_date_anchor
+// fields on `merged` according to the rules in the spec. Must be called
+// after merging user input but before validateTicket and any recurrence
+// shift. `old` is the ticket as loaded from the DB. `merged` is what the
+// user is asking us to write.
+func applyAnchorLifecycle(old, merged *Ticket) {
+	mergedHasRecurrence := merged.RecurrenceCount != nil
+	oldHadRecurrence := old.RecurrenceCount != nil
+
+	if !mergedHasRecurrence {
+		merged.StartTimeAnchor = nil
+		merged.DueDateAnchor = nil
+
+		return
+	}
+
+	if !oldHadRecurrence {
+		merged.StartTimeAnchor = clonePtr(merged.StartTime)
+		merged.DueDateAnchor = clonePtr(merged.DueDate)
+
+		return
+	}
+
+	// Recurrence active in both old and merged. Re-anchor on retarget; else
+	// preserve the existing anchors.
+	if merged.StartTime == nil {
+		merged.StartTimeAnchor = nil
+	} else if !timeEqualPtr(old.StartTime, merged.StartTime) {
+		merged.StartTimeAnchor = clonePtr(merged.StartTime)
+	} else {
+		merged.StartTimeAnchor = clonePtr(old.StartTimeAnchor)
+	}
+
+	if merged.DueDate == nil {
+		merged.DueDateAnchor = nil
+	} else if !timeEqualPtr(old.DueDate, merged.DueDate) {
+		merged.DueDateAnchor = clonePtr(merged.DueDate)
+	} else {
+		merged.DueDateAnchor = clonePtr(old.DueDateAnchor)
+	}
+}
+
+func clonePtr(t *time.Time) *time.Time {
+	if t == nil {
+		return nil
+	}
+
+	v := *t
+
+	return &v
+}
+
+func timeEqualPtr(a, b *time.Time) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+
+	return a.Equal(*b)
+}
