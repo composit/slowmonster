@@ -46,6 +46,20 @@ func templateFuncs() template.FuncMap { //nolint:funlen // template func registr
 
 			return t.Format("2006-01-02")
 		},
+		"formatDateTimeInput": func(t *time.Time) string {
+			if t == nil {
+				return ""
+			}
+
+			return t.Format("2006-01-02T15:04")
+		},
+		"deref": func(s *string) string {
+			if s == nil {
+				return ""
+			}
+
+			return *s
+		},
 		"shortID": func(id string) string {
 			if len(id) >= 8 {
 				return id[len(id)-8:]

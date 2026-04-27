@@ -41,6 +41,28 @@
       <input type="number" id="days_in_week" name="days_in_week" min="0" max="7" step="0.5"
         value="{{if .Ticket}}{{printf "%.1f" .Ticket.DaysInWeek}}{{end}}">
 
+      <label for="start_time">Start Time</label>
+      <input type="datetime-local" id="start_time" name="start_time"
+        value="{{if .Ticket}}{{formatDateTimeInput .Ticket.StartTime}}{{end}}">
+
+      <label for="due_date">Due Date</label>
+      <input type="datetime-local" id="due_date" name="due_date"
+        value="{{if .Ticket}}{{formatDateTimeInput .Ticket.DueDate}}{{end}}">
+
+      <label for="recurrence_count">Recurrence</label>
+      <div class="recurrence-row">
+        <input type="number" id="recurrence_count" name="recurrence_count" min="1"
+          value="{{if .Ticket}}{{with .Ticket.RecurrenceCount}}{{.}}{{end}}{{end}}"
+          placeholder="every">
+        <select name="recurrence_unit">
+          <option value="">—</option>
+          <option value="day"{{if .Ticket}}{{if eq (deref .Ticket.RecurrenceUnit) "day"}} selected{{end}}{{end}}>day(s)</option>
+          <option value="week"{{if .Ticket}}{{if eq (deref .Ticket.RecurrenceUnit) "week"}} selected{{end}}{{end}}>week(s)</option>
+          <option value="month"{{if .Ticket}}{{if eq (deref .Ticket.RecurrenceUnit) "month"}} selected{{end}}{{end}}>month(s)</option>
+          <option value="year"{{if .Ticket}}{{if eq (deref .Ticket.RecurrenceUnit) "year"}} selected{{end}}{{end}}>year(s)</option>
+        </select>
+      </div>
+
       {{if .Ticket}}
         {{if .Ticket.ParentID}}
           <input type="hidden" name="parent_id" value="{{.Ticket.ParentID}}">
