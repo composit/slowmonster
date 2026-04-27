@@ -136,6 +136,15 @@ func CreateTicket(ctx context.Context, userID uuid.UUID, ticket *Ticket) (*Ticke
 	ticket.UserID = userID
 	ticket.ID = uuid.Must(uuid.NewV7())
 
+	// On create, treat "old" as an empty ticket — recurrence going from
+	// nil to set is an "add", which snapshots anchors from the current
+	// start_time / due_date.
+	applyAnchorLifecycle(&Ticket{}, ticket)
+
+	if err := validateTicket(ticket); err != nil {
+		return &Ticket{}, fmt.Errorf("invalid ticket: %w", err)
+	}
+
 	err := database.Pool.QueryRow(ctx,
 		`INSERT INTO tickets (id, user_id, description, notes, closed_at, completed_at, days_in_week, priority, "order", parent_id, start_time, due_date, recurrence_count, recurrence_unit, start_time_anchor, due_date_anchor) VALUES (@id, @user_id, @description, @notes, @closed_at, @completed_at, @days_in_week, @priority, @order, @parent_id, @start_time, @due_date, @recurrence_count, @recurrence_unit, @start_time_anchor, @due_date_anchor) RETURNING created_at, updated_at`,
 		pgx.NamedArgs{
