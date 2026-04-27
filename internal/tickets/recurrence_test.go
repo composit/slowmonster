@@ -229,6 +229,42 @@ func TestApplyAnchorLifecycle(t *testing.T) {
 			wantDueAnchor:   nil,
 		},
 		{
+			name: "start_time cleared under active recurrence clears its anchor only",
+			old: Ticket{
+				StartTime:       timep(jan1),
+				StartTimeAnchor: timep(jan1),
+				DueDate:         timep(feb1),
+				DueDateAnchor:   timep(feb1),
+				RecurrenceCount: int64p(1),
+				RecurrenceUnit:  strp("month"),
+			},
+			merged: Ticket{
+				DueDate:         timep(feb1),
+				RecurrenceCount: int64p(1),
+				RecurrenceUnit:  strp("month"),
+			},
+			wantStartAnchor: nil,
+			wantDueAnchor:   timep(feb1),
+		},
+		{
+			name: "due_date cleared under active recurrence clears its anchor only",
+			old: Ticket{
+				StartTime:       timep(jan1),
+				StartTimeAnchor: timep(jan1),
+				DueDate:         timep(feb1),
+				DueDateAnchor:   timep(feb1),
+				RecurrenceCount: int64p(1),
+				RecurrenceUnit:  strp("month"),
+			},
+			merged: Ticket{
+				StartTime:       timep(jan1),
+				RecurrenceCount: int64p(1),
+				RecurrenceUnit:  strp("month"),
+			},
+			wantStartAnchor: timep(jan1),
+			wantDueAnchor:   nil,
+		},
+		{
 			name: "unchanged ticket keeps anchors",
 			old: Ticket{
 				StartTime:       timep(jan1),

@@ -124,6 +124,8 @@ func applyAnchorLifecycle(old, merged *Ticket) {
 	}
 }
 
+// clonePtr returns a pointer to a value-copy of *t, or nil if t is nil.
+// The caller may freely mutate the source without affecting the clone.
 func clonePtr(t *time.Time) *time.Time {
 	if t == nil {
 		return nil
@@ -134,6 +136,8 @@ func clonePtr(t *time.Time) *time.Time {
 	return &v
 }
 
+// timeEqualPtr compares two optional time pointers for equality using
+// time.Time.Equal. Two nil pointers are considered equal.
 func timeEqualPtr(a, b *time.Time) bool {
 	if a == nil || b == nil {
 		return a == b
