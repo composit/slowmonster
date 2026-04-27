@@ -20,24 +20,24 @@ const ticketColumns = `id, user_id, description, notes, closed_at, completed_at,
 
 // Ticket is an activity that a user can log time or amounts against.
 type Ticket struct {
-	ClosedAt        *time.Time `db:"closed_at" json:"closed_at"`
-	CompletedAt     *time.Time `db:"completed_at" json:"completed_at"`
-	StartTime       *time.Time `db:"start_time" json:"start_time"`
-	DueDate         *time.Time `db:"due_date" json:"due_date"`
-	StartTimeAnchor *time.Time `db:"start_time_anchor" json:"start_time_anchor"`
-	DueDateAnchor   *time.Time `db:"due_date_anchor" json:"due_date_anchor"`
 	CreatedAt       time.Time  `db:"created_at" json:"created_at"`
 	UpdatedAt       time.Time  `db:"updated_at" json:"updated_at"`
 	ParentID        *uuid.UUID `db:"parent_id" json:"parent_id"`
+	Priority        *int64     `db:"priority" json:"priority"`
+	StartTimeAnchor *time.Time `db:"start_time_anchor" json:"start_time_anchor"`
+	DueDateAnchor   *time.Time `db:"due_date_anchor" json:"due_date_anchor"`
+	StartTime       *time.Time `db:"start_time" json:"start_time"`
+	CompletedAt     *time.Time `db:"completed_at" json:"completed_at"`
+	ClosedAt        *time.Time `db:"closed_at" json:"closed_at"`
+	DueDate         *time.Time `db:"due_date" json:"due_date"`
+	Order           *float64   `db:"order" json:"order"`
+	RecurrenceUnit  *string    `db:"recurrence_unit" json:"recurrence_unit"`
+	RecurrenceCount *int64     `db:"recurrence_count" json:"recurrence_count"`
 	Description     string     `db:"description" json:"description"`
 	Notes           string     `db:"notes" json:"notes"`
-	RecurrenceUnit  *string    `db:"recurrence_unit" json:"recurrence_unit"`
-	ID              uuid.UUID  `db:"id" json:"id"`
-	UserID          uuid.UUID  `db:"user_id" json:"user_id"`
-	Priority        *int64     `db:"priority" json:"priority"`
-	RecurrenceCount *int64     `db:"recurrence_count" json:"recurrence_count"`
-	Order           *float64   `db:"order" json:"order"`
 	DaysInWeek      float32    `db:"days_in_week" json:"days_in_week"`
+	UserID          uuid.UUID  `db:"user_id" json:"user_id"`
+	ID              uuid.UUID  `db:"id" json:"id"`
 }
 
 // GetTicketsByUserID returns all tickets in the database associated with a user id.
