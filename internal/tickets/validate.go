@@ -8,7 +8,7 @@ var (
 	ErrRecurrenceIncomplete  = errors.New("recurrence_count and recurrence_unit must be set together")
 	ErrRecurrenceNonPositive = errors.New("recurrence_count must be at least 1")
 	ErrRecurrenceUnitInvalid = errors.New("recurrence_unit must be one of: day, week, month, year")
-	ErrRecurrenceNeedsAnchor = errors.New("recurring tickets require start_time or due_date")
+	ErrRecurrenceNeedsAnchor = errors.New("a recurring ticket requires start_time or due_date")
 	ErrDueBeforeStart        = errors.New("due_date must be strictly after start_time")
 )
 

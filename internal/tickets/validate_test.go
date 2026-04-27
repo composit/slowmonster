@@ -103,6 +103,36 @@ func TestValidateTicket(t *testing.T) {
 			wantErr: nil,
 		},
 		{
+			name: "recurrence with month unit and start_time is fine",
+			ticket: Ticket{
+				Description:     "x",
+				RecurrenceCount: int64p(1),
+				RecurrenceUnit:  strp("month"),
+				StartTime:       &now,
+			},
+			wantErr: nil,
+		},
+		{
+			name: "recurrence with week unit and start_time is fine",
+			ticket: Ticket{
+				Description:     "x",
+				RecurrenceCount: int64p(2),
+				RecurrenceUnit:  strp("week"),
+				StartTime:       &now,
+			},
+			wantErr: nil,
+		},
+		{
+			name: "recurrence with year unit and due_date is fine",
+			ticket: Ticket{
+				Description:     "x",
+				RecurrenceCount: int64p(1),
+				RecurrenceUnit:  strp("year"),
+				DueDate:         &now,
+			},
+			wantErr: nil,
+		},
+		{
 			name: "due_date before start_time fails",
 			ticket: Ticket{
 				Description: "x",
