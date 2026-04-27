@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"git.sr.ht/~mr_mattr/slowmonster/api"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/display"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 )
@@ -85,3 +86,140 @@ days_in_week: 5
 		t.Errorf("start_time is not a valid timestamp: %q", ft.StartTime)
 	}
 }
+
+func TestFileTicketRecurrenceRoundTrip(t *testing.T) {
+	loc := time.UTC
+
+	count := int64(2)
+	t1 := time.Date(2025, time.January, 30, 9, 0, 0, 0, loc).UnixNano()
+
+	apiT := &api.Ticket{
+		Id:              "00000000-0000-0000-0000-000000000077",
+		Description:     "rent",
+		StartTime:       &t1,
+		RecurrenceCount: &count,
+		RecurrenceUnit:  strPtr("month"),
+		StartTimeAnchor: &t1,
+	}
+
+	ft := apiToFileTicket(apiT, loc)
+
+	if ft.RecurrenceCount == nil || *ft.RecurrenceCount != 2 {
+		t.Errorf("RecurrenceCount: got %v, want 2", ft.RecurrenceCount)
+	}
+
+	if ft.RecurrenceUnit != "month" {
+		t.Errorf("RecurrenceUnit: got %q, want %q", ft.RecurrenceUnit, "month")
+	}
+
+	// Anchors must NOT be marshaled into FileTicket — server-owned.
+	out, err := MarshalFileTicket(apiT, nil, nil, nil, loc)
+	if err != nil {
+		t.Fatalf("MarshalFileTicket: %v", err)
+	}
+
+	for _, key := range []string{"start_time_anchor", "due_date_anchor"} {
+		if strings.Contains(string(out), key) {
+			t.Errorf("anchor key %q leaked into YAML output:\n%s", key, string(out))
+		}
+	}
+
+	// Round-trip back into an api.Ticket.
+	roundTrip := FileTicketToAPI(&ft, apiT.Id, nil, loc)
+
+	if roundTrip.RecurrenceCount == nil || *roundTrip.RecurrenceCount != 2 {
+		t.Errorf("round-trip RecurrenceCount: got %v, want 2", roundTrip.RecurrenceCount)
+	}
+
+	if roundTrip.RecurrenceUnit == nil || *roundTrip.RecurrenceUnit != "month" {
+		t.Errorf("round-trip RecurrenceUnit: got %v, want \"month\"", roundTrip.RecurrenceUnit)
+	}
+}
+
+func TestValidateFileRecurrence(t *testing.T) {
+	loc := time.UTC
+
+	count := int64(1)
+	zero := int64(0)
+	t1 := time.Date(2025, time.January, 1, 0, 0, 0, 0, loc).Format(display.EditFormat)
+
+	tests := []struct {
+		name    string
+		ft      FileTicket
+		wantErr bool
+	}{
+		{
+			name:    "no recurrence is fine",
+			ft:      FileTicket{Description: "ok"},
+			wantErr: false,
+		},
+		{
+			name: "recurrence count without unit fails",
+			ft: FileTicket{
+				Description:     "x",
+				RecurrenceCount: &count,
+				StartTime:       t1,
+			},
+			wantErr: true,
+		},
+		{
+			name: "recurrence unit without count fails",
+			ft: FileTicket{
+				Description:    "x",
+				RecurrenceUnit: "week",
+				StartTime:      t1,
+			},
+			wantErr: true,
+		},
+		{
+			name: "recurrence count zero fails",
+			ft: FileTicket{
+				Description:     "x",
+				RecurrenceCount: &zero,
+				RecurrenceUnit:  "day",
+				StartTime:       t1,
+			},
+			wantErr: true,
+		},
+		{
+			name: "bad unit fails",
+			ft: FileTicket{
+				Description:     "x",
+				RecurrenceCount: &count,
+				RecurrenceUnit:  "fortnight",
+				StartTime:       t1,
+			},
+			wantErr: true,
+		},
+		{
+			name: "no anchor fails",
+			ft: FileTicket{
+				Description:     "x",
+				RecurrenceCount: &count,
+				RecurrenceUnit:  "day",
+			},
+			wantErr: true,
+		},
+		{
+			name: "valid recurrence with start_time passes",
+			ft: FileTicket{
+				Description:     "x",
+				RecurrenceCount: &count,
+				RecurrenceUnit:  "day",
+				StartTime:       t1,
+			},
+			wantErr: false,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			err := validateFileTicket(&tc.ft, loc)
+			if (err != nil) != tc.wantErr {
+				t.Errorf("got err=%v, wantErr=%v", err, tc.wantErr)
+			}
+		})
+	}
+}
+
+func strPtr(s string) *string { return &s }

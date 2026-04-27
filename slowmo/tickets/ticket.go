@@ -11,17 +11,21 @@ import (
 
 // Ticket is an activity that a user can log time or amounts against
 type Ticket struct {
-	ClosedAt    *time.Time `json:"closed_at"`
-	CompletedAt *time.Time `json:"completed_at"`
-	StartTime   *time.Time `json:"start_time"`
-	DueDate     *time.Time `json:"due_date"`
-	ParentID    *string    `json:"parent_id"`
-	Description string     `json:"description"`
-	Notes       string     `json:"notes"`
-	ID          string     `json:"id"`
-	Priority    *int64     `json:"priority"`
-	Order       *float64   `json:"order"`
-	DaysInWeek  float32    `json:"days_in_week"`
+	ParentID        *string    `json:"parent_id"`
+	RecurrenceUnit  *string    `json:"recurrence_unit"`
+	StartTime       *time.Time `json:"start_time"`
+	DueDate         *time.Time `json:"due_date"`
+	StartTimeAnchor *time.Time `json:"start_time_anchor"`
+	DueDateAnchor   *time.Time `json:"due_date_anchor"`
+	CompletedAt     *time.Time `json:"completed_at"`
+	Order           *float64   `json:"order"`
+	ClosedAt        *time.Time `json:"closed_at"`
+	RecurrenceCount *int64     `json:"recurrence_count"`
+	Priority        *int64     `json:"priority"`
+	Description     string     `json:"description"`
+	ID              string     `json:"id"`
+	Notes           string     `json:"notes"`
+	DaysInWeek      float32    `json:"days_in_week"`
 }
 
 // Create adds a new ticket to the user's list of tickets
@@ -88,13 +92,15 @@ func ListTickets(c client.TicketClient, u ui.Interactor) error {
 
 func AToTicket(a *api.Ticket) Ticket {
 	t := Ticket{
-		ID:          a.GetId(),
-		Description: a.GetDescription(),
-		Notes:       a.GetNotes(),
-		DaysInWeek:  float32(a.GetDaysInWeek()),
-		Priority:    a.Priority,
-		Order:       a.Order,
-		ParentID:    a.ParentId,
+		ID:              a.GetId(),
+		Description:     a.GetDescription(),
+		Notes:           a.GetNotes(),
+		DaysInWeek:      float32(a.GetDaysInWeek()),
+		Priority:        a.Priority,
+		Order:           a.Order,
+		ParentID:        a.ParentId,
+		RecurrenceCount: a.RecurrenceCount,
+		RecurrenceUnit:  a.RecurrenceUnit,
 	}
 
 	if a.ClosedAt != nil {
@@ -115,6 +121,16 @@ func AToTicket(a *api.Ticket) Ticket {
 	if a.DueDate != nil {
 		dd := time.Unix(0, a.GetDueDate())
 		t.DueDate = &dd
+	}
+
+	if a.StartTimeAnchor != nil {
+		sta := time.Unix(0, a.GetStartTimeAnchor())
+		t.StartTimeAnchor = &sta
+	}
+
+	if a.DueDateAnchor != nil {
+		dda := time.Unix(0, a.GetDueDateAnchor())
+		t.DueDateAnchor = &dda
 	}
 
 	return t

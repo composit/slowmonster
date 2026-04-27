@@ -15,20 +15,22 @@ import (
 
 // FileTicket is the YAML representation of a ticket stored on the filesystem.
 type FileTicket struct {
-	ID           string                   `yaml:"id"`
-	Description  string                   `yaml:"description"`
-	Notes        string                   `yaml:"notes"`
-	StartTime    string                   `yaml:"start_time"`
-	DueDate      string                   `yaml:"due_date"`
-	ClosedAt     string                   `yaml:"closed_at"`
-	CompletedAt  string                   `yaml:"completed_at"`
-	Priority     *int64                   `yaml:"priority"`
-	DaysInWeek   float32                  `yaml:"days_in_week"`
-	ChildTickets []string                 `yaml:"child_tickets"`
-	Times        []tickets.EditableTime   `yaml:"times"`
-	Amounts      []tickets.EditableAmount `yaml:"amounts"`
-	LastSynced   string                   `yaml:"last_synced,omitempty"`
-	SyncErrors   []string                 `yaml:"sync_errors,omitempty"`
+	Priority        *int64                   `yaml:"priority"`
+	RecurrenceCount *int64                   `yaml:"recurrence_count,omitempty"`
+	DueDate         string                   `yaml:"due_date"`
+	Description     string                   `yaml:"description"`
+	ID              string                   `yaml:"id"`
+	ClosedAt        string                   `yaml:"closed_at"`
+	CompletedAt     string                   `yaml:"completed_at"`
+	RecurrenceUnit  string                   `yaml:"recurrence_unit,omitempty"`
+	Notes           string                   `yaml:"notes"`
+	StartTime       string                   `yaml:"start_time"`
+	LastSynced      string                   `yaml:"last_synced,omitempty"`
+	ChildTickets    []string                 `yaml:"child_tickets"`
+	Times           []tickets.EditableTime   `yaml:"times"`
+	Amounts         []tickets.EditableAmount `yaml:"amounts"`
+	SyncErrors      []string                 `yaml:"sync_errors,omitempty"`
+	DaysInWeek      float32                  `yaml:"days_in_week"`
 }
 
 // MarshalFileTicket converts an API ticket, its children, times, and amounts
@@ -123,23 +125,39 @@ func FileTicketToAPI(ft *FileTicket, fullID string, parentFullID *string, loc *t
 	setOptionalNanos(ft.ClosedAt, &t.ClosedAt)
 	setOptionalNanos(ft.CompletedAt, &t.CompletedAt)
 
+	if ft.RecurrenceCount != nil {
+		t.RecurrenceCount = ft.RecurrenceCount
+	}
+
+	if ft.RecurrenceUnit != "" {
+		unit := ft.RecurrenceUnit
+		t.RecurrenceUnit = &unit
+	}
+
 	return t
 }
 
 func apiToFileTicket(t *api.Ticket, loc *time.Location) FileTicket {
 	internal := tickets.AToTicket(t)
 
-	return FileTicket{
-		ID:          ShortID(t.GetId()),
-		Description: internal.Description,
-		Notes:       "./notes.slowmo.md",
-		Priority:    internal.Priority,
-		DaysInWeek:  internal.DaysInWeek,
-		StartTime:   tickets.OptionalTimeStr(internal.StartTime, loc),
-		DueDate:     tickets.OptionalTimeStr(internal.DueDate, loc),
-		ClosedAt:    tickets.OptionalTimeStr(internal.ClosedAt, loc),
-		CompletedAt: tickets.OptionalTimeStr(internal.CompletedAt, loc),
+	ft := FileTicket{
+		ID:              ShortID(t.GetId()),
+		Description:     internal.Description,
+		Notes:           "./notes.slowmo.md",
+		Priority:        internal.Priority,
+		DaysInWeek:      internal.DaysInWeek,
+		StartTime:       tickets.OptionalTimeStr(internal.StartTime, loc),
+		DueDate:         tickets.OptionalTimeStr(internal.DueDate, loc),
+		ClosedAt:        tickets.OptionalTimeStr(internal.ClosedAt, loc),
+		CompletedAt:     tickets.OptionalTimeStr(internal.CompletedAt, loc),
+		RecurrenceCount: internal.RecurrenceCount,
 	}
+
+	if internal.RecurrenceUnit != nil {
+		ft.RecurrenceUnit = *internal.RecurrenceUnit
+	}
+
+	return ft
 }
 
 func formatChildPaths(children []*api.Ticket) []string {
@@ -214,14 +232,47 @@ func validateFileTicket(ft *FileTicket, loc *time.Location) error {
 		dd, _ := time.ParseInLocation(display.EditFormat, ft.DueDate, loc)
 
 		if !dd.After(st) {
-			return fmt.Errorf("due_date must be after start_time")
+			return fmt.Errorf("due_date must be strictly after start_time")
 		}
+	}
+
+	if err := validateFileRecurrence(ft); err != nil {
+		return err
 	}
 
 	for _, entry := range ft.ChildTickets {
 		if !IsChildPath(ChildPathFromEntry(entry)) && strings.TrimSpace(entry) == "" {
 			return fmt.Errorf("child ticket entries must not be empty")
 		}
+	}
+
+	return nil
+}
+
+func validateFileRecurrence(ft *FileTicket) error {
+	hasCount := ft.RecurrenceCount != nil
+	hasUnit := ft.RecurrenceUnit != ""
+
+	if hasCount != hasUnit {
+		return fmt.Errorf("recurrence_count and recurrence_unit must be set together")
+	}
+
+	if !hasCount {
+		return nil
+	}
+
+	if *ft.RecurrenceCount < 1 {
+		return fmt.Errorf("recurrence_count must be at least 1")
+	}
+
+	switch ft.RecurrenceUnit {
+	case "day", "week", "month", "year":
+	default:
+		return fmt.Errorf("recurrence_unit must be one of: day, week, month, year")
+	}
+
+	if ft.StartTime == "" && ft.DueDate == "" {
+		return fmt.Errorf("a recurring ticket requires start_time or due_date")
 	}
 
 	return nil

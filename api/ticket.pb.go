@@ -22,22 +22,26 @@ const (
 )
 
 type Ticket struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Description   string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
-	ClosedAt      *int64                 `protobuf:"varint,3,opt,name=closed_at,json=closedAt,proto3,oneof" json:"closed_at,omitempty"`
-	DaysInWeek    float64                `protobuf:"fixed64,4,opt,name=days_in_week,json=daysInWeek,proto3" json:"days_in_week,omitempty"`
-	Priority      *int64                 `protobuf:"varint,5,opt,name=priority,proto3,oneof" json:"priority,omitempty"`
-	ParentId      *string                `protobuf:"bytes,6,opt,name=parent_id,json=parentId,proto3,oneof" json:"parent_id,omitempty"`
-	StartTime     *int64                 `protobuf:"varint,7,opt,name=start_time,json=startTime,proto3,oneof" json:"start_time,omitempty"`
-	DueDate       *int64                 `protobuf:"varint,8,opt,name=due_date,json=dueDate,proto3,oneof" json:"due_date,omitempty"`
-	Notes         string                 `protobuf:"bytes,9,opt,name=notes,proto3" json:"notes,omitempty"`
-	CreatedAt     int64                  `protobuf:"varint,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     int64                  `protobuf:"varint,11,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	Order         *float64               `protobuf:"fixed64,12,opt,name=order,proto3,oneof" json:"order,omitempty"`
-	CompletedAt   *int64                 `protobuf:"varint,13,opt,name=completed_at,json=completedAt,proto3,oneof" json:"completed_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Description     string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
+	ClosedAt        *int64                 `protobuf:"varint,3,opt,name=closed_at,json=closedAt,proto3,oneof" json:"closed_at,omitempty"`
+	DaysInWeek      float64                `protobuf:"fixed64,4,opt,name=days_in_week,json=daysInWeek,proto3" json:"days_in_week,omitempty"`
+	Priority        *int64                 `protobuf:"varint,5,opt,name=priority,proto3,oneof" json:"priority,omitempty"`
+	ParentId        *string                `protobuf:"bytes,6,opt,name=parent_id,json=parentId,proto3,oneof" json:"parent_id,omitempty"`
+	StartTime       *int64                 `protobuf:"varint,7,opt,name=start_time,json=startTime,proto3,oneof" json:"start_time,omitempty"`
+	DueDate         *int64                 `protobuf:"varint,8,opt,name=due_date,json=dueDate,proto3,oneof" json:"due_date,omitempty"`
+	Notes           string                 `protobuf:"bytes,9,opt,name=notes,proto3" json:"notes,omitempty"`
+	CreatedAt       int64                  `protobuf:"varint,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt       int64                  `protobuf:"varint,11,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	Order           *float64               `protobuf:"fixed64,12,opt,name=order,proto3,oneof" json:"order,omitempty"`
+	CompletedAt     *int64                 `protobuf:"varint,13,opt,name=completed_at,json=completedAt,proto3,oneof" json:"completed_at,omitempty"`
+	RecurrenceCount *int64                 `protobuf:"varint,14,opt,name=recurrence_count,json=recurrenceCount,proto3,oneof" json:"recurrence_count,omitempty"`
+	RecurrenceUnit  *string                `protobuf:"bytes,15,opt,name=recurrence_unit,json=recurrenceUnit,proto3,oneof" json:"recurrence_unit,omitempty"`
+	StartTimeAnchor *int64                 `protobuf:"varint,16,opt,name=start_time_anchor,json=startTimeAnchor,proto3,oneof" json:"start_time_anchor,omitempty"`
+	DueDateAnchor   *int64                 `protobuf:"varint,17,opt,name=due_date_anchor,json=dueDateAnchor,proto3,oneof" json:"due_date_anchor,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Ticket) Reset() {
@@ -157,6 +161,34 @@ func (x *Ticket) GetOrder() float64 {
 func (x *Ticket) GetCompletedAt() int64 {
 	if x != nil && x.CompletedAt != nil {
 		return *x.CompletedAt
+	}
+	return 0
+}
+
+func (x *Ticket) GetRecurrenceCount() int64 {
+	if x != nil && x.RecurrenceCount != nil {
+		return *x.RecurrenceCount
+	}
+	return 0
+}
+
+func (x *Ticket) GetRecurrenceUnit() string {
+	if x != nil && x.RecurrenceUnit != nil {
+		return *x.RecurrenceUnit
+	}
+	return ""
+}
+
+func (x *Ticket) GetStartTimeAnchor() int64 {
+	if x != nil && x.StartTimeAnchor != nil {
+		return *x.StartTimeAnchor
+	}
+	return 0
+}
+
+func (x *Ticket) GetDueDateAnchor() int64 {
+	if x != nil && x.DueDateAnchor != nil {
+		return *x.DueDateAnchor
 	}
 	return 0
 }
@@ -357,7 +389,7 @@ var File_api_ticket_proto protoreflect.FileDescriptor
 
 const file_api_ticket_proto_rawDesc = "" +
 	"\n" +
-	"\x10api/ticket.proto\x12\x03api\"\xfc\x03\n" +
+	"\x10api/ticket.proto\x12\x03api\"\x8b\x06\n" +
 	"\x06Ticket\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12 \n" +
@@ -376,7 +408,12 @@ const file_api_ticket_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\v \x01(\x03R\tupdatedAt\x12\x19\n" +
 	"\x05order\x18\f \x01(\x01H\x05R\x05order\x88\x01\x01\x12&\n" +
-	"\fcompleted_at\x18\r \x01(\x03H\x06R\vcompletedAt\x88\x01\x01B\f\n" +
+	"\fcompleted_at\x18\r \x01(\x03H\x06R\vcompletedAt\x88\x01\x01\x12.\n" +
+	"\x10recurrence_count\x18\x0e \x01(\x03H\aR\x0frecurrenceCount\x88\x01\x01\x12,\n" +
+	"\x0frecurrence_unit\x18\x0f \x01(\tH\bR\x0erecurrenceUnit\x88\x01\x01\x12/\n" +
+	"\x11start_time_anchor\x18\x10 \x01(\x03H\tR\x0fstartTimeAnchor\x88\x01\x01\x12+\n" +
+	"\x0fdue_date_anchor\x18\x11 \x01(\x03H\n" +
+	"R\rdueDateAnchor\x88\x01\x01B\f\n" +
 	"\n" +
 	"_closed_atB\v\n" +
 	"\t_priorityB\f\n" +
@@ -385,7 +422,11 @@ const file_api_ticket_proto_rawDesc = "" +
 	"\v_start_timeB\v\n" +
 	"\t_due_dateB\b\n" +
 	"\x06_orderB\x0f\n" +
-	"\r_completed_at\"&\n" +
+	"\r_completed_atB\x13\n" +
+	"\x11_recurrence_countB\x12\n" +
+	"\x10_recurrence_unitB\x14\n" +
+	"\x12_start_time_anchorB\x12\n" +
+	"\x10_due_date_anchor\"&\n" +
 	"\vTicketQuery\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\"d\n" +
 	"\x13TicketPriorityOrder\x12\x1b\n" +

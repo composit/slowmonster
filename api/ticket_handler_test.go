@@ -81,6 +81,29 @@ func TestAToTicket(t *testing.T) { //nolint:funlen // table-driven test
 			},
 		},
 		{
+			name: "ticket with recurrence and anchors",
+			input: &Ticket{
+				Id:              "00000000-0000-0000-0000-000000000005",
+				Description:     "Recurring ticket",
+				StartTime:       int64Ptr(time.Date(2025, time.January, 30, 0, 0, 0, 0, time.UTC).UnixNano()),
+				DueDate:         int64Ptr(time.Date(2025, time.February, 5, 0, 0, 0, 0, time.UTC).UnixNano()),
+				StartTimeAnchor: int64Ptr(time.Date(2025, time.January, 30, 0, 0, 0, 0, time.UTC).UnixNano()),
+				DueDateAnchor:   int64Ptr(time.Date(2025, time.February, 5, 0, 0, 0, 0, time.UTC).UnixNano()),
+				RecurrenceCount: int64Ptr(1),
+				RecurrenceUnit:  strPtr("month"),
+			},
+			expected: &tickets.Ticket{
+				ID:              uuid.MustParse("00000000-0000-0000-0000-000000000005"),
+				Description:     "Recurring ticket",
+				StartTime:       timePtr(time.Date(2025, time.January, 30, 0, 0, 0, 0, time.UTC)),
+				DueDate:         timePtr(time.Date(2025, time.February, 5, 0, 0, 0, 0, time.UTC)),
+				StartTimeAnchor: timePtr(time.Date(2025, time.January, 30, 0, 0, 0, 0, time.UTC)),
+				DueDateAnchor:   timePtr(time.Date(2025, time.February, 5, 0, 0, 0, 0, time.UTC)),
+				RecurrenceCount: int64Ptr(1),
+				RecurrenceUnit:  strPtr("month"),
+			},
+		},
+		{
 			name: "ticket without parent",
 			input: &Ticket{
 				Id:          "00000000-0000-0000-0000-000000000005",
@@ -169,6 +192,62 @@ func assertTicketFieldsMatch(t *testing.T, result, expected *tickets.Ticket) {
 		t.Errorf("Order mismatch: got %v, want %v", result.Order, expected.Order)
 	case *result.Order != *expected.Order:
 		t.Errorf("Order mismatch: got %f, want %f", *result.Order, *expected.Order)
+	}
+
+	switch {
+	case result.StartTime == nil && expected.StartTime == nil:
+	case result.StartTime == nil || expected.StartTime == nil:
+		t.Errorf("StartTime mismatch: got %v, want %v", result.StartTime, expected.StartTime)
+	case !result.StartTime.Equal(*expected.StartTime):
+		t.Errorf("StartTime mismatch: got %v, want %v", *result.StartTime, *expected.StartTime)
+	}
+
+	switch {
+	case result.DueDate == nil && expected.DueDate == nil:
+	case result.DueDate == nil || expected.DueDate == nil:
+		t.Errorf("DueDate mismatch: got %v, want %v", result.DueDate, expected.DueDate)
+	case !result.DueDate.Equal(*expected.DueDate):
+		t.Errorf("DueDate mismatch: got %v, want %v", *result.DueDate, *expected.DueDate)
+	}
+
+	switch {
+	case result.CompletedAt == nil && expected.CompletedAt == nil:
+	case result.CompletedAt == nil || expected.CompletedAt == nil:
+		t.Errorf("CompletedAt mismatch: got %v, want %v", result.CompletedAt, expected.CompletedAt)
+	case !result.CompletedAt.Equal(*expected.CompletedAt):
+		t.Errorf("CompletedAt mismatch: got %v, want %v", *result.CompletedAt, *expected.CompletedAt)
+	}
+
+	switch {
+	case result.StartTimeAnchor == nil && expected.StartTimeAnchor == nil:
+	case result.StartTimeAnchor == nil || expected.StartTimeAnchor == nil:
+		t.Errorf("StartTimeAnchor mismatch: got %v, want %v", result.StartTimeAnchor, expected.StartTimeAnchor)
+	case !result.StartTimeAnchor.Equal(*expected.StartTimeAnchor):
+		t.Errorf("StartTimeAnchor mismatch: got %v, want %v", *result.StartTimeAnchor, *expected.StartTimeAnchor)
+	}
+
+	switch {
+	case result.DueDateAnchor == nil && expected.DueDateAnchor == nil:
+	case result.DueDateAnchor == nil || expected.DueDateAnchor == nil:
+		t.Errorf("DueDateAnchor mismatch: got %v, want %v", result.DueDateAnchor, expected.DueDateAnchor)
+	case !result.DueDateAnchor.Equal(*expected.DueDateAnchor):
+		t.Errorf("DueDateAnchor mismatch: got %v, want %v", *result.DueDateAnchor, *expected.DueDateAnchor)
+	}
+
+	switch {
+	case result.RecurrenceCount == nil && expected.RecurrenceCount == nil:
+	case result.RecurrenceCount == nil || expected.RecurrenceCount == nil:
+		t.Errorf("RecurrenceCount mismatch: got %v, want %v", result.RecurrenceCount, expected.RecurrenceCount)
+	case *result.RecurrenceCount != *expected.RecurrenceCount:
+		t.Errorf("RecurrenceCount mismatch: got %d, want %d", *result.RecurrenceCount, *expected.RecurrenceCount)
+	}
+
+	switch {
+	case result.RecurrenceUnit == nil && expected.RecurrenceUnit == nil:
+	case result.RecurrenceUnit == nil || expected.RecurrenceUnit == nil:
+		t.Errorf("RecurrenceUnit mismatch: got %v, want %v", result.RecurrenceUnit, expected.RecurrenceUnit)
+	case *result.RecurrenceUnit != *expected.RecurrenceUnit:
+		t.Errorf("RecurrenceUnit mismatch: got %s, want %s", *result.RecurrenceUnit, *expected.RecurrenceUnit)
 	}
 }
 
@@ -265,6 +344,31 @@ func TestTicketToA(t *testing.T) { //nolint:funlen // table-driven test
 				Order:       float64Ptr(3.5),
 			},
 		},
+		{
+			name: "ticket with recurrence and anchors",
+			input: &tickets.Ticket{
+				ID:              uuid.MustParse("00000000-0000-0000-0000-000000000007"),
+				Description:     "Recurring",
+				StartTime:       timePtr(time.Date(2025, 1, 30, 0, 0, 0, 0, time.UTC)),
+				DueDate:         timePtr(time.Date(2025, 2, 5, 0, 0, 0, 0, time.UTC)),
+				StartTimeAnchor: timePtr(time.Date(2025, 1, 30, 0, 0, 0, 0, time.UTC)),
+				DueDateAnchor:   timePtr(time.Date(2025, 2, 5, 0, 0, 0, 0, time.UTC)),
+				RecurrenceCount: int64Ptr(1),
+				RecurrenceUnit:  strPtr("month"),
+				DaysInWeek:      0,
+			},
+			expected: &Ticket{
+				Id:              "00000000-0000-0000-0000-000000000007",
+				Description:     "Recurring",
+				StartTime:       int64Ptr(time.Date(2025, 1, 30, 0, 0, 0, 0, time.UTC).UnixNano()),
+				DueDate:         int64Ptr(time.Date(2025, 2, 5, 0, 0, 0, 0, time.UTC).UnixNano()),
+				StartTimeAnchor: int64Ptr(time.Date(2025, 1, 30, 0, 0, 0, 0, time.UTC).UnixNano()),
+				DueDateAnchor:   int64Ptr(time.Date(2025, 2, 5, 0, 0, 0, 0, time.UTC).UnixNano()),
+				RecurrenceCount: int64Ptr(1),
+				RecurrenceUnit:  strPtr("month"),
+				DaysInWeek:      0,
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -315,6 +419,62 @@ func assertTicketToAFieldsMatch(t *testing.T, result, expected *Ticket) {
 	}
 
 	assertParentIDMatch(t, result, expected)
+
+	switch {
+	case result.StartTime == nil && expected.StartTime == nil:
+	case result.StartTime == nil || expected.StartTime == nil:
+		t.Errorf("StartTime mismatch: got %v, want %v", result.StartTime, expected.StartTime)
+	case *result.StartTime != *expected.StartTime:
+		t.Errorf("StartTime mismatch: got %d, want %d", *result.StartTime, *expected.StartTime)
+	}
+
+	switch {
+	case result.DueDate == nil && expected.DueDate == nil:
+	case result.DueDate == nil || expected.DueDate == nil:
+		t.Errorf("DueDate mismatch: got %v, want %v", result.DueDate, expected.DueDate)
+	case *result.DueDate != *expected.DueDate:
+		t.Errorf("DueDate mismatch: got %d, want %d", *result.DueDate, *expected.DueDate)
+	}
+
+	switch {
+	case result.CompletedAt == nil && expected.CompletedAt == nil:
+	case result.CompletedAt == nil || expected.CompletedAt == nil:
+		t.Errorf("CompletedAt mismatch: got %v, want %v", result.CompletedAt, expected.CompletedAt)
+	case *result.CompletedAt != *expected.CompletedAt:
+		t.Errorf("CompletedAt mismatch: got %d, want %d", *result.CompletedAt, *expected.CompletedAt)
+	}
+
+	switch {
+	case result.StartTimeAnchor == nil && expected.StartTimeAnchor == nil:
+	case result.StartTimeAnchor == nil || expected.StartTimeAnchor == nil:
+		t.Errorf("StartTimeAnchor mismatch: got %v, want %v", result.StartTimeAnchor, expected.StartTimeAnchor)
+	case *result.StartTimeAnchor != *expected.StartTimeAnchor:
+		t.Errorf("StartTimeAnchor mismatch: got %d, want %d", *result.StartTimeAnchor, *expected.StartTimeAnchor)
+	}
+
+	switch {
+	case result.DueDateAnchor == nil && expected.DueDateAnchor == nil:
+	case result.DueDateAnchor == nil || expected.DueDateAnchor == nil:
+		t.Errorf("DueDateAnchor mismatch: got %v, want %v", result.DueDateAnchor, expected.DueDateAnchor)
+	case *result.DueDateAnchor != *expected.DueDateAnchor:
+		t.Errorf("DueDateAnchor mismatch: got %d, want %d", *result.DueDateAnchor, *expected.DueDateAnchor)
+	}
+
+	switch {
+	case result.RecurrenceCount == nil && expected.RecurrenceCount == nil:
+	case result.RecurrenceCount == nil || expected.RecurrenceCount == nil:
+		t.Errorf("RecurrenceCount mismatch: got %v, want %v", result.RecurrenceCount, expected.RecurrenceCount)
+	case *result.RecurrenceCount != *expected.RecurrenceCount:
+		t.Errorf("RecurrenceCount mismatch: got %d, want %d", *result.RecurrenceCount, *expected.RecurrenceCount)
+	}
+
+	switch {
+	case result.RecurrenceUnit == nil && expected.RecurrenceUnit == nil:
+	case result.RecurrenceUnit == nil || expected.RecurrenceUnit == nil:
+		t.Errorf("RecurrenceUnit mismatch: got %v, want %v", result.RecurrenceUnit, expected.RecurrenceUnit)
+	case *result.RecurrenceUnit != *expected.RecurrenceUnit:
+		t.Errorf("RecurrenceUnit mismatch: got %s, want %s", *result.RecurrenceUnit, *expected.RecurrenceUnit)
+	}
 }
 
 func assertParentIDMatch(t *testing.T, result, expected *Ticket) {
@@ -462,6 +622,8 @@ func TestTicketHandlerEdgeCases(t *testing.T) {
 func strPtr(s string) *string {
 	return &s
 }
+
+func timePtr(t time.Time) *time.Time { return &t }
 
 func uuidPtr(u uuid.UUID) *uuid.UUID {
 	return &u
