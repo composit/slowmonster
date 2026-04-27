@@ -81,6 +81,25 @@ func TestAToTicket(t *testing.T) { //nolint:funlen // table-driven test
 			},
 		},
 		{
+			name: "ticket with recurrence and anchors",
+			input: &Ticket{
+				Id:              "00000000-0000-0000-0000-000000000005",
+				Description:     "Recurring ticket",
+				StartTime:       int64Ptr(time.Date(2025, time.January, 30, 0, 0, 0, 0, time.UTC).UnixNano()),
+				StartTimeAnchor: int64Ptr(time.Date(2025, time.January, 30, 0, 0, 0, 0, time.UTC).UnixNano()),
+				RecurrenceCount: int64Ptr(1),
+				RecurrenceUnit:  strPtr("month"),
+			},
+			expected: &tickets.Ticket{
+				ID:              uuid.MustParse("00000000-0000-0000-0000-000000000005"),
+				Description:     "Recurring ticket",
+				StartTime:       timePtr(time.Date(2025, time.January, 30, 0, 0, 0, 0, time.UTC)),
+				StartTimeAnchor: timePtr(time.Date(2025, time.January, 30, 0, 0, 0, 0, time.UTC)),
+				RecurrenceCount: int64Ptr(1),
+				RecurrenceUnit:  strPtr("month"),
+			},
+		},
+		{
 			name: "ticket without parent",
 			input: &Ticket{
 				Id:          "00000000-0000-0000-0000-000000000005",
@@ -462,6 +481,8 @@ func TestTicketHandlerEdgeCases(t *testing.T) {
 func strPtr(s string) *string {
 	return &s
 }
+
+func timePtr(t time.Time) *time.Time { return &t }
 
 func uuidPtr(u uuid.UUID) *uuid.UUID {
 	return &u

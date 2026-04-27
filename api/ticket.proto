@@ -23,6 +23,10 @@ message Ticket {
   int64 updated_at = 11;
   optional double order = 12;
   optional int64 completed_at = 13;
+  optional int64 recurrence_count = 14;
+  optional string recurrence_unit = 15;
+  optional int64 start_time_anchor = 16;
+  optional int64 due_date_anchor = 17;
 }
 
 message TicketQuery {
