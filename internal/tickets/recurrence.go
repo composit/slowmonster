@@ -145,3 +145,40 @@ func timeEqualPtr(a, b *time.Time) bool {
 
 	return a.Equal(*b)
 }
+
+// applyRecurrence shifts start_time / due_date forward to the next future
+// occurrence relative to `now`, then clears completed_at, priority, and
+// order. Anchors are not touched. Caller must have already verified the
+// trigger fires (old.CompletedAt nil, merged.CompletedAt non-nil, recurrence
+// set).
+func applyRecurrence(t *Ticket, now time.Time) {
+	if t.RecurrenceCount == nil || t.RecurrenceUnit == nil {
+		return
+	}
+
+	count := *t.RecurrenceCount
+	unit := *t.RecurrenceUnit
+
+	for n := int64(1); ; n++ {
+		startOK := t.StartTimeAnchor == nil || advance(*t.StartTimeAnchor, n, count, unit).After(now)
+		dueOK := t.DueDateAnchor == nil || advance(*t.DueDateAnchor, n, count, unit).After(now)
+
+		if startOK && dueOK {
+			if t.StartTimeAnchor != nil {
+				next := advance(*t.StartTimeAnchor, n, count, unit)
+				t.StartTime = &next
+			}
+
+			if t.DueDateAnchor != nil {
+				next := advance(*t.DueDateAnchor, n, count, unit)
+				t.DueDate = &next
+			}
+
+			break
+		}
+	}
+
+	t.CompletedAt = nil
+	t.Priority = nil
+	t.Order = nil
+}

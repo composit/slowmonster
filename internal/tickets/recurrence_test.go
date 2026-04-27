@@ -157,6 +157,178 @@ func TestAdvance(t *testing.T) {
 	}
 }
 
+func float64p(f float64) *float64 { return &f }
+
+func TestApplyRecurrence(t *testing.T) {
+	t.Parallel()
+
+	int64p := func(i int64) *int64 { return &i }
+	strp := func(s string) *string { return &s }
+	timep := func(tt time.Time) *time.Time { return &tt }
+
+	t.Run("daily start-only ticket advances to first future day and clears state", func(t *testing.T) {
+		t.Parallel()
+
+		anchor := time.Date(2025, time.January, 1, 9, 0, 0, 0, time.UTC)
+		now := time.Date(2025, time.January, 5, 9, 0, 1, 0, time.UTC) // strictly past 9:00 on Jan 5
+
+		ticket := Ticket{
+			StartTime:       timep(anchor),
+			StartTimeAnchor: timep(anchor),
+			RecurrenceCount: int64p(1),
+			RecurrenceUnit:  strp("day"),
+			CompletedAt:     timep(now),
+			Priority:        int64p(3),
+			Order:           float64p(1.5),
+		}
+
+		applyRecurrence(&ticket, now)
+
+		if ticket.StartTime == nil || !ticket.StartTime.Equal(time.Date(2025, time.January, 6, 9, 0, 0, 0, time.UTC)) {
+			t.Errorf("StartTime: got %v, want 2025-01-06 09:00", ticket.StartTime)
+		}
+
+		if !ticket.StartTimeAnchor.Equal(anchor) {
+			t.Errorf("StartTimeAnchor changed: %v", ticket.StartTimeAnchor)
+		}
+
+		if ticket.CompletedAt != nil {
+			t.Errorf("CompletedAt not cleared: %v", ticket.CompletedAt)
+		}
+
+		if ticket.Priority != nil {
+			t.Errorf("Priority not cleared: %v", *ticket.Priority)
+		}
+
+		if ticket.Order != nil {
+			t.Errorf("Order not cleared: %v", *ticket.Order)
+		}
+	})
+
+	t.Run("monthly sticky day-of-month: Jan 30 -> Feb 28 -> Mar 30", func(t *testing.T) {
+		t.Parallel()
+
+		anchor := time.Date(2025, time.January, 30, 0, 0, 0, 0, time.UTC)
+
+		// First completion on Feb 1.
+		first := Ticket{
+			StartTime:       timep(anchor),
+			StartTimeAnchor: timep(anchor),
+			RecurrenceCount: int64p(1),
+			RecurrenceUnit:  strp("month"),
+			CompletedAt:     timep(time.Date(2025, time.February, 1, 0, 0, 0, 0, time.UTC)),
+		}
+		applyRecurrence(&first, time.Date(2025, time.February, 1, 0, 0, 0, 0, time.UTC))
+
+		want1 := time.Date(2025, time.February, 28, 0, 0, 0, 0, time.UTC)
+		if !first.StartTime.Equal(want1) {
+			t.Errorf("first cycle: got %v, want %v", first.StartTime, want1)
+		}
+
+		if !first.StartTimeAnchor.Equal(anchor) {
+			t.Errorf("first cycle anchor changed: %v", first.StartTimeAnchor)
+		}
+
+		// Second completion on Mar 1 — anchor is still Jan 30.
+		second := Ticket{
+			StartTime:       timep(want1),
+			StartTimeAnchor: timep(anchor),
+			RecurrenceCount: int64p(1),
+			RecurrenceUnit:  strp("month"),
+			CompletedAt:     timep(time.Date(2025, time.March, 1, 0, 0, 0, 0, time.UTC)),
+		}
+		applyRecurrence(&second, time.Date(2025, time.March, 1, 0, 0, 0, 0, time.UTC))
+
+		want2 := time.Date(2025, time.March, 30, 0, 0, 0, 0, time.UTC)
+		if !second.StartTime.Equal(want2) {
+			t.Errorf("second cycle: got %v, want %v", second.StartTime, want2)
+		}
+	})
+
+	t.Run("yearly Feb 29 leap-to-non-leap clamps to Feb 28", func(t *testing.T) {
+		t.Parallel()
+
+		anchor := time.Date(2024, time.February, 29, 0, 0, 0, 0, time.UTC)
+
+		ticket := Ticket{
+			StartTime:       timep(anchor),
+			StartTimeAnchor: timep(anchor),
+			RecurrenceCount: int64p(1),
+			RecurrenceUnit:  strp("year"),
+			CompletedAt:     timep(time.Date(2024, time.March, 1, 0, 0, 0, 0, time.UTC)),
+		}
+		applyRecurrence(&ticket, time.Date(2024, time.March, 1, 0, 0, 0, 0, time.UTC))
+
+		want := time.Date(2025, time.February, 28, 0, 0, 0, 0, time.UTC)
+		if !ticket.StartTime.Equal(want) {
+			t.Errorf("got %v, want %v", ticket.StartTime, want)
+		}
+	})
+
+	t.Run("both fields advance by the same N preserving relative gap", func(t *testing.T) {
+		t.Parallel()
+
+		startAnchor := time.Date(2025, time.January, 1, 0, 0, 0, 0, time.UTC)
+		dueAnchor := time.Date(2025, time.January, 16, 0, 0, 0, 0, time.UTC)
+		now := time.Date(2025, time.January, 20, 0, 0, 0, 0, time.UTC)
+
+		ticket := Ticket{
+			StartTime:       timep(startAnchor),
+			StartTimeAnchor: timep(startAnchor),
+			DueDate:         timep(dueAnchor),
+			DueDateAnchor:   timep(dueAnchor),
+			RecurrenceCount: int64p(1),
+			RecurrenceUnit:  strp("week"),
+			CompletedAt:     timep(now),
+		}
+		applyRecurrence(&ticket, now)
+
+		// Start needs N=3 (Jan 22) to be > Jan 20; due is fine at N=1 (Jan 23).
+		// We pick the larger N=3, so both advance by 3 weeks.
+		wantStart := time.Date(2025, time.January, 22, 0, 0, 0, 0, time.UTC)
+		wantDue := time.Date(2025, time.February, 6, 0, 0, 0, 0, time.UTC)
+
+		if !ticket.StartTime.Equal(wantStart) {
+			t.Errorf("StartTime: got %v, want %v", ticket.StartTime, wantStart)
+		}
+
+		if !ticket.DueDate.Equal(wantDue) {
+			t.Errorf("DueDate: got %v, want %v", ticket.DueDate, wantDue)
+		}
+
+		// Relative gap was 15 days; should still be 15 days.
+		gap := ticket.DueDate.Sub(*ticket.StartTime)
+		if gap != 15*24*time.Hour {
+			t.Errorf("gap: got %v, want 15d", gap)
+		}
+	})
+
+	t.Run("due-only ticket advances due, leaves start nil", func(t *testing.T) {
+		t.Parallel()
+
+		anchor := time.Date(2025, time.January, 1, 0, 0, 0, 0, time.UTC)
+		now := time.Date(2025, time.January, 5, 0, 0, 0, 0, time.UTC)
+
+		ticket := Ticket{
+			DueDate:         timep(anchor),
+			DueDateAnchor:   timep(anchor),
+			RecurrenceCount: int64p(1),
+			RecurrenceUnit:  strp("day"),
+			CompletedAt:     timep(now),
+		}
+		applyRecurrence(&ticket, now)
+
+		if ticket.StartTime != nil {
+			t.Errorf("StartTime should stay nil, got %v", ticket.StartTime)
+		}
+
+		want := time.Date(2025, time.January, 6, 0, 0, 0, 0, time.UTC)
+		if !ticket.DueDate.Equal(want) {
+			t.Errorf("DueDate: got %v, want %v", ticket.DueDate, want)
+		}
+	})
+}
+
 func TestApplyAnchorLifecycle(t *testing.T) {
 	t.Parallel()
 
