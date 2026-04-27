@@ -59,13 +59,18 @@ Anchors are hidden scheduling state, set and maintained by the server inside
 - Recurrence set + `start_time` set ⇒ `start_time_anchor := start_time`.
 - Recurrence set + `due_date` set ⇒ `due_date_anchor := due_date`.
 
-**On `UpdateTicket`** (in order, before the recurrence trigger check):
-1. Recurrence newly added to a ticket that didn't have it ⇒ snapshot anchors
-   from the current `start_time` / `due_date`.
-2. Recurrence removed ⇒ clear both anchors.
-3. Input `start_time` differs from stored value AND recurrence still active
-   ⇒ `start_time_anchor := new start_time`. The user is retargeting; their
-   new value becomes the new intent. Same rule for `due_date`.
+**On `UpdateTicket`** (in order, applied to the post-merge ticket, before
+the recurrence trigger check). All references to `start_time` / `due_date`
+below mean their post-merge values; "old" means the value loaded from the
+database before the merge.
+
+1. Recurrence is set in the merged ticket but was nil in the old ticket ⇒
+   snapshot anchors from the merged `start_time` / `due_date`.
+2. Recurrence is nil in the merged ticket ⇒ clear both anchors.
+3. Recurrence is set in both old and merged AND merged `start_time` differs
+   from old `start_time` ⇒ `start_time_anchor := merged start_time`. The
+   user is retargeting; their new value becomes the new intent. Same rule
+   for `due_date`.
 4. Otherwise anchors stay put.
 
 **On the recurrence trigger itself:** `start_time` / `due_date` are rewritten
@@ -166,15 +171,20 @@ trip.
   - `<input type="number" name="recurrence_count" min="1">`
   - `<select name="recurrence_unit">` with options `day|week|month|year`
 
-Empty number clears recurrence. Empty unit with a non-empty count surfaces a
-validation error.
+An empty number clears recurrence (and the unit is treated as nil regardless
+of what the select happens to be set to). A non-empty number with no unit is
+a user error and surfaces via the server-side validator.
 
 `web/handlers.go` `createTicket` and `updateTicket`:
 - Parse `datetime-local` (`YYYY-MM-DDTHH:MM`) with `time.ParseInLocation`
   using `time.Local`. Matches the handlers' existing use of `time.Now()`;
   the web layer has no per-user timezone infrastructure today.
-- Parse `recurrence_count` with `Sscanf("%d")`. Convert `recurrence_unit` to
-  a `*string` after validating it against the enum set.
+- Parse `recurrence_count` with `Sscanf("%d")`. If the count is nil, also
+  set `recurrence_unit` to nil — never forward a stale unit alongside an
+  absent count, otherwise the both-or-neither invariant trips on round-trip.
+- Validate `recurrence_unit` against the enum set client-side (i.e., before
+  reaching `validateTicket`) so the user gets a fast-fail rather than a
+  generic server error.
 - Cross-field validation (`needs anchor`, etc.) is delegated to
   `internal/tickets.validateTicket` via the existing `UpdateTicket` /
   `CreateTicket` error return. Handlers surface the error as a form error.
