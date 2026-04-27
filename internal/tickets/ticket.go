@@ -206,6 +206,16 @@ func UpdateTicket(ctx context.Context, userID uuid.UUID, ticket *Ticket) (*Ticke
 		}
 	}
 
+	applyAnchorLifecycle(&oldTicket, newTicket)
+
+	if oldTicket.CompletedAt == nil && newTicket.CompletedAt != nil && newTicket.RecurrenceCount != nil {
+		applyRecurrence(newTicket, time.Now())
+	}
+
+	if err := validateTicket(newTicket); err != nil {
+		return &Ticket{}, fmt.Errorf("invalid ticket: %w", err)
+	}
+
 	err = database.Pool.QueryRow(ctx,
 		`UPDATE tickets SET description = @description, notes = @notes, closed_at = @closed_at, completed_at = @completed_at, days_in_week = @days_in_week, priority = @priority, "order" = @order, parent_id = @parent_id, start_time = @start_time, due_date = @due_date, recurrence_count = @recurrence_count, recurrence_unit = @recurrence_unit, start_time_anchor = @start_time_anchor, due_date_anchor = @due_date_anchor WHERE user_id = @user_id AND id = @id RETURNING updated_at`,
 		pgx.NamedArgs{
