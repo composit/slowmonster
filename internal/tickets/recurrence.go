@@ -1,0 +1,77 @@
+package tickets
+
+import "time"
+
+// Recurrence unit values stored in the recurrence_unit column.
+const (
+	recurrenceUnitDay   = "day"
+	recurrenceUnitWeek  = "week"
+	recurrenceUnitMonth = "month"
+	recurrenceUnitYear  = "year"
+)
+
+// advance returns anchor shifted forward by n full intervals, where each
+// interval is `count` of the given unit. Day and week use exact arithmetic.
+// Month and year use sticky day-of-month clamping (see addMonthsClamped /
+// addYearsClamped).
+func advance(anchor time.Time, n, count int64, unit string) time.Time {
+	steps := int(n * count)
+
+	switch unit {
+	case recurrenceUnitDay:
+		return anchor.AddDate(0, 0, steps)
+	case recurrenceUnitWeek:
+		return anchor.AddDate(0, 0, 7*steps)
+	case recurrenceUnitMonth:
+		return addMonthsClamped(anchor, steps)
+	case recurrenceUnitYear:
+		return addYearsClamped(anchor, steps)
+	}
+
+	return anchor
+}
+
+// addMonthsClamped advances t by `months` calendar months, clamping the day
+// of month to the last day of the target month if it would overflow. Time of
+// day and location are preserved.
+//
+// Example: Jan 30 + 1 month → Feb 28 (or Feb 29 in a leap year), not Mar 2.
+func addMonthsClamped(t time.Time, months int) time.Time {
+	year, month, day := t.Date()
+	totalMonth := int(month) - 1 + months
+	newYear := year + totalMonth/12
+	newMonth := time.Month(totalMonth%12 + 1)
+
+	// Day 0 of (newMonth+1) is the last day of newMonth.
+	lastDay := time.Date(newYear, newMonth+1, 0, 0, 0, 0, 0, t.Location()).Day()
+	if day > lastDay {
+		day = lastDay
+	}
+
+	return time.Date(newYear, newMonth, day, t.Hour(), t.Minute(), t.Second(), t.Nanosecond(), t.Location())
+}
+
+// addYearsClamped advances t by `years` calendar years. Only Feb 29 into a
+// non-leap year requires clamping (to Feb 28); all other dates pass through.
+func addYearsClamped(t time.Time, years int) time.Time {
+	year, month, day := t.Date()
+	newYear := year + years
+
+	if month == time.February && day == 29 && !isLeapYear(newYear) {
+		day = 28
+	}
+
+	return time.Date(newYear, month, day, t.Hour(), t.Minute(), t.Second(), t.Nanosecond(), t.Location())
+}
+
+func isLeapYear(year int) bool {
+	if year%400 == 0 {
+		return true
+	}
+
+	if year%100 == 0 {
+		return false
+	}
+
+	return year%4 == 0
+}
