@@ -1,0 +1,23 @@
+{{define "amount_row.html"}}
+<div class="row amount-row" id="amount-{{.Amount.ID}}">
+  <input type="number" name="amount" step="any"
+    value="{{.Amount.Amount}}"
+    aria-label="Amount">
+  <input type="datetime-local" name="amounted_at"
+    value="{{formatDateTimeInput .Amount.AmountedAt}}"
+    aria-label="When">
+  <button type="button" class="button small"
+    hx-post="/amounts/{{.Amount.ID}}"
+    hx-include="closest .row"
+    hx-target="#amount-{{.Amount.ID}}"
+    hx-swap="outerHTML">
+    Save
+  </button>
+  <button type="button" class="button danger small"
+    hx-delete="/amounts/{{.Amount.ID}}"
+    hx-target="#amount-{{.Amount.ID}}"
+    hx-swap="outerHTML">
+    Delete
+  </button>
+</div>
+{{end}}
