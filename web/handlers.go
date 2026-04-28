@@ -528,6 +528,28 @@ func parseFormDateTime(s string) *time.Time {
 	return &t
 }
 
+// parseFormFloat parses a numeric form value into a float64.
+// Returns (0, false) for empty input or unparseable values; (n, true) otherwise.
+func parseFormFloat(s string) (float64, bool) {
+	if s == "" {
+		return 0, false
+	}
+
+	var n float64
+	if _, err := fmt.Sscanf(s, "%f", &n); err != nil {
+		return 0, false
+	}
+
+	// Sscanf is lenient — "12abc" parses as 12. Reject trailing garbage by
+	// requiring the format to consume the entire input.
+	var trailing string
+	if _, err := fmt.Sscanf(s, "%f%s", &n, &trailing); err == nil {
+		return 0, false
+	}
+
+	return n, true
+}
+
 // parseRecurrence reads recurrence_count and recurrence_unit from the form,
 // applying the rule "empty count clears recurrence regardless of unit".
 // Returns (count, unit, validationError). validationError is non-nil only
