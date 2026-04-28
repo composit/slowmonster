@@ -32,6 +32,8 @@ type pageData struct {
 	Tickets     []tickets.Ticket
 	Times       []tickets.Time
 	Amounts     []tickets.Amount
+	Time        *tickets.Time
+	Amount      *tickets.Amount
 	Breadcrumbs []tickets.Ticket
 	ParentID    string
 	RunningTime *tickets.Time
@@ -662,4 +664,89 @@ func filterOpen(tix []tickets.Ticket) []tickets.Ticket {
 	}
 
 	return open
+}
+
+// createTime adds a new time record to the ticket. Defaults: started_at = now,
+// ended_at = nil (running). The new row is returned as HTML for HTMX to swap in.
+func (h *handlers) createTime(w http.ResponseWriter, r *http.Request) {
+	userID := userIDFromRequest(r)
+
+	ticketID, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	if _, err := tickets.GetTicketByID(r.Context(), userID, ticketID); err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	now := time.Now()
+	timeRecord := &tickets.Time{
+		TicketID:  ticketID,
+		StartedAt: &now,
+	}
+
+	created, err := tickets.CreateTime(r.Context(), userID, timeRecord)
+	if err != nil {
+		h.serverError(w, "creating time", err)
+		return
+	}
+
+	h.render(w, "time_row.html", pageData{Time: created})
+}
+
+// updateTime saves changes to started_at and ended_at on a time record.
+// Returns the updated row HTML.
+func (h *handlers) updateTime(w http.ResponseWriter, r *http.Request) {
+	userID := userIDFromRequest(r)
+
+	timeID, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	startedAt := parseFormDateTime(r.FormValue("started_at"))
+	if startedAt == nil {
+		http.Error(w, "started_at is required", http.StatusBadRequest)
+		return
+	}
+
+	endedAt := parseFormDateTime(r.FormValue("ended_at"))
+	if endedAt != nil && !endedAt.After(*startedAt) {
+		http.Error(w, "ended_at must be after started_at", http.StatusBadRequest)
+		return
+	}
+
+	updated, err := tickets.UpdateTime(r.Context(), userID, &tickets.Time{
+		ID:        timeID,
+		StartedAt: startedAt,
+		EndedAt:   endedAt,
+	})
+	if err != nil {
+		h.serverError(w, "updating time", err)
+		return
+	}
+
+	h.render(w, "time_row.html", pageData{Time: updated})
+}
+
+// deleteTime removes a time record. Responds 204; HTMX swaps the row out.
+func (h *handlers) deleteTime(w http.ResponseWriter, r *http.Request) {
+	userID := userIDFromRequest(r)
+
+	timeID, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	if _, err := tickets.DeleteTime(r.Context(), userID, &tickets.Time{ID: timeID}); err != nil {
+		h.serverError(w, "deleting time", err)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
 }

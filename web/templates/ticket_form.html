@@ -64,6 +64,27 @@
       </div>
 
       {{if .Ticket}}
+      <section class="row-section">
+        <h2>Times</h2>
+        <button type="button" class="button small"
+          hx-post="/tickets/{{.Ticket.ID}}/times"
+          hx-target="#times-list"
+          hx-swap="afterbegin">
+          Add Time
+        </button>
+        <div id="times-list" class="row-list">
+          {{if .Times}}
+            {{range .Times}}
+              {{template "time_row.html" (dict "Time" .)}}
+            {{end}}
+          {{else}}
+            <p class="row-empty">No times logged.</p>
+          {{end}}
+        </div>
+      </section>
+      {{end}}
+
+      {{if .Ticket}}
         {{if .Ticket.ParentID}}
           <input type="hidden" name="parent_id" value="{{.Ticket.ParentID}}">
         {{end}}
