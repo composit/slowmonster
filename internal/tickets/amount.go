@@ -3,6 +3,7 @@ package tickets
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -108,6 +109,9 @@ func UpdateAmount(ctx context.Context, userID uuid.UUID, amount *Amount) (*Amoun
 
 	oldAmount, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[Amount])
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return &Amount{}, ErrNotFound
+		}
 		return &Amount{}, fmt.Errorf("failed to find amount record to update: %w", err)
 	}
 
@@ -148,6 +152,10 @@ func DeleteAmount(ctx context.Context, userID uuid.UUID, amount *Amount) (*Amoun
 		})
 	if err != nil {
 		return &Amount{}, fmt.Errorf("failed to delete amount record: %w", err)
+	}
+
+	if res.RowsAffected() == 0 {
+		return amount, ErrNotFound
 	}
 
 	slog.DebugContext(ctx, "amount delete result", "result", res.String())

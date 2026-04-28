@@ -2,6 +2,7 @@ package tickets
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -112,6 +113,9 @@ func UpdateTime(ctx context.Context, userID uuid.UUID, timeRecord *Time) (*Time,
 
 	oldTime, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[Time])
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return &Time{}, ErrNotFound
+		}
 		return &Time{}, fmt.Errorf("failed to find time record to update: %w", err)
 	}
 
@@ -153,6 +157,10 @@ func DeleteTime(ctx context.Context, userID uuid.UUID, timeRecord *Time) (*Time,
 		})
 	if err != nil {
 		return &Time{}, fmt.Errorf("failed to delete time record: %w", err)
+	}
+
+	if res.RowsAffected() == 0 {
+		return timeRecord, ErrNotFound
 	}
 
 	slog.DebugContext(ctx, "time delete result", "result", res.String())

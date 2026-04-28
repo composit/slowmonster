@@ -3,6 +3,7 @@ package web
 import (
 	"crypto/ecdsa"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html/template"
 	"log/slog"
@@ -726,6 +727,10 @@ func (h *handlers) updateTime(w http.ResponseWriter, r *http.Request) {
 		EndedAt:   endedAt,
 	})
 	if err != nil {
+		if errors.Is(err, tickets.ErrNotFound) {
+			http.NotFound(w, r)
+			return
+		}
 		h.serverError(w, "updating time", err)
 		return
 	}
@@ -744,6 +749,10 @@ func (h *handlers) deleteTime(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if _, err := tickets.DeleteTime(r.Context(), userID, &tickets.Time{ID: timeID}); err != nil {
+		if errors.Is(err, tickets.ErrNotFound) {
+			http.NotFound(w, r)
+			return
+		}
 		h.serverError(w, "deleting time", err)
 		return
 	}
