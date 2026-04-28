@@ -17,7 +17,9 @@ x-claude: &claude-base
     - keys:/keys:ro
     - claude-home:/home/user
     - /etc/claude-code/managed-settings.json:/etc/claude-code/managed-settings.json:ro
-    - /run/agenix/claude-code-github-ssh:/home/user/.ssh/id_ed25519:ro
+    - ~/.config/codetyper/hooks/enforce-codetyper-commit.sh:/home/user/.config/codetyper/hooks/enforce-codetyper-commit.sh
+    - ~/.config/codetyper/gitconfig:/home/user/.config/codetyper/gitconfig
+    - /run/agenix/claude-code-github-ssh:/run/agenix/claude-code-github-ssh:ro
   environment:
     HOME: /home/user
     SLOWMOSRV_DB_USER: slowmonster

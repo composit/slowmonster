@@ -196,6 +196,10 @@ func UpdateTicket(ctx context.Context, userID uuid.UUID, ticket *Ticket) (*Ticke
 		return &Ticket{}, fmt.Errorf("failed to find ticket record to update: %w", err)
 	}
 
+	// Snapshot the DB state before mergeTicket mutates oldTicket; both the
+	// anchor lifecycle and the recurrence trigger need the original values.
+	originalOld := oldTicket
+
 	newTicket := mergeTicket(&oldTicket, ticket)
 	newTicket.UserID = userID
 
@@ -210,9 +214,9 @@ func UpdateTicket(ctx context.Context, userID uuid.UUID, ticket *Ticket) (*Ticke
 		}
 	}
 
-	applyAnchorLifecycle(&oldTicket, newTicket)
+	applyAnchorLifecycle(&originalOld, newTicket)
 
-	if oldTicket.CompletedAt == nil && newTicket.CompletedAt != nil && newTicket.RecurrenceCount != nil {
+	if originalOld.CompletedAt == nil && newTicket.CompletedAt != nil && newTicket.RecurrenceCount != nil {
 		applyRecurrence(newTicket, time.Now())
 	}
 
