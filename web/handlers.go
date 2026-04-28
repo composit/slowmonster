@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -29,6 +30,8 @@ type pageData struct {
 	Title       string
 	Ticket      *tickets.Ticket
 	Tickets     []tickets.Ticket
+	Times       []tickets.Time
+	Amounts     []tickets.Amount
 	Breadcrumbs []tickets.Ticket
 	ParentID    string
 	RunningTime *tickets.Time
@@ -224,7 +227,36 @@ func (h *handlers) editTicketForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.render(w, "ticket_form.html", pageData{Title: "Edit Ticket", Ticket: ticket})
+	times, err := tickets.GetTimesByUserID(r.Context(), userID, &tickets.TimeQuery{
+		TicketIDs: []uuid.UUID{ticketID},
+	})
+	if err != nil {
+		h.serverError(w, "loading times", err)
+		return
+	}
+
+	sort.Slice(times, func(i, j int) bool {
+		return startedAtOrZero(&times[i]).After(startedAtOrZero(&times[j]))
+	})
+
+	amounts, err := tickets.GetAmountsByUserID(r.Context(), userID, &tickets.AmountQuery{
+		TicketIDs: []uuid.UUID{ticketID},
+	})
+	if err != nil {
+		h.serverError(w, "loading amounts", err)
+		return
+	}
+
+	sort.Slice(amounts, func(i, j int) bool {
+		return amountedAtOrZero(&amounts[i]).After(amountedAtOrZero(&amounts[j]))
+	})
+
+	h.render(w, "ticket_form.html", pageData{
+		Title:   "Edit Ticket",
+		Ticket:  ticket,
+		Times:   times,
+		Amounts: amounts,
+	})
 }
 
 // updateTicket handles the edit ticket form submission.
@@ -596,6 +628,26 @@ func getRunningTime(r *http.Request, userID, ticketID uuid.UUID) *tickets.Time {
 	}
 
 	return nil
+}
+
+// startedAtOrZero returns t.StartedAt or the zero time if nil. Used for
+// sorting time records by start (newest first), where a nil started_at sinks
+// to the bottom.
+func startedAtOrZero(t *tickets.Time) time.Time {
+	if t.StartedAt == nil {
+		return time.Time{}
+	}
+
+	return *t.StartedAt
+}
+
+// amountedAtOrZero returns a.AmountedAt or the zero time if nil.
+func amountedAtOrZero(a *tickets.Amount) time.Time {
+	if a.AmountedAt == nil {
+		return time.Time{}
+	}
+
+	return *a.AmountedAt
 }
 
 func filterOpen(tix []tickets.Ticket) []tickets.Ticket {
