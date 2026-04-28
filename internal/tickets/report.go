@@ -55,10 +55,10 @@ type ticketRowTotal struct {
 
 // reportAggConfig describes the table-specific parts of a totals aggregation query.
 type reportAggConfig struct {
+	apply   func(tt *TicketTotals, row ticketRowTotal)
 	table   string
 	dateCol string
 	sumExpr string
-	apply   func(tt *TicketTotals, row ticketRowTotal)
 }
 
 func timeAggCfg() reportAggConfig {

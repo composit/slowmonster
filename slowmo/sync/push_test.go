@@ -18,11 +18,12 @@ func (m *mockPushClient) CreateTicket(t *api.Ticket) error {
 	m.created = append(m.created, t)
 	return nil
 }
+
 func (m *mockPushClient) UpdateTicket(t *api.Ticket) error {
 	m.updated = append(m.updated, t)
 	return nil
 }
-func (m *mockPushClient) DeleteTicket(*api.Ticket) error                   { return nil }
+func (m *mockPushClient) DeleteTicket(*api.Ticket) error                      { return nil }
 func (m *mockPushClient) ReorderTickets([]client.TicketOrder, []string) error { return nil }
 
 func (m *mockPushClient) GetTimes(*api.TimeQuery) ([]*api.Time, error) { return nil, nil }

@@ -14,16 +14,16 @@ var childShortIDRe = regexp.MustCompile(`^([0-9a-f]{8}): (.+)$`)
 
 // ChildInfo holds the metadata for a child ticket used in ordering.
 type ChildInfo struct {
+	Order       *float64
 	ID          string
 	Description string
-	Order       *float64
 }
 
 // OrderItem represents a child ticket's position in an ordered list,
 // tracking its existing and computed order values.
 type OrderItem struct {
-	ID            string
 	ExistingOrder *float64
+	ID            string
 	NewOrder      float64
 	Changed       bool
 }
