@@ -16,6 +16,10 @@ import (
 // ErrCycleDetected is returned when setting a parent would create a cycle in the ticket hierarchy.
 var ErrCycleDetected = errors.New("setting this parent would create a cycle")
 
+// ErrNotFound is returned when a record could not be found, typically
+// because it does not exist or is not owned by the authenticated user.
+var ErrNotFound = errors.New("not found")
+
 const ticketColumns = `id, user_id, description, notes, closed_at, completed_at, days_in_week, priority, "order", parent_id, start_time, due_date, recurrence_count, recurrence_unit, start_time_anchor, due_date_anchor, created_at, updated_at`
 
 // Ticket is an activity that a user can log time or amounts against.

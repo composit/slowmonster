@@ -1,0 +1,23 @@
+{{define "time_row.html"}}
+<div class="row time-row" id="time-{{.Time.ID}}">
+  <input type="datetime-local" name="started_at"
+    value="{{formatDateTimeInput .Time.StartedAt}}"
+    aria-label="Start">
+  <input type="datetime-local" name="ended_at"
+    value="{{formatDateTimeInput .Time.EndedAt}}"
+    aria-label="End (blank = running)">
+  <button type="button" class="button small"
+    hx-post="/times/{{.Time.ID}}"
+    hx-include="closest .row"
+    hx-target="#time-{{.Time.ID}}"
+    hx-swap="outerHTML">
+    Save
+  </button>
+  <button type="button" class="button danger small"
+    hx-delete="/times/{{.Time.ID}}"
+    hx-target="#time-{{.Time.ID}}"
+    hx-swap="outerHTML">
+    Delete
+  </button>
+</div>
+{{end}}

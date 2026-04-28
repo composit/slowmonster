@@ -3,10 +3,15 @@ package web
 import (
 	"crypto/ecdsa"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html/template"
 	"log/slog"
+	"math"
 	"net/http"
+	"sort"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -26,6 +31,10 @@ type pageData struct {
 	Title       string
 	Ticket      *tickets.Ticket
 	Tickets     []tickets.Ticket
+	Times       []tickets.Time
+	Amounts     []tickets.Amount
+	Time        *tickets.Time
+	Amount      *tickets.Amount
 	Breadcrumbs []tickets.Ticket
 	ParentID    string
 	RunningTime *tickets.Time
@@ -221,7 +230,36 @@ func (h *handlers) editTicketForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.render(w, "ticket_form.html", pageData{Title: "Edit Ticket", Ticket: ticket})
+	times, err := tickets.GetTimesByUserID(r.Context(), userID, &tickets.TimeQuery{
+		TicketIDs: []uuid.UUID{ticketID},
+	})
+	if err != nil {
+		h.serverError(w, "loading times", err)
+		return
+	}
+
+	sort.Slice(times, func(i, j int) bool {
+		return startedAtOrZero(&times[i]).After(startedAtOrZero(&times[j]))
+	})
+
+	amounts, err := tickets.GetAmountsByUserID(r.Context(), userID, &tickets.AmountQuery{
+		TicketIDs: []uuid.UUID{ticketID},
+	})
+	if err != nil {
+		h.serverError(w, "loading amounts", err)
+		return
+	}
+
+	sort.Slice(amounts, func(i, j int) bool {
+		return amountedAtOrZero(&amounts[i]).After(amountedAtOrZero(&amounts[j]))
+	})
+
+	h.render(w, "ticket_form.html", pageData{
+		Title:   "Edit Ticket",
+		Ticket:  ticket,
+		Times:   times,
+		Amounts: amounts,
+	})
 }
 
 // updateTicket handles the edit ticket form submission.
@@ -528,6 +566,23 @@ func parseFormDateTime(s string) *time.Time {
 	return &t
 }
 
+// parseFormFloat parses a numeric form value into a float64.
+// Returns (0, false) for empty input, unparseable values, Inf, or NaN;
+// (n, true) otherwise.
+func parseFormFloat(s string) (float64, bool) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return 0, false
+	}
+
+	n, err := strconv.ParseFloat(s, 64)
+	if err != nil || math.IsInf(n, 0) || math.IsNaN(n) {
+		return 0, false
+	}
+
+	return n, true
+}
+
 // parseRecurrence reads recurrence_count and recurrence_unit from the form,
 // applying the rule "empty count clears recurrence regardless of unit".
 // Returns (count, unit, validationError). validationError is non-nil only
@@ -578,6 +633,28 @@ func getRunningTime(r *http.Request, userID, ticketID uuid.UUID) *tickets.Time {
 	return nil
 }
 
+// startedAtOrZero returns t.StartedAt or the zero time if nil. Used for
+// sorting time records by start (newest first), where a nil started_at sinks
+// to the bottom.
+func startedAtOrZero(t *tickets.Time) time.Time {
+	if t.StartedAt == nil {
+		return time.Time{}
+	}
+
+	return *t.StartedAt
+}
+
+// amountedAtOrZero returns a.AmountedAt or the zero time if nil. Used for
+// sorting amount records by amounted-at (newest first), where a nil
+// amounted_at sinks to the bottom.
+func amountedAtOrZero(a *tickets.Amount) time.Time {
+	if a.AmountedAt == nil {
+		return time.Time{}
+	}
+
+	return *a.AmountedAt
+}
+
 func filterOpen(tix []tickets.Ticket) []tickets.Ticket {
 	var open []tickets.Ticket
 
@@ -588,4 +665,191 @@ func filterOpen(tix []tickets.Ticket) []tickets.Ticket {
 	}
 
 	return open
+}
+
+// createTime adds a new time record to the ticket. Defaults: started_at = now,
+// ended_at = nil (running). The new row is returned as HTML for HTMX to swap in.
+func (h *handlers) createTime(w http.ResponseWriter, r *http.Request) {
+	userID := userIDFromRequest(r)
+
+	ticketID, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	if _, err := tickets.GetTicketByID(r.Context(), userID, ticketID); err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	now := time.Now()
+	timeRecord := &tickets.Time{
+		TicketID:  ticketID,
+		StartedAt: &now,
+	}
+
+	created, err := tickets.CreateTime(r.Context(), userID, timeRecord)
+	if err != nil {
+		h.serverError(w, "creating time", err)
+		return
+	}
+
+	h.render(w, "time_row.html", pageData{Time: created})
+}
+
+// updateTime saves changes to started_at and ended_at on a time record.
+// Returns the updated row HTML.
+func (h *handlers) updateTime(w http.ResponseWriter, r *http.Request) {
+	userID := userIDFromRequest(r)
+
+	timeID, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	startedAt := parseFormDateTime(r.FormValue("started_at"))
+	if startedAt == nil {
+		http.Error(w, "started_at is required", http.StatusBadRequest)
+		return
+	}
+
+	endedAt := parseFormDateTime(r.FormValue("ended_at"))
+	if endedAt != nil && !endedAt.After(*startedAt) {
+		http.Error(w, "ended_at must be after started_at", http.StatusBadRequest)
+		return
+	}
+
+	updated, err := tickets.UpdateTime(r.Context(), userID, &tickets.Time{
+		ID:        timeID,
+		StartedAt: startedAt,
+		EndedAt:   endedAt,
+	})
+	if err != nil {
+		if errors.Is(err, tickets.ErrNotFound) {
+			http.NotFound(w, r)
+			return
+		}
+		h.serverError(w, "updating time", err)
+		return
+	}
+
+	h.render(w, "time_row.html", pageData{Time: updated})
+}
+
+// deleteTime removes a time record. Responds 204; HTMX swaps the row out.
+func (h *handlers) deleteTime(w http.ResponseWriter, r *http.Request) {
+	userID := userIDFromRequest(r)
+
+	timeID, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	if _, err := tickets.DeleteTime(r.Context(), userID, &tickets.Time{ID: timeID}); err != nil {
+		if errors.Is(err, tickets.ErrNotFound) {
+			http.NotFound(w, r)
+			return
+		}
+		h.serverError(w, "deleting time", err)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// createAmount adds a new amount record to the ticket. Defaults: amount = 0,
+// amounted_at = now. Returns the new row HTML.
+func (h *handlers) createAmount(w http.ResponseWriter, r *http.Request) {
+	userID := userIDFromRequest(r)
+
+	ticketID, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	if _, err := tickets.GetTicketByID(r.Context(), userID, ticketID); err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	now := time.Now()
+	amount := &tickets.Amount{
+		TicketID:   ticketID,
+		Amount:     0,
+		AmountedAt: &now,
+	}
+
+	created, err := tickets.CreateAmount(r.Context(), userID, amount)
+	if err != nil {
+		h.serverError(w, "creating amount", err)
+		return
+	}
+
+	h.render(w, "amount_row.html", pageData{Amount: created})
+}
+
+// updateAmount saves changes to amount and amounted_at on an amount record.
+// Returns the updated row HTML.
+func (h *handlers) updateAmount(w http.ResponseWriter, r *http.Request) {
+	userID := userIDFromRequest(r)
+
+	amountID, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	value, ok := parseFormFloat(r.FormValue("amount"))
+	if !ok {
+		http.Error(w, "amount must be a number", http.StatusBadRequest)
+		return
+	}
+
+	amountedAt := parseFormDateTime(r.FormValue("amounted_at"))
+	if amountedAt == nil {
+		http.Error(w, "amounted_at is required", http.StatusBadRequest)
+		return
+	}
+
+	updated, err := tickets.UpdateAmount(r.Context(), userID, &tickets.Amount{
+		ID:         amountID,
+		Amount:     value,
+		AmountedAt: amountedAt,
+	})
+	if err != nil {
+		if errors.Is(err, tickets.ErrNotFound) {
+			http.NotFound(w, r)
+			return
+		}
+		h.serverError(w, "updating amount", err)
+		return
+	}
+
+	h.render(w, "amount_row.html", pageData{Amount: updated})
+}
+
+// deleteAmount removes an amount record. Responds 204; HTMX swaps the row out.
+func (h *handlers) deleteAmount(w http.ResponseWriter, r *http.Request) {
+	userID := userIDFromRequest(r)
+
+	amountID, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	if _, err := tickets.DeleteAmount(r.Context(), userID, &tickets.Amount{ID: amountID}); err != nil {
+		if errors.Is(err, tickets.ErrNotFound) {
+			http.NotFound(w, r)
+			return
+		}
+		h.serverError(w, "deleting amount", err)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
 }
