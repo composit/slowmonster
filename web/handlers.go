@@ -641,7 +641,9 @@ func startedAtOrZero(t *tickets.Time) time.Time {
 	return *t.StartedAt
 }
 
-// amountedAtOrZero returns a.AmountedAt or the zero time if nil.
+// amountedAtOrZero returns a.AmountedAt or the zero time if nil. Used for
+// sorting amount records by amounted-at (newest first), where a nil
+// amounted_at sinks to the bottom.
 func amountedAtOrZero(a *tickets.Amount) time.Time {
 	if a.AmountedAt == nil {
 		return time.Time{}
