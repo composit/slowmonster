@@ -16,13 +16,13 @@ import (
 // FileTicket is the YAML representation of a ticket stored on the filesystem.
 type FileTicket struct {
 	Priority        *int64                   `yaml:"priority"`
-	RecurrenceCount *int64                   `yaml:"recurrence_count,omitempty"`
+	RecurrenceCount *int64                   `yaml:"recurrence_count"`
 	DueDate         string                   `yaml:"due_date"`
 	Description     string                   `yaml:"description"`
 	ID              string                   `yaml:"id"`
 	ClosedAt        string                   `yaml:"closed_at"`
 	CompletedAt     string                   `yaml:"completed_at"`
-	RecurrenceUnit  string                   `yaml:"recurrence_unit,omitempty"`
+	RecurrenceUnit  string                   `yaml:"recurrence_unit"`
 	Notes           string                   `yaml:"notes"`
 	StartTime       string                   `yaml:"start_time"`
 	LastSynced      string                   `yaml:"last_synced,omitempty"`
