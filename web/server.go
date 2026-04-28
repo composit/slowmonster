@@ -74,6 +74,9 @@ func NewServer(port int, cfg Config) (*http.Server, error) {
 	mux.Handle("POST /tickets/{id}/times", h.requireAuth(http.HandlerFunc(h.createTime)))
 	mux.Handle("POST /times/{id}", h.requireAuth(http.HandlerFunc(h.updateTime)))
 	mux.Handle("DELETE /times/{id}", h.requireAuth(http.HandlerFunc(h.deleteTime)))
+	mux.Handle("POST /tickets/{id}/amounts", h.requireAuth(http.HandlerFunc(h.createAmount)))
+	mux.Handle("POST /amounts/{id}", h.requireAuth(http.HandlerFunc(h.updateAmount)))
+	mux.Handle("DELETE /amounts/{id}", h.requireAuth(http.HandlerFunc(h.deleteAmount)))
 
 	loggedMux := requestLogger(mux)
 

@@ -759,3 +759,97 @@ func (h *handlers) deleteTime(w http.ResponseWriter, r *http.Request) {
 
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// createAmount adds a new amount record to the ticket. Defaults: amount = 0,
+// amounted_at = now. Returns the new row HTML.
+func (h *handlers) createAmount(w http.ResponseWriter, r *http.Request) {
+	userID := userIDFromRequest(r)
+
+	ticketID, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	if _, err := tickets.GetTicketByID(r.Context(), userID, ticketID); err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	now := time.Now()
+	amount := &tickets.Amount{
+		TicketID:   ticketID,
+		Amount:     0,
+		AmountedAt: &now,
+	}
+
+	created, err := tickets.CreateAmount(r.Context(), userID, amount)
+	if err != nil {
+		h.serverError(w, "creating amount", err)
+		return
+	}
+
+	h.render(w, "amount_row.html", pageData{Amount: created})
+}
+
+// updateAmount saves changes to amount and amounted_at on an amount record.
+// Returns the updated row HTML.
+func (h *handlers) updateAmount(w http.ResponseWriter, r *http.Request) {
+	userID := userIDFromRequest(r)
+
+	amountID, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	value, ok := parseFormFloat(r.FormValue("amount"))
+	if !ok {
+		http.Error(w, "amount must be a number", http.StatusBadRequest)
+		return
+	}
+
+	amountedAt := parseFormDateTime(r.FormValue("amounted_at"))
+	if amountedAt == nil {
+		http.Error(w, "amounted_at is required", http.StatusBadRequest)
+		return
+	}
+
+	updated, err := tickets.UpdateAmount(r.Context(), userID, &tickets.Amount{
+		ID:         amountID,
+		Amount:     value,
+		AmountedAt: amountedAt,
+	})
+	if err != nil {
+		if errors.Is(err, tickets.ErrNotFound) {
+			http.NotFound(w, r)
+			return
+		}
+		h.serverError(w, "updating amount", err)
+		return
+	}
+
+	h.render(w, "amount_row.html", pageData{Amount: updated})
+}
+
+// deleteAmount removes an amount record. Responds 204; HTMX swaps the row out.
+func (h *handlers) deleteAmount(w http.ResponseWriter, r *http.Request) {
+	userID := userIDFromRequest(r)
+
+	amountID, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	if _, err := tickets.DeleteAmount(r.Context(), userID, &tickets.Amount{ID: amountID}); err != nil {
+		if errors.Is(err, tickets.ErrNotFound) {
+			http.NotFound(w, r)
+			return
+		}
+		h.serverError(w, "deleting amount", err)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
