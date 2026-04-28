@@ -6,6 +6,8 @@ import (
 )
 
 func TestParseFormFloat(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name   string
 		in     string
@@ -19,10 +21,15 @@ func TestParseFormFloat(t *testing.T) {
 		{"valid zero", "0", 0, true},
 		{"invalid garbage", "abc", 0, false},
 		{"invalid mixed", "12abc", 0, false},
+		{"infinity rejected", "inf", 0, false},
+		{"NaN rejected", "NaN", 0, false},
+		{"scientific notation accepted", "1e5", 100000, true},
 	}
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
 			got, ok := parseFormFloat(tc.in)
 			if ok != tc.wantOK {
 				t.Fatalf("ok = %v, want %v", ok, tc.wantOK)

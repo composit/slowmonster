@@ -6,7 +6,10 @@ import (
 	"fmt"
 	"html/template"
 	"log/slog"
+	"math"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -529,21 +532,16 @@ func parseFormDateTime(s string) *time.Time {
 }
 
 // parseFormFloat parses a numeric form value into a float64.
-// Returns (0, false) for empty input or unparseable values; (n, true) otherwise.
+// Returns (0, false) for empty input, unparseable values, Inf, or NaN;
+// (n, true) otherwise.
 func parseFormFloat(s string) (float64, bool) {
+	s = strings.TrimSpace(s)
 	if s == "" {
 		return 0, false
 	}
 
-	var n float64
-	if _, err := fmt.Sscanf(s, "%f", &n); err != nil {
-		return 0, false
-	}
-
-	// Sscanf is lenient — "12abc" parses as 12. Reject trailing garbage by
-	// requiring the format to consume the entire input.
-	var trailing string
-	if _, err := fmt.Sscanf(s, "%f%s", &n, &trailing); err == nil {
+	n, err := strconv.ParseFloat(s, 64)
+	if err != nil || math.IsInf(n, 0) || math.IsNaN(n) {
 		return 0, false
 	}
 
