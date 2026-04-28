@@ -21,8 +21,8 @@ type EditableTime struct {
 // EditableAmount is the YAML representation of an amount entry for the combined edit.
 type EditableAmount struct {
 	ID         string  `yaml:"id,omitempty"`
-	Amount     float64 `yaml:"amount"`
 	AmountedAt string  `yaml:"amounted_at"`
+	Amount     float64 `yaml:"amount"`
 }
 
 // ErrTicketNotFound is returned when a ticket ID does not match any ticket.
