@@ -15,22 +15,22 @@ import (
 
 // FileTicket is the YAML representation of a ticket stored on the filesystem.
 type FileTicket struct {
-	Priority        *int64                   `yaml:"priority"`
-	RecurrenceCount *int64                   `yaml:"recurrence_count"`
-	DueDate         string                   `yaml:"due_date"`
+	Slowmo          bool                     `yaml:"slowmo"`
+	Notes           string                   `yaml:"notes"`
 	Description     string                   `yaml:"description"`
-	ID              string                   `yaml:"id"`
+	Priority        *int64                   `yaml:"priority"`
 	ClosedAt        string                   `yaml:"closed_at"`
 	CompletedAt     string                   `yaml:"completed_at"`
-	RecurrenceUnit  string                   `yaml:"recurrence_unit"`
-	Notes           string                   `yaml:"notes"`
 	StartTime       string                   `yaml:"start_time"`
+	DueDate         string                   `yaml:"due_date"`
+	RecurrenceCount *int64                   `yaml:"recurrence_count"`
+	RecurrenceUnit  string                   `yaml:"recurrence_unit"`
 	LastSynced      string                   `yaml:"last_synced,omitempty"`
 	ChildTickets    []string                 `yaml:"child_tickets"`
 	Times           []tickets.EditableTime   `yaml:"times"`
 	Amounts         []tickets.EditableAmount `yaml:"amounts"`
-	SyncErrors      []string                 `yaml:"sync_errors,omitempty"`
 	DaysInWeek      float32                  `yaml:"days_in_week"`
+	SyncErrors      []string                 `yaml:"sync_errors,omitempty"`
 }
 
 // MarshalFileTicket converts an API ticket, its children, times, and amounts
@@ -141,7 +141,7 @@ func apiToFileTicket(t *api.Ticket, loc *time.Location) FileTicket {
 	internal := tickets.AToTicket(t)
 
 	ft := FileTicket{
-		ID:              ShortID(t.GetId()),
+		Slowmo:          true,
 		Description:     internal.Description,
 		Notes:           "./notes.slowmo.md",
 		Priority:        internal.Priority,

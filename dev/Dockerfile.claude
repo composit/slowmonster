@@ -1,5 +1,6 @@
 FROM golang:1.26-alpine
-RUN apk add --no-cache nodejs npm git openssh
+RUN apk add --no-cache nodejs npm git openssh bash
+ENV SHELL=/bin/bash
 RUN npm i -g @anthropic-ai/claude-code && chmod -R o+w /usr/local/lib/node_modules /usr/local/bin
 WORKDIR /src
 COPY go.mod go.sum ./
