@@ -22,6 +22,7 @@ CREATE TABLE report_entries (
 );
 
 CREATE INDEX idx_report_entries_report_id ON report_entries(report_id);
+CREATE INDEX idx_report_entries_ticket_id ON report_entries(ticket_id);
 
 CREATE TRIGGER set_updated_at BEFORE UPDATE ON reports
     FOR EACH ROW EXECUTE FUNCTION update_updated_at();

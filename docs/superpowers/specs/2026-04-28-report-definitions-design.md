@@ -137,7 +137,7 @@ Two new tables, added in migrations
 
 ```sql
 CREATE TABLE reports (
-    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    id          UUID PRIMARY KEY,
     user_id     UUID NOT NULL REFERENCES users(id),
     name        TEXT NOT NULL,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -147,7 +147,7 @@ CREATE TABLE reports (
 );
 
 CREATE TABLE report_entries (
-    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    id          UUID PRIMARY KEY,
     report_id   UUID NOT NULL REFERENCES reports(id) ON DELETE CASCADE,
     ticket_id   UUID NOT NULL REFERENCES tickets(id),
     "order"     DOUBLE PRECISION NOT NULL,
