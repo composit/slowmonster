@@ -461,3 +461,39 @@ main {
   font-size: 0.875rem;
   margin: 0.5rem 0 0;
 }
+
+footer {
+    margin-top: 2rem;
+    padding: 1rem 0;
+    border-top: 1px solid #e5e5e5;
+    text-align: center;
+    color: #666;
+    font-size: 0.875rem;
+}
+
+footer .link-button {
+    color: inherit;
+}
+
+dialog {
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    padding: 1.5rem;
+    min-width: 320px;
+}
+
+dialog::backdrop {
+    background: rgba(0, 0, 0, 0.4);
+}
+
+dialog form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+dialog .dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
