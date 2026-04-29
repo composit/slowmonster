@@ -22,28 +22,25 @@ type ExecutedEntry struct {
 	TicketDescription string
 	Metric            string
 	Style             string
-	Period            string
 	TicketID          uuid.UUID
+	PeriodWeeks       int32
 	Goal              float64
 	Value             float64
 }
 
+const daysPerWeek = 7
+
 // WindowFor returns the rolling window duration and the integer day count
-// (denominator for "average" style) for a given period. Unknown periods
-// return (0, 0).
-func WindowFor(period string) (time.Duration, int) {
-	switch period {
-	case "day":
-		return 24 * time.Hour, 1
-	case "week":
-		return 7 * 24 * time.Hour, 7
-	case "month":
-		return 30 * 24 * time.Hour, 30
-	case "year":
-		return 365 * 24 * time.Hour, 365
+// (denominator for "average" style) for a period given in weeks. Non-positive
+// values return (0, 0).
+func WindowFor(weeks int32) (time.Duration, int) {
+	if weeks <= 0 {
+		return 0, 0
 	}
 
-	return 0, 0
+	days := int(weeks) * daysPerWeek
+
+	return time.Duration(days) * 24 * time.Hour, days
 }
 
 // DeriveValue converts a raw total to a per-entry value based on style.
@@ -103,7 +100,7 @@ func runEntry(ctx context.Context, userID uuid.UUID, e *Entry, now time.Time) (E
 		return ExecutedEntry{}, err
 	}
 
-	dur, days := WindowFor(e.Period)
+	dur, days := WindowFor(e.PeriodWeeks)
 	start := now.Add(-dur)
 
 	totals, err := tickets.GetTotals(ctx, userID, []uuid.UUID{e.TicketID}, start, now, "total")
@@ -141,7 +138,7 @@ func runEntry(ctx context.Context, userID uuid.UUID, e *Entry, now time.Time) (E
 		TicketDescription: description,
 		Metric:            e.Metric,
 		Style:             e.Style,
-		Period:            e.Period,
+		PeriodWeeks:       e.PeriodWeeks,
 		Goal:              e.Goal,
 		Value:             DeriveValue(e.Style, days, raw),
 	}, nil

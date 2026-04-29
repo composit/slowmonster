@@ -16,8 +16,8 @@ var ErrInvalidMetric = errors.New("invalid metric")
 // ErrInvalidStyle is returned when a style is not "total" or "average".
 var ErrInvalidStyle = errors.New("invalid style")
 
-// ErrInvalidPeriod is returned when a period is not one of day/week/month/year.
-var ErrInvalidPeriod = errors.New("invalid period")
+// ErrInvalidPeriodWeeks is returned when a period in weeks is not a positive integer.
+var ErrInvalidPeriodWeeks = errors.New("invalid period weeks")
 
 // NameRegex is the regex enforced both client-side and at the DB CHECK level.
 var NameRegex = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`) //nolint:gochecknoglobals // compiled once
@@ -51,12 +51,11 @@ func ValidateStyle(style string) error {
 	return fmt.Errorf("%w: %q", ErrInvalidStyle, style)
 }
 
-// ValidatePeriod returns nil if period is one of "day", "week", "month", "year".
-func ValidatePeriod(period string) error {
-	switch period {
-	case "day", "week", "month", "year":
-		return nil
+// ValidatePeriodWeeks returns nil if weeks is a positive integer.
+func ValidatePeriodWeeks(weeks int32) error {
+	if weeks <= 0 {
+		return fmt.Errorf("%w: %d", ErrInvalidPeriodWeeks, weeks)
 	}
 
-	return fmt.Errorf("%w: %q", ErrInvalidPeriod, period)
+	return nil
 }

@@ -335,7 +335,7 @@ type ReportEntry struct {
 	TicketId      string                 `protobuf:"bytes,2,opt,name=ticket_id,json=ticketId,proto3" json:"ticket_id,omitempty"`
 	Metric        string                 `protobuf:"bytes,3,opt,name=metric,proto3" json:"metric,omitempty"`
 	Style         string                 `protobuf:"bytes,4,opt,name=style,proto3" json:"style,omitempty"`
-	Period        string                 `protobuf:"bytes,5,opt,name=period,proto3" json:"period,omitempty"`
+	PeriodWeeks   int32                  `protobuf:"varint,5,opt,name=period_weeks,json=periodWeeks,proto3" json:"period_weeks,omitempty"`
 	Goal          float64                `protobuf:"fixed64,6,opt,name=goal,proto3" json:"goal,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -399,11 +399,11 @@ func (x *ReportEntry) GetStyle() string {
 	return ""
 }
 
-func (x *ReportEntry) GetPeriod() string {
+func (x *ReportEntry) GetPeriodWeeks() int32 {
 	if x != nil {
-		return x.Period
+		return x.PeriodWeeks
 	}
-	return ""
+	return 0
 }
 
 func (x *ReportEntry) GetGoal() float64 {
@@ -523,7 +523,7 @@ type ExecutedEntry struct {
 	TicketDescription string                 `protobuf:"bytes,2,opt,name=ticket_description,json=ticketDescription,proto3" json:"ticket_description,omitempty"`
 	Metric            string                 `protobuf:"bytes,3,opt,name=metric,proto3" json:"metric,omitempty"`
 	Style             string                 `protobuf:"bytes,4,opt,name=style,proto3" json:"style,omitempty"`
-	Period            string                 `protobuf:"bytes,5,opt,name=period,proto3" json:"period,omitempty"`
+	PeriodWeeks       int32                  `protobuf:"varint,5,opt,name=period_weeks,json=periodWeeks,proto3" json:"period_weeks,omitempty"`
 	Goal              float64                `protobuf:"fixed64,6,opt,name=goal,proto3" json:"goal,omitempty"`
 	Value             float64                `protobuf:"fixed64,7,opt,name=value,proto3" json:"value,omitempty"`
 	unknownFields     protoimpl.UnknownFields
@@ -588,11 +588,11 @@ func (x *ExecutedEntry) GetStyle() string {
 	return ""
 }
 
-func (x *ExecutedEntry) GetPeriod() string {
+func (x *ExecutedEntry) GetPeriodWeeks() int32 {
 	if x != nil {
-		return x.Period
+		return x.PeriodWeeks
 	}
-	return ""
+	return 0
 }
 
 func (x *ExecutedEntry) GetGoal() float64 {
@@ -627,26 +627,26 @@ const file_api_report_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12*\n" +
 	"\aentries\x18\x03 \x03(\v2\x10.api.ReportEntryR\aentries\"0\n" +
 	"\aReports\x12%\n" +
-	"\areports\x18\x01 \x03(\v2\v.api.ReportR\areports\"\x94\x01\n" +
+	"\areports\x18\x01 \x03(\v2\v.api.ReportR\areports\"\x9f\x01\n" +
 	"\vReportEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tticket_id\x18\x02 \x01(\tR\bticketId\x12\x16\n" +
 	"\x06metric\x18\x03 \x01(\tR\x06metric\x12\x14\n" +
-	"\x05style\x18\x04 \x01(\tR\x05style\x12\x16\n" +
-	"\x06period\x18\x05 \x01(\tR\x06period\x12\x12\n" +
+	"\x05style\x18\x04 \x01(\tR\x05style\x12!\n" +
+	"\fperiod_weeks\x18\x05 \x01(\x05R\vperiodWeeks\x12\x12\n" +
 	"\x04goal\x18\x06 \x01(\x01R\x04goal\"@\n" +
 	"\x0fExecutedReports\x12-\n" +
 	"\areports\x18\x01 \x03(\v2\x13.api.ExecutedReportR\areports\"u\n" +
 	"\x0eExecutedReport\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
 	"\fgenerated_at\x18\x02 \x01(\x03R\vgeneratedAt\x12,\n" +
-	"\aentries\x18\x03 \x03(\v2\x12.api.ExecutedEntryR\aentries\"\xcb\x01\n" +
+	"\aentries\x18\x03 \x03(\v2\x12.api.ExecutedEntryR\aentries\"\xd6\x01\n" +
 	"\rExecutedEntry\x12\x1b\n" +
 	"\tticket_id\x18\x01 \x01(\tR\bticketId\x12-\n" +
 	"\x12ticket_description\x18\x02 \x01(\tR\x11ticketDescription\x12\x16\n" +
 	"\x06metric\x18\x03 \x01(\tR\x06metric\x12\x14\n" +
-	"\x05style\x18\x04 \x01(\tR\x05style\x12\x16\n" +
-	"\x06period\x18\x05 \x01(\tR\x06period\x12\x12\n" +
+	"\x05style\x18\x04 \x01(\tR\x05style\x12!\n" +
+	"\fperiod_weeks\x18\x05 \x01(\x05R\vperiodWeeks\x12\x12\n" +
 	"\x04goal\x18\x06 \x01(\x01R\x04goal\x12\x14\n" +
 	"\x05value\x18\a \x01(\x01R\x05value2\x82\x02\n" +
 	"\n" +

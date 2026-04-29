@@ -14,11 +14,11 @@ func TestProtoEntryToInternal(t *testing.T) {
 	ticketID := uuid.MustParse("00000000-0000-0000-0000-000000000001")
 
 	in := &ReportEntry{
-		TicketId: ticketID.String(),
-		Metric:   "time",
-		Style:    "total",
-		Period:   "month",
-		Goal:     100.5,
+		TicketId:    ticketID.String(),
+		Metric:      "time",
+		Style:       "total",
+		PeriodWeeks: 4,
+		Goal:        100.5,
 	}
 
 	got, err := protoEntryToInternal(in)
@@ -27,15 +27,15 @@ func TestProtoEntryToInternal(t *testing.T) {
 	}
 
 	want := reports.Entry{
-		TicketID: ticketID,
-		Metric:   "time",
-		Style:    "total",
-		Period:   "month",
-		Goal:     100.5,
+		TicketID:    ticketID,
+		Metric:      "time",
+		Style:       "total",
+		PeriodWeeks: 4,
+		Goal:        100.5,
 	}
 
 	if got.TicketID != want.TicketID || got.Metric != want.Metric || got.Style != want.Style ||
-		got.Period != want.Period || got.Goal != want.Goal {
+		got.PeriodWeeks != want.PeriodWeeks || got.Goal != want.Goal {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
 }
@@ -60,15 +60,15 @@ func TestProtoEntryToInternalRejectsInvalidEnums(t *testing.T) {
 	}{
 		{
 			name:  "bad metric",
-			entry: &ReportEntry{TicketId: validTicketID, Metric: "hours", Style: "total", Period: "month"},
+			entry: &ReportEntry{TicketId: validTicketID, Metric: "hours", Style: "total", PeriodWeeks: 4},
 		},
 		{
 			name:  "bad style",
-			entry: &ReportEntry{TicketId: validTicketID, Metric: "time", Style: "median", Period: "month"},
+			entry: &ReportEntry{TicketId: validTicketID, Metric: "time", Style: "median", PeriodWeeks: 4},
 		},
 		{
 			name:  "bad period",
-			entry: &ReportEntry{TicketId: validTicketID, Metric: "time", Style: "total", Period: "decade"},
+			entry: &ReportEntry{TicketId: validTicketID, Metric: "time", Style: "total", PeriodWeeks: 0},
 		},
 	}
 
@@ -96,7 +96,7 @@ func TestExecutedToProto(t *testing.T) {
 				TicketDescription: "Tckt-1",
 				Metric:            "amount",
 				Style:             "average",
-				Period:            "week",
+				PeriodWeeks:       1,
 				Goal:              20,
 				Value:             12.5,
 			},
@@ -139,12 +139,12 @@ func TestReportToProto(t *testing.T) {
 		Name: "weekly",
 		Entries: []reports.Entry{
 			{
-				ID:       entryID,
-				TicketID: ticketID,
-				Metric:   "time",
-				Style:    "total",
-				Period:   "week",
-				Goal:     5,
+				ID:          entryID,
+				TicketID:    ticketID,
+				Metric:      "time",
+				Style:       "total",
+				PeriodWeeks: 1,
+				Goal:        5,
 			},
 		},
 	}
@@ -172,8 +172,8 @@ func TestReportToProto(t *testing.T) {
 		t.Errorf("entry ticket id: got %q want %q", e.GetTicketId(), ticketID.String())
 	}
 
-	if e.GetMetric() != "time" || e.GetStyle() != "total" || e.GetPeriod() != "week" {
-		t.Errorf("entry enum fields wrong: %+v", e)
+	if e.GetMetric() != "time" || e.GetStyle() != "total" || e.GetPeriodWeeks() != 1 {
+		t.Errorf("entry fields wrong: %+v", e)
 	}
 
 	if e.GetGoal() != 5 {

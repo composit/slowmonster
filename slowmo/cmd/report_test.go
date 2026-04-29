@@ -68,8 +68,8 @@ func TestRunCreateReportHappyPath(t *testing.T) {
 	}
 
 	u := testhelper.NewReturner()
-	// Sequence: name, metric, style, period, goal, "n" (no more entries), "y" (confirm save)
-	u.SetReadQueue("weekly", "t", "t", "m", "100", "n", "y")
+	// Sequence: name, metric, style, weeks, goal, "n" (no more entries), "y" (confirm save)
+	u.SetReadQueue("weekly", "t", "t", "4", "100", "n", "y")
 	u.SetSelect(ticketID+" - Test ticket", nil)
 
 	if err := runCreateReport(client, u, client); err != nil {
@@ -93,7 +93,7 @@ func TestRunCreateReportHappyPath(t *testing.T) {
 		t.Errorf("ticket id: got %q want %q", got.GetTicketId(), ticketID)
 	}
 
-	if got.GetMetric() != "time" || got.GetStyle() != "total" || got.GetPeriod() != "month" {
+	if got.GetMetric() != "time" || got.GetStyle() != "total" || got.GetPeriodWeeks() != 4 {
 		t.Errorf("entry fields wrong: %+v", got)
 	}
 
@@ -114,7 +114,7 @@ func TestRunCreateReportRejectsBadName(t *testing.T) {
 
 	u := testhelper.NewReturner()
 	// "Bad Name" rejected (uppercase + space), then "ok-name" accepted.
-	u.SetReadQueue("Bad Name", "ok-name", "t", "t", "d", "1", "n", "y")
+	u.SetReadQueue("Bad Name", "ok-name", "t", "t", "1", "1", "n", "y")
 	u.SetSelect(ticketID+" - Test", nil)
 
 	if err := runCreateReport(client, u, client); err != nil {
@@ -142,7 +142,7 @@ func TestRunCreateReportRejectsBadGoal(t *testing.T) {
 
 	u := testhelper.NewReturner()
 	// goal: "abc" rejected, "1.5" accepted.
-	u.SetReadQueue("n", "t", "t", "d", "abc", "1.5", "n", "y")
+	u.SetReadQueue("n", "t", "t", "1", "abc", "1.5", "n", "y")
 	u.SetSelect(ticketID+" - Test", nil)
 
 	if err := runCreateReport(client, u, client); err != nil {

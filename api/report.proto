@@ -39,7 +39,7 @@ message ReportEntry {
   string ticket_id = 2;
   string metric = 3;
   string style = 4;
-  string period = 5;
+  int32 period_weeks = 5;
   double goal = 6;
 }
 
@@ -58,7 +58,7 @@ message ExecutedEntry {
   string ticket_description = 2;
   string metric = 3;
   string style = 4;
-  string period = 5;
+  int32 period_weeks = 5;
   double goal = 6;
   double value = 7;
 }

@@ -35,18 +35,18 @@ type Report struct {
 	UserID    uuid.UUID `db:"user_id"`
 }
 
-// Entry is one row in a report: ticket × metric × style × period × goal.
+// Entry is one row in a report: ticket × metric × style × period_weeks × goal.
 type Entry struct {
-	CreatedAt time.Time `db:"created_at"`
-	UpdatedAt time.Time `db:"updated_at"`
-	Metric    string    `db:"metric"`
-	Style     string    `db:"style"`
-	Period    string    `db:"period"`
-	ID        uuid.UUID `db:"id"`
-	ReportID  uuid.UUID `db:"report_id"`
-	TicketID  uuid.UUID `db:"ticket_id"`
-	Order     float64   `db:"order"`
-	Goal      float64   `db:"goal"`
+	CreatedAt   time.Time `db:"created_at"`
+	UpdatedAt   time.Time `db:"updated_at"`
+	Metric      string    `db:"metric"`
+	Style       string    `db:"style"`
+	ID          uuid.UUID `db:"id"`
+	ReportID    uuid.UUID `db:"report_id"`
+	TicketID    uuid.UUID `db:"ticket_id"`
+	Order       float64   `db:"order"`
+	Goal        float64   `db:"goal"`
+	PeriodWeeks int32     `db:"period_weeks"`
 }
 
 // Create inserts a report and its entries inside a single transaction.
@@ -92,23 +92,23 @@ func Create(ctx context.Context, userID uuid.UUID, name string, entries []Entry)
 		entryID := uuid.Must(uuid.NewV7())
 
 		entryRow := tx.QueryRow(ctx,
-			`INSERT INTO report_entries (id, report_id, ticket_id, "order", metric, style, period, goal)
-			VALUES (@id, @report_id, @ticket_id, @order, @metric, @style, @period, @goal)
-			RETURNING id, report_id, ticket_id, "order", metric, style, period, goal, created_at, updated_at`,
+			`INSERT INTO report_entries (id, report_id, ticket_id, "order", metric, style, period_weeks, goal)
+			VALUES (@id, @report_id, @ticket_id, @order, @metric, @style, @period_weeks, @goal)
+			RETURNING id, report_id, ticket_id, "order", metric, style, period_weeks, goal, created_at, updated_at`,
 			pgx.NamedArgs{
-				"id":        entryID,
-				"report_id": reportID,
-				"ticket_id": e.TicketID,
-				"order":     float64(i),
-				"metric":    e.Metric,
-				"style":     e.Style,
-				"period":    e.Period,
-				"goal":      e.Goal,
+				"id":           entryID,
+				"report_id":    reportID,
+				"ticket_id":    e.TicketID,
+				"order":        float64(i),
+				"metric":       e.Metric,
+				"style":        e.Style,
+				"period_weeks": e.PeriodWeeks,
+				"goal":         e.Goal,
 			})
 
 		var inserted Entry
 		if err := entryRow.Scan(&inserted.ID, &inserted.ReportID, &inserted.TicketID, &inserted.Order,
-			&inserted.Metric, &inserted.Style, &inserted.Period, &inserted.Goal,
+			&inserted.Metric, &inserted.Style, &inserted.PeriodWeeks, &inserted.Goal,
 			&inserted.CreatedAt, &inserted.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("inserting entry %d: %w", i, err)
 		}
@@ -153,7 +153,7 @@ func List(ctx context.Context, userID uuid.UUID) ([]Report, error) {
 
 func entriesForReport(ctx context.Context, reportID uuid.UUID) ([]Entry, error) {
 	rows, err := database.Pool.Query(ctx,
-		`SELECT id, report_id, ticket_id, "order", metric, style, period, goal, created_at, updated_at
+		`SELECT id, report_id, ticket_id, "order", metric, style, period_weeks, goal, created_at, updated_at
 		FROM report_entries WHERE report_id = @report_id ORDER BY "order"`,
 		pgx.NamedArgs{"report_id": reportID})
 	if err != nil {

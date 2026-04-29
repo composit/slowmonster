@@ -15,7 +15,7 @@ CREATE TABLE report_entries (
     "order"     DOUBLE PRECISION NOT NULL,
     metric      TEXT NOT NULL CHECK (metric IN ('time', 'amount')),
     style       TEXT NOT NULL CHECK (style IN ('total', 'average')),
-    period      TEXT NOT NULL CHECK (period IN ('day', 'week', 'month', 'year')),
+    period_weeks INTEGER NOT NULL CHECK (period_weeks > 0),
     goal        DOUBLE PRECISION NOT NULL,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()

@@ -75,18 +75,18 @@ func TestValidateStyle(t *testing.T) {
 	}
 }
 
-func TestValidatePeriod(t *testing.T) {
+func TestValidatePeriodWeeks(t *testing.T) {
 	t.Parallel()
 
-	for _, ok := range []string{"day", "week", "month", "year"} {
-		if err := reports.ValidatePeriod(ok); err != nil {
-			t.Errorf("expected %q valid, got %v", ok, err)
+	for _, ok := range []int32{1, 2, 4, 13, 52} {
+		if err := reports.ValidatePeriodWeeks(ok); err != nil {
+			t.Errorf("expected %d valid, got %v", ok, err)
 		}
 	}
 
-	for _, bad := range []string{"", "days", "month-to-date", "decade"} {
-		if err := reports.ValidatePeriod(bad); !errors.Is(err, reports.ErrInvalidPeriod) {
-			t.Errorf("expected %q rejected, got %v", bad, err)
+	for _, bad := range []int32{0, -1, -52} {
+		if err := reports.ValidatePeriodWeeks(bad); !errors.Is(err, reports.ErrInvalidPeriodWeeks) {
+			t.Errorf("expected %d rejected, got %v", bad, err)
 		}
 	}
 }

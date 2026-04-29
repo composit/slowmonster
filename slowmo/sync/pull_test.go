@@ -26,7 +26,7 @@ func TestWriteReportsCreatesFiles(t *testing.T) {
 					TicketDescription: "Tckt",
 					Metric:            "time",
 					Style:             "total",
-					Period:            "day",
+					PeriodWeeks:       1,
 					Goal:              1,
 					Value:             0.5,
 				},
@@ -97,7 +97,7 @@ func TestWriteReportsRejectsInvalidName(t *testing.T) {
 		{
 			Name:        "../escape",
 			GeneratedAt: time.Date(2026, 4, 28, 0, 0, 0, 0, time.UTC).UnixNano(),
-			Entries:     []*api.ExecutedEntry{{Metric: "time", Style: "total", Period: "day"}},
+			Entries:     []*api.ExecutedEntry{{Metric: "time", Style: "total", PeriodWeeks: 1}},
 		},
 	}
 

@@ -124,16 +124,16 @@ func protoEntryToInternal(p *ReportEntry) (reports.Entry, error) {
 		return reports.Entry{}, err
 	}
 
-	if err := reports.ValidatePeriod(p.GetPeriod()); err != nil {
+	if err := reports.ValidatePeriodWeeks(p.GetPeriodWeeks()); err != nil {
 		return reports.Entry{}, err
 	}
 
 	return reports.Entry{
-		TicketID: ticketID,
-		Metric:   p.GetMetric(),
-		Style:    p.GetStyle(),
-		Period:   p.GetPeriod(),
-		Goal:     p.GetGoal(),
+		TicketID:    ticketID,
+		Metric:      p.GetMetric(),
+		Style:       p.GetStyle(),
+		PeriodWeeks: p.GetPeriodWeeks(),
+		Goal:        p.GetGoal(),
 	}, nil
 }
 
@@ -146,12 +146,12 @@ func reportToProto(r *reports.Report) *Report {
 
 	for _, e := range r.Entries {
 		out.Entries = append(out.Entries, &ReportEntry{
-			Id:       e.ID.String(),
-			TicketId: e.TicketID.String(),
-			Metric:   e.Metric,
-			Style:    e.Style,
-			Period:   e.Period,
-			Goal:     e.Goal,
+			Id:          e.ID.String(),
+			TicketId:    e.TicketID.String(),
+			Metric:      e.Metric,
+			Style:       e.Style,
+			PeriodWeeks: e.PeriodWeeks,
+			Goal:        e.Goal,
 		})
 	}
 
@@ -171,7 +171,7 @@ func executedToProto(e *reports.Executed) *ExecutedReport {
 			TicketDescription: en.TicketDescription,
 			Metric:            en.Metric,
 			Style:             en.Style,
-			Period:            en.Period,
+			PeriodWeeks:       en.PeriodWeeks,
 			Goal:              en.Goal,
 			Value:             en.Value,
 		})

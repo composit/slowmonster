@@ -220,7 +220,7 @@ func promptReportEntry(tickets client.TicketClient, u ui.Interactor) (*api.Repor
 		return nil, err
 	}
 
-	period, err := promptChoice(u, "Period: [d]ay / [w]eek / [m]onth / [y]ear: ", map[string]string{"d": "day", "w": "week", "m": "month", "y": "year"})
+	weeks, err := promptPeriodWeeks(u)
 	if err != nil {
 		return nil, err
 	}
@@ -231,12 +231,36 @@ func promptReportEntry(tickets client.TicketClient, u ui.Interactor) (*api.Repor
 	}
 
 	return &api.ReportEntry{
-		TicketId: ticketID,
-		Metric:   metric,
-		Style:    style,
-		Period:   period,
-		Goal:     goal,
+		TicketId:    ticketID,
+		Metric:      metric,
+		Style:       style,
+		PeriodWeeks: weeks,
+		Goal:        goal,
 	}, nil
+}
+
+func promptPeriodWeeks(u ui.Interactor) (int32, error) {
+	for {
+		u.Display("Period (weeks): ")
+
+		s, err := u.Read()
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return 0, ui.ErrSelectionCanceled
+			}
+
+			return 0, fmt.Errorf("reading weeks: %w", err)
+		}
+
+		n, err := strconv.Atoi(strings.TrimSpace(s))
+		if err != nil || n <= 0 {
+			u.Displayln("weeks must be a positive integer")
+
+			continue
+		}
+
+		return int32(n), nil
+	}
 }
 
 func promptChoice(u ui.Interactor, prompt string, choices map[string]string) (string, error) {

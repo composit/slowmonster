@@ -25,15 +25,15 @@ func RenderMarkdown(r *api.ExecutedReport, loc *time.Location) []byte {
 	generated := time.Unix(0, r.GetGeneratedAt()).In(loc)
 	fmt.Fprintf(&b, "_Generated %s_\n\n", generated.Format(time.RFC3339))
 
-	fmt.Fprintln(&b, "| Ticket | Metric | Style | Period | Value | Goal | Δ |")
-	fmt.Fprintln(&b, "|--------|--------|-------|--------|-------|------|---|")
+	fmt.Fprintln(&b, "| Ticket | Metric | Style | Weeks | Value | Goal | Δ |")
+	fmt.Fprintln(&b, "|--------|--------|-------|-------|-------|------|---|")
 
 	for _, e := range r.GetEntries() {
-		fmt.Fprintf(&b, "| %s | %s | %s | %s | %s | %s | %s |\n",
+		fmt.Fprintf(&b, "| %s | %s | %s | %d | %s | %s | %s |\n",
 			ticketCell(e),
 			e.GetMetric(),
 			e.GetStyle(),
-			e.GetPeriod(),
+			e.GetPeriodWeeks(),
 			valueCell(e),
 			goalCell(e),
 			deltaCell(e),
