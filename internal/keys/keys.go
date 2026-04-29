@@ -19,6 +19,13 @@ type UserID struct{}
 // RequestID identifies the correlation ID for a request.
 type RequestID struct{}
 
+// Timezone is the *time.Location resolved for the authenticated user.
+type Timezone struct{}
+
+// TimezoneIsSet is a bool: true iff the user has a non-NULL timezone in the DB.
+// Used by the layout to decide whether to emit the auto-detect <script>.
+type TimezoneIsSet struct{}
+
 // GenerateRequestID returns a random hex-encoded request correlation ID.
 func GenerateRequestID() string {
 	b := make([]byte, requestIDBytes)
