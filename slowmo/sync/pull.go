@@ -116,20 +116,26 @@ func Pull(c PullClient, loc *time.Location, dataDirOverride string) error {
 		return fmt.Errorf("cleaning up removed tickets: %w", err)
 	}
 
+	var reportErr error
+
 	executed, err := c.RunReports()
 	if err != nil {
-		return fmt.Errorf("running reports: %w", err)
+		slog.Warn("running reports failed; ticket data still persisted", "error", err)
+		reportErr = fmt.Errorf("running reports: %w", err)
+	} else if err := writeReports(baseDir, executed, state, loc); err != nil {
+		slog.Warn("writing reports failed; ticket data still persisted", "error", err)
+		reportErr = fmt.Errorf("writing reports: %w", err)
 	}
 
-	if err := writeReports(baseDir, executed, state, loc); err != nil {
-		return fmt.Errorf("writing reports: %w", err)
-	}
-
-	// Save state.
+	// Save state regardless of report errors so ticket-pull progress isn't lost.
 	state.LastPull = time.Now().UnixNano()
 
 	if err := state.Save(baseDir); err != nil {
 		return fmt.Errorf("saving state: %w", err)
+	}
+
+	if reportErr != nil {
+		return reportErr
 	}
 
 	slog.Info("pull complete", "tickets", len(allTickets))

@@ -3,6 +3,7 @@ package cmd
 import (
 	"errors"
 	"fmt"
+	"io"
 	"strconv"
 	"strings"
 
@@ -92,6 +93,10 @@ func runCreateReport(tickets client.TicketClient, u ui.Interactor, rc client.Rep
 
 		more, errMore := promptYesNo(u, "Add another entry? [y/N]: ", false)
 		if errMore != nil {
+			if errors.Is(errMore, ui.ErrSelectionCanceled) {
+				return nil
+			}
+
 			return errMore
 		}
 
@@ -108,6 +113,10 @@ func runCreateReport(tickets client.TicketClient, u ui.Interactor, rc client.Rep
 
 	confirm, err := promptYesNo(u, fmt.Sprintf("Save report %q with %d entries? [Y/n]: ", name, len(entries)), true)
 	if err != nil {
+		if errors.Is(err, ui.ErrSelectionCanceled) {
+			return nil
+		}
+
 		return err
 	}
 
@@ -148,6 +157,10 @@ func runListReports(rc client.ReportClient, u ui.Interactor) error {
 func runDeleteReport(rc client.ReportClient, u ui.Interactor, name string) error {
 	confirm, err := promptYesNo(u, fmt.Sprintf("Delete report %q? [y/N]: ", name), false)
 	if err != nil {
+		if errors.Is(err, ui.ErrSelectionCanceled) {
+			return nil
+		}
+
 		return err
 	}
 
@@ -172,6 +185,10 @@ func promptReportName(u ui.Interactor) (string, error) {
 
 		s, err := u.Read()
 		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return "", ui.ErrSelectionCanceled
+			}
+
 			return "", fmt.Errorf("reading name: %w", err)
 		}
 
@@ -228,6 +245,10 @@ func promptChoice(u ui.Interactor, prompt string, choices map[string]string) (st
 
 		s, err := u.Read()
 		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return "", ui.ErrSelectionCanceled
+			}
+
 			return "", fmt.Errorf("reading choice: %w", err)
 		}
 
@@ -246,6 +267,10 @@ func promptFloat(u ui.Interactor, prompt string) (float64, error) {
 
 		s, err := u.Read()
 		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return 0, ui.ErrSelectionCanceled
+			}
+
 			return 0, fmt.Errorf("reading number: %w", err)
 		}
 
@@ -265,6 +290,10 @@ func promptYesNo(u ui.Interactor, prompt string, def bool) (bool, error) {
 
 	s, err := u.Read()
 	if err != nil {
+		if errors.Is(err, io.EOF) {
+			return false, ui.ErrSelectionCanceled
+		}
+
 		return false, fmt.Errorf("reading yes/no: %w", err)
 	}
 
