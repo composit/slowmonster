@@ -39,6 +39,13 @@ func (s *Server) CreateReport(ctx context.Context, req *CreateReportRequest) (*R
 
 	rep, err := reports.Create(ctx, userID, req.GetName(), entries)
 	if err != nil {
+		switch {
+		case errors.Is(err, reports.ErrTicketNotOwned):
+			return nil, status.Errorf(codes.InvalidArgument, "%v", err)
+		case errors.Is(err, reports.ErrDuplicateName):
+			return nil, status.Errorf(codes.AlreadyExists, "%v", err)
+		}
+
 		return nil, fmt.Errorf("creating report: %w", err)
 	}
 

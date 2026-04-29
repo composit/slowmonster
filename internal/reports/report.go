@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
@@ -19,6 +20,10 @@ var ErrNotFound = errors.New("report not found")
 // ErrTicketNotOwned is returned when an entry references a ticket that does
 // not belong to the calling user (or does not exist).
 var ErrTicketNotOwned = errors.New("ticket not owned by user")
+
+// ErrDuplicateName is returned when Create is called with a name that already
+// exists for the user.
+var ErrDuplicateName = errors.New("report with this name already exists")
 
 // Report is a named collection of entries owned by one user.
 type Report struct {
@@ -73,6 +78,11 @@ func Create(ctx context.Context, userID uuid.UUID, name string, entries []Entry)
 
 	var r Report
 	if err := row.Scan(&r.ID, &r.UserID, &r.Name, &r.CreatedAt, &r.UpdatedAt); err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return nil, fmt.Errorf("%w: %q", ErrDuplicateName, name)
+		}
+
 		return nil, fmt.Errorf("inserting report: %w", err)
 	}
 

@@ -49,17 +49,37 @@ func TestProtoEntryToInternalRejectsBadUUID(t *testing.T) {
 	}
 }
 
-func TestProtoEntryToInternalRejectsBadMetric(t *testing.T) {
+func TestProtoEntryToInternalRejectsInvalidEnums(t *testing.T) {
 	t.Parallel()
 
-	_, err := protoEntryToInternal(&ReportEntry{
-		TicketId: "00000000-0000-0000-0000-000000000001",
-		Metric:   "hours",
-		Style:    "total",
-		Period:   "month",
-	})
-	if err == nil {
-		t.Fatal("expected error for bad metric")
+	const validTicketID = "00000000-0000-0000-0000-000000000001"
+
+	cases := []struct {
+		name  string
+		entry *ReportEntry
+	}{
+		{
+			name:  "bad metric",
+			entry: &ReportEntry{TicketId: validTicketID, Metric: "hours", Style: "total", Period: "month"},
+		},
+		{
+			name:  "bad style",
+			entry: &ReportEntry{TicketId: validTicketID, Metric: "time", Style: "median", Period: "month"},
+		},
+		{
+			name:  "bad period",
+			entry: &ReportEntry{TicketId: validTicketID, Metric: "time", Style: "total", Period: "decade"},
+		},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+
+			if _, err := protoEntryToInternal(c.entry); err == nil {
+				t.Fatalf("expected error for %s", c.name)
+			}
+		})
 	}
 }
 
@@ -104,5 +124,78 @@ func TestExecutedToProto(t *testing.T) {
 
 	if e.GetValue() != 12.5 {
 		t.Errorf("value: got %v want 12.5", e.GetValue())
+	}
+}
+
+func TestReportToProto(t *testing.T) {
+	t.Parallel()
+
+	reportID := uuid.MustParse("00000000-0000-0000-0000-0000000000aa")
+	entryID := uuid.MustParse("00000000-0000-0000-0000-0000000000bb")
+	ticketID := uuid.MustParse("00000000-0000-0000-0000-0000000000cc")
+
+	in := &reports.Report{
+		ID:   reportID,
+		Name: "weekly",
+		Entries: []reports.Entry{
+			{
+				ID:       entryID,
+				TicketID: ticketID,
+				Metric:   "time",
+				Style:    "total",
+				Period:   "week",
+				Goal:     5,
+			},
+		},
+	}
+
+	got := reportToProto(in)
+
+	if got.GetId() != reportID.String() {
+		t.Errorf("id: got %q want %q", got.GetId(), reportID.String())
+	}
+
+	if got.GetName() != "weekly" {
+		t.Errorf("name: got %q want %q", got.GetName(), "weekly")
+	}
+
+	if len(got.GetEntries()) != 1 {
+		t.Fatalf("entries: got %d want 1", len(got.GetEntries()))
+	}
+
+	e := got.GetEntries()[0]
+	if e.GetId() != entryID.String() {
+		t.Errorf("entry id: got %q want %q", e.GetId(), entryID.String())
+	}
+
+	if e.GetTicketId() != ticketID.String() {
+		t.Errorf("entry ticket id: got %q want %q", e.GetTicketId(), ticketID.String())
+	}
+
+	if e.GetMetric() != "time" || e.GetStyle() != "total" || e.GetPeriod() != "week" {
+		t.Errorf("entry enum fields wrong: %+v", e)
+	}
+
+	if e.GetGoal() != 5 {
+		t.Errorf("goal: got %v want 5", e.GetGoal())
+	}
+}
+
+func TestReportToProtoNoEntries(t *testing.T) {
+	t.Parallel()
+
+	in := &reports.Report{
+		ID:   uuid.MustParse("00000000-0000-0000-0000-0000000000dd"),
+		Name: "empty",
+	}
+
+	got := reportToProto(in)
+
+	if got.GetEntries() == nil {
+		t.Fatal("entries: got nil, want empty slice")
+	}
+
+	if len(got.GetEntries()) != 0 {
+		t.Errorf("entries: got %d want 0", len(got.GetEntries()))
 	}
 }
