@@ -145,7 +145,15 @@ var IANAZones = []string{
 
 	tmpl := template.Must(template.New("zones").Parse(tmplSrc))
 
-	out, err := os.Create("internal/timezones/zones.go")
+	// Write to the timezones package directory. The generator can be invoked
+	// either by `go generate` (CWD = internal/timezones) or from the module
+	// root with `go run ./internal/timezones/gen`. Detect by checking for the
+	// gen/ subdirectory: if it exists we're in internal/timezones.
+	outPath := "internal/timezones/zones.go"
+	if info, statErr := os.Stat("gen"); statErr == nil && info.IsDir() {
+		outPath = "zones.go"
+	}
+	out, err := os.Create(outPath)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "create:", err)
 		os.Exit(1)

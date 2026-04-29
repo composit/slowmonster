@@ -1,6 +1,8 @@
 // Package timezones loads and validates IANA timezone names.
 package timezones
 
+//go:generate go run ./gen/main.go
+
 import (
 	"errors"
 	"fmt"
