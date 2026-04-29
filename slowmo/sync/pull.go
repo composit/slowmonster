@@ -85,12 +85,14 @@ func Pull(c PullClient, loc *time.Location, dataDirOverride string) error {
 		}
 	}
 
-	// Sort children by order within each parent.
+	// Sort children and roots for display using the same strategy as reorder.
+	now := time.Now()
+
 	for _, children := range childrenByParent {
-		tickets.SortByOrder(children)
+		tickets.SortForDisplay(children, now)
 	}
 
-	tickets.SortByOrder(rootTickets)
+	tickets.SortForDisplay(rootTickets, now)
 
 	// Load existing state.
 	state, err := LoadState(baseDir)

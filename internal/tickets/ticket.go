@@ -91,7 +91,7 @@ func GetTicketsByParent(ctx context.Context, userID uuid.UUID, parentID *uuid.UU
 		args["parent_id"] = *parentID
 	}
 
-	query += ` ORDER BY CASE WHEN "order" IS NOT NULL THEN 0 ELSE 1 END, "order", CASE WHEN priority IS NOT NULL THEN 0 ELSE 1 END, priority, id`
+	query += ` ORDER BY id`
 
 	rows, err := database.Pool.Query(ctx, query, args)
 	if err != nil {

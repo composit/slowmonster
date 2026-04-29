@@ -93,6 +93,7 @@ func (h *handlers) rootTickets(w http.ResponseWriter, r *http.Request) {
 	}
 
 	openTix := filterOpen(tix)
+	tickets.SortForDisplay(openTix, time.Now())
 
 	h.render(w, "ticket_list_page.html", pageData{
 		Title:   "Tickets",
@@ -123,6 +124,7 @@ func (h *handlers) ticketDetail(w http.ResponseWriter, r *http.Request) {
 	}
 
 	openChildren := filterOpen(children)
+	tickets.SortForDisplay(openChildren, time.Now())
 
 	ancestors, err := tickets.GetAncestors(r.Context(), userID, ticketID)
 	if err != nil {
