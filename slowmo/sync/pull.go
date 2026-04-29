@@ -8,7 +8,9 @@ import (
 	"time"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
+	internalreports "git.sr.ht/~mr_mattr/slowmonster/internal/reports"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
+	slowmoreports "git.sr.ht/~mr_mattr/slowmonster/slowmo/reports"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 )
 
@@ -17,6 +19,7 @@ type PullClient interface {
 	client.TicketClient
 	client.TimeClient
 	client.AmountClient
+	client.ReportClient
 }
 
 // Pull fetches all tickets from the server and writes them to the local
@@ -115,11 +118,26 @@ func Pull(c PullClient, loc *time.Location, dataDirOverride string) error {
 		return fmt.Errorf("cleaning up removed tickets: %w", err)
 	}
 
-	// Save state.
+	var reportErr error
+
+	executed, err := c.RunReports()
+	if err != nil {
+		slog.Warn("running reports failed; ticket data still persisted", "error", err)
+		reportErr = fmt.Errorf("running reports: %w", err)
+	} else if err := writeReports(baseDir, executed, state, loc); err != nil {
+		slog.Warn("writing reports failed; ticket data still persisted", "error", err)
+		reportErr = fmt.Errorf("writing reports: %w", err)
+	}
+
+	// Save state regardless of report errors so ticket-pull progress isn't lost.
 	state.LastPull = time.Now().UnixNano()
 
 	if err := state.Save(baseDir); err != nil {
 		return fmt.Errorf("saving state: %w", err)
+	}
+
+	if reportErr != nil {
+		return reportErr
 	}
 
 	slog.Info("pull complete", "tickets", len(allTickets))
@@ -205,6 +223,76 @@ func trashRemovedTickets(baseDir string, state *State, serverShortIDs map[string
 		}
 
 		state.RemoveTicket(shortID)
+	}
+
+	return nil
+}
+
+// writeReports renders each executed report to Markdown under <baseDir>/reports/,
+// updates state, and trashes any local report file whose name no longer
+// appears in the response.
+func writeReports(baseDir string, executed []*api.ExecutedReport, state *State, loc *time.Location) error {
+	reportsDir := ReportsDir(baseDir)
+
+	if err := os.MkdirAll(reportsDir, 0o700); err != nil {
+		return fmt.Errorf("creating reports directory: %w", err)
+	}
+
+	serverNames := make(map[string]bool, len(executed))
+
+	for _, r := range executed {
+		name := r.GetName()
+
+		if err := internalreports.ValidateName(name); err != nil {
+			slog.Warn("skipping report with invalid name", "name", name, "error", err)
+
+			continue
+		}
+
+		data := slowmoreports.RenderMarkdown(r, loc)
+
+		if err := os.WriteFile(ReportPath(baseDir, name), data, 0o600); err != nil {
+			return fmt.Errorf("writing report %s: %w", name, err)
+		}
+
+		serverNames[name] = true
+
+		state.SetReport(name, time.Now().UnixNano())
+	}
+
+	for name := range state.Reports {
+		if serverNames[name] {
+			continue
+		}
+
+		if err := internalreports.ValidateName(name); err != nil {
+			slog.Warn("skipping trash for invalid name in state", "name", name, "error", err)
+			state.RemoveReport(name)
+
+			continue
+		}
+
+		if err := trashReport(baseDir, name); err != nil {
+			slog.Warn("failed to trash removed report", "name", name, "error", err)
+		}
+
+		state.RemoveReport(name)
+	}
+
+	return nil
+}
+
+func trashReport(baseDir, name string) error {
+	trashBase := ReportsTrashDir(baseDir)
+	if err := os.MkdirAll(trashBase, 0o700); err != nil {
+		return fmt.Errorf("creating trash directory: %w", err)
+	}
+
+	src := ReportPath(baseDir, name)
+	dst := filepath.Join(trashBase, fmt.Sprintf("%s_%d.md", name, time.Now().UnixNano()))
+
+	if err := os.Rename(src, dst); err != nil {
+		return fmt.Errorf("moving %s to trash: %w", name, err)
 	}
 
 	return nil

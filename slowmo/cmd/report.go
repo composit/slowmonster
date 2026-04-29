@@ -2,66 +2,305 @@ package cmd
 
 import (
 	"errors"
-	"time"
+	"fmt"
+	"io"
+	"strconv"
+	"strings"
 
 	"github.com/spf13/cobra"
 
-	"git.sr.ht/~mr_mattr/slowmonster/slowmo/reports"
+	"git.sr.ht/~mr_mattr/slowmonster/api"
+	"git.sr.ht/~mr_mattr/slowmonster/internal/reports"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
 )
 
 func newReportCmd() *cobra.Command {
-	var ticketIDs, startTime, endTime, reportType string
-
 	cmd := &cobra.Command{
 		Use:   "report",
-		Short: "reports times and amounts logged against ticket(s)",
-		Long:  `reports times and amount logged against ticket(s)`,
+		Short: "manage report definitions",
+	}
+
+	cmd.AddCommand(
+		newReportCreateCmd(),
+		newReportListCmd(),
+		newReportDeleteCmd(),
+	)
+
+	return cmd
+}
+
+func newReportCreateCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "create",
+		Short: "create a new report definition",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			app := appFromCmd(cmd)
 
-			ids := parseIDs(ticketIDs)
-
-			if len(ids) == 0 {
-				selected, errPick := pickTicket(app)
-				if errPick != nil {
-					if errors.Is(errPick, ui.ErrSelectionCanceled) {
-						return nil
-					}
-
-					return errPick
-				}
-
-				ids = []string{selected}
-			}
-
-			st, err := parseTime(startTime, app.UI.Location())
-			if err != nil {
-				return err
-			}
-
-			if st.IsZero() && reportType != "average" {
-				now := time.Now().In(app.UI.Location())
-				st = time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, app.UI.Location())
-			}
-
-			et, err := parseTime(endTime, app.UI.Location())
-			if err != nil {
-				return err
-			}
-
-			if et.IsZero() {
-				et = time.Now().In(app.UI.Location())
-			}
-
-			return reports.TicketTotals(app.Client, app.UI, ids, st, et, reportType)
+			return runCreateReport(app.Client, app.UI, app.Client)
 		},
 	}
+}
 
-	cmd.Flags().StringVar(&ticketIDs, "ticket-ids", "", "comma-separated IDs of the tickets to include in the report")
-	cmd.Flags().StringVar(&startTime, "start", "", "start time (format: 2006-01-02T15:04:05)")
-	cmd.Flags().StringVar(&endTime, "end", "", "end time (format: 2006-01-02T15:04:05)")
-	cmd.Flags().StringVar(&reportType, "type", "total", "report type (total,daily,weekly,monthly,average)")
+func newReportListCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "list",
+		Short: "list report definitions",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			app := appFromCmd(cmd)
 
-	return cmd
+			return runListReports(app.Client, app.UI)
+		},
+	}
+}
+
+func newReportDeleteCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "delete <name>",
+		Short: "delete a report definition",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			app := appFromCmd(cmd)
+
+			return runDeleteReport(app.Client, app.UI, args[0])
+		},
+	}
+}
+
+func runCreateReport(tickets client.TicketClient, u ui.Interactor, rc client.ReportClient) error {
+	name, err := promptReportName(u)
+	if err != nil {
+		if errors.Is(err, ui.ErrSelectionCanceled) {
+			return nil
+		}
+
+		return err
+	}
+
+	var entries []*api.ReportEntry
+
+	for {
+		entry, errEntry := promptReportEntry(tickets, u)
+		if errors.Is(errEntry, ui.ErrSelectionCanceled) {
+			return nil
+		}
+
+		if errEntry != nil {
+			return errEntry
+		}
+
+		entries = append(entries, entry)
+
+		more, errMore := promptYesNo(u, "Add another entry? [y/N]: ", false)
+		if errMore != nil {
+			if errors.Is(errMore, ui.ErrSelectionCanceled) {
+				return nil
+			}
+
+			return errMore
+		}
+
+		if !more {
+			break
+		}
+	}
+
+	if len(entries) == 0 {
+		u.Displayln("No entries; nothing to save.")
+
+		return nil
+	}
+
+	confirm, err := promptYesNo(u, fmt.Sprintf("Save report %q with %d entries? [Y/n]: ", name, len(entries)), true)
+	if err != nil {
+		if errors.Is(err, ui.ErrSelectionCanceled) {
+			return nil
+		}
+
+		return err
+	}
+
+	if !confirm {
+		u.Displayln("Canceled.")
+
+		return nil
+	}
+
+	if _, err := rc.CreateReport(name, entries); err != nil {
+		return fmt.Errorf("creating report: %w", err)
+	}
+
+	u.Displayf("Created %q with %d entries.\n", name, len(entries))
+
+	return nil
+}
+
+func runListReports(rc client.ReportClient, u ui.Interactor) error {
+	rs, err := rc.ListReports()
+	if err != nil {
+		return fmt.Errorf("listing reports: %w", err)
+	}
+
+	if len(rs) == 0 {
+		u.Displayln("No reports defined.")
+
+		return nil
+	}
+
+	for _, r := range rs {
+		u.Displayf("%s  (%d entries)\n", r.GetName(), len(r.GetEntries()))
+	}
+
+	return nil
+}
+
+func runDeleteReport(rc client.ReportClient, u ui.Interactor, name string) error {
+	confirm, err := promptYesNo(u, fmt.Sprintf("Delete report %q? [y/N]: ", name), false)
+	if err != nil {
+		if errors.Is(err, ui.ErrSelectionCanceled) {
+			return nil
+		}
+
+		return err
+	}
+
+	if !confirm {
+		u.Displayln("Canceled.")
+
+		return nil
+	}
+
+	if err := rc.DeleteReport(name); err != nil {
+		return fmt.Errorf("deleting report: %w", err)
+	}
+
+	u.Displayf("Deleted %q.\n", name)
+
+	return nil
+}
+
+func promptReportName(u ui.Interactor) (string, error) {
+	for {
+		u.Display("Report name: ")
+
+		s, err := u.Read()
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return "", ui.ErrSelectionCanceled
+			}
+
+			return "", fmt.Errorf("reading name: %w", err)
+		}
+
+		s = strings.TrimSpace(s)
+
+		if errVal := reports.ValidateName(s); errVal != nil {
+			u.Displayln("name must match [a-z0-9][a-z0-9-]*")
+
+			continue
+		}
+
+		return s, nil
+	}
+}
+
+func promptReportEntry(tickets client.TicketClient, u ui.Interactor) (*api.ReportEntry, error) {
+	ticketID, err := pickTicket(tickets, u)
+	if err != nil {
+		return nil, err
+	}
+
+	metric, err := promptChoice(u, "Metric: [t]ime / [a]mount: ", map[string]string{"t": "time", "a": "amount"})
+	if err != nil {
+		return nil, err
+	}
+
+	style, err := promptChoice(u, "Style: [t]otal / [a]verage: ", map[string]string{"t": "total", "a": "average"})
+	if err != nil {
+		return nil, err
+	}
+
+	period, err := promptChoice(u, "Period: [d]ay / [w]eek / [m]onth / [y]ear: ", map[string]string{"d": "day", "w": "week", "m": "month", "y": "year"})
+	if err != nil {
+		return nil, err
+	}
+
+	goal, err := promptFloat(u, "Goal: ")
+	if err != nil {
+		return nil, err
+	}
+
+	return &api.ReportEntry{
+		TicketId: ticketID,
+		Metric:   metric,
+		Style:    style,
+		Period:   period,
+		Goal:     goal,
+	}, nil
+}
+
+func promptChoice(u ui.Interactor, prompt string, choices map[string]string) (string, error) {
+	for {
+		u.Display(prompt)
+
+		s, err := u.Read()
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return "", ui.ErrSelectionCanceled
+			}
+
+			return "", fmt.Errorf("reading choice: %w", err)
+		}
+
+		s = strings.ToLower(strings.TrimSpace(s))
+		if v, ok := choices[s]; ok {
+			return v, nil
+		}
+
+		u.Displayln("invalid choice")
+	}
+}
+
+func promptFloat(u ui.Interactor, prompt string) (float64, error) {
+	for {
+		u.Display(prompt)
+
+		s, err := u.Read()
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return 0, ui.ErrSelectionCanceled
+			}
+
+			return 0, fmt.Errorf("reading number: %w", err)
+		}
+
+		v, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
+		if err != nil {
+			u.Displayln("invalid number")
+
+			continue
+		}
+
+		return v, nil
+	}
+}
+
+func promptYesNo(u ui.Interactor, prompt string, def bool) (bool, error) {
+	u.Display(prompt)
+
+	s, err := u.Read()
+	if err != nil {
+		if errors.Is(err, io.EOF) {
+			return false, ui.ErrSelectionCanceled
+		}
+
+		return false, fmt.Errorf("reading yes/no: %w", err)
+	}
+
+	s = strings.ToLower(strings.TrimSpace(s))
+	if s == "" {
+		return def, nil
+	}
+
+	return s == "y" || s == "yes", nil
 }

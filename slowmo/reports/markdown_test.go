@@ -1,0 +1,159 @@
+package reports_test
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"git.sr.ht/~mr_mattr/slowmonster/api"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/reports"
+)
+
+func TestRenderMarkdownAllCombinations(t *testing.T) {
+	t.Parallel()
+
+	generated := time.Date(2026, 4, 28, 14, 30, 0, 0, time.UTC)
+
+	exec := &api.ExecutedReport{
+		Name:        "weekly-review",
+		GeneratedAt: generated.UnixNano(),
+		Entries: []*api.ExecutedEntry{
+			{
+				TicketId:          "00000000-0000-0000-0000-0000a1b2c3d4",
+				TicketDescription: "Tckt-1",
+				Metric:            "time",
+				Style:             "total",
+				Period:            "month",
+				Goal:              100,
+				Value:             87.5,
+			},
+			{
+				TicketId:          "00000000-0000-0000-0000-0000e5f6a7b8",
+				TicketDescription: "Tckt-2",
+				Metric:            "time",
+				Style:             "average",
+				Period:            "week",
+				Goal:              3,
+				Value:             2.25,
+			},
+			{
+				TicketId:          "00000000-0000-0000-0000-0000c9d0e1f2",
+				TicketDescription: "Tckt-3",
+				Metric:            "amount",
+				Style:             "total",
+				Period:            "year",
+				Goal:              1000,
+				Value:             425.5,
+			},
+			{
+				TicketId:          "00000000-0000-0000-0000-00003344aabb",
+				TicketDescription: "Tckt-4",
+				Metric:            "amount",
+				Style:             "average",
+				Period:            "week",
+				Goal:              20,
+				Value:             12.5,
+			},
+		},
+	}
+
+	got := string(reports.RenderMarkdown(exec, time.UTC))
+
+	wantSubstrings := []string{
+		"# weekly-review",
+		"_Generated 2026-04-28T14:30:00Z_",
+		"| Ticket",
+		"Tckt-1 (a1b2c3d4)",
+		"| time | total | month | 87:30 | 100:00 | -12:30 |",
+		"Tckt-2 (e5f6a7b8)",
+		"| time | average | week | 2:15/day | 3:00 | -0:45/day |",
+		"Tckt-3 (c9d0e1f2)",
+		"| amount | total | year | 425.50 | 1000.00 | -574.50 |",
+		"Tckt-4 (3344aabb)",
+		"| amount | average | week | 12.50/day | 20.00 | -7.50/day |",
+	}
+
+	for _, want := range wantSubstrings {
+		if !strings.Contains(got, want) {
+			t.Errorf("output missing %q\nfull output:\n%s", want, got)
+		}
+	}
+}
+
+func TestRenderMarkdownEscapesPipes(t *testing.T) {
+	t.Parallel()
+
+	exec := &api.ExecutedReport{
+		Name:        "r",
+		GeneratedAt: time.Date(2026, 4, 28, 0, 0, 0, 0, time.UTC).UnixNano(),
+		Entries: []*api.ExecutedEntry{
+			{
+				TicketId:          "00000000-0000-0000-0000-000011111111",
+				TicketDescription: "build a|b",
+				Metric:            "time",
+				Style:             "total",
+				Period:            "day",
+				Goal:              1,
+				Value:             0,
+			},
+		},
+	}
+
+	got := string(reports.RenderMarkdown(exec, time.UTC))
+
+	if !strings.Contains(got, `build a\|b (11111111)`) {
+		t.Errorf("expected escaped pipe in output:\n%s", got)
+	}
+}
+
+func TestRenderMarkdownPositiveDelta(t *testing.T) {
+	t.Parallel()
+
+	exec := &api.ExecutedReport{
+		Name:        "r",
+		GeneratedAt: time.Date(2026, 4, 28, 0, 0, 0, 0, time.UTC).UnixNano(),
+		Entries: []*api.ExecutedEntry{
+			{
+				TicketId:          "00000000-0000-0000-0000-000022222222",
+				TicketDescription: "Tckt",
+				Metric:            "amount",
+				Style:             "total",
+				Period:            "day",
+				Goal:              10,
+				Value:             15,
+			},
+		},
+	}
+
+	got := string(reports.RenderMarkdown(exec, time.UTC))
+
+	if !strings.Contains(got, "| 15.00 | 10.00 | 5.00 |") {
+		t.Errorf("expected unsigned positive delta:\n%s", got)
+	}
+}
+
+func TestRenderMarkdownRoundsMinutes(t *testing.T) {
+	t.Parallel()
+
+	exec := &api.ExecutedReport{
+		Name:        "r",
+		GeneratedAt: time.Date(2026, 4, 28, 0, 0, 0, 0, time.UTC).UnixNano(),
+		Entries: []*api.ExecutedEntry{
+			{
+				TicketId:          "00000000-0000-0000-0000-000033333333",
+				TicketDescription: "Tckt",
+				Metric:            "time",
+				Style:             "total",
+				Period:            "day",
+				Goal:              0,
+				Value:             2.249999, // morally 2:15
+			},
+		},
+	}
+
+	got := string(reports.RenderMarkdown(exec, time.UTC))
+
+	if !strings.Contains(got, "| 2:15 |") {
+		t.Errorf("expected rounded minutes \"2:15\", got:\n%s", got)
+	}
+}

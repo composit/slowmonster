@@ -28,7 +28,7 @@ func newAddCmd() *cobra.Command {
 			app := appFromCmd(cmd)
 
 			if ticketID == "" {
-				selected, err := pickTicket(app)
+				selected, err := pickTicket(app.Client, app.UI)
 				if err != nil {
 					if errors.Is(err, ui.ErrSelectionCanceled) {
 						return nil

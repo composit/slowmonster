@@ -160,7 +160,6 @@ CREATE TABLE report_entries (
 );
 
 CREATE INDEX idx_report_entries_report_id ON report_entries(report_id);
-```
 
 Notes:
 - `reports.name` is unique *per user*, not globally.

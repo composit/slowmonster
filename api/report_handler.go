@@ -2,83 +2,180 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"log/slog"
-	"time"
 
 	"github.com/google/uuid"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
-	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
+	"git.sr.ht/~mr_mattr/slowmonster/internal/reports"
 )
 
-// Totals returns aggregated time and amount totals for tickets within a date range.
-func (s *Server) Totals(ctx context.Context, q *TotalsQuery) (*TotalReports, error) {
+// CreateReport stores a new report definition for the calling user.
+func (s *Server) CreateReport(ctx context.Context, req *CreateReportRequest) (*Report, error) {
 	userID, err := getUserIDFromContext(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("getting user ID: %w", err)
 	}
 
-	start := time.Unix(0, q.GetStart())
-	end := time.Unix(0, q.GetEnd())
-
-	reportType := q.GetReportType()
-	if reportType == "" {
-		reportType = "total"
+	if err := reports.ValidateName(req.GetName()); err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "%v", err)
 	}
 
-	ticketIDs := make([]uuid.UUID, len(q.GetTicketIds()))
+	if len(req.GetEntries()) == 0 {
+		return nil, status.Error(codes.InvalidArgument, "report must have at least one entry")
+	}
 
-	for i, id := range q.GetTicketIds() {
-		ticketIDs[i], err = uuid.Parse(id)
-		if err != nil {
-			return nil, fmt.Errorf("parsing ticket id: %w", err)
+	entries := make([]reports.Entry, 0, len(req.GetEntries()))
+	for _, pe := range req.GetEntries() {
+		ie, errConv := protoEntryToInternal(pe)
+		if errConv != nil {
+			return nil, status.Errorf(codes.InvalidArgument, "%v", errConv)
 		}
+
+		entries = append(entries, ie)
 	}
 
-	slog.InfoContext(ctx, "generating report",
-		"user_id", userID,
-		"ticket_ids", ticketIDs,
-		"start", start,
-		"end", end,
-		"report_type", reportType,
-	)
-
-	totals, err := tickets.GetTotals(ctx, userID, ticketIDs, start, end, reportType)
+	rep, err := reports.Create(ctx, userID, req.GetName(), entries)
 	if err != nil {
-		return nil, fmt.Errorf("getting totals: %w", err)
+		switch {
+		case errors.Is(err, reports.ErrTicketNotOwned):
+			return nil, status.Errorf(codes.InvalidArgument, "%v", err)
+		case errors.Is(err, reports.ErrDuplicateName):
+			return nil, status.Errorf(codes.AlreadyExists, "%v", err)
+		}
+
+		return nil, fmt.Errorf("creating report: %w", err)
 	}
 
-	reports := make([]*TotalReport, len(totals))
-	for i, t := range totals {
-		reports[i] = ticketTotalsToA(&t)
-	}
-
-	return &TotalReports{Reports: reports}, nil
+	return reportToProto(rep), nil
 }
 
-func ticketTotalsToA(t *tickets.TicketTotals) *TotalReport {
-	r := &TotalReport{
-		TicketId:    t.TicketID.String(),
-		Description: t.Description,
-		TimeTotal:   t.TimeTotal,
-		AmountTotal: t.AmountTotal,
+// ListReports returns all of the calling user's reports.
+func (s *Server) ListReports(ctx context.Context, _ *ListReportsRequest) (*Reports, error) {
+	userID, err := getUserIDFromContext(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("getting user ID: %w", err)
 	}
 
-	for _, tt := range t.TimeTotals {
-		r.TimeTotals = append(r.TimeTotals, &Total{
-			StartTime: tt.StartTime.UnixNano(),
-			EndTime:   tt.EndTime.UnixNano(),
-			Total:     tt.Total,
+	reps, err := reports.List(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("listing reports: %w", err)
+	}
+
+	out := make([]*Report, 0, len(reps))
+	for i := range reps {
+		out = append(out, reportToProto(&reps[i]))
+	}
+
+	return &Reports{Reports: out}, nil
+}
+
+// DeleteReport removes a report by name for the calling user.
+func (s *Server) DeleteReport(ctx context.Context, req *DeleteReportRequest) (*DeleteReportResponse, error) {
+	userID, err := getUserIDFromContext(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("getting user ID: %w", err)
+	}
+
+	if err := reports.Delete(ctx, userID, req.GetName()); err != nil {
+		if errors.Is(err, reports.ErrNotFound) {
+			return nil, status.Errorf(codes.NotFound, "%v", err)
+		}
+
+		return nil, fmt.Errorf("deleting report: %w", err)
+	}
+
+	return &DeleteReportResponse{}, nil
+}
+
+// RunReports executes all of the calling user's reports and returns the results.
+func (s *Server) RunReports(ctx context.Context, _ *RunReportsRequest) (*ExecutedReports, error) {
+	userID, err := getUserIDFromContext(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("getting user ID: %w", err)
+	}
+
+	executed, err := reports.RunAll(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("running reports: %w", err)
+	}
+
+	out := make([]*ExecutedReport, 0, len(executed))
+	for i := range executed {
+		out = append(out, executedToProto(&executed[i]))
+	}
+
+	return &ExecutedReports{Reports: out}, nil
+}
+
+func protoEntryToInternal(p *ReportEntry) (reports.Entry, error) {
+	ticketID, err := uuid.Parse(p.GetTicketId())
+	if err != nil {
+		return reports.Entry{}, fmt.Errorf("parsing ticket id: %w", err)
+	}
+
+	if err := reports.ValidateMetric(p.GetMetric()); err != nil {
+		return reports.Entry{}, err
+	}
+
+	if err := reports.ValidateStyle(p.GetStyle()); err != nil {
+		return reports.Entry{}, err
+	}
+
+	if err := reports.ValidatePeriod(p.GetPeriod()); err != nil {
+		return reports.Entry{}, err
+	}
+
+	return reports.Entry{
+		TicketID: ticketID,
+		Metric:   p.GetMetric(),
+		Style:    p.GetStyle(),
+		Period:   p.GetPeriod(),
+		Goal:     p.GetGoal(),
+	}, nil
+}
+
+func reportToProto(r *reports.Report) *Report {
+	out := &Report{
+		Id:      r.ID.String(),
+		Name:    r.Name,
+		Entries: make([]*ReportEntry, 0, len(r.Entries)),
+	}
+
+	for _, e := range r.Entries {
+		out.Entries = append(out.Entries, &ReportEntry{
+			Id:       e.ID.String(),
+			TicketId: e.TicketID.String(),
+			Metric:   e.Metric,
+			Style:    e.Style,
+			Period:   e.Period,
+			Goal:     e.Goal,
 		})
 	}
 
-	for _, at := range t.AmountTotals {
-		r.AmountTotals = append(r.AmountTotals, &Total{
-			StartTime: at.StartTime.UnixNano(),
-			EndTime:   at.EndTime.UnixNano(),
-			Total:     at.Total,
+	return out
+}
+
+func executedToProto(e *reports.Executed) *ExecutedReport {
+	out := &ExecutedReport{
+		Name:        e.Name,
+		GeneratedAt: e.GeneratedAt.UnixNano(),
+		Entries:     make([]*ExecutedEntry, 0, len(e.Entries)),
+	}
+
+	for _, en := range e.Entries {
+		out.Entries = append(out.Entries, &ExecutedEntry{
+			TicketId:          en.TicketID.String(),
+			TicketDescription: en.TicketDescription,
+			Metric:            en.Metric,
+			Style:             en.Style,
+			Period:            en.Period,
+			Goal:              en.Goal,
+			Value:             en.Value,
 		})
 	}
 
-	return r
+	return out
 }
