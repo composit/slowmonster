@@ -10,9 +10,9 @@ import (
 )
 
 const (
-	ticketsDir   = "slowmo/tickets"
+	ticketsDir    = "slowmo/tickets"
 	reportsSubdir = "reports"
-	shortIDLen   = 8
+	shortIDLen    = 8
 )
 
 // ResolveDataDir returns override if non-empty, otherwise falls back to DataDir.

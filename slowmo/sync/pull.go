@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
+	internalreports "git.sr.ht/~mr_mattr/slowmonster/internal/reports"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
 	slowmoreports "git.sr.ht/~mr_mattr/slowmonster/slowmo/reports"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
@@ -232,19 +233,34 @@ func writeReports(baseDir string, executed []*api.ExecutedReport, state *State, 
 	serverNames := make(map[string]bool, len(executed))
 
 	for _, r := range executed {
-		data := slowmoreports.RenderMarkdown(r, loc)
+		name := r.GetName()
 
-		if err := os.WriteFile(ReportPath(baseDir, r.GetName()), data, 0o600); err != nil {
-			return fmt.Errorf("writing report %s: %w", r.GetName(), err)
+		if err := internalreports.ValidateName(name); err != nil {
+			slog.Warn("skipping report with invalid name", "name", name, "error", err)
+
+			continue
 		}
 
-		serverNames[r.GetName()] = true
+		data := slowmoreports.RenderMarkdown(r, loc)
 
-		state.SetReport(r.GetName(), time.Now().UnixNano())
+		if err := os.WriteFile(ReportPath(baseDir, name), data, 0o600); err != nil {
+			return fmt.Errorf("writing report %s: %w", name, err)
+		}
+
+		serverNames[name] = true
+
+		state.SetReport(name, time.Now().UnixNano())
 	}
 
 	for name := range state.Reports {
 		if serverNames[name] {
+			continue
+		}
+
+		if err := internalreports.ValidateName(name); err != nil {
+			slog.Warn("skipping trash for invalid name in state", "name", name, "error", err)
+			state.RemoveReport(name)
+
 			continue
 		}
 

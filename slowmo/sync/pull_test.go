@@ -86,3 +86,32 @@ func TestWriteReportsTrashesRemoved(t *testing.T) {
 		t.Errorf("expected 1 trashed file, got %d (%v)", len(matches), matches)
 	}
 }
+
+func TestWriteReportsRejectsInvalidName(t *testing.T) {
+	t.Parallel()
+
+	baseDir := t.TempDir()
+	state := &State{Reports: make(map[string]int64)}
+
+	executed := []*api.ExecutedReport{
+		{
+			Name:        "../escape",
+			GeneratedAt: time.Date(2026, 4, 28, 0, 0, 0, 0, time.UTC).UnixNano(),
+			Entries:     []*api.ExecutedEntry{{Metric: "time", Style: "total", Period: "day"}},
+		},
+	}
+
+	if err := writeReports(baseDir, executed, state, time.UTC); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	// File must NOT exist anywhere outside the reports dir.
+	if _, err := os.Stat(filepath.Join(baseDir, "escape.md")); !os.IsNotExist(err) {
+		t.Errorf("escape.md should not exist; stat err=%v", err)
+	}
+
+	// State must not contain the bad name.
+	if _, ok := state.Reports["../escape"]; ok {
+		t.Errorf("state.Reports should not contain malformed name; got %+v", state.Reports)
+	}
+}
