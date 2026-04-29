@@ -131,3 +131,29 @@ func TestRenderMarkdownPositiveDelta(t *testing.T) {
 		t.Errorf("expected unsigned positive delta:\n%s", got)
 	}
 }
+
+func TestRenderMarkdownRoundsMinutes(t *testing.T) {
+	t.Parallel()
+
+	exec := &api.ExecutedReport{
+		Name:        "r",
+		GeneratedAt: time.Date(2026, 4, 28, 0, 0, 0, 0, time.UTC).UnixNano(),
+		Entries: []*api.ExecutedEntry{
+			{
+				TicketId:          "00000000-0000-0000-0000-000033333333",
+				TicketDescription: "Tckt",
+				Metric:            "time",
+				Style:             "total",
+				Period:            "day",
+				Goal:              0,
+				Value:             2.249999, // morally 2:15
+			},
+		},
+	}
+
+	got := string(reports.RenderMarkdown(exec, time.UTC))
+
+	if !strings.Contains(got, "| 2:15 |") {
+		t.Errorf("expected rounded minutes \"2:15\", got:\n%s", got)
+	}
+}

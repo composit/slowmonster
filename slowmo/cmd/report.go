@@ -11,15 +11,8 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/reports"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
-	"git.sr.ht/~mr_mattr/slowmonster/slowmo/picker"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
 )
-
-// reportTicketClient bundles the picker dependency with the reports surface.
-type reportTicketClient interface {
-	client.TicketClient
-	client.ReportClient
-}
 
 func newReportCmd() *cobra.Command {
 	cmd := &cobra.Command{
@@ -195,7 +188,7 @@ func promptReportName(u ui.Interactor) (string, error) {
 }
 
 func promptReportEntry(tickets client.TicketClient, u ui.Interactor) (*api.ReportEntry, error) {
-	ticketID, err := pickTicketWithClient(tickets, u)
+	ticketID, err := pickTicket(tickets, u)
 	if err != nil {
 		return nil, err
 	}
@@ -227,28 +220,6 @@ func promptReportEntry(tickets client.TicketClient, u ui.Interactor) (*api.Repor
 		Period:   period,
 		Goal:     goal,
 	}, nil
-}
-
-func pickTicketWithClient(tc client.TicketClient, u ui.Interactor) (string, error) {
-	apiTickets, err := tc.GetTickets()
-	if err != nil {
-		return "", fmt.Errorf("failed to fetch tickets: %w", err)
-	}
-
-	items := make([]picker.Item, len(apiTickets))
-	for i := range apiTickets {
-		items[i] = picker.Item{
-			ID:    apiTickets[i].GetId(),
-			Label: fmt.Sprintf("%s - %s", apiTickets[i].GetId(), apiTickets[i].GetDescription()),
-		}
-	}
-
-	id, err := picker.Pick(u, items, "open tickets")
-	if err != nil {
-		return "", fmt.Errorf("ticket selection failed: %w", err)
-	}
-
-	return id, nil
 }
 
 func promptChoice(u ui.Interactor, prompt string, choices map[string]string) (string, error) {

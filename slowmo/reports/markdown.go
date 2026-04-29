@@ -4,6 +4,7 @@ package reports
 import (
 	"bytes"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -103,8 +104,9 @@ func deltaCell(e *api.ExecutedEntry) string {
 }
 
 func formatHoursMinutes(hours float64) string {
-	h := int(hours)
-	m := int((hours - float64(h)) * minutesPerHour)
+	totalMinutes := int(math.Round(hours * minutesPerHour))
+	h := totalMinutes / minutesPerHour
+	m := totalMinutes % minutesPerHour
 
 	return fmt.Sprintf("%d:%02d", h, m)
 }
