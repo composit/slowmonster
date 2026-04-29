@@ -19,6 +19,7 @@ type TicketState struct {
 // State is the persistent sync state stored in .state.json.
 type State struct {
 	Tickets  map[string]TicketState `json:"tickets"`
+	Reports  map[string]int64       `json:"reports,omitempty"`
 	LastPull int64                  `json:"last_pull"`
 }
 
@@ -32,7 +33,10 @@ func LoadState(baseDir string) (*State, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			return &State{Tickets: make(map[string]TicketState)}, nil
+			return &State{
+				Tickets: make(map[string]TicketState),
+				Reports: make(map[string]int64),
+			}, nil
 		}
 
 		return nil, fmt.Errorf("reading state file: %w", err)
@@ -45,6 +49,10 @@ func LoadState(baseDir string) (*State, error) {
 
 	if s.Tickets == nil {
 		s.Tickets = make(map[string]TicketState)
+	}
+
+	if s.Reports == nil {
+		s.Reports = make(map[string]int64)
 	}
 
 	return &s, nil
@@ -90,4 +98,18 @@ func (s *State) FullID(shortID string) string {
 // RemoveTicket removes a ticket entry from the state.
 func (s *State) RemoveTicket(shortID string) {
 	delete(s.Tickets, shortID)
+}
+
+// SetReport records that the report file with this name was just written.
+func (s *State) SetReport(name string, writtenAt int64) {
+	if s.Reports == nil {
+		s.Reports = make(map[string]int64)
+	}
+
+	s.Reports[name] = writtenAt
+}
+
+// RemoveReport removes a report entry from the state.
+func (s *State) RemoveReport(name string) {
+	delete(s.Reports, name)
 }
