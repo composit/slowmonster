@@ -20,3 +20,47 @@
   </nav>
 </header>
 {{end}}
+
+{{define "footer"}}
+<div id="footer">
+  <footer>
+    <button type="button" class="link-button"
+            onclick="document.getElementById('tz-dialog').showModal()">
+      Timezone: {{.TimezoneName}}
+    </button>
+  </footer>
+
+  <dialog id="tz-dialog">
+    <form method="POST" action="/settings/timezone"
+          hx-post="/settings/timezone" hx-target="#footer" hx-swap="outerHTML"
+          hx-on::after-request="document.getElementById('tz-dialog').close()">
+      <label>Timezone
+        <select name="timezone" required>
+          {{range $z := .IANAZones}}
+          <option value="{{$z}}"{{if eq $z $.TimezoneName}} selected{{end}}>{{$z}}</option>
+          {{end}}
+        </select>
+      </label>
+      <div class="dialog-actions">
+        <button type="submit">Save</button>
+        <button type="button"
+                onclick="document.getElementById('tz-dialog').close()">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  {{if not .TimezoneIsSet}}
+  <script>
+    (function () {
+      var tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (!tz) return;
+      var fd = new FormData();
+      fd.append('timezone', tz);
+      fd.append('auto', '1');
+      fetch('/settings/timezone', {method: 'POST', body: fd, credentials: 'same-origin'})
+        .then(function (r) { if (r.ok) location.reload(); });
+    })();
+  </script>
+  {{end}}
+</div>
+{{end}}
