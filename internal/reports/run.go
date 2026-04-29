@@ -86,8 +86,8 @@ func runOne(ctx context.Context, userID uuid.UUID, def *Report, now time.Time) (
 		Entries:     make([]ExecutedEntry, 0, len(def.Entries)),
 	}
 
-	for _, e := range def.Entries {
-		ee, err := runEntry(ctx, userID, &e, now)
+	for i := range def.Entries {
+		ee, err := runEntry(ctx, userID, &def.Entries[i], now)
 		if err != nil {
 			return Executed{}, err
 		}
@@ -107,25 +107,34 @@ func runEntry(ctx context.Context, userID uuid.UUID, e *Entry, now time.Time) (E
 		return ExecutedEntry{}, fmt.Errorf("getting totals: %w", err)
 	}
 
-	t, err := tickets.GetTicketByID(ctx, userID, e.TicketID)
-	if err != nil {
-		return ExecutedEntry{}, fmt.Errorf("getting ticket: %w", err)
-	}
-
-	var raw float64
+	var (
+		raw         float64
+		description string
+	)
 
 	if len(totals) > 0 {
+		description = totals[0].Description
+
 		switch e.Metric {
 		case "time":
 			raw = totals[0].TimeTotal
 		case "amount":
 			raw = totals[0].AmountTotal
+		default:
+			return ExecutedEntry{}, fmt.Errorf("unknown metric %q", e.Metric)
 		}
+	} else {
+		t, err := tickets.GetTicketByID(ctx, userID, e.TicketID)
+		if err != nil {
+			return ExecutedEntry{}, fmt.Errorf("getting ticket: %w", err)
+		}
+
+		description = t.Description
 	}
 
 	return ExecutedEntry{
 		TicketID:          e.TicketID,
-		TicketDescription: t.Description,
+		TicketDescription: description,
 		Metric:            e.Metric,
 		Style:             e.Style,
 		Period:            e.Period,

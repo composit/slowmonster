@@ -61,6 +61,7 @@ func TestDeriveValue(t *testing.T) {
 		{"average div by 30", "average", 30, 60.0, 2.0},
 		{"average zero raw", "average", 30, 0.0, 0.0},
 		{"unknown style passthrough", "median", 7, 5.0, 5.0},
+		{"average zero days passthrough", "average", 0, 5.0, 5.0},
 	}
 
 	for _, c := range cases {
