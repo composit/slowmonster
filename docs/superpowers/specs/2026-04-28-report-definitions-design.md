@@ -160,6 +160,7 @@ CREATE TABLE report_entries (
 );
 
 CREATE INDEX idx_report_entries_report_id ON report_entries(report_id);
+CREATE INDEX idx_report_entries_ticket_id ON report_entries(ticket_id);
 ```
 
 Notes:
