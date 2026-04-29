@@ -13,7 +13,9 @@ import (
 	jwt "github.com/dgrijalva/jwt-go"
 	"github.com/google/uuid"
 
+	"git.sr.ht/~mr_mattr/slowmonster/internal/auth"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/keys"
+	"git.sr.ht/~mr_mattr/slowmonster/internal/timezones"
 )
 
 const cookieName = "slowmo_session"
@@ -35,8 +37,20 @@ func (h *handlers) requireAuth(next http.Handler) http.Handler {
 			return
 		}
 
+		user, err := auth.GetUserByID(r.Context(), userID)
+		if err != nil {
+			slog.Error("loading user", "user_id", userID, "error", err)
+			http.Error(w, "Something went wrong", http.StatusInternalServerError)
+
+			return
+		}
+
+		loc := timezones.Load(user.Timezone)
+
 		ctx := context.WithValue(r.Context(), keys.UserID{}, userID)
 		ctx = context.WithValue(ctx, keys.RequestID{}, keys.GenerateRequestID())
+		ctx = context.WithValue(ctx, keys.Timezone{}, loc)
+		ctx = context.WithValue(ctx, keys.TimezoneIsSet{}, user.Timezone != nil)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
