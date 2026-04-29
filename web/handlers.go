@@ -45,6 +45,13 @@ func userIDFromRequest(r *http.Request) uuid.UUID {
 	return r.Context().Value(keys.UserID{}).(uuid.UUID) //nolint:forcetypeassert // guaranteed by auth middleware
 }
 
+// locFromRequest returns the *time.Location stored on the request context by
+// the auth middleware. Callers in protected routes can rely on it being
+// non-nil; callers in unauthenticated routes (login) must not call this.
+func locFromRequest(r *http.Request) *time.Location {
+	return r.Context().Value(keys.Timezone{}).(*time.Location) //nolint:forcetypeassert // guaranteed by auth middleware
+}
+
 func isHTMX(r *http.Request) bool {
 	return r.Header.Get("HX-Request") == "true"
 }
@@ -160,11 +167,13 @@ func (h *handlers) newTicketForm(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) createTicket(w http.ResponseWriter, r *http.Request) { //nolint:cyclop // form parsing naturally accretes branches
 	userID := userIDFromRequest(r)
 
+	loc := locFromRequest(r)
+
 	ticket := &tickets.Ticket{
 		Description: r.FormValue("description"),
 		Notes:       r.FormValue("notes"),
-		StartTime:   parseFormDateTime(r.FormValue("start_time")),
-		DueDate:     parseFormDateTime(r.FormValue("due_date")),
+		StartTime:   parseFormDateTime(r.FormValue("start_time"), loc),
+		DueDate:     parseFormDateTime(r.FormValue("due_date"), loc),
 	}
 
 	if priStr := r.FormValue("priority"); priStr != "" {
@@ -274,12 +283,14 @@ func (h *handlers) updateTicket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	loc := locFromRequest(r)
+
 	ticket := &tickets.Ticket{
 		ID:          ticketID,
 		Description: r.FormValue("description"),
 		Notes:       r.FormValue("notes"),
-		StartTime:   parseFormDateTime(r.FormValue("start_time")),
-		DueDate:     parseFormDateTime(r.FormValue("due_date")),
+		StartTime:   parseFormDateTime(r.FormValue("start_time"), loc),
+		DueDate:     parseFormDateTime(r.FormValue("due_date"), loc),
 	}
 
 	if priStr := r.FormValue("priority"); priStr != "" {
@@ -553,14 +564,13 @@ func (h *handlers) serverError(w http.ResponseWriter, action string, err error) 
 }
 
 // parseFormDateTime parses a value from an HTML datetime-local input into a
-// *time.Time, treating empty as nil. Uses time.Local — the web layer has no
-// per-user timezone today.
-func parseFormDateTime(s string) *time.Time {
+// *time.Time using loc, treating empty as nil.
+func parseFormDateTime(s string, loc *time.Location) *time.Time {
 	if s == "" {
 		return nil
 	}
 
-	t, err := time.ParseInLocation("2006-01-02T15:04", s, time.Local) //nolint:gosmopolitan // no per-user timezone today
+	t, err := time.ParseInLocation("2006-01-02T15:04", s, loc)
 	if err != nil {
 		return nil
 	}
@@ -711,13 +721,15 @@ func (h *handlers) updateTime(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	startedAt := parseFormDateTime(r.FormValue("started_at"))
+	loc := locFromRequest(r)
+
+	startedAt := parseFormDateTime(r.FormValue("started_at"), loc)
 	if startedAt == nil {
 		http.Error(w, "started_at is required", http.StatusBadRequest)
 		return
 	}
 
-	endedAt := parseFormDateTime(r.FormValue("ended_at"))
+	endedAt := parseFormDateTime(r.FormValue("ended_at"), loc)
 	if endedAt != nil && !endedAt.After(*startedAt) {
 		http.Error(w, "ended_at must be after started_at", http.StatusBadRequest)
 		return
@@ -811,7 +823,9 @@ func (h *handlers) updateAmount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	amountedAt := parseFormDateTime(r.FormValue("amounted_at"))
+	loc := locFromRequest(r)
+
+	amountedAt := parseFormDateTime(r.FormValue("amounted_at"), loc)
 	if amountedAt == nil {
 		http.Error(w, "amounted_at is required", http.StatusBadRequest)
 		return

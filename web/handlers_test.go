@@ -3,7 +3,57 @@ package web
 import (
 	"math"
 	"testing"
+	"time"
 )
+
+func TestParseFormDateTime(t *testing.T) {
+	t.Parallel()
+
+	ny := mustLoc(t, "America/New_York")
+
+	tests := []struct {
+		name    string
+		in      string
+		loc     *time.Location
+		wantNil bool
+		wantUTC string // expected RFC3339 in UTC; ignored if wantNil
+	}{
+		{"empty returns nil", "", time.UTC, true, ""},
+		{"invalid returns nil", "not-a-date", time.UTC, true, ""},
+		{
+			name:    "UTC interpretation",
+			in:      "2026-04-29T15:00",
+			loc:     time.UTC,
+			wantUTC: "2026-04-29T15:00:00Z",
+		},
+		{
+			name:    "NY interpretation (EDT, UTC-4)",
+			in:      "2026-04-29T15:00",
+			loc:     ny,
+			wantUTC: "2026-04-29T19:00:00Z",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := parseFormDateTime(tc.in, tc.loc)
+			if (got == nil) != tc.wantNil {
+				t.Fatalf("parseFormDateTime nil = %v, want %v", got == nil, tc.wantNil)
+			}
+
+			if tc.wantNil {
+				return
+			}
+
+			gotUTC := got.UTC().Format(time.RFC3339)
+			if gotUTC != tc.wantUTC {
+				t.Fatalf("parseFormDateTime = %s, want %s", gotUTC, tc.wantUTC)
+			}
+		})
+	}
+}
 
 func TestParseFormFloat(t *testing.T) {
 	t.Parallel()
