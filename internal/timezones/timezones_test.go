@@ -74,3 +74,18 @@ func TestValidate(t *testing.T) {
 		})
 	}
 }
+
+func TestIANAZonesNonEmpty(t *testing.T) {
+	t.Parallel()
+
+	if len(timezones.IANAZones) < 100 {
+		t.Fatalf("IANAZones has only %d entries; expected several hundred",
+			len(timezones.IANAZones))
+	}
+
+	for _, name := range timezones.IANAZones {
+		if err := timezones.Validate(name); err != nil {
+			t.Fatalf("IANAZones contains invalid entry %q: %v", name, err)
+		}
+	}
+}

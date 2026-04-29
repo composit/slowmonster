@@ -70,3 +70,8 @@ claude-remote:
 # Deploy to prod or staging (e.g. `just deploy staging`)
 deploy env:
     ./scripts/deploy {{ env }}
+
+# Regenerate the IANA timezone list (reads /usr/share/zoneinfo or Go's bundled tzdata)
+gen-zones:
+    go run ./internal/timezones/gen/main.go
+    gofumpt -w internal/timezones/zones.go
