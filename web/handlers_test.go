@@ -1,9 +1,17 @@
 package web
 
 import (
+	"context"
 	"math"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/keys"
 )
 
 func TestParseFormDateTime(t *testing.T) {
@@ -89,5 +97,35 @@ func TestParseFormFloat(t *testing.T) {
 				t.Fatalf("got = %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+// TestSetTimezoneInvalidReturns400 verifies that submitting an unrecognised IANA
+// name returns 400 without touching the database.
+//
+// NOTE: the happy-path (valid timezone → DB write → footer re-render) requires
+// DB integration test infrastructure that does not yet exist in this codebase.
+// When that infrastructure is added, cover:
+//   - valid IANA name persists and returns the rendered footer (HTMX request)
+//   - valid IANA name returns 303 to Referer (non-HTMX request)
+func TestSetTimezoneInvalidReturns400(t *testing.T) {
+	t.Parallel()
+
+	h := &handlers{}
+	req := httptest.NewRequest(http.MethodPost, "/settings/timezone",
+		strings.NewReader("timezone=Mars/Olympus_Mons"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
+	// Stash a userID on the context so userIDFromRequest doesn't panic; the
+	// invalid-zone path returns 400 before we ever read it, but the call is
+	// inlined at the top of the handler.
+	ctx := context.WithValue(req.Context(), keys.UserID{}, uuid.New())
+	req = req.WithContext(ctx)
+
+	rr := httptest.NewRecorder()
+	h.setTimezone(rr, req)
+
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d", rr.Code, http.StatusBadRequest)
 	}
 }

@@ -1,9 +1,13 @@
 package web
 
 import (
+	"html/template"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
 
 func mustLoc(t *testing.T, name string) *time.Location {
@@ -81,5 +85,68 @@ func TestTimezoneAwareFormatDateInputUsesLocalCalendarDay(t *testing.T) {
 	got := fn(&instant)
 	if !strings.HasPrefix(got, "2026-04-29") {
 		t.Fatalf("formatDateInput = %q, want prefix 2026-04-29", got)
+	}
+}
+
+func TestRenderWithLocAppliesUserTimezone(t *testing.T) {
+	t.Parallel()
+
+	instant := time.Date(2026, 4, 29, 18, 0, 0, 0, time.UTC)
+	startedAt := instant
+
+	tests := []struct {
+		name string
+		loc  *time.Location
+		want string
+	}{
+		{"UTC formats in UTC", time.UTC, "Apr 29, 2026 6:00 PM"},
+		{"NY formats in EDT", mustLoc(t, "America/New_York"), "Apr 29, 2026 2:00 PM"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			tmpl := template.Must(template.New("").Funcs(templateFuncs()).Parse(
+				`{{define "x"}}{{formatDateTime .Time.StartedAt}}{{end}}`))
+
+			h := &handlers{tmpl: tmpl}
+
+			rr := httptest.NewRecorder()
+			h.renderWithLoc(rr, "x", pageData{
+				Time: &tickets.Time{StartedAt: &startedAt},
+			}, tc.loc, true)
+
+			if got := rr.Body.String(); got != tc.want {
+				t.Fatalf("renderWithLoc output = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestRenderWithLocAutoDetectScriptToggle(t *testing.T) {
+	t.Parallel()
+
+	tmpl := template.Must(template.New("").Funcs(templateFuncs()).Parse(
+		`{{define "x"}}{{if not .TimezoneIsSet}}AUTO{{else}}MANUAL{{end}}{{end}}`))
+
+	h := &handlers{tmpl: tmpl}
+
+	for _, tc := range []struct {
+		name  string
+		isSet bool
+		want  string
+	}{
+		{"auto-detect emits when not set", false, "AUTO"},
+		{"auto-detect omitted when set", true, "MANUAL"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rr := httptest.NewRecorder()
+			h.renderWithLoc(rr, "x", pageData{}, time.UTC, tc.isSet)
+
+			if got := rr.Body.String(); got != tc.want {
+				t.Fatalf("got = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }
