@@ -9,6 +9,7 @@ import (
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
+	slowmoreports "git.sr.ht/~mr_mattr/slowmonster/slowmo/reports"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 )
 
@@ -17,6 +18,7 @@ type PullClient interface {
 	client.TicketClient
 	client.TimeClient
 	client.AmountClient
+	client.ReportClient
 }
 
 // Pull fetches all tickets from the server and writes them to the local
@@ -113,6 +115,15 @@ func Pull(c PullClient, loc *time.Location, dataDirOverride string) error {
 		return fmt.Errorf("cleaning up removed tickets: %w", err)
 	}
 
+	executed, err := c.RunReports()
+	if err != nil {
+		return fmt.Errorf("running reports: %w", err)
+	}
+
+	if err := writeReports(baseDir, executed, state, loc); err != nil {
+		return fmt.Errorf("writing reports: %w", err)
+	}
+
 	// Save state.
 	state.LastPull = time.Now().UnixNano()
 
@@ -203,6 +214,61 @@ func trashRemovedTickets(baseDir string, state *State, serverShortIDs map[string
 		}
 
 		state.RemoveTicket(shortID)
+	}
+
+	return nil
+}
+
+// writeReports renders each executed report to Markdown under <baseDir>/reports/,
+// updates state, and trashes any local report file whose name no longer
+// appears in the response.
+func writeReports(baseDir string, executed []*api.ExecutedReport, state *State, loc *time.Location) error {
+	reportsDir := ReportsDir(baseDir)
+
+	if err := os.MkdirAll(reportsDir, 0o700); err != nil {
+		return fmt.Errorf("creating reports directory: %w", err)
+	}
+
+	serverNames := make(map[string]bool, len(executed))
+
+	for _, r := range executed {
+		data := slowmoreports.RenderMarkdown(r, loc)
+
+		if err := os.WriteFile(ReportPath(baseDir, r.GetName()), data, 0o600); err != nil {
+			return fmt.Errorf("writing report %s: %w", r.GetName(), err)
+		}
+
+		serverNames[r.GetName()] = true
+
+		state.SetReport(r.GetName(), time.Now().UnixNano())
+	}
+
+	for name := range state.Reports {
+		if serverNames[name] {
+			continue
+		}
+
+		if err := trashReport(baseDir, name); err != nil {
+			slog.Warn("failed to trash removed report", "name", name, "error", err)
+		}
+
+		state.RemoveReport(name)
+	}
+
+	return nil
+}
+
+func trashReport(baseDir, name string) error {
+	trashBase := ReportsTrashDir(baseDir)
+	if err := os.MkdirAll(trashBase, 0o700); err != nil {
+		return fmt.Errorf("creating trash directory: %w", err)
+	}
+
+	src := ReportPath(baseDir, name)
+	dst := filepath.Join(trashBase, fmt.Sprintf("%s_%d.md", name, time.Now().UnixNano()))
+
+	if err := os.Rename(src, dst); err != nil {
+		return fmt.Errorf("moving %s to trash: %w", name, err)
 	}
 
 	return nil
