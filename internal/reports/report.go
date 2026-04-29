@@ -1,0 +1,165 @@
+package reports
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
+)
+
+// ErrNotFound is returned when a report cannot be found for the given user/name.
+var ErrNotFound = errors.New("report not found")
+
+// Report is a named collection of entries owned by one user.
+type Report struct {
+	CreatedAt time.Time `db:"created_at"`
+	UpdatedAt time.Time `db:"updated_at"`
+	Name      string    `db:"name"`
+	Entries   []Entry
+	ID        uuid.UUID `db:"id"`
+	UserID    uuid.UUID `db:"user_id"`
+}
+
+// Entry is one row in a report: ticket × metric × style × period × goal.
+type Entry struct {
+	CreatedAt time.Time `db:"created_at"`
+	UpdatedAt time.Time `db:"updated_at"`
+	Metric    string    `db:"metric"`
+	Style     string    `db:"style"`
+	Period    string    `db:"period"`
+	ID        uuid.UUID `db:"id"`
+	ReportID  uuid.UUID `db:"report_id"`
+	TicketID  uuid.UUID `db:"ticket_id"`
+	Order     float64   `db:"order"`
+	Goal      float64   `db:"goal"`
+}
+
+// Create inserts a report and its entries inside a single transaction.
+// The caller must have validated name, metric, style, period before calling.
+func Create(ctx context.Context, userID uuid.UUID, name string, entries []Entry) (*Report, error) {
+	if len(entries) == 0 {
+		return nil, fmt.Errorf("report must have at least one entry")
+	}
+
+	tx, err := database.Pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin tx: %w", err)
+	}
+
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	reportID := uuid.Must(uuid.NewV7())
+
+	row := tx.QueryRow(ctx,
+		`INSERT INTO reports (id, user_id, name) VALUES (@id, @user_id, @name)
+		RETURNING id, user_id, name, created_at, updated_at`,
+		pgx.NamedArgs{"id": reportID, "user_id": userID, "name": name})
+
+	var r Report
+	if err := row.Scan(&r.ID, &r.UserID, &r.Name, &r.CreatedAt, &r.UpdatedAt); err != nil {
+		return nil, fmt.Errorf("inserting report: %w", err)
+	}
+
+	r.Entries = make([]Entry, 0, len(entries))
+
+	for i, e := range entries {
+		entryID := uuid.Must(uuid.NewV7())
+
+		entryRow := tx.QueryRow(ctx,
+			`INSERT INTO report_entries (id, report_id, ticket_id, "order", metric, style, period, goal)
+			VALUES (@id, @report_id, @ticket_id, @order, @metric, @style, @period, @goal)
+			RETURNING id, report_id, ticket_id, "order", metric, style, period, goal, created_at, updated_at`,
+			pgx.NamedArgs{
+				"id":        entryID,
+				"report_id": reportID,
+				"ticket_id": e.TicketID,
+				"order":     float64(i),
+				"metric":    e.Metric,
+				"style":     e.Style,
+				"period":    e.Period,
+				"goal":      e.Goal,
+			})
+
+		var inserted Entry
+		if err := entryRow.Scan(&inserted.ID, &inserted.ReportID, &inserted.TicketID, &inserted.Order,
+			&inserted.Metric, &inserted.Style, &inserted.Period, &inserted.Goal,
+			&inserted.CreatedAt, &inserted.UpdatedAt); err != nil {
+			return nil, fmt.Errorf("inserting entry %d: %w", i, err)
+		}
+
+		r.Entries = append(r.Entries, inserted)
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit: %w", err)
+	}
+
+	return &r, nil
+}
+
+// List returns all reports for a user, alphabetically by name, with entries
+// loaded and sorted by order.
+func List(ctx context.Context, userID uuid.UUID) ([]Report, error) {
+	rows, err := database.Pool.Query(ctx,
+		`SELECT id, user_id, name, created_at, updated_at
+		FROM reports WHERE user_id = @user_id ORDER BY name`,
+		pgx.NamedArgs{"user_id": userID})
+	if err != nil {
+		return nil, fmt.Errorf("listing reports: %w", err)
+	}
+
+	reports, err := pgx.CollectRows(rows, pgx.RowToStructByName[Report])
+	if err != nil {
+		return nil, fmt.Errorf("collecting reports: %w", err)
+	}
+
+	for i := range reports {
+		entries, err := entriesForReport(ctx, reports[i].ID)
+		if err != nil {
+			return nil, err
+		}
+
+		reports[i].Entries = entries
+	}
+
+	return reports, nil
+}
+
+func entriesForReport(ctx context.Context, reportID uuid.UUID) ([]Entry, error) {
+	rows, err := database.Pool.Query(ctx,
+		`SELECT id, report_id, ticket_id, "order", metric, style, period, goal, created_at, updated_at
+		FROM report_entries WHERE report_id = @report_id ORDER BY "order"`,
+		pgx.NamedArgs{"report_id": reportID})
+	if err != nil {
+		return nil, fmt.Errorf("listing entries: %w", err)
+	}
+
+	entries, err := pgx.CollectRows(rows, pgx.RowToStructByName[Entry])
+	if err != nil {
+		return nil, fmt.Errorf("collecting entries: %w", err)
+	}
+
+	return entries, nil
+}
+
+// Delete removes a report by name for the given user. Cascade drops entries.
+// Returns ErrNotFound if no row matched.
+func Delete(ctx context.Context, userID uuid.UUID, name string) error {
+	cmd, err := database.Pool.Exec(ctx,
+		`DELETE FROM reports WHERE user_id = @user_id AND name = @name`,
+		pgx.NamedArgs{"user_id": userID, "name": name})
+	if err != nil {
+		return fmt.Errorf("deleting report: %w", err)
+	}
+
+	if cmd.RowsAffected() == 0 {
+		return fmt.Errorf("%w: %q", ErrNotFound, name)
+	}
+
+	return nil
+}
