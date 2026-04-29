@@ -13,15 +13,22 @@ var ErrEditMismatch = errors.New("edit mismatch")
 
 // Returner implements interactor and allows a test to determine the inputs and outputs of an edit.
 type Returner struct {
-	readStr   string
-	readPwd   string
-	selectStr string
-	selectErr error
-	printOut  *bytes.Buffer
-	loc       *time.Location
-	editIn    []byte
-	editOut   []byte
-	editQueue [][]byte
+	readStr     string
+	readPwd     string
+	selectStr   string
+	selectErr   error
+	printOut    *bytes.Buffer
+	loc         *time.Location
+	editIn      []byte
+	editOut     []byte
+	editQueue   [][]byte
+	readQueue   []string
+	selectQueue []selectStep
+}
+
+type selectStep struct {
+	value string
+	err   error
 }
 
 // NewReturner returns an instance of Returner with input and output.
@@ -42,6 +49,23 @@ func (r *Returner) SetEdits(i, o []byte) {
 // Each call to Edit returns the next item in the queue, ignoring input matching.
 func (r *Returner) SetEditQueue(outputs ...[]byte) {
 	r.editQueue = outputs
+}
+
+// SetReadQueue sets a queue of strings returned in order by successive Read calls.
+// Once exhausted, falls back to the value set by SetReads.
+func (r *Returner) SetReadQueue(values ...string) {
+	r.readQueue = append([]string(nil), values...)
+}
+
+// SetSelectQueue sets a queue of values returned in order by successive Select calls.
+// Once exhausted, falls back to the values set by SetSelect.
+func (r *Returner) SetSelectQueue(values ...string) {
+	steps := make([]selectStep, len(values))
+	for i, v := range values {
+		steps[i] = selectStep{value: v}
+	}
+
+	r.selectQueue = steps
 }
 
 // SetReads sets the readStr and readPwd values on the returner.
@@ -68,6 +92,13 @@ func (r *Returner) Wait() error {
 
 // Select returns the stored selectStr and selectErr.
 func (r *Returner) Select(_ []string) (string, error) {
+	if len(r.selectQueue) > 0 {
+		s := r.selectQueue[0]
+		r.selectQueue = r.selectQueue[1:]
+
+		return s.value, s.err
+	}
+
 	return r.selectStr, r.selectErr
 }
 
@@ -111,6 +142,13 @@ func (r *Returner) Displayln(a ...any) {
 
 // Read returns the stored readStr.
 func (r *Returner) Read() (string, error) {
+	if len(r.readQueue) > 0 {
+		v := r.readQueue[0]
+		r.readQueue = r.readQueue[1:]
+
+		return v, nil
+	}
+
 	return r.readStr, nil
 }
 

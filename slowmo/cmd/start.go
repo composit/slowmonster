@@ -7,6 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/picker"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
@@ -23,7 +24,7 @@ func newStartCmd() *cobra.Command {
 			app := appFromCmd(cmd)
 
 			if ticketID == "" {
-				selected, err := pickTicket(app)
+				selected, err := pickTicket(app.Client, app.UI)
 				if err != nil {
 					if errors.Is(err, ui.ErrSelectionCanceled) {
 						return nil
@@ -46,8 +47,8 @@ func newStartCmd() *cobra.Command {
 	return cmd
 }
 
-func pickTicket(app *App) (string, error) {
-	apiTickets, err := app.Client.GetTickets()
+func pickTicket(tc client.TicketClient, u ui.Interactor) (string, error) {
+	apiTickets, err := tc.GetTickets()
 	if err != nil {
 		return "", fmt.Errorf("failed to fetch tickets: %w", err)
 	}
@@ -60,7 +61,7 @@ func pickTicket(app *App) (string, error) {
 		}
 	}
 
-	id, err := picker.Pick(app.UI, items, "open tickets")
+	id, err := picker.Pick(u, items, "open tickets")
 	if err != nil {
 		return "", fmt.Errorf("ticket selection failed: %w", err)
 	}

@@ -10,8 +10,9 @@ import (
 )
 
 const (
-	ticketsDir = "slowmo/tickets"
-	shortIDLen = 8
+	ticketsDir    = "slowmo/tickets"
+	reportsSubdir = "reports"
+	shortIDLen    = 8
 )
 
 // ResolveDataDir returns override if non-empty, otherwise falls back to DataDir.
@@ -84,6 +85,22 @@ func TicketYAMLPath(ticketDir string) string {
 // NotesPath returns the path to notes.slowmo.md within a ticket directory.
 func NotesPath(ticketDir string) string {
 	return filepath.Join(ticketDir, "notes.slowmo.md")
+}
+
+// ReportsDir returns the directory holding generated report Markdown files.
+// It sits at <baseDir>/reports/, parallel to the tickets tree.
+func ReportsDir(baseDir string) string {
+	return filepath.Join(baseDir, reportsSubdir)
+}
+
+// ReportPath returns the path to a single report's Markdown file.
+func ReportPath(baseDir, name string) string {
+	return filepath.Join(ReportsDir(baseDir), name+".md")
+}
+
+// ReportsTrashDir returns the trash directory for removed report files.
+func ReportsTrashDir(baseDir string) string {
+	return filepath.Join(ReportsDir(baseDir), ".trash")
 }
 
 // TrashDir returns the .trash directory under the base data directory.

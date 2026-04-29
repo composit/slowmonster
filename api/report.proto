@@ -3,31 +3,62 @@ package api;
 option go_package = "git.sr.ht/~mr_mattr/slowmonster/api";
 
 service ReportServ {
-  rpc Totals(TotalsQuery) returns (TotalReports) {}
+  rpc CreateReport(CreateReportRequest) returns (Report) {}
+  rpc ListReports(ListReportsRequest) returns (Reports) {}
+  rpc DeleteReport(DeleteReportRequest) returns (DeleteReportResponse) {}
+  rpc RunReports(RunReportsRequest) returns (ExecutedReports) {}
 }
 
-message TotalsQuery {
-  repeated string ticket_ids = 1;
-  int64 start = 2;
-  int64 end = 3;
-  string report_type = 4;
+message CreateReportRequest {
+  string name = 1;
+  repeated ReportEntry entries = 2;
 }
 
-message TotalReports {
-  repeated TotalReport reports = 1;
+message ListReportsRequest {}
+
+message DeleteReportRequest {
+  string name = 1;
 }
 
-message TotalReport {
+message DeleteReportResponse {}
+
+message RunReportsRequest {}
+
+message Report {
+  string id = 1;
+  string name = 2;
+  repeated ReportEntry entries = 3;
+}
+
+message Reports {
+  repeated Report reports = 1;
+}
+
+message ReportEntry {
+  string id = 1;
+  string ticket_id = 2;
+  string metric = 3;
+  string style = 4;
+  string period = 5;
+  double goal = 6;
+}
+
+message ExecutedReports {
+  repeated ExecutedReport reports = 1;
+}
+
+message ExecutedReport {
+  string name = 1;
+  int64 generated_at = 2;
+  repeated ExecutedEntry entries = 3;
+}
+
+message ExecutedEntry {
   string ticket_id = 1;
-  string description = 2;
-  double time_total = 3;
-  double amount_total = 4;
-  repeated Total time_totals = 5;
-  repeated Total amount_totals = 6;
-}
-
-message Total {
-  int64 start_time = 1;
-  int64 end_time = 2;
-  double total = 3;
+  string ticket_description = 2;
+  string metric = 3;
+  string style = 4;
+  string period = 5;
+  double goal = 6;
+  double value = 7;
 }
