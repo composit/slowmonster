@@ -99,6 +99,10 @@ func runOne(ctx context.Context, userID uuid.UUID, def *Report, now time.Time) (
 }
 
 func runEntry(ctx context.Context, userID uuid.UUID, e *Entry, now time.Time) (ExecutedEntry, error) {
+	if err := ValidateMetric(e.Metric); err != nil {
+		return ExecutedEntry{}, err
+	}
+
 	dur, days := WindowFor(e.Period)
 	start := now.Add(-dur)
 
