@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"text/template"
@@ -32,41 +33,42 @@ var skipExact = map[string]bool{
 	"zone1970.tab":      true,
 }
 
-func zoneinfoZip() string {
-	// Prefer the system zoneinfo directory if present.
+// zoneinfoSource returns the path to the zoneinfo source. If the system
+// zoneinfo directory exists, returns ("/usr/share/zoneinfo", true) — the
+// caller walks it. Otherwise returns the path to Go's bundled zoneinfo.zip
+// and (path, false). Exits with an error if neither is available.
+func zoneinfoSource() (path string, isDir bool) {
 	const sysDir = "/usr/share/zoneinfo"
-	if _, err := os.Stat(sysDir); err == nil {
-		return "" // signal: use filesystem walk instead
+	if info, err := os.Stat(sysDir); err == nil && info.IsDir() {
+		return sysDir, true
 	}
 
-	// Fall back to Go's bundled zoneinfo.zip.
-	goroot := os.Getenv("GOROOT")
-	if goroot == "" {
-		goroot = filepath.Join(os.Getenv("HOME"), "go")
-		if _, err := os.Stat(filepath.Join(goroot, "lib", "time", "zoneinfo.zip")); err != nil {
-			// Try the standard installed location.
-			goroot = "/usr/local/go"
-		}
+	zipPath := filepath.Join(runtime.GOROOT(), "lib", "time", "zoneinfo.zip")
+	if _, err := os.Stat(zipPath); err != nil {
+		fmt.Fprintf(os.Stderr,
+			"no zoneinfo source: %s missing and %s not readable: %v\n",
+			sysDir, zipPath, err)
+		os.Exit(1)
 	}
-	return filepath.Join(goroot, "lib", "time", "zoneinfo.zip")
+
+	return zipPath, false
 }
 
 func main() {
 	var names []string
 
-	zipPath := zoneinfoZip()
+	src, isDir := zoneinfoSource()
 
-	if zipPath == "" {
+	if isDir {
 		// Walk the system zoneinfo directory.
-		const sysDir = "/usr/share/zoneinfo"
-		err := filepath.WalkDir(sysDir, func(path string, d os.DirEntry, err error) error {
+		err := filepath.WalkDir(src, func(path string, d os.DirEntry, err error) error {
 			if err != nil {
 				return err
 			}
 			if d.IsDir() {
 				return nil
 			}
-			rel, err := filepath.Rel(sysDir, path)
+			rel, err := filepath.Rel(src, path)
 			if err != nil {
 				return err
 			}
@@ -90,9 +92,9 @@ func main() {
 		}
 	} else {
 		// Read from Go's bundled zoneinfo.zip.
-		r, err := zip.OpenReader(zipPath)
+		r, err := zip.OpenReader(src)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "open zoneinfo.zip (%s): %v\n", zipPath, err)
+			fmt.Fprintf(os.Stderr, "open zoneinfo.zip (%s): %v\n", src, err)
 			os.Exit(1)
 		}
 		defer r.Close()
@@ -120,6 +122,11 @@ func main() {
 			}
 			names = append(names, rel)
 		}
+	}
+
+	if len(names) == 0 {
+		fmt.Fprintln(os.Stderr, "no zones discovered; refusing to write empty zones.go")
+		os.Exit(1)
 	}
 
 	sort.Strings(names)
