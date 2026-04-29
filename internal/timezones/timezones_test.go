@@ -1,0 +1,76 @@
+package timezones_test
+
+import (
+	"testing"
+	"time"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/timezones"
+)
+
+func strPtr(s string) *string { return &s }
+
+func TestLoad(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		in   *string
+		want string
+	}{
+		{"nil falls back to UTC", nil, "UTC"},
+		{"empty string falls back to UTC", strPtr(""), "UTC"},
+		{"explicit UTC", strPtr("UTC"), "UTC"},
+		{"valid IANA name", strPtr("America/New_York"), "America/New_York"},
+		{"unknown name falls back to UTC", strPtr("Mars/Olympus_Mons"), "UTC"},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := timezones.Load(tc.in)
+			if got == nil {
+				t.Fatalf("Load returned nil; want non-nil location")
+			}
+
+			if got.String() != tc.want {
+				t.Fatalf("Load(%v).String() = %q, want %q", tc.in, got.String(), tc.want)
+			}
+		})
+	}
+}
+
+func TestLoadReturnsTimeUTCSentinelForUTC(t *testing.T) {
+	t.Parallel()
+
+	got := timezones.Load(strPtr("UTC"))
+	if got != time.UTC {
+		t.Fatalf("Load(\"UTC\") = %p, want time.UTC (%p)", got, time.UTC)
+	}
+}
+
+func TestValidate(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		in      string
+		wantErr bool
+	}{
+		{"valid IANA name", "America/New_York", false},
+		{"explicit UTC", "UTC", false},
+		{"empty rejected", "", true},
+		{"unknown rejected", "Mars/Olympus_Mons", true},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			err := timezones.Validate(tc.in)
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("Validate(%q) err = %v, wantErr %v", tc.in, err, tc.wantErr)
+			}
+		})
+	}
+}
