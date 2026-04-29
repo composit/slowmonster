@@ -19,6 +19,7 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/internal/auth"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/keys"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
+	"git.sr.ht/~mr_mattr/slowmonster/internal/timezones"
 )
 
 type handlers struct {
@@ -28,17 +29,20 @@ type handlers struct {
 }
 
 type pageData struct {
-	Title       string
-	Ticket      *tickets.Ticket
-	Tickets     []tickets.Ticket
-	Times       []tickets.Time
-	Amounts     []tickets.Amount
-	Time        *tickets.Time
-	Amount      *tickets.Amount
-	Breadcrumbs []tickets.Ticket
-	ParentID    string
-	RunningTime *tickets.Time
-	Error       string
+	Title         string
+	Ticket        *tickets.Ticket
+	Tickets       []tickets.Ticket
+	Times         []tickets.Time
+	Amounts       []tickets.Amount
+	Time          *tickets.Time
+	Amount        *tickets.Amount
+	Breadcrumbs   []tickets.Ticket
+	ParentID      string
+	RunningTime   *tickets.Time
+	Error         string
+	TimezoneName  string
+	TimezoneIsSet bool
+	IANAZones     []string
 }
 
 func userIDFromRequest(r *http.Request) uuid.UUID {
@@ -58,7 +62,7 @@ func isHTMX(r *http.Request) bool {
 
 // loginPage renders the login form.
 func (h *handlers) loginPage(w http.ResponseWriter, r *http.Request) {
-	h.render(w, "login.html", pageData{Title: "Login"})
+	h.render(w, r, "login.html", pageData{Title: "Login"})
 }
 
 // loginSubmit processes the login form.
@@ -69,7 +73,7 @@ func (h *handlers) loginSubmit(w http.ResponseWriter, r *http.Request) {
 	session, err := auth.Login(r.Context(), username, password, h.privateKeyFile)
 	if err != nil {
 		slog.Warn("login failed", "username", username, "error", err)
-		h.render(w, "login.html", pageData{Title: "Login", Error: "Invalid username or password"})
+		h.render(w, r, "login.html", pageData{Title: "Login", Error: "Invalid username or password"})
 
 		return
 	}
@@ -102,7 +106,7 @@ func (h *handlers) rootTickets(w http.ResponseWriter, r *http.Request) {
 	openTix := filterOpen(tix)
 	tickets.SortForDisplay(openTix, time.Now())
 
-	h.render(w, "ticket_list_page.html", pageData{
+	h.render(w, r, "ticket_list_page.html", pageData{
 		Title:   "Tickets",
 		Tickets: openTix,
 	})
@@ -150,17 +154,17 @@ func (h *handlers) ticketDetail(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if isHTMX(r) {
-		h.render(w, "ticket_detail_partial.html", data)
+		h.render(w, r, "ticket_detail_partial.html", data)
 		return
 	}
 
-	h.render(w, "ticket_detail_page.html", data)
+	h.render(w, r, "ticket_detail_page.html", data)
 }
 
 // newTicketForm renders the create ticket form.
 func (h *handlers) newTicketForm(w http.ResponseWriter, r *http.Request) {
 	parentID := r.URL.Query().Get("parent_id")
-	h.render(w, "ticket_form.html", pageData{Title: "New Ticket", ParentID: parentID})
+	h.render(w, r, "ticket_form.html", pageData{Title: "New Ticket", ParentID: parentID})
 }
 
 // createTicket handles the ticket creation form submission.
@@ -265,7 +269,7 @@ func (h *handlers) editTicketForm(w http.ResponseWriter, r *http.Request) {
 		return amountedAtOrZero(&amounts[i]).After(amountedAtOrZero(&amounts[j]))
 	})
 
-	h.render(w, "ticket_form.html", pageData{
+	h.render(w, r, "ticket_form.html", pageData{
 		Title:   "Edit Ticket",
 		Ticket:  ticket,
 		Times:   times,
@@ -373,7 +377,7 @@ func (h *handlers) toggleClosed(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.render(w, "ticket_closed_control", pageData{Ticket: ticket})
+	h.render(w, r, "ticket_closed_control", pageData{Ticket: ticket})
 }
 
 // toggleComplete toggles the completed_at timestamp on a ticket.
@@ -405,7 +409,7 @@ func (h *handlers) toggleComplete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.render(w, "ticket_list_item", pageData{Ticket: ticket})
+	h.render(w, r, "ticket_list_item", pageData{Ticket: ticket})
 }
 
 // startTimer starts a new time entry for a ticket.
@@ -439,7 +443,7 @@ func (h *handlers) startTimer(w http.ResponseWriter, r *http.Request) {
 
 		running := getRunningTime(r, userID, ticketID)
 
-		h.render(w, "timer_controls.html", pageData{Ticket: ticket, RunningTime: running})
+		h.render(w, r, "timer_controls.html", pageData{Ticket: ticket, RunningTime: running})
 
 		return
 	}
@@ -466,7 +470,7 @@ func (h *handlers) stopTimer(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 
-			h.render(w, "timer_controls.html", pageData{Ticket: ticket})
+			h.render(w, r, "timer_controls.html", pageData{Ticket: ticket})
 
 			return
 		}
@@ -492,7 +496,7 @@ func (h *handlers) stopTimer(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		h.render(w, "timer_controls.html", pageData{Ticket: ticket})
+		h.render(w, r, "timer_controls.html", pageData{Ticket: ticket})
 
 		return
 	}
@@ -516,7 +520,7 @@ func (h *handlers) currentTimers(w http.ResponseWriter, r *http.Request) {
 	}
 
 	_ = times // TODO: render current timers template
-	h.render(w, "current_timers.html", pageData{Title: "Running Timers"})
+	h.render(w, r, "current_timers.html", pageData{Title: "Running Timers"})
 }
 
 // reorderTickets accepts a JSON body with an ordered list of ticket IDs
@@ -552,8 +556,36 @@ func (h *handlers) reorderTickets(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (h *handlers) render(w http.ResponseWriter, name string, data pageData) {
-	if err := h.tmpl.ExecuteTemplate(w, name, data); err != nil {
+func (h *handlers) render(w http.ResponseWriter, r *http.Request, name string, data pageData) {
+	loc, _ := r.Context().Value(keys.Timezone{}).(*time.Location)
+	if loc == nil {
+		loc = time.UTC
+	}
+
+	isSet, _ := r.Context().Value(keys.TimezoneIsSet{}).(bool)
+
+	h.renderWithLoc(w, name, data, loc, isSet)
+}
+
+// renderWithLoc renders name with the supplied loc and TimezoneIsSet flag,
+// bypassing the request context. Used by setTimezone to render the freshly
+// updated footer (the middleware-loaded loc is stale by the time we save).
+func (h *handlers) renderWithLoc(w http.ResponseWriter, name string, data pageData, loc *time.Location, isSet bool) {
+	data.TimezoneName = loc.String()
+	data.TimezoneIsSet = isSet
+	data.IANAZones = timezones.IANAZones
+
+	tmpl, err := h.tmpl.Clone()
+	if err != nil {
+		slog.Error("template clone", "error", err)
+		http.Error(w, "Something went wrong", http.StatusInternalServerError)
+
+		return
+	}
+
+	tmpl = tmpl.Funcs(timezoneAwareFuncs(loc))
+
+	if err := tmpl.ExecuteTemplate(w, name, data); err != nil {
 		slog.Error("template render error", "template", name, "error", err)
 	}
 }
@@ -707,7 +739,7 @@ func (h *handlers) createTime(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.render(w, "time_row.html", pageData{Time: created})
+	h.render(w, r, "time_row.html", pageData{Time: created})
 }
 
 // updateTime saves changes to started_at and ended_at on a time record.
@@ -749,7 +781,7 @@ func (h *handlers) updateTime(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.render(w, "time_row.html", pageData{Time: updated})
+	h.render(w, r, "time_row.html", pageData{Time: updated})
 }
 
 // deleteTime removes a time record. Responds 204; HTMX swaps the row out.
@@ -803,7 +835,7 @@ func (h *handlers) createAmount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.render(w, "amount_row.html", pageData{Amount: created})
+	h.render(w, r, "amount_row.html", pageData{Amount: created})
 }
 
 // updateAmount saves changes to amount and amounted_at on an amount record.
@@ -845,7 +877,7 @@ func (h *handlers) updateAmount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.render(w, "amount_row.html", pageData{Amount: updated})
+	h.render(w, r, "amount_row.html", pageData{Amount: updated})
 }
 
 // deleteAmount removes an amount record. Responds 204; HTMX swaps the row out.
