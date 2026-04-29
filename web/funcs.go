@@ -5,7 +5,24 @@ import (
 	"time"
 )
 
+// dateLayout is the calendar-date display format used by formatDate.
+const dateLayout = "Jan 2, 2006"
+
+// dateTimeLayout is the wall-clock display format used by formatDateTime.
+const dateTimeLayout = "Jan 2, 2006 3:04 PM"
+
+// dateInputLayout matches the value format of <input type="date">.
+const dateInputLayout = "2006-01-02"
+
+// dateTimeInputLayout matches the value format of <input type="datetime-local">.
+const dateTimeInputLayout = "2006-01-02T15:04"
+
+// templateFuncs is registered at parse time. The four format funcs here are
+// stubs returning empty strings — they exist so templates parse outside of a
+// request. Per-request rendering shadows them via timezoneAwareFuncs.
 func templateFuncs() template.FuncMap { //nolint:funlen // template func registry
+	stub := func(*time.Time) string { return "" }
+
 	return template.FuncMap{
 		"dict": func(values ...any) map[string]any {
 			if len(values)%2 != 0 {
@@ -25,34 +42,10 @@ func templateFuncs() template.FuncMap { //nolint:funlen // template func registr
 
 			return m
 		},
-		"formatDate": func(t *time.Time) string {
-			if t == nil {
-				return ""
-			}
-
-			return t.Format("Jan 2, 2006")
-		},
-		"formatDateTime": func(t *time.Time) string {
-			if t == nil {
-				return ""
-			}
-
-			return t.Format("Jan 2, 2006 3:04 PM")
-		},
-		"formatDateInput": func(t *time.Time) string {
-			if t == nil {
-				return ""
-			}
-
-			return t.Format("2006-01-02")
-		},
-		"formatDateTimeInput": func(t *time.Time) string {
-			if t == nil {
-				return ""
-			}
-
-			return t.Format("2006-01-02T15:04")
-		},
+		"formatDate":          stub,
+		"formatDateTime":      stub,
+		"formatDateInput":     stub,
+		"formatDateTimeInput": stub,
 		"deref": func(s *string) string {
 			if s == nil {
 				return ""
@@ -70,5 +63,27 @@ func templateFuncs() template.FuncMap { //nolint:funlen // template func registr
 		"isOpen": func(t *time.Time) bool {
 			return t == nil
 		},
+	}
+}
+
+// timezoneAwareFuncs returns a FuncMap that overrides the four format funcs
+// with versions that convert the input time into loc before formatting. Bind
+// per-request with template.Clone().Funcs(timezoneAwareFuncs(loc)).
+func timezoneAwareFuncs(loc *time.Location) template.FuncMap {
+	format := func(layout string) func(*time.Time) string {
+		return func(t *time.Time) string {
+			if t == nil {
+				return ""
+			}
+
+			return t.In(loc).Format(layout)
+		}
+	}
+
+	return template.FuncMap{
+		"formatDate":          format(dateLayout),
+		"formatDateTime":      format(dateTimeLayout),
+		"formatDateInput":     format(dateInputLayout),
+		"formatDateTimeInput": format(dateTimeInputLayout),
 	}
 }
