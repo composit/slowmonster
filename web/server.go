@@ -77,6 +77,7 @@ func NewServer(port int, cfg Config) (*http.Server, error) {
 	mux.Handle("POST /tickets/{id}/amounts", h.requireAuth(http.HandlerFunc(h.createAmount)))
 	mux.Handle("POST /amounts/{id}", h.requireAuth(http.HandlerFunc(h.updateAmount)))
 	mux.Handle("DELETE /amounts/{id}", h.requireAuth(http.HandlerFunc(h.deleteAmount)))
+	mux.Handle("POST /settings/timezone", h.requireAuth(http.HandlerFunc(h.setTimezone)))
 
 	loggedMux := requestLogger(mux)
 

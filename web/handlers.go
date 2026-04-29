@@ -901,3 +901,39 @@ func (h *handlers) deleteAmount(w http.ResponseWriter, r *http.Request) {
 
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// setTimezone validates the submitted IANA name, persists it on the user, and
+// re-renders the footer (HTMX) or 303s back to the referer (non-HTMX).
+func (h *handlers) setTimezone(w http.ResponseWriter, r *http.Request) {
+	userID := userIDFromRequest(r)
+	name := strings.TrimSpace(r.FormValue("timezone"))
+
+	if err := timezones.Validate(name); err != nil {
+		http.Error(w, "invalid timezone", http.StatusBadRequest)
+		return
+	}
+
+	if err := auth.UpdateUserTimezone(r.Context(), userID, name); err != nil {
+		h.serverError(w, "updating timezone", err)
+		return
+	}
+
+	if isHTMX(r) {
+		loc, lerr := time.LoadLocation(name)
+		if lerr != nil {
+			// Should not happen — Validate just succeeded — but be safe.
+			loc = time.UTC
+		}
+
+		h.renderWithLoc(w, "footer", pageData{}, loc, true)
+
+		return
+	}
+
+	redirectTo := r.Header.Get("Referer")
+	if redirectTo == "" {
+		redirectTo = "/"
+	}
+
+	http.Redirect(w, r, redirectTo, http.StatusSeeOther)
+}
