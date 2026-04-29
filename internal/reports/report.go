@@ -10,10 +10,15 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
+	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
 
 // ErrNotFound is returned when a report cannot be found for the given user/name.
 var ErrNotFound = errors.New("report not found")
+
+// ErrTicketNotOwned is returned when an entry references a ticket that does
+// not belong to the calling user (or does not exist).
+var ErrTicketNotOwned = errors.New("ticket not owned by user")
 
 // Report is a named collection of entries owned by one user.
 type Report struct {
@@ -41,9 +46,15 @@ type Entry struct {
 
 // Create inserts a report and its entries inside a single transaction.
 // The caller must have validated name, metric, style, period before calling.
+// Ticket ownership is enforced here: any entry referencing a ticket not owned
+// by userID returns ErrTicketNotOwned.
 func Create(ctx context.Context, userID uuid.UUID, name string, entries []Entry) (*Report, error) {
 	if len(entries) == 0 {
 		return nil, fmt.Errorf("report must have at least one entry")
+	}
+
+	if err := checkTicketOwnership(ctx, userID, entries); err != nil {
+		return nil, err
 	}
 
 	tx, err := database.Pool.Begin(ctx)
@@ -145,6 +156,24 @@ func entriesForReport(ctx context.Context, reportID uuid.UUID) ([]Entry, error) 
 	}
 
 	return entries, nil
+}
+
+func checkTicketOwnership(ctx context.Context, userID uuid.UUID, entries []Entry) error {
+	seen := make(map[uuid.UUID]bool, len(entries))
+
+	for _, e := range entries {
+		if seen[e.TicketID] {
+			continue
+		}
+
+		seen[e.TicketID] = true
+
+		if _, err := tickets.GetTicketByID(ctx, userID, e.TicketID); err != nil {
+			return fmt.Errorf("%w: %s", ErrTicketNotOwned, e.TicketID)
+		}
+	}
+
+	return nil
 }
 
 // Delete removes a report by name for the given user. Cascade drops entries.
