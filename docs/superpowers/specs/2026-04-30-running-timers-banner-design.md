@@ -58,8 +58,12 @@ RunningTimers []tickets.Time
 `tickets.Time` already carries the joined `Description` from the tickets
 table, so the banner needs no additional query for ticket descriptions.
 
-`handlers.render` populates `RunningTimers` exactly once per full-page
-render. Implementation:
+`handlers.render` populates `RunningTimers` on every authenticated call,
+including partial responses (HTMX swaps for timer/time/amount rows etc.).
+The cost is a single indexed query per render and is accepted as the
+tradeoff for keeping population in one place rather than opting in per
+call site. Partial templates that don't reference `RunningTimers` simply
+discard the field. Implementation:
 
 1. Read `userID` from request context using `userIDFromRequest`. Skip the
    query if context has no user ID (defensive — current routing means
