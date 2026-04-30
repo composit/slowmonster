@@ -11,15 +11,18 @@ x-claude: &claude-base
     dockerfile: dev/Dockerfile.claude
     network: host
   command: ["claude"]
-  working_dir: /src
+  working_dir: /home/user/codes/src
   volumes:
-    - ..:/src
+    - ..:/home/user/codes/src
     - keys:/keys:ro
     - claude-home:/home/user
+    - ~/.claude/CLAUDE.md:/home/user/.claude/CLAUDE.md
+    - ~/codes/CLAUDE.md:/home/user/codes/CLAUDE.md
     - /etc/claude-code/managed-settings.json:/etc/claude-code/managed-settings.json:ro
     - ~/.config/codetyper/hooks/enforce-codetyper-commit.sh:/home/user/.config/codetyper/hooks/enforce-codetyper-commit.sh
     - ~/.config/codetyper/gitconfig:/home/user/.config/codetyper/gitconfig
     - /run/agenix/claude-code-github-ssh:/run/agenix/claude-code-github-ssh:ro
+    - ~/codes/worktrees/slowmonster:/home/user/codes/worktrees
   environment:
     HOME: /home/user
     SLOWMOSRV_DB_USER: slowmonster
