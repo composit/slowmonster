@@ -518,25 +518,6 @@ func (h *handlers) stopTimer(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/tickets/"+ticketID.String(), http.StatusSeeOther)
 }
 
-// currentTimers shows all running timers.
-func (h *handlers) currentTimers(w http.ResponseWriter, r *http.Request) {
-	userID := userIDFromRequest(r)
-
-	query := &tickets.TimeQuery{
-		UserID:    userID,
-		OmitEnded: true,
-	}
-
-	times, err := tickets.GetTimesByUserID(r.Context(), userID, query)
-	if err != nil {
-		h.serverError(w, "loading current timers", err)
-		return
-	}
-
-	_ = times // TODO: render current timers template
-	h.render(w, r, "current_timers.html", pageData{Title: "Running Timers"})
-}
-
 // reorderTickets accepts a JSON body with an ordered list of ticket IDs
 // and persists that ordering.
 func (h *handlers) reorderTickets(w http.ResponseWriter, r *http.Request) {
