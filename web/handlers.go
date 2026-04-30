@@ -466,6 +466,12 @@ func (h *handlers) stopTimer(w http.ResponseWriter, r *http.Request) {
 	running := getRunningTime(r, userID, ticketID)
 	if running == nil {
 		if isHTMX(r) {
+			if r.Header.Get("HX-Target") == "running-banner" {
+				h.render(w, r, "running_banner", pageData{})
+
+				return
+			}
+
 			ticket, ticketErr := tickets.GetTicketByID(r.Context(), userID, ticketID)
 			if ticketErr != nil {
 				h.serverError(w, "fetching ticket", ticketErr)
@@ -492,6 +498,12 @@ func (h *handlers) stopTimer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if isHTMX(r) {
+		if r.Header.Get("HX-Target") == "running-banner" {
+			h.render(w, r, "running_banner", pageData{})
+
+			return
+		}
+
 		ticket, ticketErr := tickets.GetTicketByID(r.Context(), userID, ticketID)
 		if ticketErr != nil {
 			h.serverError(w, "fetching ticket after timer stop", ticketErr)
