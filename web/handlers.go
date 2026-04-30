@@ -39,6 +39,7 @@ type pageData struct {
 	Breadcrumbs   []tickets.Ticket
 	ParentID      string
 	RunningTime   *tickets.Time
+	RunningTimers []tickets.Time
 	Error         string
 	TimezoneName  string
 	TimezoneIsSet bool
