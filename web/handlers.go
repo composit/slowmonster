@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"encoding/json"
 	"errors"
@@ -565,6 +566,10 @@ func (h *handlers) render(w http.ResponseWriter, r *http.Request, name string, d
 
 	isSet, _ := r.Context().Value(keys.TimezoneIsSet{}).(bool)
 
+	if userID, ok := r.Context().Value(keys.UserID{}).(uuid.UUID); ok {
+		data.RunningTimers = loadRunningTimers(r.Context(), userID)
+	}
+
 	h.renderWithLoc(w, name, data, loc, isSet)
 }
 
@@ -676,6 +681,27 @@ func getRunningTime(r *http.Request, userID, ticketID uuid.UUID) *tickets.Time {
 	}
 
 	return nil
+}
+
+// loadRunningTimers returns the user's currently running timers (no ended_at),
+// sorted oldest-first by started_at so the longest-running timer appears at
+// the top of the banner. Errors are logged and swallowed: a stale or missing
+// banner must not 500 the underlying page.
+func loadRunningTimers(ctx context.Context, userID uuid.UUID) []tickets.Time {
+	times, err := tickets.GetTimesByUserID(ctx, userID, &tickets.TimeQuery{
+		UserID:    userID,
+		OmitEnded: true,
+	})
+	if err != nil {
+		slog.Warn("loading running timers", "user_id", userID, "error", err)
+		return nil
+	}
+
+	sort.Slice(times, func(i, j int) bool {
+		return startedAtOrZero(&times[i]).Before(startedAtOrZero(&times[j]))
+	})
+
+	return times
 }
 
 // startedAtOrZero returns t.StartedAt or the zero time if nil. Used for
