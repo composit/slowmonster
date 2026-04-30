@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
 
@@ -148,5 +150,64 @@ func TestRenderWithLocAutoDetectScriptToggle(t *testing.T) {
 				t.Fatalf("got = %q, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestRunningBannerEmptyRendersNothing(t *testing.T) {
+	t.Parallel()
+
+	tmpl := template.Must(template.New("").Funcs(templateFuncs()).
+		ParseFS(templateFS, "templates/running_banner.html"))
+
+	h := &handlers{tmpl: tmpl}
+
+	rr := httptest.NewRecorder()
+	h.renderWithLoc(rr, "running_banner", pageData{RunningTimers: nil}, time.UTC, true)
+
+	if got := strings.TrimSpace(rr.Body.String()); got != "" {
+		t.Fatalf("running_banner with no timers = %q, want empty", got)
+	}
+}
+
+func TestRunningBannerPopulatedRendersRows(t *testing.T) {
+	t.Parallel()
+
+	tmpl := template.Must(template.New("").Funcs(templateFuncs()).
+		ParseFS(templateFS, "templates/running_banner.html"))
+
+	h := &handlers{tmpl: tmpl}
+
+	startA := time.Date(2026, 4, 30, 14, 0, 0, 0, time.UTC)
+	startB := time.Date(2026, 4, 30, 15, 30, 0, 0, time.UTC)
+	ticketA := uuid.New()
+	ticketB := uuid.New()
+
+	data := pageData{RunningTimers: []tickets.Time{
+		{ID: uuid.New(), TicketID: ticketA, Description: "Write design doc", StartedAt: &startA},
+		{ID: uuid.New(), TicketID: ticketB, Description: "Review PR", StartedAt: &startB},
+	}}
+
+	rr := httptest.NewRecorder()
+	h.renderWithLoc(rr, "running_banner", data, time.UTC, true)
+
+	body := rr.Body.String()
+
+	wantSubs := []string{
+		`id="running-banner"`,
+		`href="/tickets/` + ticketA.String() + `"`,
+		`href="/tickets/` + ticketB.String() + `"`,
+		`Write design doc`,
+		`Review PR`,
+		`since Apr 30, 2026 2:00 PM`,
+		`since Apr 30, 2026 3:30 PM`,
+		`hx-post="/tickets/` + ticketA.String() + `/stop"`,
+		`hx-target="#running-banner"`,
+		`>Stop</button>`,
+	}
+
+	for _, s := range wantSubs {
+		if !strings.Contains(body, s) {
+			t.Errorf("running_banner body missing %q\nbody:\n%s", s, body)
+		}
 	}
 }

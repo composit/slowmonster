@@ -1,0 +1,16 @@
+{{define "running_banner"}}
+{{if .RunningTimers}}
+<aside id="running-banner" class="running-banner">
+  {{range .RunningTimers}}
+  <div class="running-banner-row">
+    <a href="/tickets/{{.TicketID}}" class="running-banner-link">{{.Description}}</a>
+    <span class="running-banner-since">since {{formatDateTime .StartedAt}}</span>
+    <button hx-post="/tickets/{{.TicketID}}/stop"
+            hx-target="#running-banner"
+            hx-swap="outerHTML"
+            class="button danger small">Stop</button>
+  </div>
+  {{end}}
+</aside>
+{{end}}
+{{end}}
