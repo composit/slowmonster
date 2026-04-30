@@ -201,6 +201,7 @@ func TestRunningBannerPopulatedRendersRows(t *testing.T) {
 		`since Apr 30, 2026 2:00 PM`,
 		`since Apr 30, 2026 3:30 PM`,
 		`hx-post="/tickets/` + ticketA.String() + `/stop"`,
+		`hx-post="/tickets/` + ticketB.String() + `/stop"`,
 		`hx-target="#running-banner"`,
 		`>Stop</button>`,
 	}
