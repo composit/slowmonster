@@ -697,9 +697,10 @@ func loadRunningTimers(ctx context.Context, userID uuid.UUID) []tickets.Time {
 	return times
 }
 
-// startedAtOrZero returns t.StartedAt or the zero time if nil. Used for
-// sorting time records by start (newest first), where a nil started_at sinks
-// to the bottom.
+// startedAtOrZero returns t.StartedAt or the zero time if nil. Used in
+// time-record sort comparators; callers choose direction. With nil treated
+// as zero time, nil started_at floats to the top of an oldest-first sort
+// and to the bottom of a newest-first sort.
 func startedAtOrZero(t *tickets.Time) time.Time {
 	if t.StartedAt == nil {
 		return time.Time{}
