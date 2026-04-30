@@ -499,3 +499,41 @@ dialog .dialog-actions {
   justify-content: flex-end;
   gap: 0.5rem;
 }
+
+/* Running timers banner — top of every authenticated full page */
+.running-banner {
+  margin: 0 0 1rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--color-running);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.running-banner-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.running-banner-link {
+  flex: 1;
+  color: var(--color-text);
+  text-decoration: none;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.running-banner-link:hover {
+  text-decoration: underline;
+}
+
+.running-banner-since {
+  color: var(--color-muted);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
