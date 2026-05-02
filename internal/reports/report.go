@@ -30,7 +30,7 @@ type Report struct {
 	CreatedAt time.Time `db:"created_at"`
 	UpdatedAt time.Time `db:"updated_at"`
 	Name      string    `db:"name"`
-	Entries   []Entry
+	Entries   []Entry   `db:"-"`
 	ID        uuid.UUID `db:"id"`
 	UserID    uuid.UUID `db:"user_id"`
 }
