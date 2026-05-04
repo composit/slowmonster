@@ -64,6 +64,7 @@ func serve(ctx context.Context, grpcPort, httpPort int, privateKeyFile, publicKe
 	)
 
 	api.RegisterAmountServServer(grpcServer, &s)
+	api.RegisterInvoiceServServer(grpcServer, &s)
 	api.RegisterReportServServer(grpcServer, &s)
 	api.RegisterSessionServServer(grpcServer, &s)
 	api.RegisterTicketServServer(grpcServer, &s)

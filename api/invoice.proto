@@ -1,0 +1,28 @@
+syntax = "proto3";
+package api;
+option go_package = "git.sr.ht/~mr_mattr/slowmonster/api";
+
+service InvoiceServ {
+  rpc GenerateInvoice(GenerateInvoiceRequest) returns (Invoice) {}
+}
+
+message GenerateInvoiceRequest {
+  string ticket_id = 1;
+  int32 year = 2;
+  int32 month = 3;
+}
+
+message Invoice {
+  string ticket_id = 1;
+  string ticket_description = 2;
+  int64 period_start = 3;
+  int64 period_end = 4;
+  repeated InvoiceLine lines = 5;
+}
+
+message InvoiceLine {
+  string ticket_id = 1;
+  string ticket_description = 2;
+  double time_hours = 3;
+  double amount_total = 4;
+}

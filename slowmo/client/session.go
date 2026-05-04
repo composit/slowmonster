@@ -29,6 +29,7 @@ type Session struct {
 	times    api.TimeServClient
 	amounts  api.AmountServClient
 	reports  api.ReportServClient
+	invoices api.InvoiceServClient
 	users    api.UserServClient
 	sessions api.SessionServClient
 }
@@ -64,6 +65,7 @@ func NewSession(baseURL string, port int, tokenFile string, skipTLS bool) (*Sess
 	s.times = api.NewTimeServClient(s.Conn)
 	s.amounts = api.NewAmountServClient(s.Conn)
 	s.reports = api.NewReportServClient(s.Conn)
+	s.invoices = api.NewInvoiceServClient(s.Conn)
 	s.users = api.NewUserServClient(s.Conn)
 	s.sessions = api.NewSessionServClient(s.Conn)
 
