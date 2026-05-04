@@ -1175,7 +1175,6 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -1285,10 +1284,6 @@ func promptInt(u ui.Interactor, prompt string, minVal, maxVal int) (int, error) 
 		return n, nil
 	}
 }
-
-// Compile-time assertion: a *time.Location is what the renderer expects.
-// Documented here so future readers see why u.Location() is passed through.
-var _ *time.Location = (*time.Location)(nil)
 ```
 
 - [ ] **Step 2: Register the command in `root.go`**
