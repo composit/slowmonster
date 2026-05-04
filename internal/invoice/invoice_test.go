@@ -96,7 +96,34 @@ func TestBuildLinesEmptyInputReturnsEmpty(t *testing.T) {
 	t.Parallel()
 
 	got := invoice.BuildLines(nil)
+	if got == nil {
+		t.Fatal("got nil, want non-nil empty slice")
+	}
+
 	if len(got) != 0 {
 		t.Errorf("len: got %d want 0", len(got))
+	}
+}
+
+func TestBuildLinesPreservesInputOrderOnDescriptionTies(t *testing.T) {
+	t.Parallel()
+
+	id1 := uuid.MustParse("00000000-0000-0000-0000-000000000001")
+	id2 := uuid.MustParse("00000000-0000-0000-0000-000000000002")
+	id3 := uuid.MustParse("00000000-0000-0000-0000-000000000003")
+
+	in := []tickets.TicketTotals{
+		{TicketID: id1, Description: "Design", TimeTotal: 1, AmountTotal: 0},
+		{TicketID: id2, Description: "design", TimeTotal: 2, AmountTotal: 0},
+		{TicketID: id3, Description: "design", TimeTotal: 3, AmountTotal: 0},
+	}
+
+	got := invoice.BuildLines(in)
+
+	wantIDs := []uuid.UUID{id1, id2, id3}
+	for i, ln := range got {
+		if ln.TicketID != wantIDs[i] {
+			t.Errorf("position %d: got %v want %v", i, ln.TicketID, wantIDs[i])
+		}
 	}
 }

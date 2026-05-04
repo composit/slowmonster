@@ -47,7 +47,7 @@ func BuildLines(totals []tickets.TicketTotals) []Line {
 		})
 	}
 
-	sort.Slice(out, func(i, j int) bool {
+	sort.SliceStable(out, func(i, j int) bool {
 		return strings.ToLower(out[i].Description) < strings.ToLower(out[j].Description)
 	})
 
