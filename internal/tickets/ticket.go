@@ -16,6 +16,10 @@ import (
 // ErrCycleDetected is returned when setting a parent would create a cycle in the ticket hierarchy.
 var ErrCycleDetected = errors.New("setting this parent would create a cycle")
 
+// ErrUnclosedDescendants is returned when an update would close a ticket
+// that still has un-closed descendants.
+var ErrUnclosedDescendants = errors.New("ticket has un-closed descendants")
+
 // ErrNotFound is returned when a record could not be found, typically
 // because it does not exist or is not owned by the authenticated user.
 var ErrNotFound = errors.New("not found")
@@ -291,6 +295,35 @@ func isAncestor(ctx context.Context, ticketID, startID uuid.UUID) (bool, error) 
 	).Scan(&exists)
 	if err != nil {
 		return false, fmt.Errorf("checking ancestor chain: %w", err)
+	}
+
+	return exists, nil
+}
+
+// hasUnclosedDescendant reports whether ticketID has any descendant
+// (at any depth) whose closed_at is NULL. Scoped to userID to match
+// the rest of the package's user isolation; cross-user parent_id rows
+// (which should not exist) cannot participate in the walk.
+func hasUnclosedDescendant(ctx context.Context, userID, ticketID uuid.UUID) (bool, error) {
+	var exists bool
+
+	err := database.Pool.QueryRow(ctx,
+		`WITH RECURSIVE descendants AS (
+			SELECT id, closed_at FROM tickets
+			WHERE parent_id = @ticket_id AND user_id = @user_id
+			UNION ALL
+			SELECT t.id, t.closed_at FROM tickets t
+			JOIN descendants d ON t.parent_id = d.id
+			WHERE t.user_id = @user_id
+		)
+		SELECT EXISTS (SELECT 1 FROM descendants WHERE closed_at IS NULL)`,
+		pgx.NamedArgs{
+			"ticket_id": ticketID,
+			"user_id":   userID,
+		},
+	).Scan(&exists)
+	if err != nil {
+		return false, fmt.Errorf("checking descendants: %w", err)
 	}
 
 	return exists, nil
