@@ -64,13 +64,13 @@ func TestRenderMarkdownAllCombinations(t *testing.T) {
 		"_Generated 2026-04-28T14:30:00Z_",
 		"| Ticket",
 		"Tckt-1 (a1b2c3d4)",
-		"| time | total | 4 | 87:30 | 100:00 | -12:30 |",
+		"| time | total | 4 | 87:30 | 100:00 | 87.5% | -12:30 |",
 		"Tckt-2 (e5f6a7b8)",
-		"| time | average | 1 | 2:15/day | 3:00 | -0:45/day |",
+		"| time | average | 1 | 2:15/day | 3:00 | 75.0% | -0:45/day |",
 		"Tckt-3 (c9d0e1f2)",
-		"| amount | total | 52 | 425.50 | 1000.00 | -574.50 |",
+		"| amount | total | 52 | 425.50 | 1000.00 | 42.5% | -574.50 |",
 		"Tckt-4 (3344aabb)",
-		"| amount | average | 1 | 12.50/day | 20.00 | -7.50/day |",
+		"| amount | average | 1 | 12.50/day | 20.00 | 62.5% | -7.50/day |",
 	}
 
 	for _, want := range wantSubstrings {
@@ -127,8 +127,66 @@ func TestRenderMarkdownPositiveDelta(t *testing.T) {
 
 	got := string(reports.RenderMarkdown(exec, time.UTC))
 
-	if !strings.Contains(got, "| 15.00 | 10.00 | 5.00 |") {
+	if !strings.Contains(got, "| 15.00 | 10.00 | 150.0% | 5.00 |") {
 		t.Errorf("expected unsigned positive delta:\n%s", got)
+	}
+}
+
+func TestRenderMarkdownSortsByPercentAscending(t *testing.T) {
+	t.Parallel()
+
+	exec := &api.ExecutedReport{
+		Name:        "r",
+		GeneratedAt: time.Date(2026, 4, 28, 0, 0, 0, 0, time.UTC).UnixNano(),
+		Entries: []*api.ExecutedEntry{
+			{
+				TicketId:          "00000000-0000-0000-0000-000000000001",
+				TicketDescription: "high",
+				Metric:            "amount",
+				Style:             "total",
+				PeriodWeeks:       1,
+				Goal:              10,
+				Value:             9, // 90%
+			},
+			{
+				TicketId:          "00000000-0000-0000-0000-000000000002",
+				TicketDescription: "low",
+				Metric:            "amount",
+				Style:             "total",
+				PeriodWeeks:       1,
+				Goal:              10,
+				Value:             1, // 10%
+			},
+			{
+				TicketId:          "00000000-0000-0000-0000-000000000003",
+				TicketDescription: "nogoal",
+				Metric:            "amount",
+				Style:             "total",
+				PeriodWeeks:       1,
+				Goal:              0,
+				Value:             5,
+			},
+			{
+				TicketId:          "00000000-0000-0000-0000-000000000004",
+				TicketDescription: "mid",
+				Metric:            "amount",
+				Style:             "total",
+				PeriodWeeks:       1,
+				Goal:              10,
+				Value:             5, // 50%
+			},
+		},
+	}
+
+	got := string(reports.RenderMarkdown(exec, time.UTC))
+
+	low := strings.Index(got, "low (")
+	mid := strings.Index(got, "mid (")
+	high := strings.Index(got, "high (")
+	nogoal := strings.Index(got, "nogoal (")
+
+	if low >= mid || mid >= high || high >= nogoal {
+		t.Errorf("expected ascending percent order (low, mid, high, nogoal), got:\n%s", got)
 	}
 }
 

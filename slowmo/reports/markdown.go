@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"fmt"
 	"math"
+	"sort"
 	"strings"
 	"time"
 
@@ -25,17 +26,23 @@ func RenderMarkdown(r *api.ExecutedReport, loc *time.Location) []byte {
 	generated := time.Unix(0, r.GetGeneratedAt()).In(loc)
 	fmt.Fprintf(&b, "_Generated %s_\n\n", generated.Format(time.RFC3339))
 
-	fmt.Fprintln(&b, "| Ticket | Metric | Style | Weeks | Value | Goal | Δ |")
-	fmt.Fprintln(&b, "|--------|--------|-------|-------|-------|------|---|")
+	fmt.Fprintln(&b, "| Ticket | Metric | Style | Weeks | Value | Goal | % | Δ |")
+	fmt.Fprintln(&b, "|--------|--------|-------|-------|-------|------|---|---|")
 
-	for _, e := range r.GetEntries() {
-		fmt.Fprintf(&b, "| %s | %s | %s | %d | %s | %s | %s |\n",
+	entries := append([]*api.ExecutedEntry(nil), r.GetEntries()...)
+	sort.SliceStable(entries, func(i, j int) bool {
+		return percent(entries[i]) < percent(entries[j])
+	})
+
+	for _, e := range entries {
+		fmt.Fprintf(&b, "| %s | %s | %s | %d | %s | %s | %s | %s |\n",
 			ticketCell(e),
 			e.GetMetric(),
 			e.GetStyle(),
 			e.GetPeriodWeeks(),
 			valueCell(e),
 			goalCell(e),
+			percentCell(e),
 			deltaCell(e),
 		)
 	}
@@ -78,6 +85,23 @@ func goalCell(e *api.ExecutedEntry) string {
 	}
 
 	return fmt.Sprintf("%.2f", e.GetGoal())
+}
+
+func percentCell(e *api.ExecutedEntry) string {
+	if e.GetGoal() == 0 {
+		return ""
+	}
+
+	return fmt.Sprintf("%.1f%%", percent(e))
+}
+
+func percent(e *api.ExecutedEntry) float64 {
+	goal := e.GetGoal()
+	if goal == 0 {
+		return math.Inf(1)
+	}
+
+	return e.GetValue() / goal * 100
 }
 
 func deltaCell(e *api.ExecutedEntry) string {
