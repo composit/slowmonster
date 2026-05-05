@@ -224,6 +224,17 @@ func UpdateTicket(ctx context.Context, userID uuid.UUID, ticket *Ticket) (*Ticke
 		applyRecurrence(newTicket, time.Now())
 	}
 
+	if originalOld.ClosedAt == nil && newTicket.ClosedAt != nil {
+		hasOpen, descErr := hasUnclosedDescendant(ctx, userID, newTicket.ID)
+		if descErr != nil {
+			return &Ticket{}, fmt.Errorf("checking descendants on close: %w", descErr)
+		}
+
+		if hasOpen {
+			return &Ticket{}, ErrUnclosedDescendants
+		}
+	}
+
 	if err := validateTicket(newTicket); err != nil {
 		return &Ticket{}, fmt.Errorf("invalid ticket: %w", err)
 	}
