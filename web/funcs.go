@@ -3,6 +3,8 @@ package web
 import (
 	"html/template"
 	"time"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/reports"
 )
 
 // dateLayout is the calendar-date display format used by formatDate.
@@ -20,7 +22,7 @@ const dateTimeInputLayout = "2006-01-02T15:04"
 // templateFuncs is registered at parse time. The four format funcs here are
 // stubs returning empty strings — they exist so templates parse outside of a
 // request. Per-request rendering shadows them via timezoneAwareFuncs.
-func templateFuncs() template.FuncMap { //nolint:funlen // template func registry
+func templateFuncs() template.FuncMap {
 	stub := func(*time.Time) string { return "" }
 
 	return template.FuncMap{
@@ -63,6 +65,10 @@ func templateFuncs() template.FuncMap { //nolint:funlen // template func registr
 		"isOpen": func(t *time.Time) bool {
 			return t == nil
 		},
+		"formatValue":   reports.FormatValue,
+		"formatGoal":    reports.FormatGoal,
+		"formatPercent": reports.FormatPercent,
+		"formatDelta":   reports.FormatDelta,
 	}
 }
 

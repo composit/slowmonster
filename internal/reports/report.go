@@ -151,6 +151,36 @@ func List(ctx context.Context, userID uuid.UUID) ([]Report, error) {
 	return reports, nil
 }
 
+// GetByName returns one report by name for the given user, with entries
+// loaded and sorted by order. Returns ErrNotFound if no row matches.
+func GetByName(ctx context.Context, userID uuid.UUID, name string) (*Report, error) {
+	rows, err := database.Pool.Query(ctx,
+		`SELECT id, user_id, name, created_at, updated_at
+		FROM reports WHERE user_id = @user_id AND name = @name`,
+		pgx.NamedArgs{"user_id": userID, "name": name})
+	if err != nil {
+		return nil, fmt.Errorf("fetching report by name: %w", err)
+	}
+
+	r, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[Report])
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, fmt.Errorf("%w: %q", ErrNotFound, name)
+		}
+
+		return nil, fmt.Errorf("collecting report row: %w", err)
+	}
+
+	entries, err := entriesForReport(ctx, r.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	r.Entries = entries
+
+	return &r, nil
+}
+
 func entriesForReport(ctx context.Context, reportID uuid.UUID) ([]Entry, error) {
 	rows, err := database.Pool.Query(ctx,
 		`SELECT id, report_id, ticket_id, "order", metric, style, period_weeks, goal, created_at, updated_at

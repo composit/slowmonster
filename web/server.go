@@ -78,6 +78,11 @@ func NewServer(port int, cfg Config) (*http.Server, error) {
 	mux.Handle("DELETE /amounts/{id}", h.requireAuth(http.HandlerFunc(h.deleteAmount)))
 	mux.Handle("POST /settings/timezone", h.requireAuth(http.HandlerFunc(h.setTimezone)))
 
+	mux.Handle("GET /reports", h.requireAuth(http.HandlerFunc(h.reportsIndex)))
+	mux.Handle("GET /reports/{name}", h.requireAuth(http.HandlerFunc(h.reportDetail)))
+	mux.Handle("GET /priority", h.requireAuth(http.HandlerFunc(h.prioritiesIndex)))
+	mux.Handle("GET /priority/{n}", h.requireAuth(http.HandlerFunc(h.priorityPage)))
+
 	loggedMux := requestLogger(mux)
 
 	server := &http.Server{

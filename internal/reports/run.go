@@ -3,6 +3,7 @@ package reports
 import (
 	"context"
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/google/uuid"
@@ -76,6 +77,13 @@ func RunAll(ctx context.Context, userID uuid.UUID) ([]Executed, error) {
 	return out, nil
 }
 
+// RunOne executes a single report definition at the current wall-clock time.
+// Use this when the caller already has the *Report (e.g., from GetByName) and
+// only needs one Executed result.
+func RunOne(ctx context.Context, userID uuid.UUID, def *Report) (Executed, error) {
+	return runOne(ctx, userID, def, time.Now().UTC())
+}
+
 func runOne(ctx context.Context, userID uuid.UUID, def *Report, now time.Time) (Executed, error) {
 	out := Executed{
 		Name:        def.Name,
@@ -93,6 +101,26 @@ func runOne(ctx context.Context, userID uuid.UUID, def *Report, now time.Time) (
 	}
 
 	return out, nil
+}
+
+// GeneratedAtPtr returns a pointer to the report's generation time. Templates
+// using `formatDateTime` require a pointer.
+func (e *Executed) GeneratedAtPtr() *time.Time {
+	return &e.GeneratedAt
+}
+
+// EntriesByPercent returns the entries sorted ascending by Percent
+// (value/goal). Used by the HTML and Markdown renderers to put the
+// most-behind-goal rows first.
+func (e *Executed) EntriesByPercent() []ExecutedEntry {
+	out := make([]ExecutedEntry, len(e.Entries))
+	copy(out, e.Entries)
+
+	sort.SliceStable(out, func(i, j int) bool {
+		return Percent(out[i].Value, out[i].Goal) < Percent(out[j].Value, out[j].Goal)
+	})
+
+	return out
 }
 
 func runEntry(ctx context.Context, userID uuid.UUID, e *Entry, now time.Time) (ExecutedEntry, error) {

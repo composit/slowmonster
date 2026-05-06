@@ -4,18 +4,15 @@ package reports
 import (
 	"bytes"
 	"fmt"
-	"math"
 	"sort"
 	"strings"
 	"time"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
+	internalreports "git.sr.ht/~mr_mattr/slowmonster/internal/reports"
 )
 
-const (
-	shortIDLen     = 8
-	minutesPerHour = 60
-)
+const shortIDLen = 8
 
 // RenderMarkdown converts an ExecutedReport into a Markdown document.
 func RenderMarkdown(r *api.ExecutedReport, loc *time.Location) []byte {
@@ -31,7 +28,8 @@ func RenderMarkdown(r *api.ExecutedReport, loc *time.Location) []byte {
 
 	entries := append([]*api.ExecutedEntry(nil), r.GetEntries()...)
 	sort.SliceStable(entries, func(i, j int) bool {
-		return percent(entries[i]) < percent(entries[j])
+		return internalreports.Percent(entries[i].GetValue(), entries[i].GetGoal()) <
+			internalreports.Percent(entries[j].GetValue(), entries[j].GetGoal())
 	})
 
 	for _, e := range entries {
@@ -40,10 +38,10 @@ func RenderMarkdown(r *api.ExecutedReport, loc *time.Location) []byte {
 			e.GetMetric(),
 			e.GetStyle(),
 			e.GetPeriodWeeks(),
-			valueCell(e),
-			goalCell(e),
-			percentCell(e),
-			deltaCell(e),
+			internalreports.FormatValue(e.GetMetric(), e.GetStyle(), e.GetValue()),
+			internalreports.FormatGoal(e.GetMetric(), e.GetGoal()),
+			internalreports.FormatPercent(e.GetValue(), e.GetGoal()),
+			internalreports.FormatDelta(e.GetMetric(), e.GetStyle(), e.GetValue(), e.GetGoal()),
 		)
 	}
 
@@ -62,75 +60,4 @@ func shortID(full string) string {
 	}
 
 	return full[len(full)-shortIDLen:]
-}
-
-func valueCell(e *api.ExecutedEntry) string {
-	switch {
-	case e.GetMetric() == "time" && e.GetStyle() == "total":
-		return formatHoursMinutes(e.GetValue())
-	case e.GetMetric() == "time" && e.GetStyle() == "average":
-		return formatHoursMinutes(e.GetValue()) + "/day"
-	case e.GetMetric() == "amount" && e.GetStyle() == "total":
-		return fmt.Sprintf("%.2f", e.GetValue())
-	case e.GetMetric() == "amount" && e.GetStyle() == "average":
-		return fmt.Sprintf("%.2f/day", e.GetValue())
-	}
-
-	return ""
-}
-
-func goalCell(e *api.ExecutedEntry) string {
-	if e.GetMetric() == "time" {
-		return formatHoursMinutes(e.GetGoal())
-	}
-
-	return fmt.Sprintf("%.2f", e.GetGoal())
-}
-
-func percentCell(e *api.ExecutedEntry) string {
-	if e.GetGoal() == 0 {
-		return ""
-	}
-
-	return fmt.Sprintf("%.1f%%", percent(e))
-}
-
-func percent(e *api.ExecutedEntry) float64 {
-	goal := e.GetGoal()
-	if goal == 0 {
-		return math.Inf(1)
-	}
-
-	return e.GetValue() / goal * 100
-}
-
-func deltaCell(e *api.ExecutedEntry) string {
-	delta := e.GetValue() - e.GetGoal()
-
-	sign := ""
-	if delta < 0 {
-		sign = "-"
-		delta = -delta
-	}
-
-	switch {
-	case e.GetMetric() == "time" && e.GetStyle() == "total":
-		return sign + formatHoursMinutes(delta)
-	case e.GetMetric() == "time" && e.GetStyle() == "average":
-		return sign + formatHoursMinutes(delta) + "/day"
-	case e.GetMetric() == "amount" && e.GetStyle() == "total":
-		return fmt.Sprintf("%s%.2f", sign, delta)
-	case e.GetMetric() == "amount" && e.GetStyle() == "average":
-		return fmt.Sprintf("%s%.2f/day", sign, delta)
-	}
-
-	return ""
-}
-
-func formatHoursMinutes(hours float64) string {
-	totalMinutes := int(math.Round(hours * minutesPerHour))
-	h := totalMinutes / minutesPerHour
-	m := totalMinutes % minutesPerHour
-
-	return fmt.Sprintf("%d:%02d", h, m)
 }

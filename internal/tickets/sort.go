@@ -12,8 +12,8 @@ func SortForDisplay(tix []Ticket, now time.Time) {
 	oneWeek := now.Add(7 * 24 * time.Hour)
 
 	sort.SliceStable(tix, func(i, j int) bool {
-		pi, hi := ticketEffectivePriority(&tix[i], now, oneWeek)
-		pj, hj := ticketEffectivePriority(&tix[j], now, oneWeek)
+		pi, hi := EffectivePriority(&tix[i], now, oneWeek)
+		pj, hj := EffectivePriority(&tix[j], now, oneWeek)
 
 		if hi != hj {
 			return hi
@@ -39,13 +39,13 @@ func SortForDisplay(tix []Ticket, now time.Time) {
 	})
 }
 
-// ticketEffectivePriority computes the display priority for an internal ticket,
+// EffectivePriority computes the display priority for an internal ticket,
 // mirroring the groupTickets logic from the CLI reorder session:
 //   - Priority 1: explicit priority=1 or due within 7 days
 //   - Priority 2: explicit priority=2 or start_time <= now
 //   - Priority N (N>=3): explicit priority=N
 //   - Unprioritized: everything else (hasPriority=false)
-func ticketEffectivePriority(t *Ticket, now, oneWeek time.Time) (priority int64, hasPriority bool) {
+func EffectivePriority(t *Ticket, now, oneWeek time.Time) (priority int64, hasPriority bool) {
 	if t.Priority != nil && *t.Priority == 1 {
 		return 1, true
 	}

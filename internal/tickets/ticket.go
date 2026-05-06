@@ -139,6 +139,86 @@ func GetAncestors(ctx context.Context, userID, ticketID uuid.UUID) ([]Ticket, er
 	return ancestors, nil
 }
 
+// GetAncestorsForMany returns the ancestor chain for each leaf ticket ID,
+// scoped to userID. Each value slice is ordered immediate-parent-first →
+// root-last (matching GetAncestors). Tickets with no parent get a nil slice
+// (treated identically to empty by len() and range). Empty input returns an empty map.
+//
+// Implementation: one recursive CTE walks parent_id upward from each leaf,
+// tagging rows with the originating leaf so the caller can demultiplex.
+func GetAncestorsForMany(ctx context.Context, userID uuid.UUID, ticketIDs []uuid.UUID) (map[uuid.UUID][]Ticket, error) { //nolint:funlen // long SQL query body
+	out := make(map[uuid.UUID][]Ticket, len(ticketIDs))
+
+	if len(ticketIDs) == 0 {
+		return out, nil
+	}
+
+	for _, id := range ticketIDs {
+		out[id] = nil
+	}
+
+	rows, err := database.Pool.Query(ctx,
+		`WITH RECURSIVE walk AS (
+			SELECT t.id AS leaf_id,
+			       p.id, p.user_id, p.description, p.notes, p.closed_at, p.completed_at,
+			       p.days_in_week, p.priority, p."order", p.parent_id, p.start_time, p.due_date,
+			       p.recurrence_count, p.recurrence_unit, p.start_time_anchor, p.due_date_anchor,
+			       p.created_at, p.updated_at,
+			       1 AS depth
+			FROM tickets t
+			JOIN tickets p ON p.id = t.parent_id AND p.user_id = @user_id
+			WHERE t.id = ANY(@ids) AND t.user_id = @user_id
+			UNION ALL
+			SELECT w.leaf_id,
+			       p.id, p.user_id, p.description, p.notes, p.closed_at, p.completed_at,
+			       p.days_in_week, p.priority, p."order", p.parent_id, p.start_time, p.due_date,
+			       p.recurrence_count, p.recurrence_unit, p.start_time_anchor, p.due_date_anchor,
+			       p.created_at, p.updated_at,
+			       w.depth + 1
+			FROM walk w
+			JOIN tickets p ON p.id = w.parent_id AND p.user_id = @user_id
+		)
+		SELECT leaf_id, id, user_id, description, notes, closed_at, completed_at,
+		       days_in_week, priority, "order", parent_id, start_time, due_date,
+		       recurrence_count, recurrence_unit, start_time_anchor, due_date_anchor,
+		       created_at, updated_at, depth
+		FROM walk
+		ORDER BY leaf_id, depth ASC`,
+		pgx.NamedArgs{"user_id": userID, "ids": ticketIDs})
+	if err != nil {
+		return nil, fmt.Errorf("fetching ancestors for many: %w", err)
+	}
+
+	defer rows.Close()
+
+	for rows.Next() {
+		var (
+			leafID uuid.UUID
+			t      Ticket
+			depth  int
+		)
+
+		if err := rows.Scan(
+			&leafID,
+			&t.ID, &t.UserID, &t.Description, &t.Notes, &t.ClosedAt, &t.CompletedAt,
+			&t.DaysInWeek, &t.Priority, &t.Order, &t.ParentID, &t.StartTime, &t.DueDate,
+			&t.RecurrenceCount, &t.RecurrenceUnit, &t.StartTimeAnchor, &t.DueDateAnchor,
+			&t.CreatedAt, &t.UpdatedAt,
+			&depth,
+		); err != nil {
+			return nil, fmt.Errorf("scanning ancestor row: %w", err)
+		}
+
+		out[leafID] = append(out[leafID], t)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterating ancestor rows: %w", err)
+	}
+
+	return out, nil
+}
+
 // CreateTicket adds a ticket record to the database.
 func CreateTicket(ctx context.Context, userID uuid.UUID, ticket *Ticket) (*Ticket, error) {
 	ticket.UserID = userID

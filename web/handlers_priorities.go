@@ -1,0 +1,178 @@
+package web
+
+import (
+	"net/http"
+	"sort"
+	"strconv"
+	"time"
+
+	"github.com/google/uuid"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
+)
+
+// priorityCount is one row on the priorities index page.
+type priorityCount struct {
+	Level int64
+	Count int
+}
+
+// priorityRow is one row on a single priority page: the ticket plus its
+// ancestor chain (root → immediate parent) for breadcrumb display.
+type priorityRow struct {
+	Ancestors []tickets.Ticket
+	Ticket    tickets.Ticket
+}
+
+// prioritiesIndex renders the index of priority levels at which the user has
+// at least one open ticket.
+func (h *handlers) prioritiesIndex(w http.ResponseWriter, r *http.Request) {
+	userID := userIDFromRequest(r)
+
+	all, err := tickets.GetTicketsByUserID(r.Context(), userID)
+	if err != nil {
+		h.serverError(w, "loading tickets", err)
+		return
+	}
+
+	open := filterOpen(all)
+	levels := bucketByPriority(open, time.Now())
+
+	h.render(w, r, "priorities_list_page.html", pageData{
+		Title:          "Priorities",
+		PriorityLevels: levels,
+	})
+}
+
+// priorityPage renders a flat list of all open tickets at effective priority N.
+func (h *handlers) priorityPage(w http.ResponseWriter, r *http.Request) { //nolint:cyclop // sequential fetch-and-filter naturally accretes branches
+	userID := userIDFromRequest(r)
+
+	level, err := strconv.ParseInt(r.PathValue("n"), 10, 64)
+	if err != nil || level <= 0 {
+		http.NotFound(w, r)
+		return
+	}
+
+	all, err := tickets.GetTicketsByUserID(r.Context(), userID)
+	if err != nil {
+		h.serverError(w, "loading tickets", err)
+		return
+	}
+
+	open := filterOpen(all)
+
+	now := time.Now()
+	oneWeek := now.Add(7 * 24 * time.Hour)
+
+	matches := make([]tickets.Ticket, 0)
+
+	for i := range open {
+		p, has := tickets.EffectivePriority(&open[i], now, oneWeek)
+		if has && p == level {
+			matches = append(matches, open[i])
+		}
+	}
+
+	ids := make([]uuid.UUID, 0, len(matches))
+	for i := range matches {
+		ids = append(ids, matches[i].ID)
+	}
+
+	ancestorsByID, err := tickets.GetAncestorsForMany(r.Context(), userID, ids)
+	if err != nil {
+		h.serverError(w, "loading breadcrumb ancestors", err)
+		return
+	}
+
+	rows := make([]priorityRow, 0, len(matches))
+	for i := range matches {
+		// GetAncestorsForMany returns parent → root; reverse to root → parent
+		// for display.
+		anc := ancestorsByID[matches[i].ID]
+		reversed := make([]tickets.Ticket, len(anc))
+
+		for j := range anc {
+			reversed[len(anc)-1-j] = anc[j]
+		}
+
+		rows = append(rows, priorityRow{Ticket: matches[i], Ancestors: reversed})
+	}
+
+	sortPriorityRows(rows)
+
+	h.render(w, r, "priority_page.html", pageData{
+		Title:         "Priority",
+		PriorityLevel: level,
+		PriorityRows:  rows,
+	})
+}
+
+// bucketByPriority groups tickets by effective priority and returns the
+// non-empty buckets sorted by level ascending. Tickets with no effective
+// priority are dropped.
+func bucketByPriority(tix []tickets.Ticket, now time.Time) []priorityCount {
+	oneWeek := now.Add(7 * 24 * time.Hour)
+
+	counts := make(map[int64]int)
+
+	for i := range tix {
+		p, has := tickets.EffectivePriority(&tix[i], now, oneWeek)
+		if !has {
+			continue
+		}
+
+		counts[p]++
+	}
+
+	out := make([]priorityCount, 0, len(counts))
+	for level, c := range counts {
+		out = append(out, priorityCount{Level: level, Count: c})
+	}
+
+	sort.Slice(out, func(i, j int) bool {
+		return out[i].Level < out[j].Level
+	})
+
+	return out
+}
+
+// sortPriorityRows orders rows for display within one priority bucket:
+// due_date asc (nil last), then start_time asc (nil last), then id asc.
+// `order` is intentionally ignored — it is per-parent and not comparable
+// across the tree.
+func sortPriorityRows(rows []priorityRow) {
+	sort.SliceStable(rows, func(i, j int) bool {
+		ti, tj := rows[i].Ticket, rows[j].Ticket
+
+		if v := compareNilLast(ti.DueDate, tj.DueDate); v != 0 {
+			return v < 0
+		}
+
+		if v := compareNilLast(ti.StartTime, tj.StartTime); v != 0 {
+			return v < 0
+		}
+
+		return ti.ID.String() < tj.ID.String()
+	})
+}
+
+// compareNilLast returns a negative, zero, or positive integer comparing two
+// optional times. Nil sorts after a present value (so it sinks to the bottom
+// of an ascending sort).
+func compareNilLast(a, b *time.Time) int {
+	switch {
+	case a == nil && b == nil:
+		return 0
+	case a == nil:
+		return 1
+	case b == nil:
+		return -1
+	case a.Before(*b):
+		return -1
+	case a.After(*b):
+		return 1
+	}
+
+	return 0
+}

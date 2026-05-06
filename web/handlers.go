@@ -19,6 +19,7 @@ import (
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/auth"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/keys"
+	"git.sr.ht/~mr_mattr/slowmonster/internal/reports"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/timezones"
 )
@@ -45,6 +46,14 @@ type pageData struct {
 	TimezoneName  string
 	TimezoneIsSet bool
 	IANAZones     []string
+
+	Reports  []reports.Report
+	Report   *reports.Report
+	Executed *reports.Executed
+
+	PriorityLevels []priorityCount
+	PriorityLevel  int64
+	PriorityRows   []priorityRow
 }
 
 func userIDFromRequest(r *http.Request) uuid.UUID {

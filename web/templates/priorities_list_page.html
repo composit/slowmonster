@@ -1,0 +1,31 @@
+{{define "priorities_list_page.html"}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  {{template "head"}}
+  <title>Priorities - slowmonster</title>
+</head>
+<body>
+  {{template "nav"}}
+  <main>
+    {{template "running_banner" .}}
+    <div class="page-header">
+      <h1>Priorities</h1>
+    </div>
+    {{if .PriorityLevels}}
+    <ul class="priorities-list">
+      {{range .PriorityLevels}}
+      <li>
+        <a href="/priority/{{.Level}}" hx-get="/priority/{{.Level}}" hx-target="main" hx-push-url="true">P{{.Level}}</a>
+        <span class="muted">({{.Count}})</span>
+      </li>
+      {{end}}
+    </ul>
+    {{else}}
+    <p class="empty">No prioritized tickets.</p>
+    {{end}}
+  </main>
+  {{template "footer" .}}
+</body>
+</html>
+{{end}}

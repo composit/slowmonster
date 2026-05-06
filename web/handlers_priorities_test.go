@@ -1,0 +1,111 @@
+package web
+
+import (
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
+)
+
+func TestBucketByPriorityIgnoresUnprioritised(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 5, 5, 12, 0, 0, 0, time.UTC)
+
+	int64p := func(n int64) *int64 { return &n }
+	soon := now.Add(2 * 24 * time.Hour)
+
+	tix := []tickets.Ticket{
+		{ID: uuid.New(), Priority: int64p(1)},
+		{ID: uuid.New(), Priority: int64p(1)},
+		{ID: uuid.New(), DueDate: &soon}, // implicit P1
+		{ID: uuid.New(), Priority: int64p(3)},
+		{ID: uuid.New()}, // unprioritised, must not appear
+	}
+
+	got := bucketByPriority(tix, now)
+
+	wantP1, wantP3 := 3, 1
+
+	var p1, p3 int
+
+	for _, b := range got {
+		switch b.Level {
+		case 1:
+			p1 = b.Count
+		case 3:
+			p3 = b.Count
+		default:
+			t.Errorf("unexpected level %d in bucket result", b.Level)
+		}
+	}
+
+	if p1 != wantP1 {
+		t.Errorf("P1 count = %d, want %d", p1, wantP1)
+	}
+
+	if p3 != wantP3 {
+		t.Errorf("P3 count = %d, want %d", p3, wantP3)
+	}
+}
+
+func TestBucketByPriorityResultIsSortedAscending(t *testing.T) {
+	t.Parallel()
+
+	now := time.Now()
+
+	int64p := func(n int64) *int64 { return &n }
+
+	tix := []tickets.Ticket{
+		{ID: uuid.New(), Priority: int64p(5)},
+		{ID: uuid.New(), Priority: int64p(1)},
+		{ID: uuid.New(), Priority: int64p(3)},
+	}
+
+	got := bucketByPriority(tix, now)
+
+	prev := int64(0)
+	for _, b := range got {
+		if b.Level <= prev {
+			t.Errorf("levels not strictly ascending: %d after %d", b.Level, prev)
+		}
+
+		prev = b.Level
+	}
+}
+
+func TestSortPriorityRowsDueThenStartThenID(t *testing.T) {
+	t.Parallel()
+
+	id := func(b byte) uuid.UUID {
+		var u uuid.UUID
+
+		u[0] = b
+
+		return u
+	}
+
+	timeAt := func(day int) *time.Time {
+		v := time.Date(2026, 5, day, 0, 0, 0, 0, time.UTC)
+		return &v
+	}
+
+	rows := []priorityRow{
+		{Ticket: tickets.Ticket{ID: id(3), DueDate: timeAt(20)}},
+		{Ticket: tickets.Ticket{ID: id(1)}}, // no due date, no start time
+		{Ticket: tickets.Ticket{ID: id(2), DueDate: timeAt(10)}},
+		{Ticket: tickets.Ticket{ID: id(4), StartTime: timeAt(5)}},
+	}
+
+	sortPriorityRows(rows)
+
+	wantOrder := []byte{2, 3, 4, 1}
+
+	for i, want := range wantOrder {
+		if rows[i].Ticket.ID[0] != want {
+			t.Errorf("position %d: got id starting %d, want %d", i, rows[i].Ticket.ID[0], want)
+		}
+	}
+}
