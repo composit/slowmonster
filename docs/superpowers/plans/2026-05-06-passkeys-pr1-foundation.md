@@ -80,7 +80,7 @@ CREATE TABLE webauthn_credentials (
     last_used_at    TIMESTAMPTZ
 );
 
-CREATE INDEX webauthn_credentials_user_id_idx ON webauthn_credentials (user_id);
+CREATE INDEX idx_webauthn_credentials_user_id ON webauthn_credentials (user_id);
 ```
 
 - [ ] **Step 2: Write the down migration**
@@ -128,7 +128,7 @@ CREATE TABLE cli_tokens (
     revoked_at    TIMESTAMPTZ
 );
 
-CREATE INDEX cli_tokens_user_id_idx ON cli_tokens (user_id);
+CREATE INDEX idx_cli_tokens_user_id ON cli_tokens (user_id);
 ```
 
 - [ ] **Step 2: Write the down migration**
@@ -177,7 +177,7 @@ CREATE TABLE recovery_codes (
     used_at     TIMESTAMPTZ
 );
 
-CREATE INDEX recovery_codes_user_id_idx ON recovery_codes (user_id);
+CREATE INDEX idx_recovery_codes_user_id ON recovery_codes (user_id);
 ```
 
 - [ ] **Step 2: Write the down migration**
@@ -227,8 +227,8 @@ CREATE TABLE device_codes (
     denied_at             TIMESTAMPTZ
 );
 
-CREATE INDEX device_codes_user_code_idx ON device_codes (user_code);
-CREATE INDEX device_codes_expires_at_idx ON device_codes (expires_at);
+CREATE INDEX idx_device_codes_user_code ON device_codes (user_code);
+CREATE INDEX idx_device_codes_expires_at ON device_codes (expires_at);
 ```
 
 - [ ] **Step 2: Write the down migration**
