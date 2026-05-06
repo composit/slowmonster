@@ -1,0 +1,22 @@
+{{define "recovery_codes.html"}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  {{template "head" .}}
+  <title>Recovery codes - slowmonster</title>
+</head>
+<body>
+  {{template "nav" .}}
+  <main>
+    <h1>Recovery codes</h1>
+    <p>You have <strong>{{.RecoveryCodeCount}}</strong> unused recovery codes.</p>
+    <form method="POST" action="/recovery-codes/regenerate" onsubmit="return confirm('Regenerate? This invalidates all existing codes.');">
+      <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+      <button type="submit">Regenerate codes</button>
+    </form>
+    <p><a href="/passkeys">Back to passkeys</a></p>
+  </main>
+  {{template "footer" .}}
+</body>
+</html>
+{{end}}

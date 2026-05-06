@@ -43,6 +43,7 @@ type pageData struct {
 	Times             []tickets.Time
 	Amounts           []tickets.Amount
 	Credentials       []credentials.Credential
+	RecoveryCodes     []string
 	RecoveryCodeCount int
 	Time              *tickets.Time
 	Amount            *tickets.Amount

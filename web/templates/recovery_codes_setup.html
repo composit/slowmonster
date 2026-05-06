@@ -1,0 +1,26 @@
+{{define "recovery_codes_setup.html"}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  {{template "head" .}}
+  <title>Recovery codes - slowmonster</title>
+</head>
+<body>
+  <main>
+    <h1>Save your recovery codes</h1>
+    <p>
+      You'll need one of these codes if you ever lose access to all
+      your passkeys. Save them somewhere safe — they will <strong>not be shown again</strong>.
+      Each code works once.
+    </p>
+    <pre id="codes">
+{{range .RecoveryCodes}}{{.}}
+{{end}}
+    </pre>
+    <p>
+      <a href="/passkeys">I've saved them — return to passkeys</a>
+    </p>
+  </main>
+</body>
+</html>
+{{end}}
