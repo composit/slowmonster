@@ -37,13 +37,23 @@ func main() {
 		os.Exit(1)
 	}
 
-	if errServe := serve(ctx, viper.GetInt("grpc_port"), viper.GetInt("http_port"), viper.GetString("private_key_file"), viper.GetString("public_key_file"), viper.GetBool("cookies_secure")); errServe != nil {
+	if errServe := serve(
+		ctx,
+		viper.GetInt("grpc_port"),
+		viper.GetInt("http_port"),
+		viper.GetString("private_key_file"),
+		viper.GetString("public_key_file"),
+		viper.GetBool("cookies_secure"),
+		viper.GetString("rp_display_name"),
+		viper.GetString("rp_id"),
+		viper.GetStringSlice("rp_origins"),
+	); errServe != nil {
 		slog.ErrorContext(ctx, "failed to serve", "error", errServe)
 		os.Exit(1)
 	}
 }
 
-func serve(ctx context.Context, grpcPort, httpPort int, privateKeyFile, publicKeyFile string, cookiesSecure bool) error {
+func serve(ctx context.Context, grpcPort, httpPort int, privateKeyFile, publicKeyFile string, cookiesSecure bool, rpDisplayName, rpID string, rpOrigins []string) error {
 	lc := net.ListenConfig{}
 
 	lis, err := lc.Listen(ctx, "tcp", fmt.Sprintf(":%d", grpcPort))
@@ -81,6 +91,9 @@ func serve(ctx context.Context, grpcPort, httpPort int, privateKeyFile, publicKe
 		PublicKeyFile:  publicKeyFile,
 		PrivateKeyFile: privateKeyFile,
 		CookiesSecure:  cookiesSecure,
+		RPDisplayName:  rpDisplayName,
+		RPID:           rpID,
+		RPOrigins:      rpOrigins,
 	})
 	if err != nil {
 		return fmt.Errorf("creating HTTP server: %w", err)

@@ -9,6 +9,8 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
+
+	internalwa "git.sr.ht/~mr_mattr/slowmonster/internal/webauthn"
 )
 
 //go:embed templates/*.html
@@ -24,6 +26,9 @@ type Config struct {
 	PublicKeyFile  string
 	PrivateKeyFile string
 	CookiesSecure  bool
+	RPDisplayName  string
+	RPID           string
+	RPOrigins      []string
 }
 
 // NewServer creates a configured HTTP server.
@@ -38,9 +43,22 @@ func NewServer(port int, cfg Config) (*http.Server, error) {
 		return nil, fmt.Errorf("parsing public key: %w", err)
 	}
 
+	wa, err := internalwa.New(internalwa.Config{
+		RPDisplayName: cfg.RPDisplayName,
+		RPID:          cfg.RPID,
+		RPOrigins:     cfg.RPOrigins,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("configuring webauthn: %w", err)
+	}
+
+	sessions := internalwa.NewSessions(5 * time.Minute)
+
 	h := &handlers{
 		tmpl:           tmpl,
 		publicKey:      publicKey,
+		wa:             wa,
+		sessions:       sessions,
 		privateKeyFile: cfg.PrivateKeyFile,
 		cookiesSecure:  cfg.CookiesSecure,
 	}

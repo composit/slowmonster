@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/google/uuid"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/auth"
@@ -22,11 +23,14 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/internal/reports"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/timezones"
+	internalwa "git.sr.ht/~mr_mattr/slowmonster/internal/webauthn"
 )
 
 type handlers struct {
 	tmpl           *template.Template
 	publicKey      *ecdsa.PublicKey
+	wa             *webauthn.WebAuthn
+	sessions       *internalwa.Sessions
 	privateKeyFile string
 	cookiesSecure  bool
 }
