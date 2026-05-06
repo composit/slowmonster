@@ -58,6 +58,9 @@ func NewServer(port int, cfg Config) (*http.Server, error) {
 	mux.HandleFunc("POST /login", h.loginSubmit)
 	mux.HandleFunc("POST /logout", h.logout)
 
+	// Health check (no auth — for load balancer probes)
+	mux.HandleFunc("GET /healthz", h.healthz)
+
 	// Protected routes
 	mux.Handle("GET /", h.requireAuth(http.HandlerFunc(h.rootTickets)))
 	mux.Handle("GET /tickets/new", h.requireAuth(http.HandlerFunc(h.newTicketForm)))
