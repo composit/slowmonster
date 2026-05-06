@@ -96,7 +96,7 @@ func (h *handlers) loginSubmit(w http.ResponseWriter, r *http.Request) {
 
 // logout clears the session and redirects to login.
 func (h *handlers) logout(w http.ResponseWriter, r *http.Request) {
-	clearSessionCookie(w)
+	h.clearSessionCookie(w)
 	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }
 

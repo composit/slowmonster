@@ -3,3 +3,4 @@ api_port: 50051
 api_tokenfile: ~/.local/state/slowmo/dev-token
 api_skip_tls: true
 sync_dir: ~/.local/share/slowmo-dev
+cookies_secure: false

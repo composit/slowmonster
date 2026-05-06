@@ -31,7 +31,7 @@ func (h *handlers) requireAuth(next http.Handler) http.Handler {
 		userID, err := h.validateToken(cookie.Value)
 		if err != nil {
 			slog.Warn("invalid session token", "error", err)
-			clearSessionCookie(w)
+			h.clearSessionCookie(w)
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
 
 			return
@@ -124,12 +124,14 @@ func (h *handlers) setSessionCookie(w http.ResponseWriter, token string) {
 	})
 }
 
-func clearSessionCookie(w http.ResponseWriter) {
+func (h *handlers) clearSessionCookie(w http.ResponseWriter) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     cookieName,
 		Value:    "",
 		Path:     "/",
 		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		Secure:   h.cookiesSecure,
 		MaxAge:   -1,
 	})
 }
