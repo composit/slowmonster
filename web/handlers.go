@@ -44,6 +44,7 @@ type pageData struct {
 	RunningTime   *tickets.Time
 	RunningTimers []tickets.Time
 	Error         string
+	CSRFToken     string
 	TimezoneName  string
 	TimezoneIsSet bool
 	IANAZones     []string
@@ -562,6 +563,10 @@ func (h *handlers) reorderTickets(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) render(w http.ResponseWriter, r *http.Request, name string, data pageData) {
+	if data.CSRFToken == "" {
+		data.CSRFToken = h.ensureCSRFTokenForReq(w, r)
+	}
+
 	loc, _ := r.Context().Value(keys.Timezone{}).(*time.Location)
 	if loc == nil {
 		loc = time.UTC

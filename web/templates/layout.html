@@ -5,6 +5,13 @@
 <script src="https://unpkg.com/htmx.org@2.0.4"></script>
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js"></script>
 <script src="/static/drag.js" defer></script>
+<meta name="csrf-token" content="{{.CSRFToken}}">
+<script>
+document.addEventListener('htmx:configRequest', function(event) {
+  var meta = document.querySelector('meta[name="csrf-token"]');
+  if (meta) event.detail.headers['X-CSRF-Token'] = meta.getAttribute('content');
+});
+</script>
 {{end}}
 
 {{define "nav"}}
@@ -16,6 +23,7 @@
       <a href="/reports">Reports</a>
       <a href="/priority">Priorities</a>
       <form method="POST" action="/logout" class="inline">
+        <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
         <button type="submit" class="link-button">Logout</button>
       </form>
     </div>
@@ -36,6 +44,7 @@
     <form method="POST" action="/settings/timezone"
           hx-post="/settings/timezone" hx-target="#footer" hx-swap="outerHTML"
           hx-on::after-request="document.getElementById('tz-dialog').close()">
+      <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
       <label>Timezone
         <select name="timezone" required>
           {{range $z := .IANAZones}}
