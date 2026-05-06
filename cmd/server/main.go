@@ -11,6 +11,8 @@ import (
 	"github.com/spf13/viper"
 	"golang.org/x/sync/errgroup"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/health"
+	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/auth"
@@ -70,6 +72,10 @@ func serve(ctx context.Context, grpcPort, httpPort int, privateKeyFile, publicKe
 	api.RegisterTicketServServer(grpcServer, &s)
 	api.RegisterTimeServServer(grpcServer, &s)
 	api.RegisterUserServServer(grpcServer, &s)
+
+	healthSrv := health.NewServer()
+	healthpb.RegisterHealthServer(grpcServer, healthSrv)
+	healthSrv.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
 
 	httpServer, err := web.NewServer(httpPort, web.Config{
 		PublicKeyFile:  publicKeyFile,

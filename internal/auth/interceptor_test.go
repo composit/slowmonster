@@ -29,6 +29,11 @@ func TestIsAuthRoute(t *testing.T) {
 			expected: false,
 		},
 		{
+			name:     "grpc health check route",
+			route:    "/grpc.health.v1.Health/Check",
+			expected: false,
+		},
+		{
 			name:     "protected route",
 			route:    "/api.TicketServ/GetTickets",
 			expected: true,
