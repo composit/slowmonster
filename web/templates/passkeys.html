@@ -1,0 +1,61 @@
+{{define "passkeys.html"}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  {{template "head" .}}
+  <title>Passkeys - slowmonster</title>
+</head>
+<body>
+  {{template "nav" .}}
+  <main>
+    <h1>Passkeys</h1>
+
+    <section>
+      <h2>Your passkeys</h2>
+      {{if .Credentials}}
+        <table>
+          <thead><tr><th>Name</th><th>Added</th><th>Last used</th><th></th></tr></thead>
+          <tbody>
+            {{range .Credentials}}
+              <tr>
+                <td>{{.Name}}</td>
+                <td>{{.CreatedAt.Format "Jan 2, 2006"}}</td>
+                <td>{{if .LastUsedAt}}{{.LastUsedAt.Format "Jan 2, 2006"}}{{else}}never{{end}}</td>
+                <td>
+                  <form method="POST" action="/passkeys/{{.ID}}/delete" onsubmit="return confirm('Delete this passkey?');">
+                    <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
+                    <button type="submit">Delete</button>
+                  </form>
+                </td>
+              </tr>
+            {{end}}
+          </tbody>
+        </table>
+      {{else}}
+        <p>You haven't enrolled any passkeys yet.</p>
+      {{end}}
+
+      <h3>Add a passkey</h3>
+      <form id="register-form">
+        <label for="passkey-name">Name</label>
+        <input type="text" id="passkey-name" name="name" required maxlength="64" placeholder="MacBook">
+        <button type="submit">Add passkey</button>
+      </form>
+      <p id="register-error" class="error" hidden></p>
+    </section>
+
+    <section>
+      <h2>Recovery codes</h2>
+      <p>You have <strong>{{.RecoveryCodeCount}}</strong> unused recovery codes.</p>
+      <form method="POST" action="/recovery-codes/regenerate" onsubmit="return confirm('Regenerate recovery codes? This invalidates all existing codes.');">
+        <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+        <button type="submit">Regenerate codes</button>
+      </form>
+    </section>
+  </main>
+  {{template "footer" .}}
+
+  <script src="/static/passkey-register.js"></script>
+</body>
+</html>
+{{end}}

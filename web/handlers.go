@@ -19,6 +19,7 @@ import (
 	"github.com/google/uuid"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/auth"
+	"git.sr.ht/~mr_mattr/slowmonster/internal/credentials"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/keys"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/reports"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
@@ -36,22 +37,24 @@ type handlers struct {
 }
 
 type pageData struct {
-	Title         string
-	Ticket        *tickets.Ticket
-	Tickets       []tickets.Ticket
-	Times         []tickets.Time
-	Amounts       []tickets.Amount
-	Time          *tickets.Time
-	Amount        *tickets.Amount
-	Breadcrumbs   []tickets.Ticket
-	ParentID      string
-	RunningTime   *tickets.Time
-	RunningTimers []tickets.Time
-	Error         string
-	CSRFToken     string
-	TimezoneName  string
-	TimezoneIsSet bool
-	IANAZones     []string
+	Title             string
+	Ticket            *tickets.Ticket
+	Tickets           []tickets.Ticket
+	Times             []tickets.Time
+	Amounts           []tickets.Amount
+	Credentials       []credentials.Credential
+	RecoveryCodeCount int
+	Time              *tickets.Time
+	Amount            *tickets.Amount
+	Breadcrumbs       []tickets.Ticket
+	ParentID          string
+	RunningTime       *tickets.Time
+	RunningTimers     []tickets.Time
+	Error             string
+	CSRFToken         string
+	TimezoneName      string
+	TimezoneIsSet     bool
+	IANAZones         []string
 
 	Reports  []reports.Report
 	Report   *reports.Report
