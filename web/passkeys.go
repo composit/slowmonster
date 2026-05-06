@@ -1,11 +1,21 @@
 package web
 
 import (
+	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
+	"time"
 
+	"github.com/go-webauthn/webauthn/protocol"
+	"github.com/go-webauthn/webauthn/webauthn"
+	"github.com/google/uuid"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/auth"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/credentials"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/recovery"
+	internalwa "git.sr.ht/~mr_mattr/slowmonster/internal/webauthn"
 )
 
 func (h *handlers) passkeysPage(w http.ResponseWriter, r *http.Request) {
@@ -29,4 +39,170 @@ func (h *handlers) passkeysPage(w http.ResponseWriter, r *http.Request) {
 		Credentials:       creds,
 		RecoveryCodeCount: count,
 	})
+}
+
+const waSessionCookie = "wa_session"
+
+func writeJSON(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+
+	if err := json.NewEncoder(w).Encode(body); err != nil {
+		slog.Warn("encoding json response", "error", err)
+	}
+}
+
+type registerBeginRequest struct {
+	Name string `json:"name"`
+}
+
+func (h *handlers) passkeyRegisterBegin(w http.ResponseWriter, r *http.Request) {
+	userID := userIDFromRequest(r)
+
+	var body registerBeginRequest
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		http.Error(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	body.Name = strings.TrimSpace(body.Name)
+	if body.Name == "" || len(body.Name) > 64 {
+		http.Error(w, "name required (max 64 chars)", http.StatusBadRequest)
+		return
+	}
+
+	user, err := auth.GetUserByID(r.Context(), userID)
+	if err != nil {
+		h.serverError(w, "loading user", err)
+		return
+	}
+
+	creds, err := credentials.List(r.Context(), userID)
+	if err != nil {
+		h.serverError(w, "loading credentials", err)
+		return
+	}
+
+	waUser := internalwa.NewUser(user.ID, user.Username, creds)
+
+	exclusions := make([]protocol.CredentialDescriptor, 0, len(creds))
+	for _, c := range creds {
+		transports := make([]protocol.AuthenticatorTransport, 0, len(c.Transports))
+		for _, t := range c.Transports {
+			transports = append(transports, protocol.AuthenticatorTransport(t))
+		}
+
+		exclusions = append(exclusions, protocol.CredentialDescriptor{
+			Type:         protocol.PublicKeyCredentialType,
+			CredentialID: protocol.URLEncodedBase64(c.CredentialID),
+			Transport:    transports,
+		})
+	}
+
+	options, sessionData, err := h.wa.BeginRegistration(waUser, webauthn.WithExclusions(exclusions))
+	if err != nil {
+		h.serverError(w, "begin registration", err)
+		return
+	}
+
+	sessID := h.sessions.Put(internalwa.Entry{
+		UserID: userID,
+		Name:   body.Name,
+		Data:   sessionData,
+	})
+
+	http.SetCookie(w, &http.Cookie{
+		Name:     waSessionCookie,
+		Value:    sessID,
+		Path:     "/",
+		HttpOnly: true,
+		SameSite: http.SameSiteStrictMode,
+		Secure:   h.cookiesSecure,
+		MaxAge:   int((5 * time.Minute).Seconds()),
+	})
+
+	writeJSON(w, http.StatusOK, options)
+}
+
+func (h *handlers) passkeyRegisterFinish(w http.ResponseWriter, r *http.Request) {
+	userID := userIDFromRequest(r)
+
+	cookie, err := r.Cookie(waSessionCookie)
+	if err != nil {
+		http.Error(w, "missing session cookie", http.StatusBadRequest)
+		return
+	}
+
+	entry, err := h.sessions.Take(cookie.Value)
+	if err != nil {
+		slog.WarnContext(r.Context(), "webauthn session take failed", "error", err)
+		http.Error(w, "session not found or expired", http.StatusBadRequest)
+
+		return
+	}
+
+	if entry.UserID != userID {
+		http.Error(w, "session does not match user", http.StatusForbidden)
+		return
+	}
+
+	user, err := auth.GetUserByID(r.Context(), userID)
+	if err != nil {
+		h.serverError(w, "loading user", err)
+		return
+	}
+
+	creds, err := credentials.List(r.Context(), userID)
+	if err != nil {
+		h.serverError(w, "loading credentials", err)
+		return
+	}
+
+	waUser := internalwa.NewUser(user.ID, user.Username, creds)
+
+	cred, err := h.wa.FinishRegistration(waUser, *entry.Data, r)
+	if err != nil {
+		slog.WarnContext(r.Context(), "webauthn finish registration", "error", err)
+		http.Error(w, "registration verification failed", http.StatusBadRequest)
+
+		return
+	}
+
+	if _, err := credentials.Insert(r.Context(), userID, entry.Name, cred); err != nil {
+		h.serverError(w, "persisting credential", err)
+		return
+	}
+
+	// First-credential? Redirect to recovery-codes/setup; else to /passkeys.
+	redirect := "/passkeys"
+	if len(creds) == 0 {
+		redirect = "/recovery-codes/setup"
+	}
+
+	writeJSON(w, http.StatusOK, map[string]string{"redirect": redirect})
+}
+
+func (h *handlers) passkeyDelete(w http.ResponseWriter, r *http.Request) {
+	userID := userIDFromRequest(r)
+
+	idStr := r.PathValue("id")
+
+	id, err := uuid.Parse(idStr)
+	if err != nil {
+		http.Error(w, "invalid credential id", http.StatusBadRequest)
+		return
+	}
+
+	if err := credentials.DeleteByID(r.Context(), userID, id); err != nil {
+		if errors.Is(err, credentials.ErrNotOwned) {
+			http.Error(w, "not your credential", http.StatusForbidden)
+			return
+		}
+
+		h.serverError(w, "deleting credential", err)
+
+		return
+	}
+
+	http.Redirect(w, r, "/passkeys", http.StatusSeeOther)
 }
