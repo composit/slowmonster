@@ -23,6 +23,7 @@ const readHeaderTimeout = 10 * time.Second
 type Config struct {
 	PublicKeyFile  string
 	PrivateKeyFile string
+	CookiesSecure  bool
 }
 
 // NewServer creates a configured HTTP server.
@@ -41,6 +42,7 @@ func NewServer(port int, cfg Config) (*http.Server, error) {
 		tmpl:           tmpl,
 		publicKey:      publicKey,
 		privateKeyFile: cfg.PrivateKeyFile,
+		cookiesSecure:  cfg.CookiesSecure,
 	}
 
 	mux := http.NewServeMux()

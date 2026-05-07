@@ -27,6 +27,7 @@ type handlers struct {
 	tmpl           *template.Template
 	publicKey      *ecdsa.PublicKey
 	privateKeyFile string
+	cookiesSecure  bool
 }
 
 type pageData struct {
@@ -80,7 +81,7 @@ func (h *handlers) loginSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	setSessionCookie(w, session.Token)
+	h.setSessionCookie(w, session.Token)
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
