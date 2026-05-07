@@ -28,6 +28,7 @@ type handlers struct {
 	tmpl           *template.Template
 	publicKey      *ecdsa.PublicKey
 	privateKeyFile string
+	cookiesSecure  bool
 }
 
 type pageData struct {
@@ -89,7 +90,7 @@ func (h *handlers) loginSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	setSessionCookie(w, session.Token)
+	h.setSessionCookie(w, session.Token)
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
@@ -966,4 +967,11 @@ func (h *handlers) setTimezone(w http.ResponseWriter, r *http.Request) {
 	}
 
 	http.Redirect(w, r, redirectTo, http.StatusSeeOther)
+}
+
+// healthz is a simple liveness check for load balancers. No auth, no DB.
+func (h *handlers) healthz(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte("ok\n"))
 }

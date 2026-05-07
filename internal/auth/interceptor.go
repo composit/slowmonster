@@ -36,7 +36,11 @@ var (
 )
 
 //nolint:gochecknoglobals // noAuth defines routes that skip authentication, needed at package level
-var noAuth = []string{"/api.SessionServ/Create", "/api.UserServ/CreateUser"}
+var noAuth = []string{
+	"/api.SessionServ/Create",
+	"/api.UserServ/CreateUser",
+	"/grpc.health.v1.Health/Check",
+}
 
 // Interceptor holds configuration for gRPC authentication middleware.
 type Interceptor struct {

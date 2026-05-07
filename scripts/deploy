@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Deploy slowmonster to the bastion via S3 + SSM.
+# Deploy slowmonster to the host via S3 + SSM.
 # Works from both CI and local machines.
 #
 # Usage: scripts/deploy <prod|staging>
@@ -47,8 +47,10 @@ aws s3 cp build/migrate \
   "s3://$ARTIFACT_BUCKET/slowmonster/$version/migrate" \
   --region "$AWS_REGION"
 
-# Bastion instance ID from SSM (or override with BASTION_INSTANCE_ID env var)
-if [ -n "${BASTION_INSTANCE_ID:-}" ]; then
+# Host instance ID from SSM (or override with HOST_INSTANCE_ID env var; BASTION_INSTANCE_ID accepted for one release)
+if [ -n "${HOST_INSTANCE_ID:-}" ]; then
+  instance_id="$HOST_INSTANCE_ID"
+elif [ -n "${BASTION_INSTANCE_ID:-}" ]; then
   instance_id="$BASTION_INSTANCE_ID"
 else
   instance_id="$(aws ssm get-parameter \

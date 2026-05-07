@@ -129,3 +129,22 @@ func TestSetTimezoneInvalidReturns400(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rr.Code, http.StatusBadRequest)
 	}
 }
+
+func TestHealthz(t *testing.T) {
+	t.Parallel()
+
+	h := &handlers{}
+
+	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	w := httptest.NewRecorder()
+
+	h.healthz(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Errorf("status = %d, want %d", w.Code, http.StatusOK)
+	}
+
+	if got := strings.TrimSpace(w.Body.String()); got != "ok" {
+		t.Errorf("body = %q, want %q", got, "ok")
+	}
+}

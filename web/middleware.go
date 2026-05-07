@@ -113,14 +113,14 @@ func parsePublicKey(filename string) (*ecdsa.PublicKey, error) {
 	return ecKey, nil
 }
 
-func setSessionCookie(w http.ResponseWriter, token string) {
+func (h *handlers) setSessionCookie(w http.ResponseWriter, token string) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     cookieName,
 		Value:    token,
 		Path:     "/",
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
-		Secure:   false, // set to true behind TLS in production
+		Secure:   h.cookiesSecure,
 	})
 }
 
