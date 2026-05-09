@@ -114,10 +114,18 @@ func NewServer(port int, cfg Config) (*http.Server, error) {
 	mux.Handle("POST /passkeys/register/finish", h.requireAuth(http.HandlerFunc(h.passkeyRegisterFinish)))
 	mux.Handle("POST /passkeys/{id}/delete", h.requireAuth(http.HandlerFunc(h.passkeyDelete)))
 
-	// Recovery codes
+	// Passkey sign-in (no auth — the ceremony itself authenticates)
+	mux.HandleFunc("POST /passkeys/login/begin", h.passkeyLoginBegin)
+	mux.HandleFunc("POST /passkeys/login/finish", h.passkeyLoginFinish)
+
+	// Recovery codes (authenticated management)
 	mux.Handle("GET /recovery-codes/setup", h.requireAuth(http.HandlerFunc(h.recoveryCodesSetup)))
 	mux.Handle("GET /recovery-codes", h.requireAuth(http.HandlerFunc(h.recoveryCodesStatus)))
 	mux.Handle("POST /recovery-codes/regenerate", h.requireAuth(http.HandlerFunc(h.recoveryCodesRegenerate)))
+
+	// Account recovery (no auth — the code itself authenticates)
+	mux.HandleFunc("GET /recover", h.recoverPage)
+	mux.HandleFunc("POST /recover", h.recoverSubmit)
 
 	loggedMux := requestLogger(csrfMiddleware(mux))
 
