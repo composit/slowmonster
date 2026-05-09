@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"time"
 
+	"git.sr.ht/~mr_mattr/slowmonster/internal/recovery"
 	internalwa "git.sr.ht/~mr_mattr/slowmonster/internal/webauthn"
 )
 
@@ -53,14 +54,16 @@ func NewServer(port int, cfg Config) (*http.Server, error) {
 	}
 
 	sessions := internalwa.NewSessions(5 * time.Minute)
+	recoveryLimiter := recovery.NewLimiter(time.Now)
 
 	h := &handlers{
-		tmpl:           tmpl,
-		publicKey:      publicKey,
-		wa:             wa,
-		sessions:       sessions,
-		privateKeyFile: cfg.PrivateKeyFile,
-		cookiesSecure:  cfg.CookiesSecure,
+		tmpl:            tmpl,
+		publicKey:       publicKey,
+		wa:              wa,
+		sessions:        sessions,
+		recoveryLimiter: recoveryLimiter,
+		privateKeyFile:  cfg.PrivateKeyFile,
+		cookiesSecure:   cfg.CookiesSecure,
 	}
 
 	mux := http.NewServeMux()
