@@ -182,3 +182,22 @@ func AdvanceSignCount(ctx context.Context, id uuid.UUID, newCount int64) error {
 
 	return nil
 }
+
+// MarkCloned sets cloned_at = now() on the given credential row.
+// Returns ErrNotFound if no row was updated. Idempotent — calling it on
+// an already-cloned row overwrites cloned_at with the current time,
+// which is fine.
+func MarkCloned(ctx context.Context, id uuid.UUID) error {
+	tag, err := database.Pool.Exec(ctx,
+		`UPDATE webauthn_credentials SET cloned_at = now() WHERE id = @id`,
+		pgx.NamedArgs{"id": id})
+	if err != nil {
+		return fmt.Errorf("credentials: mark cloned: %w", err)
+	}
+
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+
+	return nil
+}
