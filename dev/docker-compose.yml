@@ -76,6 +76,10 @@ services:
       SLOWMOSRV_HTTP_PORT: "8080"
       SLOWMOSRV_PRIVATE_KEY_FILE: /keys/private.pem
       SLOWMOSRV_PUBLIC_KEY_FILE: /keys/public.pem
+      SLOWMOSRV_COOKIES_SECURE: "false"
+      SLOWMOSRV_RP_DISPLAY_NAME: slowmonster
+      SLOWMOSRV_RP_ID: localhost
+      SLOWMOSRV_RP_ORIGINS: http://localhost:8080
     depends_on:
       db:
         condition: service_healthy

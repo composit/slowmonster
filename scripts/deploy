@@ -90,7 +90,9 @@ params="$(jq -n \
     "",
     "echo \"==> Restarting service...\"",
     "systemctl restart slowmonster@$ENV",
-    "systemctl is-active slowmonster@$ENV",
+    "HTTP_PORT=$(grep \"^SLOWMOSRV_HTTP_PORT=\" $DIR/$ENV.env | cut -d= -f2)",
+    "echo \"==> Probing http://127.0.0.1:$HTTP_PORT/healthz...\"",
+    "for i in $(seq 1 30); do if curl -fsS --max-time 2 http://127.0.0.1:$HTTP_PORT/healthz >/dev/null; then echo \"  -> healthy after ${i}s\"; break; fi; if [ $i -eq 30 ]; then echo \"healthz never returned 200 after 30s\" >&2; systemctl status slowmonster@$ENV --no-pager || true; journalctl -u slowmonster@$ENV -n 50 --no-pager || true; exit 1; fi; sleep 1; done",
     "echo \"==> Deployed $VERSION to $ENV successfully\""
   ]}')"
 
