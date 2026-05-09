@@ -4,6 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{.CSRFToken}}">
   <title>Login - slowmonster</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
@@ -11,19 +12,35 @@
   <main class="login-page">
     <div class="login-card">
       <h1>slowmonster</h1>
+
+      <div class="banner">
+        Passwords are being phased out — please enroll a passkey at
+        <strong>/passkeys</strong> after signing in.
+      </div>
+
       {{if .Error}}
         <div class="error">{{.Error}}</div>
       {{end}}
+
+      <button type="button" id="passkey-login-btn">Sign in with passkey</button>
+      <p id="passkey-login-error" class="error" hidden></p>
+
+      <hr>
+
       <form method="POST" action="/login">
         <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
         <label for="username">Username</label>
         <input type="text" id="username" name="username" required autofocus>
         <label for="password">Password</label>
         <input type="password" id="password" name="password" required>
-        <button type="submit">Log in</button>
+        <button type="submit">Log in with password</button>
       </form>
+
+      <p><a href="/recover">Lost your passkeys?</a></p>
     </div>
   </main>
+
+  <script src="/static/passkey-login.js"></script>
 </body>
 </html>
 {{end}}
