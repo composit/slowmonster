@@ -34,10 +34,16 @@ func (h *handlers) passkeysPage(w http.ResponseWriter, r *http.Request) {
 		count = 0
 	}
 
+	banner := ""
+	if r.URL.Query().Get("banner") == "recovery" {
+		banner = "Recovery code used. Review your passkeys and enroll a new one if needed."
+	}
+
 	h.render(w, r, "passkeys.html", pageData{
 		Title:             "Passkeys",
 		Credentials:       creds,
 		RecoveryCodeCount: count,
+		Banner:            banner,
 	})
 }
 

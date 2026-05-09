@@ -54,6 +54,7 @@ type pageData struct {
 	RunningTime       *tickets.Time
 	RunningTimers     []tickets.Time
 	Error             string
+	Banner            string
 	CSRFToken         string
 	TimezoneName      string
 	TimezoneIsSet     bool
