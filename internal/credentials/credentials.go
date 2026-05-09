@@ -162,3 +162,23 @@ func LookupByCredentialID(ctx context.Context, credentialID []byte) (Credential,
 
 	return out, nil
 }
+
+// AdvanceSignCount sets sign_count to newCount and last_used_at to
+// now() for the given credential row. Returns ErrNotFound if no row was
+// updated.
+func AdvanceSignCount(ctx context.Context, id uuid.UUID, newCount int64) error {
+	tag, err := database.Pool.Exec(ctx,
+		`UPDATE webauthn_credentials
+		 SET sign_count = @sign_count, last_used_at = now()
+		 WHERE id = @id`,
+		pgx.NamedArgs{"id": id, "sign_count": newCount})
+	if err != nil {
+		return fmt.Errorf("credentials: advance sign_count: %w", err)
+	}
+
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+
+	return nil
+}
