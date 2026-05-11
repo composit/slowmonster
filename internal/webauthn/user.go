@@ -52,6 +52,10 @@ func (u User) WebAuthnCredentials() []webauthn.Credential {
 		out = append(out, webauthn.Credential{
 			ID:        c.CredentialID,
 			PublicKey: c.PublicKey,
+			Flags: webauthn.CredentialFlags{
+				BackupEligible: c.BackupEligible,
+				BackupState:    c.BackupState,
+			},
 			Authenticator: webauthn.Authenticator{
 				AAGUID:    aaguid,
 				SignCount: uint32(c.SignCount), //nolint:gosec // sign_count is bigint but bounded by webauthn protocol
