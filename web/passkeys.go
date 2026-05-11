@@ -105,7 +105,14 @@ func (h *handlers) passkeyRegisterBegin(w http.ResponseWriter, r *http.Request) 
 		})
 	}
 
-	options, sessionData, err := h.wa.BeginRegistration(waUser, webauthn.WithExclusions(exclusions))
+	options, sessionData, err := h.wa.BeginRegistration(
+		waUser,
+		webauthn.WithExclusions(exclusions),
+		webauthn.WithAuthenticatorSelection(protocol.AuthenticatorSelection{
+			ResidentKey:      protocol.ResidentKeyRequirementRequired,
+			UserVerification: protocol.VerificationRequired,
+		}),
+	)
 	if err != nil {
 		h.serverError(w, "begin registration", err)
 		return
