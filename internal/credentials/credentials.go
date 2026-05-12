@@ -14,30 +14,37 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
 )
 
-// ErrNotOwned is returned when a credential exists but belongs to a
-// different user than the caller asserted.
-var ErrNotOwned = errors.New("credential not owned by user")
+var (
+	// ErrNotFound is returned when a credential lookup matches no row.
+	ErrNotFound = errors.New("credential not found")
+	// ErrNotOwned is returned when a credential exists but belongs to a
+	// different user than the caller asserted.
+	ErrNotOwned = errors.New("credential not owned by user")
+)
 
 // Credential is the persistent shape of a passkey.
 type Credential struct {
-	ID           uuid.UUID  `db:"id"`
-	UserID       uuid.UUID  `db:"user_id"`
-	CredentialID []byte     `db:"credential_id"`
-	PublicKey    []byte     `db:"public_key"`
-	AAGUID       *uuid.UUID `db:"aaguid"`
-	SignCount    int64      `db:"sign_count"`
-	Transports   []string   `db:"transports"`
-	Name         string     `db:"name"`
-	ClonedAt     *time.Time `db:"cloned_at"`
-	CreatedAt    time.Time  `db:"created_at"`
-	LastUsedAt   *time.Time `db:"last_used_at"`
+	ID             uuid.UUID  `db:"id"`
+	UserID         uuid.UUID  `db:"user_id"`
+	CredentialID   []byte     `db:"credential_id"`
+	PublicKey      []byte     `db:"public_key"`
+	AAGUID         *uuid.UUID `db:"aaguid"`
+	SignCount      int64      `db:"sign_count"`
+	Transports     []string   `db:"transports"`
+	Name           string     `db:"name"`
+	BackupEligible bool       `db:"backup_eligible"`
+	BackupState    bool       `db:"backup_state"`
+	ClonedAt       *time.Time `db:"cloned_at"`
+	CreatedAt      time.Time  `db:"created_at"`
+	LastUsedAt     *time.Time `db:"last_used_at"`
 }
 
 // List returns the user's credentials in creation order.
 func List(ctx context.Context, userID uuid.UUID) ([]Credential, error) {
 	rows, err := database.Pool.Query(ctx,
 		`SELECT id, user_id, credential_id, public_key, aaguid, sign_count,
-		        transports, name, cloned_at, created_at, last_used_at
+		        transports, name, backup_eligible, backup_state,
+		        cloned_at, created_at, last_used_at
 		 FROM webauthn_credentials WHERE user_id = @user_id
 		 ORDER BY created_at`,
 		pgx.NamedArgs{"user_id": userID})
@@ -72,30 +79,36 @@ func Insert(ctx context.Context, userID uuid.UUID, name string, c *webauthn.Cred
 	}
 
 	row := Credential{
-		ID:           id,
-		UserID:       userID,
-		CredentialID: c.ID,
-		PublicKey:    c.PublicKey,
-		AAGUID:       aaguid,
-		SignCount:    int64(c.Authenticator.SignCount),
-		Transports:   transports,
-		Name:         name,
+		ID:             id,
+		UserID:         userID,
+		CredentialID:   c.ID,
+		PublicKey:      c.PublicKey,
+		AAGUID:         aaguid,
+		SignCount:      int64(c.Authenticator.SignCount),
+		Transports:     transports,
+		Name:           name,
+		BackupEligible: c.Flags.BackupEligible,
+		BackupState:    c.Flags.BackupState,
 	}
 
 	if err := database.Pool.QueryRow(ctx,
 		`INSERT INTO webauthn_credentials
-		   (id, user_id, credential_id, public_key, aaguid, sign_count, transports, name)
-		 VALUES (@id, @user_id, @credential_id, @public_key, @aaguid, @sign_count, @transports, @name)
+		   (id, user_id, credential_id, public_key, aaguid, sign_count, transports, name,
+		    backup_eligible, backup_state)
+		 VALUES (@id, @user_id, @credential_id, @public_key, @aaguid, @sign_count, @transports, @name,
+		         @backup_eligible, @backup_state)
 		 RETURNING created_at`,
 		pgx.NamedArgs{
-			"id":            id,
-			"user_id":       userID,
-			"credential_id": c.ID,
-			"public_key":    c.PublicKey,
-			"aaguid":        aaguid,
-			"sign_count":    int64(c.Authenticator.SignCount),
-			"transports":    transports,
-			"name":          name,
+			"id":              id,
+			"user_id":         userID,
+			"credential_id":   c.ID,
+			"public_key":      c.PublicKey,
+			"aaguid":          aaguid,
+			"sign_count":      int64(c.Authenticator.SignCount),
+			"transports":      transports,
+			"name":            name,
+			"backup_eligible": c.Flags.BackupEligible,
+			"backup_state":    c.Flags.BackupState,
 		},
 	).Scan(&row.CreatedAt); err != nil {
 		return Credential{}, fmt.Errorf("credentials: insert: %w", err)
@@ -129,6 +142,71 @@ func DeleteByID(ctx context.Context, userID, id uuid.UUID) error {
 		if exists {
 			return ErrNotOwned
 		}
+	}
+
+	return nil
+}
+
+// LookupByCredentialID finds a credential by its raw WebAuthn credential
+// ID (as returned in an assertion). Returns ErrNotFound if no row
+// matches.
+func LookupByCredentialID(ctx context.Context, credentialID []byte) (Credential, error) {
+	rows, err := database.Pool.Query(ctx,
+		`SELECT id, user_id, credential_id, public_key, aaguid, sign_count,
+		        transports, name, backup_eligible, backup_state,
+		        cloned_at, created_at, last_used_at
+		 FROM webauthn_credentials WHERE credential_id = @credential_id`,
+		pgx.NamedArgs{"credential_id": credentialID})
+	if err != nil {
+		return Credential{}, fmt.Errorf("credentials: lookup by credential_id: %w", err)
+	}
+
+	out, err := pgx.CollectOneRow(rows, pgx.RowToStructByName[Credential])
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Credential{}, ErrNotFound
+		}
+
+		return Credential{}, fmt.Errorf("credentials: collect: %w", err)
+	}
+
+	return out, nil
+}
+
+// AdvanceSignCount sets sign_count to newCount and last_used_at to
+// now() for the given credential row. Returns ErrNotFound if no row was
+// updated.
+func AdvanceSignCount(ctx context.Context, id uuid.UUID, newCount int64) error {
+	tag, err := database.Pool.Exec(ctx,
+		`UPDATE webauthn_credentials
+		 SET sign_count = @sign_count, last_used_at = now()
+		 WHERE id = @id`,
+		pgx.NamedArgs{"id": id, "sign_count": newCount})
+	if err != nil {
+		return fmt.Errorf("credentials: advance sign_count: %w", err)
+	}
+
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+
+	return nil
+}
+
+// MarkCloned sets cloned_at = now() on the given credential row.
+// Returns ErrNotFound if no row was updated. Idempotent — calling it on
+// an already-cloned row overwrites cloned_at with the current time,
+// which is fine.
+func MarkCloned(ctx context.Context, id uuid.UUID) error {
+	tag, err := database.Pool.Exec(ctx,
+		`UPDATE webauthn_credentials SET cloned_at = now() WHERE id = @id`,
+		pgx.NamedArgs{"id": id})
+	if err != nil {
+		return fmt.Errorf("credentials: mark cloned: %w", err)
+	}
+
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
 	}
 
 	return nil

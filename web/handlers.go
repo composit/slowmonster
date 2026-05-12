@@ -21,6 +21,7 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/internal/auth"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/credentials"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/keys"
+	"git.sr.ht/~mr_mattr/slowmonster/internal/recovery"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/reports"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/timezones"
@@ -28,12 +29,13 @@ import (
 )
 
 type handlers struct {
-	tmpl           *template.Template
-	publicKey      *ecdsa.PublicKey
-	wa             *webauthn.WebAuthn
-	sessions       *internalwa.Sessions
-	privateKeyFile string
-	cookiesSecure  bool
+	tmpl            *template.Template
+	publicKey       *ecdsa.PublicKey
+	wa              *webauthn.WebAuthn
+	sessions        *internalwa.Sessions
+	recoveryLimiter *recovery.Limiter
+	privateKeyFile  string
+	cookiesSecure   bool
 }
 
 type pageData struct {
@@ -52,6 +54,7 @@ type pageData struct {
 	RunningTime       *tickets.Time
 	RunningTimers     []tickets.Time
 	Error             string
+	Banner            string
 	CSRFToken         string
 	TimezoneName      string
 	TimezoneIsSet     bool

@@ -9,6 +9,9 @@
   {{template "nav" .}}
   <main>
     <h1>Passkeys</h1>
+    {{if .Banner}}
+      <div class="banner">{{.Banner}}</div>
+    {{end}}
 
     <section>
       <h2>Your passkeys</h2>

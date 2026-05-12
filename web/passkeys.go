@@ -34,10 +34,16 @@ func (h *handlers) passkeysPage(w http.ResponseWriter, r *http.Request) {
 		count = 0
 	}
 
+	banner := ""
+	if r.URL.Query().Get("banner") == "recovery" {
+		banner = "Recovery code used. Review your passkeys and enroll a new one if needed."
+	}
+
 	h.render(w, r, "passkeys.html", pageData{
 		Title:             "Passkeys",
 		Credentials:       creds,
 		RecoveryCodeCount: count,
+		Banner:            banner,
 	})
 }
 
@@ -99,7 +105,14 @@ func (h *handlers) passkeyRegisterBegin(w http.ResponseWriter, r *http.Request) 
 		})
 	}
 
-	options, sessionData, err := h.wa.BeginRegistration(waUser, webauthn.WithExclusions(exclusions))
+	options, sessionData, err := h.wa.BeginRegistration(
+		waUser,
+		webauthn.WithExclusions(exclusions),
+		webauthn.WithAuthenticatorSelection(protocol.AuthenticatorSelection{
+			ResidentKey:      protocol.ResidentKeyRequirementRequired,
+			UserVerification: protocol.VerificationRequired,
+		}),
+	)
 	if err != nil {
 		h.serverError(w, "begin registration", err)
 		return

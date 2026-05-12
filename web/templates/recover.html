@@ -1,0 +1,32 @@
+{{define "recover.html"}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{.CSRFToken}}">
+  <title>Recover account - slowmonster</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main class="login-page">
+    <div class="login-card">
+      <h1>Recover account</h1>
+      <p>Enter your username and one of your recovery codes.</p>
+      {{if .Error}}
+        <div class="error">{{.Error}}</div>
+      {{end}}
+      <form method="POST" action="/recover">
+        <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+        <label for="username">Username</label>
+        <input type="text" id="username" name="username" required autofocus>
+        <label for="code">Recovery code</label>
+        <input type="text" id="code" name="code" required placeholder="XXXX-XXXX-XXXX" autocomplete="one-time-code">
+        <button type="submit">Recover account</button>
+      </form>
+      <p><a href="/login">Back to sign in</a></p>
+    </div>
+  </main>
+</body>
+</html>
+{{end}}
