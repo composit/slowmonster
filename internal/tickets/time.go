@@ -77,7 +77,8 @@ func CreateTime(ctx context.Context, userID uuid.UUID, timeRecord *Time) (*Time,
 	timeRecord.UserID = userID
 	timeRecord.ID = uuid.Must(uuid.NewV7())
 
-	err := database.Pool.QueryRow(ctx,
+	err := database.Pool.QueryRow(
+		ctx,
 		"INSERT INTO times (id, user_id, ticket_id, started_at, ended_at) VALUES (@id, @user_id, @ticket_id, @started_at, @ended_at) RETURNING created_at, updated_at",
 		pgx.NamedArgs{
 			"id":         timeRecord.ID,

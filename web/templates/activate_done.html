@@ -1,0 +1,21 @@
+{{define "activate_done.html"}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Device activation - slowmonster</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main class="login-page">
+    <div class="login-card">
+      <h1>Device activation</h1>
+      {{if .Banner}}<div class="banner">{{.Banner}}</div>{{end}}
+      {{if .Error}}<div class="error">{{.Error}}</div>{{end}}
+      <p><a href="/">Back to slowmonster</a></p>
+    </div>
+  </main>
+</body>
+</html>
+{{end}}

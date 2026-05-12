@@ -32,6 +32,7 @@ type Session struct {
 	invoices api.InvoiceServClient
 	users    api.UserServClient
 	sessions api.SessionServClient
+	authsvc  api.AuthServClient
 }
 
 // NewSession opens a connection to the API and returns a populated session
@@ -68,6 +69,7 @@ func NewSession(baseURL string, port int, tokenFile string, skipTLS bool) (*Sess
 	s.invoices = api.NewInvoiceServClient(s.Conn)
 	s.users = api.NewUserServClient(s.Conn)
 	s.sessions = api.NewSessionServClient(s.Conn)
+	s.authsvc = api.NewAuthServClient(s.Conn)
 
 	return s, nil
 }

@@ -33,7 +33,8 @@ func RenderMarkdown(r *api.ExecutedReport, loc *time.Location) []byte {
 	})
 
 	for _, e := range entries {
-		fmt.Fprintf(&b, "| %s | %s | %s | %d | %s | %s | %s | %s |\n",
+		fmt.Fprintf(
+			&b, "| %s | %s | %s | %d | %s | %s | %s | %s |\n",
 			ticketCell(e),
 			e.GetMetric(),
 			e.GetStyle(),

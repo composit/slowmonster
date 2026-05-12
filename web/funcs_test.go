@@ -110,7 +110,8 @@ func TestRenderWithLocAppliesUserTimezone(t *testing.T) {
 			t.Parallel()
 
 			tmpl := template.Must(template.New("").Funcs(templateFuncs()).Parse(
-				`{{define "x"}}{{formatDateTime .Time.StartedAt}}{{end}}`))
+				`{{define "x"}}{{formatDateTime .Time.StartedAt}}{{end}}`,
+			))
 
 			h := &handlers{tmpl: tmpl}
 
@@ -130,7 +131,8 @@ func TestRenderWithLocAutoDetectScriptToggle(t *testing.T) {
 	t.Parallel()
 
 	tmpl := template.Must(template.New("").Funcs(templateFuncs()).Parse(
-		`{{define "x"}}{{if not .TimezoneIsSet}}AUTO{{else}}MANUAL{{end}}{{end}}`))
+		`{{define "x"}}{{if not .TimezoneIsSet}}AUTO{{else}}MANUAL{{end}}{{end}}`,
+	))
 
 	h := &handlers{tmpl: tmpl}
 

@@ -130,6 +130,25 @@ func TestSetTimezoneInvalidReturns400(t *testing.T) {
 	}
 }
 
+func TestSafeNext(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]string{
+		"":                         "/",
+		"/":                        "/",
+		"/activate?code=AAAA-BBBB": "/activate?code=AAAA-BBBB",
+		"//evil.example/x":         "/",
+		"https://evil.example/x":   "/",
+		"javascript:alert(1)":      "/",
+	}
+
+	for in, want := range cases {
+		if got := safeNext(in); got != want {
+			t.Fatalf("safeNext(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestHealthz(t *testing.T) {
 	t.Parallel()
 

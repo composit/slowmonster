@@ -66,7 +66,8 @@ func ReorderTickets(ctx context.Context, userID uuid.UUID, items []TicketReorder
 func validateTicketOwnership(ctx context.Context, tx pgx.Tx, userID uuid.UUID, ids []uuid.UUID) error {
 	var validCount int
 
-	err := tx.QueryRow(ctx,
+	err := tx.QueryRow(
+		ctx,
 		"SELECT COUNT(*) FROM tickets WHERE id = ANY(@ids) AND user_id = @user_id AND closed_at IS NULL",
 		pgx.NamedArgs{"ids": ids, "user_id": userID},
 	).Scan(&validCount)
@@ -92,7 +93,8 @@ func setPrioritiesAndOrders(ctx context.Context, tx pgx.Tx, items []TicketReorde
 		orders[i] = item.Order
 	}
 
-	_, err := tx.Exec(ctx,
+	_, err := tx.Exec(
+		ctx,
 		`UPDATE tickets SET priority = vals.priority, "order" = vals.ticket_order
 		 FROM (SELECT unnest(@ids::uuid[]) AS id, unnest(@priorities::bigint[]) AS priority, unnest(@orders::bigint[]) AS ticket_order) AS vals
 		 WHERE tickets.id = vals.id`,
@@ -129,7 +131,8 @@ func SetTicketOrders(ctx context.Context, userID uuid.UUID, ids []uuid.UUID) err
 		orders[i] = int64(i + 1)
 	}
 
-	_, err = tx.Exec(ctx,
+	_, err = tx.Exec(
+		ctx,
 		`UPDATE tickets SET "order" = vals.ticket_order
 		 FROM (SELECT unnest(@ids::uuid[]) AS id, unnest(@orders::bigint[]) AS ticket_order) AS vals
 		 WHERE tickets.id = vals.id`,
@@ -147,7 +150,8 @@ func SetTicketOrders(ctx context.Context, userID uuid.UUID, ids []uuid.UUID) err
 }
 
 func clearPrioritiesAndOrders(ctx context.Context, tx pgx.Tx, clearIDs []uuid.UUID) error {
-	_, err := tx.Exec(ctx,
+	_, err := tx.Exec(
+		ctx,
 		`UPDATE tickets SET priority = NULL, "order" = NULL WHERE id = ANY(@ids)`,
 		pgx.NamedArgs{"ids": clearIDs},
 	)

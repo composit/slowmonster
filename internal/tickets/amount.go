@@ -73,7 +73,8 @@ func CreateAmount(ctx context.Context, userID uuid.UUID, amount *Amount) (*Amoun
 	amount.UserID = userID
 	amount.ID = uuid.Must(uuid.NewV7())
 
-	err := database.Pool.QueryRow(ctx,
+	err := database.Pool.QueryRow(
+		ctx,
 		"INSERT INTO amounts (id, user_id, ticket_id, amount, amounted_at) VALUES (@id, @user_id, @ticket_id, @amount, @amounted_at) RETURNING created_at, updated_at",
 		pgx.NamedArgs{
 			"id":          amount.ID,

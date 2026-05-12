@@ -233,7 +233,8 @@ func CreateTicket(ctx context.Context, userID uuid.UUID, ticket *Ticket) (*Ticke
 		return &Ticket{}, fmt.Errorf("invalid ticket: %w", err)
 	}
 
-	err := database.Pool.QueryRow(ctx,
+	err := database.Pool.QueryRow(
+		ctx,
 		`INSERT INTO tickets (id, user_id, description, notes, closed_at, completed_at, days_in_week, priority, "order", parent_id, start_time, due_date, recurrence_count, recurrence_unit, start_time_anchor, due_date_anchor) VALUES (@id, @user_id, @description, @notes, @closed_at, @completed_at, @days_in_week, @priority, @order, @parent_id, @start_time, @due_date, @recurrence_count, @recurrence_unit, @start_time_anchor, @due_date_anchor) RETURNING created_at, updated_at`,
 		pgx.NamedArgs{
 			"id":                ticket.ID,
@@ -372,7 +373,8 @@ func mergeTicket(old, updated *Ticket) *Ticket {
 func isAncestor(ctx context.Context, ticketID, startID uuid.UUID) (bool, error) {
 	var exists bool
 
-	err := database.Pool.QueryRow(ctx,
+	err := database.Pool.QueryRow(
+		ctx,
 		`WITH RECURSIVE ancestors AS (
 			SELECT id, parent_id FROM tickets WHERE id = @start_id
 			UNION ALL
@@ -398,7 +400,8 @@ func isAncestor(ctx context.Context, ticketID, startID uuid.UUID) (bool, error) 
 func hasUnclosedDescendant(ctx context.Context, userID, ticketID uuid.UUID) (bool, error) {
 	var exists bool
 
-	err := database.Pool.QueryRow(ctx,
+	err := database.Pool.QueryRow(
+		ctx,
 		`WITH RECURSIVE descendants AS (
 			SELECT id, closed_at FROM tickets
 			WHERE parent_id = @ticket_id AND user_id = @user_id

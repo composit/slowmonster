@@ -143,7 +143,8 @@ func byteifyAmounts(amounts []Amount, loc *time.Location) []byte {
 	for _, a := range amounts {
 		//nolint:godox // known improvement
 		// TODO write bytes
-		fmt.Fprintf(b,
+		fmt.Fprintf(
+			b,
 			"%s | %s | %s | %f | %s |\n",
 			a.ID,
 			a.TicketID,

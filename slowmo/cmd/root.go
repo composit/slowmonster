@@ -91,6 +91,7 @@ func NewRootCmd() *cobra.Command {
 		newStartCmd(),
 		newStopCmd(),
 		newAddCmd(),
+		newAuthCmd(),
 		newReportCmd(),
 		newInvoiceCmd(),
 		newEditTimesCmd(),

@@ -6,6 +6,13 @@
   const csrfMeta = document.querySelector('meta[name="csrf-token"]');
   const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
 
+  const params = new URLSearchParams(window.location.search);
+  const next = params.get('next') || '';
+
+  function withNext(path) {
+    return next ? `${path}?next=${encodeURIComponent(next)}` : path;
+  }
+
   function showError(msg) {
     if (!errEl) return;
     errEl.textContent = msg;
@@ -58,7 +65,7 @@
     if (errEl) errEl.hidden = true;
 
     try {
-      const beginRes = await fetch('/passkeys/login/begin', {
+      const beginRes = await fetch(withNext('/passkeys/login/begin'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -72,7 +79,7 @@
 
       const cred = await navigator.credentials.get({ publicKey: pk });
 
-      const finishRes = await fetch('/passkeys/login/finish', {
+      const finishRes = await fetch(withNext('/passkeys/login/finish'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

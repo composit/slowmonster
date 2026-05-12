@@ -2,6 +2,7 @@
 package web
 
 import (
+	"context"
 	"embed"
 	"fmt"
 	"html/template"
@@ -10,6 +11,7 @@ import (
 	"net/http"
 	"time"
 
+	"git.sr.ht/~mr_mattr/slowmonster/internal/devicecodes"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/recovery"
 	internalwa "git.sr.ht/~mr_mattr/slowmonster/internal/webauthn"
 )
@@ -24,12 +26,14 @@ const readHeaderTimeout = 10 * time.Second
 
 // Config holds configuration for the web server.
 type Config struct {
-	PublicKeyFile  string
-	PrivateKeyFile string
-	CookiesSecure  bool
-	RPDisplayName  string
-	RPID           string
-	RPOrigins      []string
+	PublicKeyFile       string
+	PrivateKeyFile      string
+	CookiesSecure       bool
+	RPDisplayName       string
+	RPID                string
+	RPOrigins           []string
+	PublicHTTPBaseURL   string
+	PollIntervalSeconds int
 }
 
 // NewServer creates a configured HTTP server.
@@ -56,14 +60,32 @@ func NewServer(port int, cfg Config) (*http.Server, error) {
 	sessions := internalwa.NewSessions(5 * time.Minute)
 	recoveryLimiter := recovery.NewLimiter(time.Now)
 
+	pollIntervalSeconds := cfg.PollIntervalSeconds
+	if pollIntervalSeconds <= 0 {
+		pollIntervalSeconds = 5
+	}
+
+	pollGuard := devicecodes.NewPollGuard(
+		time.Duration(pollIntervalSeconds)*time.Second,
+		time.Now,
+	)
+	userCodeLockout := devicecodes.NewUserCodeLockout(time.Now)
+
+	// Background sweep of the poll-guard map; drops entries idle >15min.
+	pollGuard.StartSweeper(context.Background(), time.Minute, 15*time.Minute)
+
 	h := &handlers{
-		tmpl:            tmpl,
-		publicKey:       publicKey,
-		wa:              wa,
-		sessions:        sessions,
-		recoveryLimiter: recoveryLimiter,
-		privateKeyFile:  cfg.PrivateKeyFile,
-		cookiesSecure:   cfg.CookiesSecure,
+		tmpl:                tmpl,
+		publicKey:           publicKey,
+		wa:                  wa,
+		sessions:            sessions,
+		recoveryLimiter:     recoveryLimiter,
+		privateKeyFile:      cfg.PrivateKeyFile,
+		cookiesSecure:       cfg.CookiesSecure,
+		publicHTTPBaseURL:   cfg.PublicHTTPBaseURL,
+		pollIntervalSeconds: pollIntervalSeconds,
+		pollGuard:           pollGuard,
+		userCodeLockout:     userCodeLockout,
 	}
 
 	mux := http.NewServeMux()
@@ -126,6 +148,14 @@ func NewServer(port int, cfg Config) (*http.Server, error) {
 	// Account recovery (no auth — the code itself authenticates)
 	mux.HandleFunc("GET /recover", h.recoverPage)
 	mux.HandleFunc("POST /recover", h.recoverSubmit)
+
+	// OAuth device authorization grant (no auth — CLI flow)
+	mux.HandleFunc("POST /oauth/device/code", h.oauthDeviceCode)
+	mux.HandleFunc("POST /oauth/token", h.oauthToken)
+
+	// Device activation (authenticated; user approves a CLI sign-in)
+	mux.Handle("GET /activate", h.requireAuth(http.HandlerFunc(h.activatePage)))
+	mux.Handle("POST /activate", h.requireAuth(http.HandlerFunc(h.activateSubmit)))
 
 	loggedMux := requestLogger(csrfMiddleware(mux))
 

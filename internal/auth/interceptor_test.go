@@ -2,6 +2,7 @@ package auth //nolint:testpackage // tests need access to unexported authenticat
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"google.golang.org/grpc"
@@ -329,4 +330,42 @@ func TestAuthenticateEdgeCases(t *testing.T) {
 			t.Error("Expected error for empty token array")
 		}
 	})
+}
+
+func TestInterceptor_OpaqueTokenDispatched(t *testing.T) {
+	t.Parallel()
+
+	i := &Interceptor{PublicKeyFile: "/nonexistent/test.pub"}
+
+	md := metadata.New(map[string]string{"token": "slm_fakebutprefixedright"})
+	ctx := metadata.NewIncomingContext(context.Background(), md)
+
+	_, err := i.authenticate(ctx)
+	if err == nil {
+		t.Fatal("expected error; lookup of a fake hash should miss the DB")
+	}
+
+	// We expect Unauthenticated, NOT "failed to parse token" (which is what
+	// the JWT path returns). This proves the dispatch worked.
+	if strings.Contains(err.Error(), "failed to parse token") {
+		t.Fatalf("opaque token was routed to JWT path: %v", err)
+	}
+}
+
+func TestInterceptor_JWTPathStillUsedForNonOpaqueTokens(t *testing.T) {
+	t.Parallel()
+
+	i := &Interceptor{PublicKeyFile: "/nonexistent/test.pub"}
+
+	md := metadata.New(map[string]string{"token": "not.a.real.jwt"})
+	ctx := metadata.NewIncomingContext(context.Background(), md)
+
+	_, err := i.authenticate(ctx)
+	if err == nil {
+		t.Fatal("expected error")
+	}
+
+	if !strings.Contains(err.Error(), "failed to parse token") {
+		t.Fatalf("non-opaque token did not hit JWT path: %v", err)
+	}
 }

@@ -30,9 +30,12 @@ func (f *fakeReportAndTicketClient) GetTickets() ([]*api.Ticket, error) {
 	return f.tickets, nil
 }
 
-func (f *fakeReportAndTicketClient) CreateTicket(*api.Ticket) error                       { return nil }
-func (f *fakeReportAndTicketClient) UpdateTicket(*api.Ticket) error                       { return nil }
-func (f *fakeReportAndTicketClient) DeleteTicket(*api.Ticket) error                       { return nil }
+func (f *fakeReportAndTicketClient) CreateTicket(*api.Ticket) error { return nil }
+
+func (f *fakeReportAndTicketClient) UpdateTicket(*api.Ticket) error { return nil }
+
+func (f *fakeReportAndTicketClient) DeleteTicket(*api.Ticket) error { return nil }
+
 func (f *fakeReportAndTicketClient) ReorderTickets([]client.TicketOrder, []string) error { return nil }
 
 func (f *fakeReportAndTicketClient) CreateReport(name string, entries []*api.ReportEntry) (*api.Report, error) {

@@ -20,6 +20,7 @@ import (
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/auth"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/credentials"
+	"git.sr.ht/~mr_mattr/slowmonster/internal/devicecodes"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/keys"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/recovery"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/reports"
@@ -29,13 +30,17 @@ import (
 )
 
 type handlers struct {
-	tmpl            *template.Template
-	publicKey       *ecdsa.PublicKey
-	wa              *webauthn.WebAuthn
-	sessions        *internalwa.Sessions
-	recoveryLimiter *recovery.Limiter
-	privateKeyFile  string
-	cookiesSecure   bool
+	tmpl                *template.Template
+	publicKey           *ecdsa.PublicKey
+	wa                  *webauthn.WebAuthn
+	sessions            *internalwa.Sessions
+	recoveryLimiter     *recovery.Limiter
+	privateKeyFile      string
+	cookiesSecure       bool
+	publicHTTPBaseURL   string
+	pollIntervalSeconds int
+	pollGuard           *devicecodes.PollGuard
+	userCodeLockout     *devicecodes.UserCodeLockout
 }
 
 type pageData struct {
@@ -67,10 +72,30 @@ type pageData struct {
 	PriorityLevels []priorityCount
 	PriorityLevel  int64
 	PriorityRows   []priorityRow
+
+	UserCode   string
+	ClientName string
+	TokenName  string
+	Next       string
 }
 
 func userIDFromRequest(r *http.Request) uuid.UUID {
 	return r.Context().Value(keys.UserID{}).(uuid.UUID) //nolint:forcetypeassert // guaranteed by auth middleware
+}
+
+// safeNext returns a path-only redirect target if it is a same-origin
+// relative path (starts with "/", does not start with "//"). Anything
+// else collapses to the default ("/").
+func safeNext(next string) string {
+	if next == "" {
+		return "/"
+	}
+
+	if !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") {
+		return "/"
+	}
+
+	return next
 }
 
 // locFromRequest returns the *time.Location stored on the request context by
@@ -86,24 +111,28 @@ func isHTMX(r *http.Request) bool {
 
 // loginPage renders the login form.
 func (h *handlers) loginPage(w http.ResponseWriter, r *http.Request) {
-	h.render(w, r, "login.html", pageData{Title: "Login"})
+	h.render(w, r, "login.html", pageData{
+		Title: "Login",
+		Next:  r.URL.Query().Get("next"),
+	})
 }
 
 // loginSubmit processes the login form.
 func (h *handlers) loginSubmit(w http.ResponseWriter, r *http.Request) {
 	username := r.FormValue("username")
 	password := r.FormValue("password")
+	next := r.FormValue("next")
 
 	session, err := auth.Login(r.Context(), username, password, h.privateKeyFile)
 	if err != nil {
 		slog.Warn("login failed", "username", username, "error", err)
-		h.render(w, r, "login.html", pageData{Title: "Login", Error: "Invalid username or password"})
+		h.render(w, r, "login.html", pageData{Title: "Login", Error: "Invalid username or password", Next: next})
 
 		return
 	}
 
 	h.setSessionCookie(w, session.Token)
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	http.Redirect(w, r, safeNext(next), http.StatusSeeOther)
 }
 
 // logout clears the session and redirects to login.

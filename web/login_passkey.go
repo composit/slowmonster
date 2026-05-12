@@ -115,7 +115,8 @@ func (h *handlers) passkeyLoginFinish(w http.ResponseWriter, r *http.Request) {
 			slog.ErrorContext(r.Context(), "marking cloned", "credential_id", resolvedCredentialDBID, "error", markErr)
 		}
 
-		slog.ErrorContext(r.Context(), "passkey clone detected",
+		slog.ErrorContext(
+			r.Context(), "passkey clone detected",
 			"event", "passkey_clone",
 			"user_id", resolvedUserID,
 			"credential_id", resolvedCredentialDBID,
@@ -140,11 +141,13 @@ func (h *handlers) passkeyLoginFinish(w http.ResponseWriter, r *http.Request) {
 
 	h.setSessionCookie(w, session.Token)
 
-	slog.InfoContext(r.Context(), "passkey sign-in",
+	slog.InfoContext(
+		r.Context(), "passkey sign-in",
 		"event", "passkey_signin",
 		"user_id", resolvedUserID,
 		"credential_id", resolvedCredentialDBID,
 	)
 
-	writeJSON(w, http.StatusOK, map[string]string{"redirect": "/"})
+	redirect := safeNext(r.URL.Query().Get("next"))
+	writeJSON(w, http.StatusOK, map[string]string{"redirect": redirect})
 }

@@ -174,7 +174,8 @@ func byteifyTimes(times []Time, loc *time.Location) []byte {
 	for _, t := range times {
 		//nolint:godox // known improvement
 		// TODO write bytes
-		fmt.Fprintf(b,
+		fmt.Fprintf(
+			b,
 			"%s | %s | %s | %s | %s\n",
 			t.ID,
 			t.TicketID,

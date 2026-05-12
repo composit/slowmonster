@@ -11,6 +11,8 @@ import (
 	"log/slog"
 	"os"
 	"slices"
+	"strings"
+	"time"
 
 	jwt "github.com/dgrijalva/jwt-go"
 	"github.com/google/uuid"
@@ -19,6 +21,7 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
+	"git.sr.ht/~mr_mattr/slowmonster/internal/clitokens"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/keys"
 )
 
@@ -162,7 +165,17 @@ func (i *Interceptor) authenticate(ctx context.Context) (context.Context, error)
 		return ctx, status.Errorf(codes.Unauthenticated, "invalid token")
 	}
 
-	token, err := jwt.Parse(meta["token"][0], func(token *jwt.Token) (any, error) {
+	raw := meta["token"][0]
+
+	if strings.HasPrefix(raw, clitokens.TokenPrefix) {
+		return i.authenticateOpaque(ctx, raw)
+	}
+
+	return i.authenticateJWT(ctx, raw)
+}
+
+func (i *Interceptor) authenticateJWT(ctx context.Context, raw string) (context.Context, error) {
+	token, err := jwt.Parse(raw, func(token *jwt.Token) (any, error) {
 		if _, isECDSA := token.Method.(*jwt.SigningMethodECDSA); !isECDSA {
 			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"]) //nolint:err113 // dynamic error based on token header
 		}
@@ -198,6 +211,33 @@ func (i *Interceptor) authenticate(ctx context.Context) (context.Context, error)
 	}
 
 	return context.WithValue(ctx, keys.UserID{}, uid), nil
+}
+
+func (i *Interceptor) authenticateOpaque(ctx context.Context, raw string) (context.Context, error) {
+	hash := clitokens.HashPlaintext(raw)
+
+	tok, err := clitokens.LookupByHash(ctx, hash)
+	if err != nil {
+		if errors.Is(err, clitokens.ErrTokenNotFound) || errors.Is(err, clitokens.ErrTokenRevoked) {
+			return ctx, status.Errorf(codes.Unauthenticated, "invalid cli token")
+		}
+
+		return ctx, fmt.Errorf("clitokens lookup: %w", err)
+	}
+
+	go func() {
+		bumpCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+
+		if bumpErr := clitokens.AdvanceLastUsed(bumpCtx, tok.ID); bumpErr != nil {
+			slog.Warn("advancing cli token last_used_at", "cli_token_id", tok.ID, "error", bumpErr)
+		}
+	}()
+
+	ctx = context.WithValue(ctx, keys.UserID{}, tok.UserID)
+	ctx = context.WithValue(ctx, keys.CLITokenID{}, tok.ID)
+
+	return ctx, nil
 }
 
 func isAuthRoute(route string) bool {

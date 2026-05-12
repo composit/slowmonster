@@ -83,7 +83,8 @@ func CreateUser(ctx context.Context, user *User) (*User, error) {
 
 	user.ID = uuid.Must(uuid.NewV7())
 
-	err := database.Pool.QueryRow(ctx,
+	err := database.Pool.QueryRow(
+		ctx,
 		"INSERT INTO users (id, username, hashed_password) VALUES (@id, @username, @hashed_password) RETURNING created_at, updated_at",
 		pgx.NamedArgs{
 			"id":              user.ID,

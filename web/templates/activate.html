@@ -1,0 +1,32 @@
+{{define "activate.html"}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{.CSRFToken}}">
+  <title>Activate device - slowmonster</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main class="login-page">
+    <div class="login-card">
+      <h1>Activate device</h1>
+      <p>Enter the code shown by your CLI.</p>
+      {{if .Error}}
+        <div class="error">{{.Error}}</div>
+      {{end}}
+      <form method="POST" action="/activate">
+        <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+        <input type="hidden" name="step" value="lookup">
+        <label for="user_code">Code</label>
+        <input type="text" id="user_code" name="user_code"
+               required autofocus autocomplete="off"
+               value="{{.UserCode}}" placeholder="XXXX-XXXX">
+        <button type="submit">Continue</button>
+      </form>
+    </div>
+  </main>
+</body>
+</html>
+{{end}}

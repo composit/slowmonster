@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 
 	jwt "github.com/dgrijalva/jwt-go"
@@ -24,7 +25,14 @@ func (h *handlers) requireAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		cookie, err := r.Cookie(cookieName)
 		if err != nil {
-			http.Redirect(w, r, "/login", http.StatusSeeOther)
+			target := "/login"
+			if r.Method == http.MethodGet {
+				if n := r.URL.RequestURI(); n != "" && n != "/" {
+					target = "/login?next=" + url.QueryEscape(n)
+				}
+			}
+
+			http.Redirect(w, r, target, http.StatusSeeOther)
 			return
 		}
 
@@ -32,7 +40,15 @@ func (h *handlers) requireAuth(next http.Handler) http.Handler {
 		if err != nil {
 			slog.Warn("invalid session token", "error", err)
 			h.clearSessionCookie(w)
-			http.Redirect(w, r, "/login", http.StatusSeeOther)
+
+			target := "/login"
+			if r.Method == http.MethodGet {
+				if n := r.URL.RequestURI(); n != "" && n != "/" {
+					target = "/login?next=" + url.QueryEscape(n)
+				}
+			}
+
+			http.Redirect(w, r, target, http.StatusSeeOther)
 
 			return
 		}

@@ -63,7 +63,8 @@ func (h *handlers) recoverSubmit(w http.ResponseWriter, r *http.Request) {
 
 	h.setSessionCookie(w, session.Token)
 
-	slog.InfoContext(r.Context(), "recovery code redeemed",
+	slog.InfoContext(
+		r.Context(), "recovery code redeemed",
 		"event", "recovery_redeem",
 		"user_id", user.ID,
 	)

@@ -1,0 +1,31 @@
+{{define "activate_confirm.html"}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{.CSRFToken}}">
+  <title>Confirm device - slowmonster</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main class="login-page">
+    <div class="login-card">
+      <h1>Confirm device</h1>
+      <p>You are about to grant CLI access from
+        <strong>{{if .ClientName}}{{.ClientName}}{{else}}(unnamed client){{end}}</strong>
+        using code <strong>{{.UserCode}}</strong>.</p>
+      <form method="POST" action="/activate">
+        <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+        <input type="hidden" name="step" value="decide">
+        <input type="hidden" name="user_code" value="{{.UserCode}}">
+        <label for="token_name">Token name</label>
+        <input type="text" id="token_name" name="token_name" value="{{.TokenName}}" required maxlength="64">
+        <button type="submit" name="decision" value="approve">Approve</button>
+        <button type="submit" name="decision" value="deny">Deny</button>
+      </form>
+    </div>
+  </main>
+</body>
+</html>
+{{end}}

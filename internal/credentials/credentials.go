@@ -91,7 +91,8 @@ func Insert(ctx context.Context, userID uuid.UUID, name string, c *webauthn.Cred
 		BackupState:    c.Flags.BackupState,
 	}
 
-	if err := database.Pool.QueryRow(ctx,
+	if err := database.Pool.QueryRow(
+		ctx,
 		`INSERT INTO webauthn_credentials
 		   (id, user_id, credential_id, public_key, aaguid, sign_count, transports, name,
 		    backup_eligible, backup_state)
@@ -132,7 +133,8 @@ func DeleteByID(ctx context.Context, userID, id uuid.UUID) error {
 		// Distinguish "not yours" vs "already gone" by checking existence.
 		var exists bool
 
-		if err := database.Pool.QueryRow(ctx,
+		if err := database.Pool.QueryRow(
+			ctx,
 			"SELECT EXISTS(SELECT 1 FROM webauthn_credentials WHERE id = @id)",
 			pgx.NamedArgs{"id": id},
 		).Scan(&exists); err != nil {

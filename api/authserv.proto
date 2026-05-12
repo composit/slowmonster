@@ -1,0 +1,39 @@
+syntax = "proto3";
+package api;
+option go_package = "git.sr.ht/~mr_mattr/slowmonster/api";
+
+service AuthServ {
+  rpc Whoami(Empty) returns (WhoamiResponse) {}
+  rpc ListTokens(Empty) returns (ListTokensResponse) {}
+  rpc RevokeToken(RevokeTokenRequest) returns (Empty) {}
+  rpc RevokeCurrentToken(Empty) returns (Empty) {}
+}
+
+message Empty {}
+
+message WhoamiResponse {
+  string username = 1;
+  string current_token_id = 2;
+  string current_token_name = 3;
+  int64  current_token_created_at = 4;
+  int64  current_token_last_used_at = 5;
+}
+
+message ListTokensResponse {
+  repeated Token tokens = 1;
+}
+
+message Token {
+  string id = 1;
+  string name = 2;
+  int64  created_at = 3;
+  int64  last_used_at = 4;
+  bool   revoked = 5;
+  bool   is_current = 6;
+}
+
+message RevokeTokenRequest {
+  // Exactly one of id or name must be set.
+  string id = 1;
+  string name = 2;
+}

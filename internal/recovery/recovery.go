@@ -100,7 +100,8 @@ func Persist(ctx context.Context, userID uuid.UUID) ([]string, error) {
 
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	if _, err := tx.Exec(ctx,
+	if _, err := tx.Exec(
+		ctx,
 		"DELETE FROM recovery_codes WHERE user_id = @user_id",
 		pgx.NamedArgs{"user_id": userID},
 	); err != nil {
@@ -113,7 +114,8 @@ func Persist(ctx context.Context, userID uuid.UUID) ([]string, error) {
 			return nil, fmt.Errorf("recovery: hash: %w", hashErr)
 		}
 
-		if _, err := tx.Exec(ctx,
+		if _, err := tx.Exec(
+			ctx,
 			"INSERT INTO recovery_codes (id, user_id, code_hash) VALUES (@id, @user_id, @code_hash)",
 			pgx.NamedArgs{
 				"id":        uuid.Must(uuid.NewV7()),
@@ -136,7 +138,8 @@ func Persist(ctx context.Context, userID uuid.UUID) ([]string, error) {
 func CountUnused(ctx context.Context, userID uuid.UUID) (int, error) {
 	var n int
 
-	if err := database.Pool.QueryRow(ctx,
+	if err := database.Pool.QueryRow(
+		ctx,
 		"SELECT count(*) FROM recovery_codes WHERE user_id = @user_id AND used_at IS NULL",
 		pgx.NamedArgs{"user_id": userID},
 	).Scan(&n); err != nil {
@@ -156,7 +159,8 @@ func Redeem(ctx context.Context, userID uuid.UUID, supplied string) error {
 		return ErrCodeNotFound
 	}
 
-	rows, err := database.Pool.Query(ctx,
+	rows, err := database.Pool.Query(
+		ctx,
 		"SELECT id, code_hash FROM recovery_codes WHERE user_id = @user_id AND used_at IS NULL",
 		pgx.NamedArgs{"user_id": userID},
 	)
@@ -176,7 +180,8 @@ func Redeem(ctx context.Context, userID uuid.UUID, supplied string) error {
 
 	for _, c := range candidates {
 		if cmpErr := bcrypt.CompareHashAndPassword(c.Hash, []byte(canonical)); cmpErr == nil {
-			if _, err := database.Pool.Exec(ctx,
+			if _, err := database.Pool.Exec(
+				ctx,
 				"UPDATE recovery_codes SET used_at = @ts WHERE id = @id",
 				pgx.NamedArgs{"id": c.ID, "ts": time.Now().UTC()},
 			); err != nil {

@@ -76,6 +76,7 @@ func serve(ctx context.Context, grpcPort, httpPort int, privateKeyFile, publicKe
 	)
 
 	api.RegisterAmountServServer(grpcServer, &s)
+	api.RegisterAuthServServer(grpcServer, &s)
 	api.RegisterInvoiceServServer(grpcServer, &s)
 	api.RegisterReportServServer(grpcServer, &s)
 	api.RegisterSessionServServer(grpcServer, &s)
@@ -88,12 +89,14 @@ func serve(ctx context.Context, grpcPort, httpPort int, privateKeyFile, publicKe
 	healthSrv.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
 
 	httpServer, err := web.NewServer(httpPort, web.Config{
-		PublicKeyFile:  publicKeyFile,
-		PrivateKeyFile: privateKeyFile,
-		CookiesSecure:  cookiesSecure,
-		RPDisplayName:  rpDisplayName,
-		RPID:           rpID,
-		RPOrigins:      rpOrigins,
+		PublicKeyFile:       publicKeyFile,
+		PrivateKeyFile:      privateKeyFile,
+		CookiesSecure:       cookiesSecure,
+		RPDisplayName:       rpDisplayName,
+		RPID:                rpID,
+		RPOrigins:           rpOrigins,
+		PublicHTTPBaseURL:   viper.GetString("public_http_base_url"),
+		PollIntervalSeconds: viper.GetInt("poll_interval_seconds"),
 	})
 	if err != nil {
 		return fmt.Errorf("creating HTTP server: %w", err)

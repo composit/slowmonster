@@ -26,6 +26,11 @@ type Timezone struct{}
 // Used by the layout to decide whether to emit the auto-detect <script>.
 type TimezoneIsSet struct{}
 
+// CLITokenID is the cli_tokens.id of the token that authenticated the
+// current request, if any. Only set when authentication succeeded via
+// the opaque-token path; JWT-authenticated requests do not set this.
+type CLITokenID struct{}
+
 // GenerateRequestID returns a random hex-encoded request correlation ID.
 func GenerateRequestID() string {
 	b := make([]byte, requestIDBytes)
