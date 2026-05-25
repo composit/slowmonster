@@ -120,6 +120,68 @@ func TestDeviceCodeLogin_AccessDenied(t *testing.T) {
 	}
 }
 
+func TestDeviceCodeLogin_PathOnlyURIResolvedAgainstBaseURL(t *testing.T) {
+	t.Parallel()
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/oauth/device/code", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"device_code":               "slm_dc_test",
+			"user_code":                 "ABCD-EFGH",
+			"verification_uri":          "/activate",
+			"verification_uri_complete": "/activate?code=ABCD-EFGH",
+			"expires_in":                600,
+			"interval":                  0,
+		})
+	})
+
+	mux.HandleFunc("/oauth/token", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]string{
+			"access_token": "slm_thisisreal",
+			"token_type":   "bearer",
+		})
+	})
+
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	tmp := t.TempDir()
+	tokenFile := filepath.Join(tmp, "token")
+
+	var openedURL string
+
+	u := testhelper.NewReturner()
+
+	err := auth.DeviceCodeLogin(auth.DeviceCodeConfig{
+		BaseURL:    srv.URL,
+		ClientName: "test-client",
+		TokenFile:  tokenFile,
+		OpenBrowser: func(s string) error {
+			openedURL = s
+			return nil
+		},
+		Sleep: func(time.Duration) {},
+	}, u)
+	if err != nil {
+		t.Fatalf("DeviceCodeLogin: %v", err)
+	}
+
+	wantComplete := srv.URL + "/activate?code=ABCD-EFGH"
+	wantBase := srv.URL + "/activate"
+
+	if !strings.Contains(u.Output(), wantComplete) {
+		t.Fatalf("display missing full complete URL %q; got: %s", wantComplete, u.Output())
+	}
+
+	if !strings.Contains(u.Output(), wantBase) {
+		t.Fatalf("display missing full verification URL %q; got: %s", wantBase, u.Output())
+	}
+
+	if openedURL != wantComplete {
+		t.Fatalf("OpenBrowser called with %q, want %q", openedURL, wantComplete)
+	}
+}
+
 func TestDeviceCodeLogin_SlowDownBumps(t *testing.T) {
 	t.Parallel()
 

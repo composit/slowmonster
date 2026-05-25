@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"time"
 
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
@@ -68,10 +69,13 @@ func DeviceCodeLogin(cfg DeviceCodeConfig, u ui.Interactor) error {
 		return err
 	}
 
-	u.Displayf("Visit %s to log in.\n", dc.VerificationURIComplete)
-	u.Displayf("(Or enter the code manually at %s — code: %s)\n", dc.VerificationURI, dc.UserCode)
+	verifyURI := absoluteURL(cfg.BaseURL, dc.VerificationURI)
+	verifyURIComplete := absoluteURL(cfg.BaseURL, dc.VerificationURIComplete)
 
-	_ = cfg.OpenBrowser(dc.VerificationURIComplete)
+	u.Displayf("Visit %s to log in.\n", verifyURIComplete)
+	u.Displayf("(Or enter the code manually at %s — code: %s)\n", verifyURI, dc.UserCode)
+
+	_ = cfg.OpenBrowser(verifyURIComplete)
 
 	u.Displayln("Waiting for approval...")
 
@@ -114,6 +118,19 @@ func DeviceCodeLogin(cfg DeviceCodeConfig, u ui.Interactor) error {
 	}
 
 	return errors.New("device code flow timed out")
+}
+
+// absoluteURL resolves ref against base so a server that returns just a
+// path (e.g. "/activate?code=...") still produces a full URL the user
+// can click.
+func absoluteURL(base, ref string) string {
+	b, berr := url.Parse(base)
+	r, rerr := url.Parse(ref)
+	if berr != nil || rerr != nil {
+		return ref
+	}
+
+	return b.ResolveReference(r).String()
 }
 
 func requestDeviceCode(cfg DeviceCodeConfig) (*deviceCodeResp, error) {
