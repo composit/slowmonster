@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -57,7 +58,7 @@ func NewSession(baseURL string, port int, tokenFile string, skipTLS bool) (*Sess
 		opts = append(opts, grpc.WithTransportCredentials(credentials.NewTLS(&tls.Config{})))
 	}
 
-	s.Conn, err = grpc.NewClient(fmt.Sprintf("%s:%d", baseURL, port), opts...)
+	s.Conn, err = grpc.NewClient(fmt.Sprintf("%s:%d", normalizeAPIHost(baseURL), port), opts...)
 	if err != nil {
 		return &Session{}, fmt.Errorf("failed to dial server: %w", err)
 	}
@@ -72,6 +73,15 @@ func NewSession(baseURL string, port int, tokenFile string, skipTLS bool) (*Sess
 	s.authsvc = api.NewAuthServClient(s.Conn)
 
 	return s, nil
+}
+
+func normalizeAPIHost(baseURL string) string {
+	u, err := url.Parse(baseURL)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return baseURL
+	}
+
+	return u.Hostname()
 }
 
 // CloseConn closes the client connection to the API

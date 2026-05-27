@@ -14,11 +14,17 @@ import (
 	"github.com/spf13/viper"
 
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
+	slowmosync "git.sr.ht/~mr_mattr/slowmonster/slowmo/sync"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tui"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
 )
 
-const defaultEditor = "vim"
+const (
+	defaultAPIURL      = "https://slowmo.sh"
+	defaultAPIPort     = 443
+	defaultEditor      = "vim"
+	defaultHTTPBaseURL = "https://slowmonster.com"
+)
 
 var (
 	// ErrAPIURLRequired is returned when the API URL is not configured.
@@ -115,6 +121,10 @@ func initApp(ctx context.Context, cfgFile string, verbose bool) (*App, error) {
 		slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{
 			Level: slog.LevelDebug,
 		})))
+	}
+
+	if err := setDefaultConfig(); err != nil {
+		return nil, err
 	}
 
 	editorName := viper.GetString("editor")
@@ -217,4 +227,18 @@ func newClient() (*client.Session, error) {
 	}
 
 	return s, nil
+}
+
+func setDefaultConfig() error {
+	syncDir, err := slowmosync.DataDir()
+	if err != nil {
+		return fmt.Errorf("default sync dir: %w", err)
+	}
+
+	viper.SetDefault("api_url", defaultAPIURL)
+	viper.SetDefault("api_port", defaultAPIPort)
+	viper.SetDefault("http_base_url", defaultHTTPBaseURL)
+	viper.SetDefault("sync_dir", syncDir)
+
+	return nil
 }
