@@ -22,6 +22,7 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/internal/credentials"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/devicecodes"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/keys"
+	"git.sr.ht/~mr_mattr/slowmonster/internal/oauth"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/recovery"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/reports"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
@@ -41,6 +42,7 @@ type handlers struct {
 	pollIntervalSeconds int
 	pollGuard           *devicecodes.PollGuard
 	userCodeLockout     *devicecodes.UserCodeLockout
+	issuer              oauth.Issuer
 }
 
 type pageData struct {
