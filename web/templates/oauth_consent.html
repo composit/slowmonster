@@ -1,0 +1,29 @@
+{{define "oauth_consent.html"}}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Authorize {{.ClientName}}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main>
+    <h1>Authorize {{.ClientName}}</h1>
+    <p><strong>{{.ClientName}}</strong> wants to access your slowmonster account with these permissions:</p>
+    <ul>
+      {{range .Scopes}}<li>{{.}}</li>{{end}}
+    </ul>
+    <form method="POST" action="/oauth/authorize/consent">
+      <input type="hidden" name="client_id" value="{{.ClientID}}">
+      <input type="hidden" name="redirect_uri" value="{{.RedirectURI}}">
+      <input type="hidden" name="state" value="{{.State}}">
+      <input type="hidden" name="code_challenge" value="{{.CodeChallenge}}">
+      <input type="hidden" name="scope" value="{{.Scope}}">
+      <input type="hidden" name="resource" value="{{.Resource}}">
+      <button type="submit" name="decision" value="allow">Allow</button>
+      <button type="submit" name="decision" value="deny" formnovalidate>Deny</button>
+    </form>
+  </main>
+</body>
+</html>
+{{end}}
