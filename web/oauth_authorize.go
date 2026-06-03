@@ -19,6 +19,7 @@ type consentPage struct {
 	Scope         string
 	Scopes        []string
 	Resource      string
+	CSRFToken     string
 }
 
 func (h *handlers) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
@@ -93,6 +94,8 @@ func (h *handlers) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	csrfToken := h.ensureCSRFTokenForReq(w, r)
+
 	page := consentPage{
 		ClientID:      clientID,
 		ClientName:    client.Name,
@@ -102,6 +105,7 @@ func (h *handlers) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
 		Scope:         scope,
 		Scopes:        strings.Fields(scope),
 		Resource:      resource,
+		CSRFToken:     csrfToken,
 	}
 
 	if err := h.tmpl.ExecuteTemplate(w, "oauth_consent.html", page); err != nil {
@@ -123,6 +127,20 @@ func (h *handlers) oauthAuthorizeConsent(w http.ResponseWriter, r *http.Request)
 	codeChallenge := r.FormValue("code_challenge")
 	scope := r.FormValue("scope")
 	resource := r.FormValue("resource")
+
+	client, err := oauth.LookupByID(r.Context(), clientID)
+	if err != nil {
+		writeOAuthError(w, http.StatusBadRequest, "invalid_client", "unknown client_id")
+		return
+	}
+	if vErr := client.ValidateRedirectURI(redirectURI); vErr != nil {
+		writeOAuthError(w, http.StatusBadRequest, "invalid_request", "redirect_uri not registered")
+		return
+	}
+	if !oauth.ScopeContains(client.Scope, scope) {
+		writeOAuthError(w, http.StatusBadRequest, "invalid_scope", "requested scope exceeds client registration")
+		return
+	}
 
 	userID := userIDFromRequest(r)
 

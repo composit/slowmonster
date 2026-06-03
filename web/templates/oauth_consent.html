@@ -20,6 +20,7 @@
       <input type="hidden" name="code_challenge" value="{{.CodeChallenge}}">
       <input type="hidden" name="scope" value="{{.Scope}}">
       <input type="hidden" name="resource" value="{{.Resource}}">
+      <input type="hidden" name="_csrf" value="{{ .CSRFToken }}">
       <button type="submit" name="decision" value="allow">Allow</button>
       <button type="submit" name="decision" value="deny" formnovalidate>Deny</button>
     </form>

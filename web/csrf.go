@@ -5,7 +5,6 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"net/http"
-	"strings"
 )
 
 const (
@@ -88,8 +87,10 @@ func csrfMiddleware(next http.Handler) http.Handler {
 			return
 		}
 
-		// /oauth/* is programmatic (CLI), not browser-form-driven.
-		if strings.HasPrefix(r.URL.Path, "/oauth/") {
+		// Programmatic OAuth endpoints are CSRF-exempt — clients are not browsers.
+		// /oauth/authorize/consent IS a browser form and MUST require a CSRF token.
+		switch r.URL.Path {
+		case "/oauth/token", "/oauth/device/code", "/oauth/register":
 			next.ServeHTTP(w, r)
 			return
 		}

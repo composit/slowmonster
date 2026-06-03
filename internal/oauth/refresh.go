@@ -76,7 +76,7 @@ func IssueRefreshToken(ctx context.Context, in RefreshTokenInput) (string, error
 // issues a fresh one bound to the same (client, user, scope, resource).
 // Returns ErrRefreshTokenNotFound if the presented token is missing or
 // already rotated; ErrRefreshTokenExpired if past expiry.
-func RotateRefreshToken(ctx context.Context, plain string) (RefreshToken, string, error) {
+func RotateRefreshToken(ctx context.Context, plain, clientID string) (RefreshToken, string, error) {
 	hash := sha256.Sum256([]byte(plain))
 
 	tx, err := database.Pool.Begin(ctx)
@@ -86,9 +86,9 @@ func RotateRefreshToken(ctx context.Context, plain string) (RefreshToken, string
 	defer func() { _ = tx.Rollback(ctx) }() //nolint:errcheck // rollback after commit is a no-op
 
 	rows, err := tx.Query(ctx,
-		`DELETE FROM oauth_refresh_tokens WHERE token_hash = @token_hash
+		`DELETE FROM oauth_refresh_tokens WHERE token_hash = @token_hash AND client_id = @client_id
 		 RETURNING id, client_id, user_id, scope, resource, expires_at`,
-		pgx.NamedArgs{"token_hash": hash[:]})
+		pgx.NamedArgs{"token_hash": hash[:], "client_id": clientID})
 	if err != nil {
 		return RefreshToken{}, "", fmt.Errorf("oauth.RotateRefreshToken: delete: %w", err)
 	}

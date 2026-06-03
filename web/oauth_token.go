@@ -117,7 +117,7 @@ func (h *handlers) oauthTokenRefresh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rotated, newRT, err := oauth.RotateRefreshToken(r.Context(), rtPlain)
+	rotated, newRT, err := oauth.RotateRefreshToken(r.Context(), rtPlain, clientID)
 	if err != nil {
 		switch {
 		case errors.Is(err, oauth.ErrRefreshTokenNotFound):
@@ -128,11 +128,6 @@ func (h *handlers) oauthTokenRefresh(w http.ResponseWriter, r *http.Request) {
 			slog.ErrorContext(r.Context(), "oauth token refresh", "error", err)
 			writeOAuthError(w, http.StatusInternalServerError, "server_error", "refresh failed")
 		}
-		return
-	}
-
-	if rotated.ClientID != clientID {
-		writeOAuthError(w, http.StatusBadRequest, "invalid_grant", "refresh token does not match client")
 		return
 	}
 
