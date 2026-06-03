@@ -177,10 +177,10 @@ func requestDeviceCode(cfg DeviceCodeConfig) (*deviceCodeResp, error) {
 }
 
 func pollToken(cfg DeviceCodeConfig, deviceCode string) (*tokenResp, error) {
-	body, _ := json.Marshal(map[string]string{
-		"grant_type":  grantTypeDeviceCode,
-		"device_code": deviceCode,
-	})
+	form := url.Values{}
+	form.Set("grant_type", grantTypeDeviceCode)
+	form.Set("device_code", deviceCode)
+	body := []byte(form.Encode())
 
 	req, err := http.NewRequestWithContext(cfg.Ctx, http.MethodPost,
 		cfg.BaseURL+"/oauth/token", bytes.NewReader(body))
@@ -188,7 +188,7 @@ func pollToken(cfg DeviceCodeConfig, deviceCode string) (*tokenResp, error) {
 		return nil, fmt.Errorf("token request: %w", err)
 	}
 
-	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
 	resp, err := cfg.Client.Do(req)
 	if err != nil {

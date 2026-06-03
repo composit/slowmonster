@@ -58,37 +58,20 @@ func (h *handlers) oauthDeviceCode(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, resp)
 }
 
-const grantTypeDeviceCode = "urn:ietf:params:oauth:grant-type:device_code"
-
-type tokenRequest struct {
-	GrantType  string `json:"grant_type"`
-	DeviceCode string `json:"device_code"`
-}
-
 type tokenSuccess struct {
 	AccessToken string `json:"access_token"`
 	TokenType   string `json:"token_type"`
 }
 
-func (h *handlers) oauthToken(w http.ResponseWriter, r *http.Request) {
-	var body tokenRequest
+func (h *handlers) oauthTokenDeviceCode(w http.ResponseWriter, r *http.Request) {
+	deviceCode := r.FormValue("device_code")
 
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
-		return
-	}
-
-	if body.GrantType != grantTypeDeviceCode {
-		writeOAuthError(w, http.StatusBadRequest, "unsupported_grant_type", "")
-		return
-	}
-
-	if body.DeviceCode == "" {
+	if deviceCode == "" {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_request", "")
 		return
 	}
 
-	hash := devicecodes.HashDeviceCode(body.DeviceCode)
+	hash := devicecodes.HashDeviceCode(deviceCode)
 
 	row, err := devicecodes.LookupByDeviceCodeHash(r.Context(), hash)
 	switch {
