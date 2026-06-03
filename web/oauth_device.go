@@ -70,14 +70,6 @@ type tokenSuccess struct {
 	TokenType   string `json:"token_type"`
 }
 
-type tokenError struct {
-	Error string `json:"error"`
-}
-
-func writeOAuthError(w http.ResponseWriter, code string) {
-	writeJSON(w, http.StatusBadRequest, tokenError{Error: code})
-}
-
 func (h *handlers) oauthToken(w http.ResponseWriter, r *http.Request) {
 	var body tokenRequest
 
@@ -87,12 +79,12 @@ func (h *handlers) oauthToken(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if body.GrantType != grantTypeDeviceCode {
-		writeOAuthError(w, "unsupported_grant_type")
+		writeOAuthError(w, http.StatusBadRequest, "unsupported_grant_type", "")
 		return
 	}
 
 	if body.DeviceCode == "" {
-		writeOAuthError(w, "invalid_request")
+		writeOAuthError(w, http.StatusBadRequest, "invalid_request", "")
 		return
 	}
 
@@ -101,17 +93,17 @@ func (h *handlers) oauthToken(w http.ResponseWriter, r *http.Request) {
 	row, err := devicecodes.LookupByDeviceCodeHash(r.Context(), hash)
 	switch {
 	case errors.Is(err, devicecodes.ErrNotFound):
-		writeOAuthError(w, "expired_token")
+		writeOAuthError(w, http.StatusBadRequest, "expired_token", "")
 		return
 	case errors.Is(err, devicecodes.ErrExpired):
 		_ = devicecodes.DeleteByID(r.Context(), row.ID)
 		h.pollGuard.Forget(string(hash))
-		writeOAuthError(w, "expired_token")
+		writeOAuthError(w, http.StatusBadRequest, "expired_token", "")
 		return
 	case errors.Is(err, devicecodes.ErrAlreadyDenied):
 		_ = devicecodes.DeleteByID(r.Context(), row.ID)
 		h.pollGuard.Forget(string(hash))
-		writeOAuthError(w, "access_denied")
+		writeOAuthError(w, http.StatusBadRequest, "access_denied", "")
 		return
 	case err != nil:
 		h.serverError(w, "looking up device code", err)
@@ -120,7 +112,7 @@ func (h *handlers) oauthToken(w http.ResponseWriter, r *http.Request) {
 
 	if ok, _ := h.pollGuard.Allow(string(hash)); !ok {
 		h.pollGuard.Bump(string(hash))
-		writeOAuthError(w, "slow_down")
+		writeOAuthError(w, http.StatusBadRequest, "slow_down", "")
 
 		return
 	}
@@ -128,7 +120,7 @@ func (h *handlers) oauthToken(w http.ResponseWriter, r *http.Request) {
 	h.pollGuard.Recorded(string(hash))
 
 	if row.ApprovedAt == nil {
-		writeOAuthError(w, "authorization_pending")
+		writeOAuthError(w, http.StatusBadRequest, "authorization_pending", "")
 		return
 	}
 
@@ -136,11 +128,11 @@ func (h *handlers) oauthToken(w http.ResponseWriter, r *http.Request) {
 	if redeemErr != nil {
 		switch {
 		case errors.Is(redeemErr, devicecodes.ErrExpired):
-			writeOAuthError(w, "expired_token")
+			writeOAuthError(w, http.StatusBadRequest, "expired_token", "")
 		case errors.Is(redeemErr, devicecodes.ErrAlreadyDenied):
-			writeOAuthError(w, "access_denied")
+			writeOAuthError(w, http.StatusBadRequest, "access_denied", "")
 		case errors.Is(redeemErr, devicecodes.ErrNotFound):
-			writeOAuthError(w, "expired_token")
+			writeOAuthError(w, http.StatusBadRequest, "expired_token", "")
 		default:
 			h.serverError(w, "redeeming device code", redeemErr)
 		}
