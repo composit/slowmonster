@@ -43,6 +43,53 @@ func (s *Session) GetTicketsCtx(ctx context.Context) ([]*api.Ticket, error) {
 	return collectStream(stream)
 }
 
+// CreateTicketCtx is CreateTicket but honors the caller's context and
+// returns the server-assigned Ticket (including id, created_at, updated_at).
+func (s *Session) CreateTicketCtx(ctx context.Context, t *api.Ticket) (*api.Ticket, error) {
+	out, err := s.tickets.CreateTicket(ctx, t)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create ticket: %w", err)
+	}
+	return out, nil
+}
+
+// UpdateTicketCtx is UpdateTicket but honors the caller's context and
+// returns the persisted Ticket.
+func (s *Session) UpdateTicketCtx(ctx context.Context, t *api.Ticket) (*api.Ticket, error) {
+	out, err := s.tickets.UpdateTicket(ctx, t)
+	if err != nil {
+		return nil, fmt.Errorf("failed to update ticket: %w", err)
+	}
+	return out, nil
+}
+
+// ReorderTicketsCtx is ReorderTickets but honors the caller's context.
+func (s *Session) ReorderTicketsCtx(ctx context.Context, orders []TicketOrder, clearIDs []string) error {
+	protoOrders := make([]*api.TicketPriorityOrder, len(orders))
+	for i, o := range orders {
+		protoOrders[i] = &api.TicketPriorityOrder{
+			TicketId: o.TicketID,
+			Priority: o.Priority,
+			Order:    o.Order,
+		}
+	}
+	_, err := s.tickets.ReorderTickets(ctx, &api.ReorderTicketsRequest{
+		TicketOrders: protoOrders,
+		ClearIds:     clearIDs,
+	})
+	if err != nil {
+		return fmt.Errorf("failed to reorder tickets: %w", err)
+	}
+	return nil
+}
+
+// DeleteTicketCtx is DeleteTicket but honors the caller's context. The
+// upstream gRPC API has no DeleteTicket method, so this returns an
+// unimplemented error that the MCP tool surfaces honestly.
+func (s *Session) DeleteTicketCtx(_ context.Context, _ *api.Ticket) error {
+	return fmt.Errorf("DeleteTicket is not implemented in the slowmonster server")
+}
+
 // CreateTicket calls the API to create an amount
 func (s *Session) CreateTicket(t *api.Ticket) error {
 	ticket, err := s.tickets.CreateTicket(context.Background(), t)

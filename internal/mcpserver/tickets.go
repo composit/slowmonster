@@ -272,20 +272,11 @@ func registerTicketTools(s *mcp.Server, getSession func(ctx context.Context) (*c
 		if err != nil {
 			return nil, CreateTicketOutput{}, &Error{Code: "invalid_input", Message: err.Error()}
 		}
-		if err := sess.CreateTicket(t); err != nil {
-			return nil, CreateTicketOutput{}, GRPCStatusToMCPError(err)
-		}
-		// Re-fetch to return the persisted row (CreateTicket returns nothing on the wrapper).
-		all, err := sess.GetTicketsCtx(ctx)
+		created, err := sess.CreateTicketCtx(ctx, t)
 		if err != nil {
 			return nil, CreateTicketOutput{}, GRPCStatusToMCPError(err)
 		}
-		for _, x := range all {
-			if x.Description == t.Description && x.ParentId == t.ParentId {
-				return summaryResult("created " + x.Description), CreateTicketOutput{Ticket: ticketToDTO(x)}, nil
-			}
-		}
-		return summaryResult("created"), CreateTicketOutput{Ticket: ticketToDTO(t)}, nil
+		return summaryResult("created " + created.Description), CreateTicketOutput{Ticket: ticketToDTO(created)}, nil
 	})
 
 	// update_ticket
@@ -317,10 +308,11 @@ func registerTicketTools(s *mcp.Server, getSession func(ctx context.Context) (*c
 		if err := mergeTicketUpdate(existing, in); err != nil {
 			return nil, UpdateTicketOutput{}, &Error{Code: "invalid_input", Message: err.Error()}
 		}
-		if err := sess.UpdateTicket(existing); err != nil {
+		updated, err := sess.UpdateTicketCtx(ctx, existing)
+		if err != nil {
 			return nil, UpdateTicketOutput{}, GRPCStatusToMCPError(err)
 		}
-		return summaryResult("updated " + existing.Description), UpdateTicketOutput{Ticket: ticketToDTO(existing)}, nil
+		return summaryResult("updated " + updated.Description), UpdateTicketOutput{Ticket: ticketToDTO(updated)}, nil
 	})
 
 	// close_ticket
@@ -364,7 +356,7 @@ func registerTicketTools(s *mcp.Server, getSession func(ctx context.Context) (*c
 		for i, o := range in.Orders {
 			orders[i] = client.TicketOrder{TicketID: o.TicketID, Priority: o.Priority, Order: o.Order}
 		}
-		if err := sess.ReorderTickets(orders, in.ClearIDs); err != nil {
+		if err := sess.ReorderTicketsCtx(ctx, orders, in.ClearIDs); err != nil {
 			return nil, ReorderTicketsOutput{}, GRPCStatusToMCPError(err)
 		}
 		return summaryResult(fmt.Sprintf("reordered %d", len(orders))), ReorderTicketsOutput{OK: true}, nil
@@ -379,15 +371,7 @@ func registerTicketTools(s *mcp.Server, getSession func(ctx context.Context) (*c
 		if err := requireScope(ctx, "slowmo.write"); err != nil {
 			return nil, DeleteTicketOutput{}, err
 		}
-		sess, err := getSession(ctx)
-		if err != nil {
-			return nil, DeleteTicketOutput{}, internalErr(err)
-		}
-		if err := sess.DeleteTicket(&api.Ticket{Id: in.ID}); err != nil {
-			return nil, DeleteTicketOutput{}, GRPCStatusToMCPError(err)
-		}
-		// DeleteTicket currently returns nil even though server-side is unimplemented;
-		// surface this honestly to the AI client.
+		// Upstream DeleteTicket RPC is not defined; surface it honestly.
 		return nil, DeleteTicketOutput{}, &Error{Code: "unimplemented", Message: "TicketServ.DeleteTicket is not implemented in the slowmonster server"}
 	})
 }
@@ -540,10 +524,11 @@ func setTicketTimestamp(ctx context.Context, getSession func(ctx context.Context
 	default:
 		return nil, CreateTicketOutput{}, &Error{Code: "internal", Message: "unknown field " + field}
 	}
-	if err := sess.UpdateTicket(existing); err != nil {
+	updated, err := sess.UpdateTicketCtx(ctx, existing)
+	if err != nil {
 		return nil, CreateTicketOutput{}, GRPCStatusToMCPError(err)
 	}
-	return summaryResult(field + " " + existing.Description), CreateTicketOutput{Ticket: ticketToDTO(existing)}, nil
+	return summaryResult(field + " " + updated.Description), CreateTicketOutput{Ticket: ticketToDTO(updated)}, nil
 }
 
 func nowNano() int64 { return timeNowNano() }

@@ -6,6 +6,7 @@ import (
 	"log/slog"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
+	"google.golang.org/protobuf/proto"
 )
 
 // TimeClient is the interface to the time API
@@ -67,20 +68,27 @@ func (s *Session) GetTimesCtx(ctx context.Context, q *api.TimeQuery) ([]*api.Tim
 	return collectStream(stream)
 }
 
-// CreateTimeCtx is CreateTime but honors the caller's context.
+// CreateTimeCtx is CreateTime but honors the caller's context and mutates
+// `t` in place with the server-assigned id, created_at, updated_at.
 func (s *Session) CreateTimeCtx(ctx context.Context, t *api.Time) error {
-	_, err := s.times.CreateTime(ctx, t)
+	out, err := s.times.CreateTime(ctx, t)
 	if err != nil {
 		return fmt.Errorf("failed to create time: %w", err)
 	}
+	proto.Reset(t)
+	proto.Merge(t, out)
 	return nil
 }
 
-// UpdateTimeCtx is UpdateTime but honors the caller's context.
+// UpdateTimeCtx is UpdateTime but honors the caller's context and mutates
+// `t` in place with the server response (updated_at refresh).
 func (s *Session) UpdateTimeCtx(ctx context.Context, t *api.Time) error {
-	if _, err := s.times.UpdateTime(ctx, t); err != nil {
+	out, err := s.times.UpdateTime(ctx, t)
+	if err != nil {
 		return fmt.Errorf("failed to update time: %w", err)
 	}
+	proto.Reset(t)
+	proto.Merge(t, out)
 	return nil
 }
 
