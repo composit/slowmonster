@@ -1,6 +1,7 @@
 package mcpserver
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -15,6 +16,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/metadata"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/auth"
 )
@@ -150,5 +153,49 @@ func TestValidator_WrongSigner(t *testing.T) {
 
 	if _, err := v.Validate(t.Context(), tok); err == nil {
 		t.Fatalf("validation must fail when signer key is not in JWKS")
+	}
+}
+
+func TestForwardBearerUnary_AttachesToken(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.WithValue(t.Context(), bearerKey, "tok-abc")
+
+	var captured metadata.MD
+	invoker := func(ctx context.Context, _ string, _, _ any, _ *grpc.ClientConn, _ ...grpc.CallOption) error {
+		md, _ := metadata.FromOutgoingContext(ctx)
+		captured = md
+		return nil
+	}
+
+	if err := forwardBearerUnary(ctx, "/foo/Bar", nil, nil, nil, invoker); err != nil {
+		t.Fatalf("forwardBearerUnary: %v", err)
+	}
+
+	got := captured.Get("token")
+	if len(got) != 1 || got[0] != "tok-abc" {
+		t.Fatalf("token metadata = %v, want [tok-abc]", got)
+	}
+}
+
+func TestForwardBearerUnary_NoTokenInContext(t *testing.T) {
+	t.Parallel()
+
+	called := false
+	invoker := func(ctx context.Context, _ string, _, _ any, _ *grpc.ClientConn, _ ...grpc.CallOption) error {
+		md, _ := metadata.FromOutgoingContext(ctx)
+		called = true
+		if len(md.Get("token")) != 0 {
+			t.Fatalf("expected no token metadata, got %v", md.Get("token"))
+		}
+		return nil
+	}
+
+	if err := forwardBearerUnary(t.Context(), "/foo/Bar", nil, nil, nil, invoker); err != nil {
+		t.Fatalf("forwardBearerUnary: %v", err)
+	}
+
+	if !called {
+		t.Fatalf("invoker was not called")
 	}
 }

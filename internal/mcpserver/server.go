@@ -14,6 +14,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/metadata"
 
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
 )
@@ -24,9 +25,14 @@ type claimsCtxKey struct{}
 // sessionCtxKey is the unexported type used for the session context key.
 type sessionCtxKey struct{}
 
+// bearerCtxKey is the unexported type used to stash the raw bearer token on the
+// request context so the conn-level gRPC interceptors can forward it.
+type bearerCtxKey struct{}
+
 var (
 	claimsKey  = claimsCtxKey{}
 	sessionKey = sessionCtxKey{}
+	bearerKey  = bearerCtxKey{}
 )
 
 // Server bundles the long-lived state.
@@ -108,9 +114,32 @@ func (s *Server) Stop(ctx context.Context) error {
 	return nil
 }
 
+// forwardBearerUnary is a gRPC unary client interceptor that reads the bearer
+// token from the request context (placed there by authMiddleware) and attaches
+// it as the "token" outgoing metadata header.
+func forwardBearerUnary(ctx context.Context, method string, req, reply any, cc *grpc.ClientConn, invoker grpc.UnaryInvoker, opts ...grpc.CallOption) error {
+	if tok, ok := ctx.Value(bearerKey).(string); ok && tok != "" {
+		ctx = metadata.AppendToOutgoingContext(ctx, "token", tok)
+	}
+	return invoker(ctx, method, req, reply, cc, opts...)
+}
+
+// forwardBearerStream is a gRPC stream client interceptor that reads the bearer
+// token from the request context and attaches it as the "token" outgoing
+// metadata header.
+func forwardBearerStream(ctx context.Context, desc *grpc.StreamDesc, cc *grpc.ClientConn, method string, streamer grpc.Streamer, opts ...grpc.CallOption) (grpc.ClientStream, error) {
+	if tok, ok := ctx.Value(bearerKey).(string); ok && tok != "" {
+		ctx = metadata.AppendToOutgoingContext(ctx, "token", tok)
+	}
+	return streamer(ctx, desc, cc, method, opts...)
+}
+
 func dialGRPC(cfg Config) (*grpc.ClientConn, error) {
 	target := fmt.Sprintf("%s:%d", cfg.GRPCHost, cfg.GRPCPort)
-	var opts []grpc.DialOption
+	opts := []grpc.DialOption{
+		grpc.WithUnaryInterceptor(forwardBearerUnary),
+		grpc.WithStreamInterceptor(forwardBearerStream),
+	}
 	if cfg.GRPCSkipTLS {
 		opts = append(opts, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	} else {
@@ -137,15 +166,13 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 			return
 		}
 
-		// Build a per-request session that forwards the bearer to gRPC.
-		sess := &client.Session{
-			Conn:          s.grpcConn,
-			TokenProvider: func() (string, error) { return tok, nil },
-		}
-		// Wire the gRPC sub-clients on the new Session.
+		// Build a per-request session whose Conn is the shared one. The bearer
+		// is attached by forwardBearerUnary/Stream, which read it off the context.
+		sess := &client.Session{Conn: s.grpcConn}
 		client.AttachClients(sess, s.grpcConn)
 
-		ctx := context.WithValue(r.Context(), claimsKey, claims)
+		ctx := context.WithValue(r.Context(), bearerKey, tok)
+		ctx = context.WithValue(ctx, claimsKey, claims)
 		ctx = context.WithValue(ctx, sessionKey, sess)
 
 		next.ServeHTTP(w, r.WithContext(ctx))
