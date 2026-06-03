@@ -37,6 +37,9 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
   -ldflags '-extldflags "-static"' \
   -o build/migrate ./cmd/migrate
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
+  -ldflags '-extldflags "-static"' \
+  -o build/mcp ./cmd/mcp
 
 # Upload to S3
 echo "==> Uploading to s3://$ARTIFACT_BUCKET/slowmonster/$version/..."
@@ -45,6 +48,9 @@ aws s3 cp build/server \
   --region "$AWS_REGION"
 aws s3 cp build/migrate \
   "s3://$ARTIFACT_BUCKET/slowmonster/$version/migrate" \
+  --region "$AWS_REGION"
+aws s3 cp build/mcp \
+  "s3://$ARTIFACT_BUCKET/slowmonster/$version/mcp" \
   --region "$AWS_REGION"
 
 # Host instance ID from SSM (or override with HOST_INSTANCE_ID env var; BASTION_INSTANCE_ID accepted for one release)
@@ -78,21 +84,27 @@ params="$(jq -n \
     "echo \"==> Downloading artifacts...\"",
     "aws s3 cp s3://$BUCKET/slowmonster/$VERSION/server /tmp/server-$ENV --region $REGION --no-progress",
     "aws s3 cp s3://$BUCKET/slowmonster/$VERSION/migrate /tmp/migrate-$ENV --region $REGION --no-progress",
+    "aws s3 cp s3://$BUCKET/slowmonster/$VERSION/mcp /tmp/mcp-$ENV --region $REGION --no-progress",
     "",
     "echo \"==> Installing binaries...\"",
     "mv /tmp/server-$ENV $DIR/server-$ENV",
     "mv /tmp/migrate-$ENV $DIR/migrate-$ENV",
-    "chmod 755 $DIR/server-$ENV $DIR/migrate-$ENV",
-    "chown slowmonster:slowmonster $DIR/server-$ENV $DIR/migrate-$ENV",
+    "mv /tmp/mcp-$ENV $DIR/mcp-$ENV",
+    "chmod 755 $DIR/server-$ENV $DIR/migrate-$ENV $DIR/mcp-$ENV",
+    "chown slowmonster:slowmonster $DIR/server-$ENV $DIR/migrate-$ENV $DIR/mcp-$ENV",
     "",
     "echo \"==> Running migrations...\"",
     "sudo -u slowmonster bash -c \"set -a; source $DIR/$ENV.env; set +a; $DIR/migrate-$ENV\"",
     "",
-    "echo \"==> Restarting service...\"",
+    "echo \"==> Restarting services...\"",
     "systemctl restart slowmonster@$ENV",
+    "systemctl restart slowmonster-mcp@$ENV",
     "HTTP_PORT=$(grep \"^SLOWMOSRV_HTTP_PORT=\" $DIR/$ENV.env | cut -d= -f2)",
+    "MCP_PORT=$(grep \"^SLOWMCP_LISTEN=\" $DIR/mcp-$ENV.env | cut -d= -f2 | tr -d :)",
     "echo \"==> Probing http://127.0.0.1:$HTTP_PORT/healthz...\"",
-    "for i in $(seq 1 30); do if curl -fsS --max-time 2 http://127.0.0.1:$HTTP_PORT/healthz >/dev/null; then echo \"  -> healthy after ${i}s\"; break; fi; if [ $i -eq 30 ]; then echo \"healthz never returned 200 after 30s\" >&2; systemctl status slowmonster@$ENV --no-pager || true; journalctl -u slowmonster@$ENV -n 50 --no-pager || true; exit 1; fi; sleep 1; done",
+    "for i in $(seq 1 30); do if curl -fsS --max-time 2 http://127.0.0.1:$HTTP_PORT/healthz >/dev/null; then echo \"  -> server healthy after ${i}s\"; break; fi; if [ $i -eq 30 ]; then echo \"server healthz never returned 200 after 30s\" >&2; systemctl status slowmonster@$ENV --no-pager || true; journalctl -u slowmonster@$ENV -n 50 --no-pager || true; exit 1; fi; sleep 1; done",
+    "echo \"==> Probing http://127.0.0.1:$MCP_PORT/.well-known/oauth-protected-resource...\"",
+    "for i in $(seq 1 30); do if curl -fsS --max-time 2 http://127.0.0.1:$MCP_PORT/.well-known/oauth-protected-resource >/dev/null; then echo \"  -> mcp healthy after ${i}s\"; break; fi; if [ $i -eq 30 ]; then echo \"mcp probe never returned 200 after 30s\" >&2; systemctl status slowmonster-mcp@$ENV --no-pager || true; journalctl -u slowmonster-mcp@$ENV -n 50 --no-pager || true; exit 1; fi; sleep 1; done",
     "echo \"==> Deployed $VERSION to $ENV successfully\""
   ]}')"
 
