@@ -26,6 +26,12 @@ type Session struct {
 	Conn      *grpc.ClientConn
 	TokenFile string
 
+	// TokenProvider, when non-nil, is preferred over TokenFile. The MCP
+	// server uses this to forward the inbound bearer token without touching
+	// the filesystem. Set this on a Session that is otherwise constructed
+	// via NewSession; do not set both.
+	TokenProvider func() (string, error)
+
 	tickets  api.TicketServClient
 	times    api.TimeServClient
 	amounts  api.AmountServClient
@@ -146,15 +152,25 @@ func (s *Session) setRequestMetadata(ctx context.Context) context.Context {
 
 	md := metadata.Pairs(keys.RequestIDMetadataKey, reqID)
 
-	token, err := os.ReadFile(s.TokenFile)
-
 	switch {
-	case errors.Is(err, os.ErrNotExist):
-		// no token file yet — expected before first login
-	case err != nil:
-		slog.WarnContext(ctx, "error reading auth token, no token set in request", "error", err)
+	case s.TokenProvider != nil:
+		token, err := s.TokenProvider()
+		if err != nil {
+			slog.WarnContext(ctx, "TokenProvider error, no token set in request", "error", err)
+			break
+		}
+		md.Append("token", token)
+
 	default:
-		md.Append("token", string(token))
+		token, err := os.ReadFile(s.TokenFile)
+		switch {
+		case errors.Is(err, os.ErrNotExist):
+			// no token file yet — expected before first login
+		case err != nil:
+			slog.WarnContext(ctx, "error reading auth token, no token set in request", "error", err)
+		default:
+			md.Append("token", string(token))
+		}
 	}
 
 	return metadata.NewOutgoingContext(ctx, md)
