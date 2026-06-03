@@ -34,3 +34,29 @@ func aToUser(u *User) *auth.User {
 		Password: u.GetPassword(),
 	}
 }
+
+// GetCurrentUser returns the authenticated user's profile.
+func (s *Server) GetCurrentUser(ctx context.Context, _ *GetCurrentUserRequest) (*User, error) {
+	userID, err := getUserIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	u, err := auth.GetUserByID(ctx, userID)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "lookup user: %s", err)
+	}
+
+	tz := ""
+	if u.Timezone != nil {
+		tz = *u.Timezone
+	}
+
+	return &User{
+		Id:        u.ID.String(),
+		Username:  u.Username,
+		CreatedAt: u.CreatedAt.UnixNano(),
+		UpdatedAt: u.UpdatedAt.UnixNano(),
+		Timezone:  tz,
+	}, nil
+}
