@@ -146,6 +146,9 @@ func (v *Validator) refreshJWKS(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("jwks fetch: %w", err)
 	}
+	if resp == nil {
+		return fmt.Errorf("jwks fetch: nil response")
+	}
 	defer func() { _ = resp.Body.Close() }()
 
 	body, err := io.ReadAll(resp.Body)

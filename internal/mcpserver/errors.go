@@ -1,7 +1,6 @@
 package mcpserver
 
 import (
-	"errors"
 	"fmt"
 
 	"google.golang.org/grpc/codes"
@@ -52,11 +51,3 @@ func GRPCStatusToMCPError(err error) error {
 	}
 }
 
-// asMCPError returns the *Error embedded in err, or nil if err is not an *Error.
-func asMCPError(err error) *Error {
-	var e *Error
-	if errors.As(err, &e) {
-		return e
-	}
-	return nil
-}

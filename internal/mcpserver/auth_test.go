@@ -111,7 +111,10 @@ func TestValidator_GoldenPath(t *testing.T) {
 func TestValidator_WrongAudience(t *testing.T) {
 	t.Parallel()
 
-	priv, _ := ecdsa.GenerateKey(elliptic.P521(), rand.Reader)
+	priv, err := ecdsa.GenerateKey(elliptic.P521(), rand.Reader)
+	if err != nil {
+		t.Fatalf("ecdsa.GenerateKey: %v", err)
+	}
 	jwks := jwksTestServer(t, &priv.PublicKey)
 	defer jwks.Close()
 
@@ -125,7 +128,7 @@ func TestValidator_WrongAudience(t *testing.T) {
 
 	tok := mintFor(t, privPath, "https://as.test/", "https://other.test/", "slowmo.read")
 
-	_, err := v.Validate(t.Context(), tok)
+	_, err = v.Validate(t.Context(), tok)
 	if err == nil || !strings.Contains(err.Error(), "audience") {
 		t.Fatalf("expected audience error, got %v", err)
 	}
@@ -135,8 +138,14 @@ func TestValidator_WrongSigner(t *testing.T) {
 	t.Parallel()
 
 	// JWKS serves keyA; the token is signed by keyB. Validation must fail.
-	keyA, _ := ecdsa.GenerateKey(elliptic.P521(), rand.Reader)
-	keyB, _ := ecdsa.GenerateKey(elliptic.P521(), rand.Reader)
+	keyA, err := ecdsa.GenerateKey(elliptic.P521(), rand.Reader)
+	if err != nil {
+		t.Fatalf("ecdsa.GenerateKey: %v", err)
+	}
+	keyB, err := ecdsa.GenerateKey(elliptic.P521(), rand.Reader)
+	if err != nil {
+		t.Fatalf("ecdsa.GenerateKey: %v", err)
+	}
 
 	jwks := jwksTestServer(t, &keyA.PublicKey)
 	defer jwks.Close()
