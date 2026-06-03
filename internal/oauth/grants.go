@@ -19,8 +19,10 @@ type Grant struct {
 	Scope    string
 }
 
-// RememberGrant inserts or updates a grant row for (userID, clientID), broadening
-// stored scope to the union of any prior scope plus the new scope.
+// RememberGrant upserts a remembered-consent row for (userID, clientID). On
+// conflict the stored scope is replaced with the new scope; this is "latest
+// wins", not a union. Callers should pass the full set of scopes the user
+// just consented to so that ScopeContains lookups work correctly afterward.
 func RememberGrant(ctx context.Context, userID uuid.UUID, clientID, scope string) error {
 	_, err := database.Pool.Exec(ctx,
 		`INSERT INTO oauth_grants (user_id, client_id, scope)

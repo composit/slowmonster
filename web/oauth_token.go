@@ -74,9 +74,7 @@ func (h *handlers) oauthTokenAuthCode(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		switch {
 		case errors.Is(err, oauth.ErrCodeNotFound):
-			writeOAuthError(w, http.StatusBadRequest, "invalid_grant", "code not found")
-		case errors.Is(err, oauth.ErrCodeExpired):
-			writeOAuthError(w, http.StatusBadRequest, "invalid_grant", "code expired")
+			writeOAuthError(w, http.StatusBadRequest, "invalid_grant", "code not found or expired")
 		default:
 			slog.ErrorContext(r.Context(), "oauth token redeem", "error", err)
 			writeOAuthError(w, http.StatusInternalServerError, "server_error", "redeem failed")

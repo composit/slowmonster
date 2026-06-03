@@ -81,9 +81,9 @@ func IssueAuthzCode(ctx context.Context, in AuthzCodeInput) (string, error) {
 }
 
 // RedeemAuthzCode atomically looks up and deletes the code identified by `plain`,
-// returning the persisted shape. It rejects expired codes (ErrCodeExpired) and
-// already-redeemed/missing codes (ErrCodeNotFound). Concurrent redemption is safe:
-// only one caller will get a row back.
+// returning the persisted shape. Both missing and expired codes return ErrCodeNotFound;
+// expired codes are not deleted, so they are not consumed without issuing a token.
+// Concurrent redemption is safe: only one caller will get a row back.
 func RedeemAuthzCode(ctx context.Context, plain string) (AuthzCode, error) {
 	hash := sha256.Sum256([]byte(plain))
 
@@ -94,7 +94,7 @@ func RedeemAuthzCode(ctx context.Context, plain string) (AuthzCode, error) {
 	defer func() { _ = tx.Rollback(ctx) }() //nolint:errcheck // rollback after commit is a no-op
 
 	rows, err := tx.Query(ctx,
-		`DELETE FROM oauth_authz_codes WHERE code_hash = @code_hash
+		`DELETE FROM oauth_authz_codes WHERE code_hash = @code_hash AND expires_at > now()
 		 RETURNING id, client_id, user_id, redirect_uri,
 		           code_challenge, scope, resource, expires_at`,
 		pgx.NamedArgs{"code_hash": hash[:]})
@@ -123,10 +123,6 @@ func RedeemAuthzCode(ctx context.Context, plain string) (AuthzCode, error) {
 
 	if err := tx.Commit(ctx); err != nil {
 		return AuthzCode{}, fmt.Errorf("oauth.RedeemAuthzCode: commit: %w", err)
-	}
-
-	if time.Now().After(row.ExpiresAt) {
-		return AuthzCode{}, ErrCodeExpired
 	}
 
 	return row, nil

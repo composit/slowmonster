@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/base32"
 	"errors"
 	"fmt"
@@ -181,17 +182,7 @@ func (c Client) VerifyClientSecret(plain string) bool {
 
 	sum := sha256.Sum256([]byte(plain))
 
-	// constant-time compare
-	if len(sum) != len(c.ClientSecretHash) {
-		return false
-	}
-
-	var diff byte
-	for i := range sum {
-		diff |= sum[i] ^ c.ClientSecretHash[i]
-	}
-
-	return diff == 0
+	return subtle.ConstantTimeCompare(sum[:], c.ClientSecretHash) == 1
 }
 
 func generateClientID() (string, error) {

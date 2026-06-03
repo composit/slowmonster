@@ -8,12 +8,8 @@ var (
 	ErrClientNotFound = errors.New("oauth: client not found")
 	// ErrRedirectURIMismatch is returned when a redirect_uri is not in the registered set.
 	ErrRedirectURIMismatch = errors.New("oauth: redirect_uri does not match registered URIs")
-	// ErrCodeNotFound is returned when an authorization code lookup misses.
+	// ErrCodeNotFound is returned when an authorization code lookup misses or the code is expired.
 	ErrCodeNotFound = errors.New("oauth: authorization code not found")
-	// ErrCodeExpired is returned when an authorization code has passed its expires_at.
-	ErrCodeExpired = errors.New("oauth: authorization code expired")
-	// ErrCodeAlreadyRedeemed is returned when an authorization code has been redeemed once already.
-	ErrCodeAlreadyRedeemed = errors.New("oauth: authorization code already redeemed")
 	// ErrPKCEVerifierMismatch is returned when an incoming code_verifier does not match the stored code_challenge.
 	ErrPKCEVerifierMismatch = errors.New("oauth: pkce verifier does not match challenge")
 	// ErrRefreshTokenNotFound is returned when a refresh-token lookup misses or the token was already rotated/revoked.
