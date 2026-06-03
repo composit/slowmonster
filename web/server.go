@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/devicecodes"
+	"git.sr.ht/~mr_mattr/slowmonster/internal/oauth"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/recovery"
 	internalwa "git.sr.ht/~mr_mattr/slowmonster/internal/webauthn"
 )
@@ -34,6 +35,10 @@ type Config struct {
 	RPOrigins           []string
 	PublicHTTPBaseURL   string
 	PollIntervalSeconds int
+
+	// OAuth AS settings.
+	IssuerURL   string
+	OAuthScopes []string
 }
 
 // NewServer creates a configured HTTP server.
@@ -86,6 +91,12 @@ func NewServer(port int, cfg Config) (*http.Server, error) {
 		pollIntervalSeconds: pollIntervalSeconds,
 		pollGuard:           pollGuard,
 		userCodeLockout:     userCodeLockout,
+	}
+
+	h.issuer = oauth.Issuer{
+		URL:             cfg.IssuerURL,
+		BaseURL:         cfg.PublicHTTPBaseURL,
+		ScopesSupported: cfg.OAuthScopes,
 	}
 
 	mux := http.NewServeMux()
@@ -152,6 +163,15 @@ func NewServer(port int, cfg Config) (*http.Server, error) {
 	// OAuth device authorization grant (no auth — CLI flow)
 	mux.HandleFunc("POST /oauth/device/code", h.oauthDeviceCode)
 	mux.HandleFunc("POST /oauth/token", h.oauthToken)
+
+	// OAuth 2.1 AS endpoints
+	mux.HandleFunc("GET /.well-known/oauth-authorization-server", h.oauthDiscovery)
+	mux.HandleFunc("GET /oauth/jwks", h.oauthJWKS)
+	mux.HandleFunc("POST /oauth/register", h.oauthRegister)
+
+	// OAuth authorize + consent (requires login)
+	mux.Handle("GET /oauth/authorize", h.requireAuth(http.HandlerFunc(h.oauthAuthorize)))
+	mux.Handle("POST /oauth/authorize/consent", h.requireAuth(http.HandlerFunc(h.oauthAuthorizeConsent)))
 
 	// Device activation (authenticated; user approves a CLI sign-in)
 	mux.Handle("GET /activate", h.requireAuth(http.HandlerFunc(h.activatePage)))

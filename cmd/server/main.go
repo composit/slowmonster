@@ -37,6 +37,24 @@ func main() {
 		os.Exit(1)
 	}
 
+	if errBind := viper.BindEnv("oauth.issuer", "SLOWMOSRV_OAUTH_ISSUER"); errBind != nil {
+		slog.ErrorContext(ctx, "failed to bind oauth.issuer env", "error", errBind)
+		os.Exit(1)
+	}
+	viper.SetDefault("oauth.scopes_supported", []string{"slowmo.read", "slowmo.write"})
+
+	// If OAuth issuer is unset, default to the public HTTP base URL — and refuse
+	// to start if THAT is also unset, since the AS cannot run without an issuer.
+	if viper.GetString("oauth.issuer") == "" {
+		base := viper.GetString("public_http_base_url")
+		if base == "" {
+			slog.ErrorContext(ctx, "neither SLOWMOSRV_OAUTH_ISSUER nor public_http_base_url is set; OAuth AS cannot start")
+			os.Exit(1)
+		}
+		viper.Set("oauth.issuer", base)
+		slog.WarnContext(ctx, "OAuth issuer not explicitly set; defaulting to public_http_base_url", "issuer", base)
+	}
+
 	if errServe := serve(
 		ctx,
 		viper.GetInt("grpc_port"),
@@ -97,6 +115,8 @@ func serve(ctx context.Context, grpcPort, httpPort int, privateKeyFile, publicKe
 		RPOrigins:           rpOrigins,
 		PublicHTTPBaseURL:   viper.GetString("public_http_base_url"),
 		PollIntervalSeconds: viper.GetInt("poll_interval_seconds"),
+		IssuerURL:           viper.GetString("oauth.issuer"),
+		OAuthScopes:         viper.GetStringSlice("oauth.scopes_supported"),
 	})
 	if err != nil {
 		return fmt.Errorf("creating HTTP server: %w", err)
