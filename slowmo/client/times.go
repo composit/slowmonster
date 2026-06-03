@@ -57,3 +57,37 @@ func (s *Session) DeleteTime(t *api.Time) error {
 
 	return nil
 }
+
+// GetTimesCtx is GetTimes but honors the caller's context.
+func (s *Session) GetTimesCtx(ctx context.Context, q *api.TimeQuery) ([]*api.Time, error) {
+	stream, err := s.times.GetTimes(ctx, q)
+	if err != nil {
+		return nil, fmt.Errorf("there was an error connecting to the times API: %w", err)
+	}
+	return collectStream(stream)
+}
+
+// CreateTimeCtx is CreateTime but honors the caller's context.
+func (s *Session) CreateTimeCtx(ctx context.Context, t *api.Time) error {
+	_, err := s.times.CreateTime(ctx, t)
+	if err != nil {
+		return fmt.Errorf("failed to create time: %w", err)
+	}
+	return nil
+}
+
+// UpdateTimeCtx is UpdateTime but honors the caller's context.
+func (s *Session) UpdateTimeCtx(ctx context.Context, t *api.Time) error {
+	if _, err := s.times.UpdateTime(ctx, t); err != nil {
+		return fmt.Errorf("failed to update time: %w", err)
+	}
+	return nil
+}
+
+// DeleteTimeCtx is DeleteTime but honors the caller's context.
+func (s *Session) DeleteTimeCtx(ctx context.Context, t *api.Time) error {
+	if _, err := s.times.DeleteTime(ctx, t); err != nil {
+		return fmt.Errorf("failed to delete time: %w", err)
+	}
+	return nil
+}
