@@ -49,7 +49,7 @@ clear-dev:
 install:
     go install ./cmd/slowmo
 
-# Build server and migrate binaries
+# Build server, migrate, and mcp binaries
 build:
     mkdir -p build
     CGO_ENABLED=0 go build \
@@ -58,6 +58,9 @@ build:
     CGO_ENABLED=0 go build \
         -ldflags '-extldflags "-static"' \
         -o build/migrate ./cmd/migrate
+    CGO_ENABLED=0 go build \
+        -ldflags '-extldflags "-static"' \
+        -o build/mcp ./cmd/mcp
 
 # Start interactive Claude Code session
 claude:
