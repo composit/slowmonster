@@ -56,3 +56,36 @@ func (s *Session) DeleteAmount(a *api.Amount) error {
 
 	return nil
 }
+
+// GetAmountsCtx is GetAmounts but honors the caller's context.
+func (s *Session) GetAmountsCtx(ctx context.Context, q *api.AmountQuery) ([]*api.Amount, error) {
+	stream, err := s.amounts.GetAmounts(ctx, q)
+	if err != nil {
+		return nil, fmt.Errorf("there was an error connecting to the amounts API: %w", err)
+	}
+	return collectStream(stream)
+}
+
+// CreateAmountCtx is CreateAmount but honors the caller's context.
+func (s *Session) CreateAmountCtx(ctx context.Context, a *api.Amount) error {
+	if _, err := s.amounts.CreateAmount(ctx, a); err != nil {
+		return fmt.Errorf("failed to create amount: %w", err)
+	}
+	return nil
+}
+
+// UpdateAmountCtx is UpdateAmount but honors the caller's context.
+func (s *Session) UpdateAmountCtx(ctx context.Context, a *api.Amount) error {
+	if _, err := s.amounts.UpdateAmount(ctx, a); err != nil {
+		return fmt.Errorf("failed to update amount: %w", err)
+	}
+	return nil
+}
+
+// DeleteAmountCtx is DeleteAmount but honors the caller's context.
+func (s *Session) DeleteAmountCtx(ctx context.Context, a *api.Amount) error {
+	if _, err := s.amounts.DeleteAmount(ctx, a); err != nil {
+		return fmt.Errorf("failed to delete amount: %w", err)
+	}
+	return nil
+}
