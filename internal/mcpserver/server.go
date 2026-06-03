@@ -69,7 +69,7 @@ func New(cfg Config) (*Server, error) {
 		grpcConn:  conn,
 	}
 
-	// Tools registered in Task 15 — RegisterAll(mcpSrv, s.sessionFromContext)
+	RegisterAll(mcpSrv, s.sessionFromContext)
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /.well-known/oauth-protected-resource", resourceMetaHandler(cfg))
