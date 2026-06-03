@@ -34,6 +34,15 @@ func (s *Session) GetTickets() ([]*api.Ticket, error) {
 	return collectStream(stream)
 }
 
+// GetTicketsCtx is GetTickets but honors the caller's context.
+func (s *Session) GetTicketsCtx(ctx context.Context) ([]*api.Ticket, error) {
+	stream, err := s.tickets.GetTickets(ctx, &api.TicketQuery{})
+	if err != nil {
+		return nil, fmt.Errorf("there was an error connecting to the tickets API: %w", err)
+	}
+	return collectStream(stream)
+}
+
 // CreateTicket calls the API to create an amount
 func (s *Session) CreateTicket(t *api.Ticket) error {
 	ticket, err := s.tickets.CreateTicket(context.Background(), t)
