@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -24,12 +25,25 @@ func main() {
 		os.Exit(1)
 	}
 
-	slog.InfoContext(ctx, "mcp server config loaded",
-		"listen", cfg.Listen,
-		"public_url", cfg.PublicURL,
-		"as_issuer", cfg.ASIssuer,
-	)
+	srv, err := mcpserver.New(cfg)
+	if err != nil {
+		slog.ErrorContext(ctx, "server init", "error", err)
+		os.Exit(1)
+	}
 
-	// Server wired up in Task 10.
-	_ = ctx
+	errCh := make(chan error, 1)
+	go func() { errCh <- srv.Start(ctx) }()
+
+	select {
+	case <-ctx.Done():
+		slog.InfoContext(ctx, "shutdown signal received")
+	case err := <-errCh:
+		if err != nil {
+			slog.ErrorContext(ctx, "server exited with error", "error", err)
+		}
+	}
+
+	if err := srv.Stop(context.Background()); err != nil && !errors.Is(err, context.Canceled) {
+		slog.ErrorContext(ctx, "shutdown error", "error", err)
+	}
 }

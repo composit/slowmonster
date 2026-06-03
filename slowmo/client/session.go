@@ -81,6 +81,19 @@ func NewSession(baseURL string, port int, tokenFile string, skipTLS bool) (*Sess
 	return s, nil
 }
 
+// AttachClients wires the gRPC sub-clients on a Session whose Conn is
+// already set (e.g., when the session is constructed by hand in the MCP server).
+func AttachClients(s *Session, conn *grpc.ClientConn) {
+	s.tickets = api.NewTicketServClient(conn)
+	s.times = api.NewTimeServClient(conn)
+	s.amounts = api.NewAmountServClient(conn)
+	s.reports = api.NewReportServClient(conn)
+	s.invoices = api.NewInvoiceServClient(conn)
+	s.users = api.NewUserServClient(conn)
+	s.sessions = api.NewSessionServClient(conn)
+	s.authsvc = api.NewAuthServClient(conn)
+}
+
 func normalizeAPIHost(baseURL string) string {
 	u, err := url.Parse(baseURL)
 	if err != nil || u.Scheme == "" || u.Host == "" {
