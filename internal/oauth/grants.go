@@ -98,10 +98,5 @@ func scopeTokens(s string) []string {
 		return nil
 	}
 
-	out := make([]string, 0, 4)
-	for _, t := range strings.Fields(s) {
-		out = append(out, t)
-	}
-
-	return out
+	return strings.Fields(s)
 }

@@ -33,8 +33,22 @@ func JWKS(pub *ecdsa.PublicKey) ([]byte, string, error) {
 		return nil, "", fmt.Errorf("auth.JWKS: expected P-521, got %d-bit curve", pub.Curve.Params().BitSize)
 	}
 
-	xb := paddedCoord(pub.X.Bytes(), 66)
-	yb := paddedCoord(pub.Y.Bytes(), 66)
+	// Convert to crypto/ecdh to extract coordinates without using the
+	// deprecated ecdsa.PublicKey.X / .Y fields (deprecated in Go 1.26).
+	// ecdh.PublicKey.Bytes() returns the uncompressed point: 04 || X || Y,
+	// each coordinate zero-padded to 66 bytes for P-521.
+	ecdhPub, err := pub.ECDH()
+	if err != nil {
+		return nil, "", fmt.Errorf("auth.JWKS: convert to ecdh: %w", err)
+	}
+
+	raw := ecdhPub.Bytes() // 1 + 66 + 66 = 133 bytes for P-521
+	if len(raw) != 133 {   //nolint:mnd // P-521 uncompressed point is always 133 bytes
+		return nil, "", fmt.Errorf("auth.JWKS: unexpected key length %d", len(raw))
+	}
+
+	xb := raw[1:67]
+	yb := raw[67:133]
 
 	xs := base64.RawURLEncoding.EncodeToString(xb)
 	ys := base64.RawURLEncoding.EncodeToString(yb)
@@ -58,17 +72,4 @@ func JWKS(pub *ecdsa.PublicKey) ([]byte, string, error) {
 	}
 
 	return body, kid, nil
-}
-
-// paddedCoord left-pads coord with zero bytes so its length is exactly width.
-// JWK requires fixed-width unsigned representations.
-func paddedCoord(coord []byte, width int) []byte {
-	if len(coord) >= width {
-		return coord
-	}
-
-	out := make([]byte, width)
-	copy(out[width-len(coord):], coord)
-
-	return out
 }
