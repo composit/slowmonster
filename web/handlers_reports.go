@@ -52,9 +52,16 @@ func (h *handlers) reportDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.render(w, r, "report_detail.html", pageData{
+	data := pageData{
 		Title:    def.Name,
 		Report:   def,
 		Executed: &executed,
-	})
+	}
+
+	if isHTMX(r) {
+		h.render(w, r, "report_detail_partial.html", data)
+		return
+	}
+
+	h.render(w, r, "report_detail_page.html", data)
 }

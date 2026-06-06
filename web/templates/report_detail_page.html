@@ -1,0 +1,17 @@
+{{define "report_detail_page.html"}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  {{template "head" .}}
+  <title>{{.Title}} - slowmonster</title>
+</head>
+<body>
+  {{template "nav" .}}
+  <main>
+    {{template "running_banner" .}}
+    {{template "report_detail_partial.html" .}}
+  </main>
+  {{template "footer" .}}
+</body>
+</html>
+{{end}}

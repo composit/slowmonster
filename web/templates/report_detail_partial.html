@@ -1,0 +1,36 @@
+{{define "report_detail_partial.html"}}
+<div class="page-header">
+  <h1>{{.Report.Name}}</h1>
+</div>
+{{with .Executed}}
+<p class="muted">Generated {{formatDateTime .GeneratedAtPtr}}</p>
+<table class="report-table">
+  <thead>
+    <tr>
+      <th>Ticket</th>
+      <th>Metric</th>
+      <th>Style</th>
+      <th>Weeks</th>
+      <th>Value</th>
+      <th>Goal</th>
+      <th>%</th>
+      <th>Δ</th>
+    </tr>
+  </thead>
+  <tbody>
+    {{range .EntriesByPercent}}
+    <tr>
+      <td><a href="/tickets/{{.TicketID}}" hx-get="/tickets/{{.TicketID}}" hx-target="main" hx-push-url="true">{{.TicketDescription}}</a></td>
+      <td>{{.Metric}}</td>
+      <td>{{.Style}}</td>
+      <td>{{.PeriodWeeks}}</td>
+      <td>{{formatValue .Metric .Style .Value}}</td>
+      <td>{{formatGoal .Metric .Goal}}</td>
+      <td>{{formatPercent .Value .Goal}}</td>
+      <td>{{formatDelta .Metric .Style .Value .Goal}}</td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+{{end}}
+{{end}}
