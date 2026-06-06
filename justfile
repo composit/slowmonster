@@ -4,8 +4,8 @@ compose_dir := justfile_directory() / "dev"
 
 # Format Go source files (excluding protobuf)
 format:
-    fd -e go -E '*.pb.go' | xargs gofumpt -w
-    fd -e go -E '*.pb.go' | xargs goimports -w -local git.sr.ht/~mr_mattr/slowmonster
+    fd -e go -E '*.pb.go' | xargs go tool gofumpt -w
+    fd -e go -E '*.pb.go' | xargs go tool goimports -w -local git.sr.ht/~mr_mattr/slowmonster
 
 # Run tests with race detection
 test *FLAGS:
@@ -26,24 +26,24 @@ generate:
 
 # Start local dev environment
 dev:
-    podman compose --file {{compose_dir}}/docker-compose.yml down
-    podman compose --file {{compose_dir}}/docker-compose.yml build
-    podman compose --file {{compose_dir}}/docker-compose.yml up -d db
+    podman compose --file {{ compose_dir }}/docker-compose.yml down
+    podman compose --file {{ compose_dir }}/docker-compose.yml build
+    podman compose --file {{ compose_dir }}/docker-compose.yml up -d db
     @printf 'Waiting for db...'
-    @while ! podman compose --file {{compose_dir}}/docker-compose.yml exec db pg_isready -U slowmonster >/dev/null 2>&1; do printf '.'; sleep 1; done
+    @while ! podman compose --file {{ compose_dir }}/docker-compose.yml exec db pg_isready -U slowmonster >/dev/null 2>&1; do printf '.'; sleep 1; done
     @echo ' ready'
-    podman compose --file {{compose_dir}}/docker-compose.yml up keygen
-    podman compose --file {{compose_dir}}/docker-compose.yml up migrate
-    podman compose --file {{compose_dir}}/docker-compose.yml up server
+    podman compose --file {{ compose_dir }}/docker-compose.yml up keygen
+    podman compose --file {{ compose_dir }}/docker-compose.yml up migrate
+    podman compose --file {{ compose_dir }}/docker-compose.yml up server
 
 # Seed the local dev database
 seed:
-    podman compose --file {{compose_dir}}/docker-compose.yml exec -T db \
+    podman compose --file {{ compose_dir }}/docker-compose.yml exec -T db \
         psql -U slowmonster -d slowmonster < dev/seed.sql
 
 # Clear stuck podman state
 clear-dev:
-    podman compose --file {{compose_dir}}/docker-compose.yml down --remove-orphans
+    podman compose --file {{ compose_dir }}/docker-compose.yml down --remove-orphans
 
 # Install slowmo CLI locally
 install:
@@ -64,11 +64,11 @@ build:
 
 # Start interactive Claude Code session
 claude:
-    podman-compose --file {{compose_dir}}/docker-compose.claude.yml run --rm --build claude claude --permission-mode bypassPermissions
+    podman-compose --file {{ compose_dir }}/docker-compose.claude.yml run --rm --build claude claude --permission-mode bypassPermissions
 
 # Start Claude Code remote control
 claude-remote:
-    podman-compose --file {{compose_dir}}/docker-compose.claude.yml up --build claude-remote
+    podman-compose --file {{ compose_dir }}/docker-compose.claude.yml up --build claude-remote
 
 # Deploy to prod or staging (e.g. `just deploy staging`)
 deploy env:
@@ -77,4 +77,4 @@ deploy env:
 # Regenerate the IANA timezone list (reads /usr/share/zoneinfo or Go's bundled tzdata)
 gen-zones:
     go run ./internal/timezones/gen/main.go
-    gofumpt -w internal/timezones/zones.go
+    go tool gofumpt -w internal/timezones/zones.go
