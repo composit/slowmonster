@@ -66,6 +66,95 @@ func ticketToDTO(t *api.Ticket) TicketDTO {
 	return d
 }
 
+// TicketListItem is the compact shape returned by list_tickets / find_tickets.
+// It mirrors TicketDTO but deliberately OMITS the notes body, which can be
+// hundreds of KB per ticket and would blow the result token budget across a
+// full list. The full notes are available via get_ticket.
+type TicketListItem struct {
+	ID          string   `json:"id"`
+	Description string   `json:"description"`
+	Priority    *int64   `json:"priority,omitempty"`
+	ParentID    string   `json:"parent_id,omitempty"`
+	DaysInWeek  float64  `json:"days_in_week"`
+	StartTime   string   `json:"start_time,omitempty"`
+	DueDate     string   `json:"due_date,omitempty"`
+	Order       *float64 `json:"order,omitempty"`
+	ClosedAt    string   `json:"closed_at,omitempty"`
+	CompletedAt string   `json:"completed_at,omitempty"`
+	CreatedAt   string   `json:"created_at"`
+	UpdatedAt   string   `json:"updated_at"`
+}
+
+// ticketToListItem projects a ticket into the notes-free list shape, reusing
+// ticketToDTO for the timestamp/pointer conversions.
+func ticketToListItem(t *api.Ticket) TicketListItem {
+	d := ticketToDTO(t)
+	return TicketListItem{
+		ID:          d.ID,
+		Description: d.Description,
+		Priority:    d.Priority,
+		ParentID:    d.ParentID,
+		DaysInWeek:  d.DaysInWeek,
+		StartTime:   d.StartTime,
+		DueDate:     d.DueDate,
+		Order:       d.Order,
+		ClosedAt:    d.ClosedAt,
+		CompletedAt: d.CompletedAt,
+		CreatedAt:   d.CreatedAt,
+		UpdatedAt:   d.UpdatedAt,
+	}
+}
+
+// formatTicketList renders a compact, one-line-per-ticket table for the MCP
+// result's Content (text) block. This is what clients that surface only
+// Content — notably the Claude.ai connector — actually read; without it they
+// see only the bare summary and none of the per-ticket data.
+func formatTicketList(items []TicketListItem) string {
+	if len(items) == 0 {
+		return "0 tickets"
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "%d tickets\n", len(items))
+	for _, it := range items {
+		prio := "P-"
+		if it.Priority != nil {
+			prio = fmt.Sprintf("P%d", *it.Priority)
+		}
+		fmt.Fprintf(&b, "%s\t%s\t%s\n", prio, it.ID, it.Description)
+	}
+	return strings.TrimRight(b.String(), "\n")
+}
+
+// formatTicketDetail renders a single ticket (including its full notes) for
+// get_ticket's Content block — the one read path where notes are surfaced.
+func formatTicketDetail(d TicketDTO) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s\n", d.Description)
+	fmt.Fprintf(&b, "id: %s\n", d.ID)
+	if d.Priority != nil {
+		fmt.Fprintf(&b, "priority: %d\n", *d.Priority)
+	}
+	if d.ParentID != "" {
+		fmt.Fprintf(&b, "parent_id: %s\n", d.ParentID)
+	}
+	if d.StartTime != "" {
+		fmt.Fprintf(&b, "start_time: %s\n", d.StartTime)
+	}
+	if d.DueDate != "" {
+		fmt.Fprintf(&b, "due_date: %s\n", d.DueDate)
+	}
+	if d.CompletedAt != "" {
+		fmt.Fprintf(&b, "completed_at: %s\n", d.CompletedAt)
+	}
+	if d.ClosedAt != "" {
+		fmt.Fprintf(&b, "closed_at: %s\n", d.ClosedAt)
+	}
+	if d.Notes != "" {
+		fmt.Fprintf(&b, "notes:\n%s\n", d.Notes)
+	}
+	return strings.TrimRight(b.String(), "\n")
+}
+
 func derefStringPtr(p *string) string {
 	if p == nil {
 		return ""
@@ -83,11 +172,12 @@ func derefInt64(p *int64) int64 {
 // ---- list_tickets ----
 
 type ListTicketsInput struct {
-	IncludeCompleted bool `json:"include_completed,omitempty" jsonschema:"include completed tickets"`
-	IncludeClosed    bool `json:"include_closed,omitempty"    jsonschema:"include closed tickets"`
+	IncludeCompleted bool   `json:"include_completed,omitempty" jsonschema:"include completed tickets"`
+	IncludeClosed    bool   `json:"include_closed,omitempty"    jsonschema:"include closed tickets"`
+	Priority         *int64 `json:"priority,omitempty"          jsonschema:"if set, return only tickets whose priority exactly equals this value"`
 }
 type ListTicketsOutput struct {
-	Tickets []TicketDTO `json:"tickets"`
+	Tickets []TicketListItem `json:"tickets"`
 }
 
 // ---- find_tickets ----
@@ -97,7 +187,7 @@ type FindTicketsInput struct {
 	Limit int    `json:"limit,omitempty" jsonschema:"max results (default 10)"`
 }
 type FindTicketsOutput struct {
-	Tickets []TicketDTO `json:"tickets"`
+	Tickets []TicketListItem `json:"tickets"`
 }
 
 // ---- get_ticket ----
@@ -180,7 +270,7 @@ func registerTicketTools(s *mcp.Server, getSession func(ctx context.Context) (*c
 	// list_tickets
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "list_tickets",
-		Description: "List all tickets for the authenticated user. By default returns only open + uncompleted tickets.",
+		Description: "List tickets for the authenticated user. By default returns only open + uncompleted tickets. Pass `priority` to return only tickets at that exact priority (e.g. 1). Notes are omitted from list results to keep them small — fetch a ticket's notes with get_ticket.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ListTicketsInput) (*mcp.CallToolResult, ListTicketsOutput, error) {
 		if err := requireScope(ctx, "slowmo.read"); err != nil {
@@ -194,14 +284,14 @@ func registerTicketTools(s *mcp.Server, getSession func(ctx context.Context) (*c
 		if err != nil {
 			return nil, ListTicketsOutput{}, GRPCStatusToMCPError(err)
 		}
-		out := ListTicketsOutput{Tickets: filterTickets(tickets, in.IncludeCompleted, in.IncludeClosed)}
-		return summaryResult(fmt.Sprintf("%d tickets", len(out.Tickets))), out, nil
+		out := ListTicketsOutput{Tickets: filterTickets(tickets, in.IncludeCompleted, in.IncludeClosed, in.Priority)}
+		return summaryResult(formatTicketList(out.Tickets)), out, nil
 	})
 
 	// find_tickets
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "find_tickets",
-		Description: "Case-insensitive substring match against ticket description + notes. Returns up to `limit` matches (default 10).",
+		Description: "Case-insensitive substring match against ticket description + notes. Returns up to `limit` matches (default 10). Notes are omitted from results to keep them small — fetch a match's notes with get_ticket.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in FindTicketsInput) (*mcp.CallToolResult, FindTicketsOutput, error) {
 		if err := requireScope(ctx, "slowmo.read"); err != nil {
@@ -222,13 +312,13 @@ func registerTicketTools(s *mcp.Server, getSession func(ctx context.Context) (*c
 		out := FindTicketsOutput{}
 		for _, t := range all {
 			if strings.Contains(strings.ToLower(t.Description), q) || strings.Contains(strings.ToLower(t.Notes), q) {
-				out.Tickets = append(out.Tickets, ticketToDTO(t))
+				out.Tickets = append(out.Tickets, ticketToListItem(t))
 				if len(out.Tickets) >= in.Limit {
 					break
 				}
 			}
 		}
-		return summaryResult(fmt.Sprintf("%d matches", len(out.Tickets))), out, nil
+		return summaryResult(formatTicketList(out.Tickets)), out, nil
 	})
 
 	// get_ticket
@@ -250,7 +340,8 @@ func registerTicketTools(s *mcp.Server, getSession func(ctx context.Context) (*c
 		}
 		for _, t := range all {
 			if t.Id == in.ID {
-				return summaryResult(t.Description), GetTicketOutput{Ticket: ticketToDTO(t)}, nil
+				d := ticketToDTO(t)
+				return summaryResult(formatTicketDetail(d)), GetTicketOutput{Ticket: d}, nil
 			}
 		}
 		return nil, GetTicketOutput{}, &Error{Code: "not_found", Message: "no ticket with id " + in.ID}
@@ -396,8 +487,8 @@ func requireScope(ctx context.Context, scope string) error {
 	return nil
 }
 
-func filterTickets(in []*api.Ticket, includeCompleted, includeClosed bool) []TicketDTO {
-	out := make([]TicketDTO, 0, len(in))
+func filterTickets(in []*api.Ticket, includeCompleted, includeClosed bool, priority *int64) []TicketListItem {
+	out := make([]TicketListItem, 0, len(in))
 	for _, t := range in {
 		if !includeClosed && t.ClosedAt != nil && *t.ClosedAt != 0 {
 			continue
@@ -405,7 +496,10 @@ func filterTickets(in []*api.Ticket, includeCompleted, includeClosed bool) []Tic
 		if !includeCompleted && t.CompletedAt != nil && *t.CompletedAt != 0 {
 			continue
 		}
-		out = append(out, ticketToDTO(t))
+		if priority != nil && (t.Priority == nil || *t.Priority != *priority) {
+			continue
+		}
+		out = append(out, ticketToListItem(t))
 	}
 	return out
 }

@@ -1,0 +1,116 @@
+package mcpserver
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"git.sr.ht/~mr_mattr/slowmonster/api"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
+)
+
+func i64(v int64) *int64 { return &v }
+
+// TestRegisterTicketTools_SchemaGen ensures the ticket tools (whose output
+// types changed to TicketListItem) still register without the go-sdk panicking
+// during output-schema generation.
+func TestRegisterTicketTools_SchemaGen(t *testing.T) {
+	s := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "v0"}, nil)
+	getSession := func(context.Context) (*client.Session, error) { return nil, nil }
+	registerTicketTools(s, getSession) // panics if a schema fails to generate
+}
+
+// sampleTickets returns a small fixture spanning priorities and visibility
+// states. ticket "p1a"/"p1b" are priority 1; "closed" is closed; "done" is
+// completed.
+func sampleTickets() []*api.Ticket {
+	return []*api.Ticket{
+		{Id: "p1a", Description: "first p1", Priority: i64(1), Notes: "secret note A", CreatedAt: 1, UpdatedAt: 1},
+		{Id: "p2", Description: "a p2", Priority: i64(2), Notes: "note B", CreatedAt: 1, UpdatedAt: 1},
+		{Id: "p1b", Description: "second p1", Priority: i64(1), Notes: "secret note C", CreatedAt: 1, UpdatedAt: 1},
+		{Id: "noprio", Description: "no priority", Notes: "note D", CreatedAt: 1, UpdatedAt: 1},
+		{Id: "closed", Description: "closed one", Priority: i64(1), ClosedAt: i64(99), CreatedAt: 1, UpdatedAt: 1},
+		{Id: "done", Description: "done one", Priority: i64(1), CompletedAt: i64(99), CreatedAt: 1, UpdatedAt: 1},
+	}
+}
+
+func TestFilterTickets_PriorityFilter(t *testing.T) {
+	got := filterTickets(sampleTickets(), false, false, i64(1))
+	// Only open+uncompleted p1 tickets: p1a, p1b. closed/done excluded by default.
+	if len(got) != 2 {
+		t.Fatalf("want 2 priority-1 tickets, got %d: %+v", len(got), got)
+	}
+	for _, it := range got {
+		if it.Priority == nil || *it.Priority != 1 {
+			t.Errorf("ticket %s leaked through priority filter: %+v", it.ID, it)
+		}
+	}
+}
+
+func TestFilterTickets_NoPriorityFilterReturnsAllVisible(t *testing.T) {
+	got := filterTickets(sampleTickets(), false, false, nil)
+	// p1a, p2, p1b, noprio (closed + done excluded).
+	if len(got) != 4 {
+		t.Fatalf("want 4 visible tickets, got %d", len(got))
+	}
+}
+
+func TestFilterTickets_VisibilityRules(t *testing.T) {
+	withClosed := filterTickets(sampleTickets(), false, true, nil)
+	if len(withClosed) != 5 {
+		t.Errorf("include_closed: want 5, got %d", len(withClosed))
+	}
+	withDone := filterTickets(sampleTickets(), true, false, nil)
+	if len(withDone) != 5 {
+		t.Errorf("include_completed: want 5, got %d", len(withDone))
+	}
+}
+
+func TestListItem_OmitsNotes(t *testing.T) {
+	items := filterTickets(sampleTickets(), false, false, i64(1))
+	b, err := json.Marshal(items[0])
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if strings.Contains(string(b), "notes") || strings.Contains(string(b), "secret note") {
+		t.Errorf("list item must not carry notes; got %s", b)
+	}
+}
+
+// TestFormatTicketList is the regression test for the reported bug: the Content
+// block must carry per-ticket data (ids, priorities, descriptions), not a bare
+// count — so MCP clients that surface only Content (e.g. Claude.ai) see it.
+func TestFormatTicketList(t *testing.T) {
+	items := filterTickets(sampleTickets(), false, false, nil)
+	out := formatTicketList(items)
+	for _, want := range []string{"p1a", "first p1", "P1", "p2", "a p2", "P2", "no priority", "P-"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("formatted list missing %q\n---\n%s", want, out)
+		}
+	}
+	// Must NOT leak notes into the compact content block.
+	if strings.Contains(out, "secret note") {
+		t.Errorf("formatted list leaked notes:\n%s", out)
+	}
+}
+
+func TestFormatTicketList_Empty(t *testing.T) {
+	if got := formatTicketList(nil); !strings.Contains(got, "0") {
+		t.Errorf("empty list should report 0, got %q", got)
+	}
+}
+
+// TestFormatTicketDetail verifies get_ticket's Content carries the full ticket
+// including notes (the one place notes are still surfaced).
+func TestFormatTicketDetail(t *testing.T) {
+	d := ticketToDTO(&api.Ticket{Id: "abc", Description: "a thing", Priority: i64(3), Notes: "the full body", CreatedAt: 1, UpdatedAt: 1})
+	out := formatTicketDetail(d)
+	for _, want := range []string{"abc", "a thing", "the full body"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("detail missing %q\n---\n%s", want, out)
+		}
+	}
+}
