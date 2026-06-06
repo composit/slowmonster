@@ -18,6 +18,7 @@ func (h *handlers) passkeyLoginBegin(w http.ResponseWriter, r *http.Request) {
 	options, sessionData, err := h.wa.BeginDiscoverableLogin()
 	if err != nil {
 		h.serverError(w, "begin discoverable login", err)
+
 		return
 	}
 
@@ -42,6 +43,7 @@ func (h *handlers) passkeyLoginFinish(w http.ResponseWriter, r *http.Request) {
 	cookie, err := r.Cookie(waSessionCookie)
 	if err != nil {
 		http.Error(w, "missing session cookie", http.StatusBadRequest)
+
 		return
 	}
 
@@ -108,7 +110,7 @@ func (h *handlers) passkeyLoginFinish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	newCount := int64(cred.Authenticator.SignCount) //nolint:gosec // bounded by webauthn protocol
+	newCount := int64(cred.Authenticator.SignCount)
 
 	if cred.Authenticator.CloneWarning || (newCount != 0 && newCount <= storedSignCount) {
 		if markErr := credentials.MarkCloned(r.Context(), resolvedCredentialDBID); markErr != nil {
@@ -130,12 +132,14 @@ func (h *handlers) passkeyLoginFinish(w http.ResponseWriter, r *http.Request) {
 
 	if err := credentials.AdvanceSignCount(r.Context(), resolvedCredentialDBID, newCount); err != nil {
 		h.serverError(w, "advancing sign_count", err)
+
 		return
 	}
 
 	session, err := auth.MintSession(r.Context(), resolvedUserID, h.privateKeyFile)
 	if err != nil {
 		h.serverError(w, "minting session", err)
+
 		return
 	}
 

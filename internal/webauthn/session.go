@@ -12,19 +12,19 @@ import (
 
 // Entry is what we stash between begin and finish.
 type Entry struct {
-	UserID    uuid.UUID
-	Name      string                // pending credential name (registration only)
-	Data      *webauthn.SessionData // protocol-level state
 	expiresAt time.Time
+	Data      *webauthn.SessionData
+	Name      string
+	UserID    uuid.UUID
 }
 
 // Sessions is a TTL-keyed in-memory store for begin/finish state.
 // Single-instance only.
 type Sessions struct {
-	mu      sync.Mutex
 	entries map[string]Entry
-	ttl     time.Duration
 	stop    chan struct{}
+	ttl     time.Duration
+	mu      sync.Mutex
 }
 
 // NewSessions returns a store and starts a background sweeper that
@@ -37,10 +37,7 @@ func NewSessions(ttl time.Duration) *Sessions {
 		stop:    make(chan struct{}),
 	}
 
-	sweepEvery := time.Minute
-	if 2*ttl < sweepEvery {
-		sweepEvery = 2 * ttl
-	}
+	sweepEvery := min(2*ttl, time.Minute)
 
 	go s.sweep(sweepEvery)
 

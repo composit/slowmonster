@@ -37,11 +37,11 @@ var (
 
 // Server bundles the long-lived state.
 type Server struct {
-	cfg       Config
 	validator *Validator
 	mcpSrv    *mcp.Server
 	grpcConn  *grpc.ClientConn
 	httpSrv   *http.Server
+	cfg       Config
 }
 
 // New constructs a Server; caller must call Start and Stop.
@@ -87,17 +87,21 @@ func New(cfg Config) (*Server, error) {
 // Start blocks until the server stops.
 func (s *Server) Start(ctx context.Context) error {
 	slog.InfoContext(ctx, "mcp server listening", "addr", s.cfg.Listen)
+
 	if s.cfg.TLSCert != "" && s.cfg.TLSKey != "" {
 		err := s.httpSrv.ListenAndServeTLS(s.cfg.TLSCert, s.cfg.TLSKey)
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
 			return fmt.Errorf("https serve: %w", err)
 		}
+
 		return nil
 	}
+
 	err := s.httpSrv.ListenAndServe()
 	if err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return fmt.Errorf("http serve: %w", err)
 	}
+
 	return nil
 }
 
@@ -105,12 +109,15 @@ func (s *Server) Start(ctx context.Context) error {
 func (s *Server) Stop(ctx context.Context) error {
 	shutdownCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
+
 	if err := s.httpSrv.Shutdown(shutdownCtx); err != nil {
 		return fmt.Errorf("http shutdown: %w", err)
 	}
+
 	if err := s.grpcConn.Close(); err != nil {
 		return fmt.Errorf("grpc close: %w", err)
 	}
+
 	return nil
 }
 
@@ -121,6 +128,7 @@ func forwardBearerUnary(ctx context.Context, method string, req, reply any, cc *
 	if tok, ok := ctx.Value(bearerKey).(string); ok && tok != "" {
 		ctx = metadata.AppendToOutgoingContext(ctx, "token", tok)
 	}
+
 	return invoker(ctx, method, req, reply, cc, opts...)
 }
 
@@ -131,11 +139,13 @@ func forwardBearerStream(ctx context.Context, desc *grpc.StreamDesc, cc *grpc.Cl
 	if tok, ok := ctx.Value(bearerKey).(string); ok && tok != "" {
 		ctx = metadata.AppendToOutgoingContext(ctx, "token", tok)
 	}
+
 	return streamer(ctx, desc, cc, method, opts...)
 }
 
 func dialGRPC(cfg Config) (*grpc.ClientConn, error) {
 	target := fmt.Sprintf("%s:%d", cfg.GRPCHost, cfg.GRPCPort)
+
 	opts := []grpc.DialOption{
 		grpc.WithUnaryInterceptor(forwardBearerUnary),
 		grpc.WithStreamInterceptor(forwardBearerStream),
@@ -145,6 +155,7 @@ func dialGRPC(cfg Config) (*grpc.ClientConn, error) {
 	} else {
 		opts = append(opts, grpc.WithTransportCredentials(credentials.NewTLS(&tls.Config{})))
 	}
+
 	return grpc.NewClient(target, opts...)
 }
 
@@ -155,14 +166,17 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 		raw := r.Header.Get("Authorization")
 		if !strings.HasPrefix(raw, "Bearer ") {
 			s.unauthorized(w)
+
 			return
 		}
+
 		tok := strings.TrimPrefix(raw, "Bearer ")
 
 		claims, err := s.validator.Validate(r.Context(), tok)
 		if err != nil {
 			slog.WarnContext(r.Context(), "bearer validation failed", "error", err)
 			s.unauthorized(w)
+
 			return
 		}
 
@@ -197,13 +211,15 @@ func (s *Server) mcpHandler() http.Handler {
 func (s *Server) sessionFromContext(ctx context.Context) (*client.Session, error) {
 	sess, ok := ctx.Value(sessionKey).(*client.Session)
 	if !ok || sess == nil {
-		return nil, fmt.Errorf("no session on context (unauthenticated?)")
+		return nil, errors.New("no session on context (unauthenticated?)")
 	}
+
 	return sess, nil
 }
 
 // claimsFromContext returns the validated Claims on the request context.
 func claimsFromContext(ctx context.Context) (Claims, bool) {
 	c, ok := ctx.Value(claimsKey).(Claims)
+
 	return c, ok
 }

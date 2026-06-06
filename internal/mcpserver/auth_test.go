@@ -41,6 +41,7 @@ func jwksTestServer(t *testing.T, pub *ecdsa.PublicKey) *httptest.Server {
 // mintFor returns a freshly signed token for the given audience/scope.
 func mintFor(t *testing.T, privPath string, iss, aud, scope string) string {
 	t.Helper()
+
 	tok, err := auth.MintOAuthAccess(t.Context(), auth.OAuthAccessInput{
 		UserID:         uuid.New(),
 		Issuer:         iss,
@@ -52,6 +53,7 @@ func mintFor(t *testing.T, privPath string, iss, aud, scope string) string {
 	if err != nil {
 		t.Fatalf("MintOAuthAccess: %v", err)
 	}
+
 	return tok
 }
 
@@ -59,14 +61,17 @@ func writePKCS8(t *testing.T, priv *ecdsa.PrivateKey) string {
 	t.Helper()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "private.pem")
+
 	bytes, err := x509.MarshalPKCS8PrivateKey(priv)
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
+
 	pemBytes := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: bytes})
 	if err := os.WriteFile(path, pemBytes, 0o600); err != nil {
 		t.Fatalf("write: %v", err)
 	}
+
 	return path
 }
 
@@ -77,6 +82,7 @@ func TestValidator_GoldenPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("genkey: %v", err)
 	}
+
 	jwks := jwksTestServer(t, &priv.PublicKey)
 	defer jwks.Close()
 
@@ -94,15 +100,19 @@ func TestValidator_GoldenPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Validate: %v", err)
 	}
+
 	if claims.UserID == uuid.Nil {
 		t.Fatalf("UserID empty")
 	}
+
 	if !claims.HasScope("slowmo.read") {
 		t.Fatalf("missing scope slowmo.read")
 	}
+
 	if !claims.HasScope("slowmo.write") {
 		t.Fatalf("missing scope slowmo.write")
 	}
+
 	if claims.HasScope("billing.write") {
 		t.Fatalf("unexpected scope billing.write")
 	}
@@ -115,6 +125,7 @@ func TestValidator_WrongAudience(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ecdsa.GenerateKey: %v", err)
 	}
+
 	jwks := jwksTestServer(t, &priv.PublicKey)
 	defer jwks.Close()
 
@@ -142,6 +153,7 @@ func TestValidator_WrongSigner(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ecdsa.GenerateKey: %v", err)
 	}
+
 	keyB, err := ecdsa.GenerateKey(elliptic.P521(), rand.Reader)
 	if err != nil {
 		t.Fatalf("ecdsa.GenerateKey: %v", err)
@@ -171,9 +183,11 @@ func TestForwardBearerUnary_AttachesToken(t *testing.T) {
 	ctx := context.WithValue(t.Context(), bearerKey, "tok-abc")
 
 	var captured metadata.MD
+
 	invoker := func(ctx context.Context, _ string, _, _ any, _ *grpc.ClientConn, _ ...grpc.CallOption) error {
 		md, _ := metadata.FromOutgoingContext(ctx)
 		captured = md
+
 		return nil
 	}
 
@@ -194,9 +208,11 @@ func TestForwardBearerUnary_NoTokenInContext(t *testing.T) {
 	invoker := func(ctx context.Context, _ string, _, _ any, _ *grpc.ClientConn, _ ...grpc.CallOption) error {
 		md, _ := metadata.FromOutgoingContext(ctx)
 		called = true
+
 		if len(md.Get("token")) != 0 {
 			t.Fatalf("expected no token metadata, got %v", md.Get("token"))
 		}
+
 		return nil
 	}
 

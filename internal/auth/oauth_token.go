@@ -12,12 +12,12 @@ import (
 
 // OAuthAccessInput holds the fields used by MintOAuthAccess.
 type OAuthAccessInput struct {
-	UserID         uuid.UUID
 	Issuer         string
 	Audience       string
 	Scope          string
-	Lifetime       time.Duration
 	PrivateKeyFile string
+	Lifetime       time.Duration
+	UserID         uuid.UUID
 }
 
 // ErrMissingOAuthInput is returned when a required OAuthAccessInput field is empty.

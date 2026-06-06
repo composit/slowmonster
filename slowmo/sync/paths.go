@@ -137,6 +137,7 @@ func IsChildPath(entry string) bool {
 // which may include a description suffix (e.g., "./abcd1234/ticket.slowmo.yaml - Description").
 func ChildPathFromEntry(entry string) string {
 	path, _, _ := strings.Cut(entry, " - ")
+
 	return path
 }
 

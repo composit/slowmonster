@@ -42,6 +42,7 @@ func Pull(c PullClient, loc *time.Location, dataDirOverride string) error {
 
 	if len(allTickets) == 0 {
 		slog.Info("no tickets found")
+
 		return nil
 	}
 
@@ -82,7 +83,7 @@ func Pull(c PullClient, loc *time.Location, dataDirOverride string) error {
 		ticketByID[t.GetId()] = t
 
 		if t.ParentId != nil {
-			childrenByParent[*t.ParentId] = append(childrenByParent[*t.ParentId], t)
+			childrenByParent[t.GetParentId()] = append(childrenByParent[t.GetParentId()], t)
 		} else {
 			rootTickets = append(rootTickets, t)
 		}

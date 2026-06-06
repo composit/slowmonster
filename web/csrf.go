@@ -84,6 +84,7 @@ func csrfMiddleware(next http.Handler) http.Handler {
 		switch r.Method {
 		case http.MethodGet, http.MethodHead, http.MethodOptions:
 			next.ServeHTTP(w, r)
+
 			return
 		}
 
@@ -92,11 +93,13 @@ func csrfMiddleware(next http.Handler) http.Handler {
 		switch r.URL.Path {
 		case "/oauth/token", "/oauth/device/code", "/oauth/register":
 			next.ServeHTTP(w, r)
+
 			return
 		}
 
 		if !verifyCSRF(r) {
 			http.Error(w, "CSRF token invalid or missing", http.StatusForbidden)
+
 			return
 		}
 

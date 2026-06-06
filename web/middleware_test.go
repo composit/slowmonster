@@ -30,6 +30,7 @@ func TestSetSessionCookieSecureFlag(t *testing.T) {
 			if len(cookies) != 1 {
 				t.Fatalf("expected 1 cookie, got %d", len(cookies))
 			}
+
 			if got := cookies[0].Secure; got != tc.wantSecureFlag {
 				t.Errorf("Secure = %v, want %v", got, tc.wantSecureFlag)
 			}

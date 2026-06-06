@@ -9,10 +9,10 @@ import (
 // PollGuard is an in-memory per-device_code poll-rate gate. Single
 // instance only by design.
 type PollGuard struct {
-	mu       sync.Mutex
-	baseline time.Duration
 	now      func() time.Time
 	entries  map[string]pollEntry
+	baseline time.Duration
+	mu       sync.Mutex
 }
 
 type pollEntry struct {
@@ -101,13 +101,14 @@ func (g *PollGuard) Sweep(evictAfter time.Duration) {
 	}
 }
 
-// StartSweeper runs Sweep on the given ticker until ctx is cancelled.
+// StartSweeper runs Sweep on the given ticker until ctx is canceled.
 // Wire this from cmd/server with a context that ends on shutdown.
 func (g *PollGuard) StartSweeper(ctx context.Context, every, evictAfter time.Duration) {
 	ticker := time.NewTicker(every)
 
 	go func() {
 		defer ticker.Stop()
+
 		for {
 			select {
 			case <-ctx.Done():

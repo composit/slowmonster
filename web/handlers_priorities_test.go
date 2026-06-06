@@ -89,6 +89,7 @@ func TestSortPriorityRowsDueThenStartThenID(t *testing.T) {
 
 	timeAt := func(day int) *time.Time {
 		v := time.Date(2026, 5, day, 0, 0, 0, 0, time.UTC)
+
 		return &v
 	}
 

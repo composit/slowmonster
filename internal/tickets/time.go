@@ -117,6 +117,7 @@ func UpdateTime(ctx context.Context, userID uuid.UUID, timeRecord *Time) (*Time,
 		if errors.Is(err, pgx.ErrNoRows) {
 			return &Time{}, ErrNotFound
 		}
+
 		return &Time{}, fmt.Errorf("failed to find time record to update: %w", err)
 	}
 

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 )
 
@@ -26,7 +27,7 @@ type jwks struct {
 // the JSON body, the deterministic kid (sha256 over X||Y, base64url-no-pad), and any error.
 func JWKS(pub *ecdsa.PublicKey) ([]byte, string, error) {
 	if pub == nil || pub.Curve == nil {
-		return nil, "", fmt.Errorf("auth.JWKS: nil public key")
+		return nil, "", errors.New("auth.JWKS: nil public key")
 	}
 
 	if pub.Curve.Params().BitSize != 521 {

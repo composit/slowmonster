@@ -24,19 +24,19 @@ var (
 
 // Credential is the persistent shape of a passkey.
 type Credential struct {
-	ID             uuid.UUID  `db:"id"`
-	UserID         uuid.UUID  `db:"user_id"`
-	CredentialID   []byte     `db:"credential_id"`
-	PublicKey      []byte     `db:"public_key"`
-	AAGUID         *uuid.UUID `db:"aaguid"`
-	SignCount      int64      `db:"sign_count"`
-	Transports     []string   `db:"transports"`
-	Name           string     `db:"name"`
-	BackupEligible bool       `db:"backup_eligible"`
-	BackupState    bool       `db:"backup_state"`
-	ClonedAt       *time.Time `db:"cloned_at"`
 	CreatedAt      time.Time  `db:"created_at"`
 	LastUsedAt     *time.Time `db:"last_used_at"`
+	ClonedAt       *time.Time `db:"cloned_at"`
+	AAGUID         *uuid.UUID `db:"aaguid"`
+	Name           string     `db:"name"`
+	Transports     []string   `db:"transports"`
+	PublicKey      []byte     `db:"public_key"`
+	CredentialID   []byte     `db:"credential_id"`
+	SignCount      int64      `db:"sign_count"`
+	ID             uuid.UUID  `db:"id"`
+	UserID         uuid.UUID  `db:"user_id"`
+	BackupEligible bool       `db:"backup_eligible"`
+	BackupState    bool       `db:"backup_state"`
 }
 
 // List returns the user's credentials in creation order.

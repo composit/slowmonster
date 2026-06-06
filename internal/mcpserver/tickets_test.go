@@ -12,7 +12,8 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
 )
 
-func i64(v int64) *int64 { return &v }
+//go:fix inline
+func i64(v int64) *int64 { return new(v) }
 
 // TestRegisterTicketTools_SchemaGen ensures the ticket tools (whose output
 // types changed to TicketListItem) still register without the go-sdk panicking
@@ -43,6 +44,7 @@ func TestFilterTickets_PriorityFilter(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("want 2 priority-1 tickets, got %d: %+v", len(got), got)
 	}
+
 	for _, it := range got {
 		if it.Priority == nil || *it.Priority != 1 {
 			t.Errorf("ticket %s leaked through priority filter: %+v", it.ID, it)
@@ -63,6 +65,7 @@ func TestFilterTickets_VisibilityRules(t *testing.T) {
 	if len(withClosed) != 5 {
 		t.Errorf("include_closed: want 5, got %d", len(withClosed))
 	}
+
 	withDone := filterTickets(sampleTickets(), true, false, nil)
 	if len(withDone) != 5 {
 		t.Errorf("include_completed: want 5, got %d", len(withDone))
@@ -71,10 +74,12 @@ func TestFilterTickets_VisibilityRules(t *testing.T) {
 
 func TestListItem_OmitsNotes(t *testing.T) {
 	items := filterTickets(sampleTickets(), false, false, i64(1))
+
 	b, err := json.Marshal(items[0])
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
+
 	if strings.Contains(string(b), "notes") || strings.Contains(string(b), "secret note") {
 		t.Errorf("list item must not carry notes; got %s", b)
 	}
@@ -85,6 +90,7 @@ func TestListItem_OmitsNotes(t *testing.T) {
 // count — so MCP clients that surface only Content (e.g. Claude.ai) see it.
 func TestFormatTicketList(t *testing.T) {
 	items := filterTickets(sampleTickets(), false, false, nil)
+
 	out := formatTicketList(items)
 	for _, want := range []string{"p1a", "first p1", "P1", "p2", "a p2", "P2", "no priority", "P-"} {
 		if !strings.Contains(out, want) {
@@ -107,6 +113,7 @@ func TestFormatTicketList_Empty(t *testing.T) {
 // including notes (the one place notes are still surfaced).
 func TestFormatTicketDetail(t *testing.T) {
 	d := ticketToDTO(&api.Ticket{Id: "abc", Description: "a thing", Priority: i64(3), Notes: "the full body", CreatedAt: 1, UpdatedAt: 1})
+
 	out := formatTicketDetail(d)
 	for _, want := range []string{"abc", "a thing", "the full body"} {
 		if !strings.Contains(out, want) {

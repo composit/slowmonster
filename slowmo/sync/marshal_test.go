@@ -47,6 +47,7 @@ func TestResolveNowFields(t *testing.T) {
 		parsed, err := time.ParseInLocation(display.EditFormat, tc.value, loc)
 		if err != nil {
 			t.Errorf("%s: expected valid timestamp, got %q: %v", tc.name, tc.value, err)
+
 			continue
 		}
 
@@ -78,7 +79,7 @@ days_in_week: 5
 		t.Fatalf("ParseFileTicket failed: %v", err)
 	}
 
-	if strings.ToUpper(ft.StartTime) == "NOW" {
+	if strings.EqualFold(ft.StartTime, "NOW") {
 		t.Errorf("start_time was not resolved: %q", ft.StartTime)
 	}
 
@@ -98,7 +99,7 @@ func TestFileTicketRecurrenceRoundTrip(t *testing.T) {
 		Description:     "rent",
 		StartTime:       &t1,
 		RecurrenceCount: &count,
-		RecurrenceUnit:  strPtr("month"),
+		RecurrenceUnit:  new("month"),
 		StartTimeAnchor: &t1,
 	}
 
@@ -125,13 +126,13 @@ func TestFileTicketRecurrenceRoundTrip(t *testing.T) {
 	}
 
 	// Round-trip back into an api.Ticket.
-	roundTrip := FileTicketToAPI(&ft, apiT.Id, nil, loc)
+	roundTrip := FileTicketToAPI(&ft, apiT.GetId(), nil, loc)
 
-	if roundTrip.RecurrenceCount == nil || *roundTrip.RecurrenceCount != 2 {
+	if roundTrip.RecurrenceCount == nil || roundTrip.GetRecurrenceCount() != 2 {
 		t.Errorf("round-trip RecurrenceCount: got %v, want 2", roundTrip.RecurrenceCount)
 	}
 
-	if roundTrip.RecurrenceUnit == nil || *roundTrip.RecurrenceUnit != "month" {
+	if roundTrip.RecurrenceUnit == nil || roundTrip.GetRecurrenceUnit() != "month" {
 		t.Errorf("round-trip RecurrenceUnit: got %v, want \"month\"", roundTrip.RecurrenceUnit)
 	}
 }
@@ -222,4 +223,5 @@ func TestValidateFileRecurrence(t *testing.T) {
 	}
 }
 
-func strPtr(s string) *string { return &s }
+//go:fix inline
+func strPtr(s string) *string { return new(s) }

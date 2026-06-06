@@ -11,14 +11,14 @@ import (
 )
 
 type fakeReportAndTicketClient struct {
-	tickets       []*api.Ticket
-	createCall    *createCall
-	listResponse  []*api.Report
 	listErr       error
-	deleted       string
 	deleteErr     error
-	createReturns *api.Report
 	createErr     error
+	createCall    *createCall
+	createReturns *api.Report
+	deleted       string
+	tickets       []*api.Ticket
+	listResponse  []*api.Report
 }
 
 type createCall struct {

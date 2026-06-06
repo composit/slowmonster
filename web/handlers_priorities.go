@@ -32,6 +32,7 @@ func (h *handlers) prioritiesIndex(w http.ResponseWriter, r *http.Request) {
 	all, err := tickets.GetTicketsByUserID(r.Context(), userID)
 	if err != nil {
 		h.serverError(w, "loading tickets", err)
+
 		return
 	}
 
@@ -51,12 +52,14 @@ func (h *handlers) priorityPage(w http.ResponseWriter, r *http.Request) { //noli
 	level, err := strconv.ParseInt(r.PathValue("n"), 10, 64)
 	if err != nil || level <= 0 {
 		http.NotFound(w, r)
+
 		return
 	}
 
 	all, err := tickets.GetTicketsByUserID(r.Context(), userID)
 	if err != nil {
 		h.serverError(w, "loading tickets", err)
+
 		return
 	}
 
@@ -82,6 +85,7 @@ func (h *handlers) priorityPage(w http.ResponseWriter, r *http.Request) { //noli
 	ancestorsByID, err := tickets.GetAncestorsForMany(r.Context(), userID, ids)
 	if err != nil {
 		h.serverError(w, "loading breadcrumb ancestors", err)
+
 		return
 	}
 

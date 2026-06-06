@@ -12,7 +12,7 @@ func TestUserCodeLockout_BelowThreshold(t *testing.T) {
 	clk := func() time.Time { return now }
 	l := NewUserCodeLockout(clk)
 
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		if !l.Allow("ABCDEFGH") {
 			t.Fatalf("attempt %d should be allowed", i+1)
 		}
@@ -32,7 +32,7 @@ func TestUserCodeLockout_BlocksAtThreshold(t *testing.T) {
 	clk := func() time.Time { return now }
 	l := NewUserCodeLockout(clk)
 
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		_ = l.Allow("ABCDEFGH")
 		l.RecordFailure("ABCDEFGH")
 	}
@@ -50,7 +50,7 @@ func TestUserCodeLockout_ClearsAfterLockout(t *testing.T) {
 	clk := func() time.Time { return cur }
 	l := NewUserCodeLockout(clk)
 
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		_ = l.Allow("ABCDEFGH")
 		l.RecordFailure("ABCDEFGH")
 	}
@@ -69,7 +69,7 @@ func TestUserCodeLockout_PerCode(t *testing.T) {
 	clk := func() time.Time { return now }
 	l := NewUserCodeLockout(clk)
 
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		_ = l.Allow("ABCDEFGH")
 		l.RecordFailure("ABCDEFGH")
 	}

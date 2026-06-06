@@ -21,6 +21,7 @@ func (h *handlers) recoverSubmit(w http.ResponseWriter, r *http.Request) {
 
 	if username == "" || code == "" {
 		h.render(w, r, "recover.html", pageData{Title: "Recover account", Error: recoverGenericError})
+
 		return
 	}
 
@@ -45,6 +46,7 @@ func (h *handlers) recoverSubmit(w http.ResponseWriter, r *http.Request) {
 
 		if errors.Is(redeemErr, recovery.ErrCodeNotFound) {
 			h.render(w, r, "recover.html", pageData{Title: "Recover account", Error: recoverGenericError})
+
 			return
 		}
 
@@ -58,6 +60,7 @@ func (h *handlers) recoverSubmit(w http.ResponseWriter, r *http.Request) {
 	session, err := auth.MintSession(r.Context(), user.ID, h.privateKeyFile)
 	if err != nil {
 		h.serverError(w, "minting session after recovery", err)
+
 		return
 	}
 

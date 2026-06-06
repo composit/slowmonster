@@ -14,12 +14,12 @@ import (
 
 // User represents a single system user.
 type User struct {
+	CreatedAt      time.Time `db:"created_at" json:"created_at"`
+	UpdatedAt      time.Time `db:"updated_at" json:"updated_at"`
+	Timezone       *string   `db:"timezone" json:"timezone,omitempty"`
 	Username       string    `db:"username" json:"username"`
 	Password       string    `db:"-" json:"password"`
 	HashedPassword []byte    `db:"hashed_password"`
-	Timezone       *string   `db:"timezone" json:"timezone,omitempty"`
-	CreatedAt      time.Time `db:"created_at" json:"created_at"`
-	UpdatedAt      time.Time `db:"updated_at" json:"updated_at"`
 	ID             uuid.UUID `db:"id" json:"id"`
 }
 

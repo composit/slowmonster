@@ -28,9 +28,11 @@ func TestVerifyS256_Empty(t *testing.T) {
 	if VerifyS256("", "") {
 		t.Fatalf("empty inputs must not verify")
 	}
+
 	if VerifyS256("verifier", "") {
 		t.Fatalf("empty challenge must not verify")
 	}
+
 	if VerifyS256("", "challenge") {
 		t.Fatalf("empty verifier must not verify")
 	}

@@ -20,13 +20,13 @@ import (
 // http.DefaultClient); tests inject fakes for OpenBrowser and Sleep so
 // they don't block.
 type DeviceCodeConfig struct {
-	BaseURL     string
-	ClientName  string
-	TokenFile   string
+	Ctx         context.Context
 	Client      *http.Client
 	OpenBrowser func(string) error
 	Sleep       func(time.Duration)
-	Ctx         context.Context
+	BaseURL     string
+	ClientName  string
+	TokenFile   string
 }
 
 type deviceCodeResp struct {
@@ -125,6 +125,7 @@ func DeviceCodeLogin(cfg DeviceCodeConfig, u ui.Interactor) error {
 // can click.
 func absoluteURL(base, ref string) string {
 	b, berr := url.Parse(base)
+
 	r, rerr := url.Parse(ref)
 	if berr != nil || rerr != nil {
 		return ref
@@ -150,7 +151,7 @@ func requestDeviceCode(cfg DeviceCodeConfig) (*deviceCodeResp, error) {
 	}
 
 	if resp == nil {
-		return nil, fmt.Errorf("device code POST: nil response")
+		return nil, errors.New("device code POST: nil response")
 	}
 
 	defer func() {
@@ -196,7 +197,7 @@ func pollToken(cfg DeviceCodeConfig, deviceCode string) (*tokenResp, error) {
 	}
 
 	if resp == nil {
-		return nil, fmt.Errorf("token POST: nil response")
+		return nil, errors.New("token POST: nil response")
 	}
 
 	defer func() {

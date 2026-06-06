@@ -8,8 +8,9 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 )
 
+//go:fix inline
 func f64Ptr(f float64) *float64 {
-	return &f
+	return new(f)
 }
 
 func TestSortForDisplay(t *testing.T) {
@@ -40,8 +41,8 @@ func TestSortForDisplay(t *testing.T) {
 	expected := []string{"aaa", "bbb", "ccc", "ddd", "eee", "fff", "ggg"}
 
 	for i, tt := range tix {
-		if tt.Id != expected[i] {
-			t.Errorf("position %d: got %s, want %s", i, tt.Id, expected[i])
+		if tt.GetId() != expected[i] {
+			t.Errorf("position %d: got %s, want %s", i, tt.GetId(), expected[i])
 		}
 	}
 }
@@ -61,8 +62,8 @@ func TestSortForDisplayOrderWithinGroup(t *testing.T) {
 
 	expected := []string{"aaa", "bbb", "ccc"}
 	for i, tt := range tix {
-		if tt.Id != expected[i] {
-			t.Errorf("position %d: got %s, want %s", i, tt.Id, expected[i])
+		if tt.GetId() != expected[i] {
+			t.Errorf("position %d: got %s, want %s", i, tt.GetId(), expected[i])
 		}
 	}
 }
@@ -81,8 +82,8 @@ func TestSortForDisplayDueDateOverridesPriority(t *testing.T) {
 
 	tickets.SortForDisplay(tix, now)
 
-	if tix[0].Id != "aaa" {
-		t.Errorf("expected P5 with due date to sort first, got %s", tix[0].Id)
+	if tix[0].GetId() != "aaa" {
+		t.Errorf("expected P5 with due date to sort first, got %s", tix[0].GetId())
 	}
 }
 
@@ -100,8 +101,8 @@ func TestSortForDisplayStartTimePromotesToPriority2(t *testing.T) {
 
 	tickets.SortForDisplay(tix, now)
 
-	if tix[0].Id != "aaa" {
-		t.Errorf("expected started ticket to sort first, got %s", tix[0].Id)
+	if tix[0].GetId() != "aaa" {
+		t.Errorf("expected started ticket to sort first, got %s", tix[0].GetId())
 	}
 }
 
@@ -117,8 +118,8 @@ func TestSortForDisplayOrderedBeforeUnordered(t *testing.T) {
 
 	tickets.SortForDisplay(tix, now)
 
-	if tix[0].Id != "aaa" {
-		t.Errorf("expected ordered ticket first, got %s", tix[0].Id)
+	if tix[0].GetId() != "aaa" {
+		t.Errorf("expected ordered ticket first, got %s", tix[0].GetId())
 	}
 }
 

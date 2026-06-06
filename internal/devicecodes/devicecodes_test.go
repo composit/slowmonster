@@ -1,6 +1,7 @@
 package devicecodes
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"strings"
 	"testing"
@@ -23,7 +24,7 @@ func TestGenerateDeviceCode_PrefixAndHash(t *testing.T) {
 	}
 
 	want := sha256.Sum256([]byte(plain))
-	if string(hash) != string(want[:]) {
+	if !bytes.Equal(hash, want[:]) {
 		t.Fatalf("hash mismatch")
 	}
 }
@@ -31,7 +32,7 @@ func TestGenerateDeviceCode_PrefixAndHash(t *testing.T) {
 func TestGenerateUserCode_ShapeAndAlphabet(t *testing.T) {
 	t.Parallel()
 
-	for i := 0; i < 50; i++ {
+	for range 50 {
 		code, err := generateUserCode()
 		if err != nil {
 			t.Fatalf("generateUserCode: %v", err)

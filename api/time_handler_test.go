@@ -313,6 +313,7 @@ func TestTimeHandlerEdgeCases(t *testing.T) {
 		if err != nil {
 			t.Fatalf("aToTime returned error: %v", err)
 		}
+
 		if result.StartedAt == nil {
 			t.Error("Expected StartedAt to be set for large timestamp")
 		}

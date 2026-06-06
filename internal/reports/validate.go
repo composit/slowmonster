@@ -20,7 +20,7 @@ var ErrInvalidStyle = errors.New("invalid style")
 var ErrInvalidPeriodWeeks = errors.New("invalid period weeks")
 
 // NameRegex is the regex enforced both client-side and at the DB CHECK level.
-var NameRegex = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`) //nolint:gochecknoglobals // compiled once
+var NameRegex = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
 
 // ValidateName returns nil if name is filename-safe and matches the DB CHECK.
 func ValidateName(name string) error {

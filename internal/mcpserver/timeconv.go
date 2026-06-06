@@ -1,6 +1,7 @@
 package mcpserver
 
 import (
+	"errors"
 	"fmt"
 	"time"
 )
@@ -10,7 +11,7 @@ import (
 // "explicit zero".
 func parseRFC3339(s string) (int64, error) {
 	if s == "" {
-		return 0, fmt.Errorf("empty timestamp")
+		return 0, errors.New("empty timestamp")
 	}
 
 	t, err := time.Parse(time.RFC3339Nano, s)
@@ -32,5 +33,6 @@ func formatUnixNano(ns int64) string {
 	if ns == 0 {
 		return ""
 	}
+
 	return time.Unix(0, ns).UTC().Format(time.RFC3339Nano)
 }

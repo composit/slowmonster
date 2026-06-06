@@ -20,13 +20,13 @@ import (
 // Token is the persistent shape of a CLI session token row.
 // Plaintext is never persisted — only the SHA-256 hash.
 type Token struct {
-	ID         uuid.UUID  `db:"id"`
-	UserID     uuid.UUID  `db:"user_id"`
-	TokenHash  []byte     `db:"token_hash"`
-	Name       string     `db:"name"`
 	CreatedAt  time.Time  `db:"created_at"`
 	LastUsedAt time.Time  `db:"last_used_at"`
 	RevokedAt  *time.Time `db:"revoked_at"`
+	Name       string     `db:"name"`
+	TokenHash  []byte     `db:"token_hash"`
+	ID         uuid.UUID  `db:"id"`
+	UserID     uuid.UUID  `db:"user_id"`
 }
 
 // TokenPrefix is the literal prefix every CLI token plaintext starts with.
@@ -58,6 +58,7 @@ func Generate() (string, []byte, error) {
 // for the interceptor when it receives a plaintext over the wire.
 func HashPlaintext(plain string) []byte {
 	sum := sha256.Sum256([]byte(plain))
+
 	return sum[:]
 }
 

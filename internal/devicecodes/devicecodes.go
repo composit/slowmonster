@@ -21,15 +21,15 @@ import (
 
 // DeviceCode is the persistent shape of a device_codes row.
 type DeviceCode struct {
-	ID                uuid.UUID  `db:"id"`
-	DeviceCodeHash    []byte     `db:"device_code_hash"`
-	UserCode          string     `db:"user_code"`
-	ClientName        *string    `db:"client_name"`
 	ExpiresAt         time.Time  `db:"expires_at"`
+	ClientName        *string    `db:"client_name"`
 	ApprovedAt        *time.Time `db:"approved_at"`
 	ApprovedUserID    *uuid.UUID `db:"approved_user_id"`
 	ApprovedTokenName *string    `db:"approved_token_name"`
 	DeniedAt          *time.Time `db:"denied_at"`
+	UserCode          string     `db:"user_code"`
+	DeviceCodeHash    []byte     `db:"device_code_hash"`
+	ID                uuid.UUID  `db:"id"`
 }
 
 // DeviceCodePrefix is the literal prefix returned to clients in /oauth/device/code.
@@ -66,7 +66,7 @@ func generateUserCode() (string, error) {
 
 	b.Grow(UserCodeLength)
 
-	for i := 0; i < UserCodeLength; i++ {
+	for range UserCodeLength {
 		n, err := rand.Int(rand.Reader, alphabetLen)
 		if err != nil {
 			return "", fmt.Errorf("devicecodes: rand int: %w", err)
@@ -115,6 +115,7 @@ func FormatUserCode(code string) string {
 // Used by the /oauth/token handler to look up the row.
 func HashDeviceCode(plain string) []byte {
 	sum := sha256.Sum256([]byte(plain))
+
 	return sum[:]
 }
 
@@ -127,9 +128,9 @@ const PurgeOlderThan = 1 * time.Hour
 // CreateResult is what Create returns: the row plus the plaintext
 // device_code (only available at creation time).
 type CreateResult struct {
-	Row             DeviceCode
 	DeviceCodePlain string
 	UserCodePlain   string
+	Row             DeviceCode
 }
 
 const userCodeCollisionRetries = 10
@@ -152,7 +153,7 @@ func Create(ctx context.Context, clientName string) (CreateResult, error) {
 		clientPtr = &clientName
 	}
 
-	for attempt := 0; attempt < userCodeCollisionRetries; attempt++ {
+	for range userCodeCollisionRetries {
 		userCode, ucErr := generateUserCode()
 		if ucErr != nil {
 			return CreateResult{}, ucErr
@@ -196,7 +197,7 @@ func Create(ctx context.Context, clientName string) (CreateResult, error) {
 		return CreateResult{}, fmt.Errorf("devicecodes: insert: %w", execErr)
 	}
 
-	return CreateResult{}, fmt.Errorf("devicecodes: insert: too many user_code collisions") //nolint:err113 // local sentinel
+	return CreateResult{}, errors.New("devicecodes: insert: too many user_code collisions") //nolint:err113 // local sentinel
 }
 
 // LookupByDeviceCodeHash fetches the row by hash. Returns ErrNotFound,
@@ -337,6 +338,7 @@ func RedeemTx(ctx context.Context, id uuid.UUID) (plain string, tokenRow clitoke
 	if txErr != nil {
 		return "", clitokens.Token{}, fmt.Errorf("devicecodes: begin tx: %w", txErr)
 	}
+
 	defer func() {
 		if err != nil {
 			_ = tx.Rollback(ctx)
@@ -369,7 +371,7 @@ func RedeemTx(ctx context.Context, id uuid.UUID) (plain string, tokenRow clitoke
 	case row.DeniedAt != nil:
 		return "", clitokens.Token{}, ErrAlreadyDenied
 	case row.ApprovedAt == nil || row.ApprovedUserID == nil:
-		return "", clitokens.Token{}, fmt.Errorf("devicecodes: row not yet approved") //nolint:err113 // local sentinel
+		return "", clitokens.Token{}, errors.New("devicecodes: row not yet approved") //nolint:err113 // local sentinel
 	}
 
 	plain, hash, genErr := clitokens.Generate()

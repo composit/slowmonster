@@ -27,12 +27,14 @@ func TestMintOAuthAccess_ClaimsAndSignature(t *testing.T) {
 	}
 
 	dir := t.TempDir()
+
 	privPath := filepath.Join(dir, "private.pem")
 	if err := writePKCS8(privPath, priv); err != nil {
 		t.Fatalf("write key: %v", err)
 	}
 
 	userID := uuid.New()
+
 	tokenStr, err := auth.MintOAuthAccess(context.Background(), auth.OAuthAccessInput{
 		UserID:         userID,
 		Issuer:         "https://slowmonster.test/",
@@ -45,7 +47,7 @@ func TestMintOAuthAccess_ClaimsAndSignature(t *testing.T) {
 		t.Fatalf("MintOAuthAccess: %v", err)
 	}
 
-	tok, err := jwt.Parse(tokenStr, func(t *jwt.Token) (interface{}, error) {
+	tok, err := jwt.Parse(tokenStr, func(t *jwt.Token) (any, error) {
 		return &priv.PublicKey, nil
 	})
 	if err != nil {
@@ -60,15 +62,19 @@ func TestMintOAuthAccess_ClaimsAndSignature(t *testing.T) {
 	if claims["iss"] != "https://slowmonster.test/" {
 		t.Fatalf("iss = %v", claims["iss"])
 	}
+
 	if claims["aud"] != "https://mcp.test/" {
 		t.Fatalf("aud = %v", claims["aud"])
 	}
+
 	if claims["sub"] != userID.String() {
 		t.Fatalf("sub = %v want %v", claims["sub"], userID.String())
 	}
+
 	if claims["user_id"] != userID.String() {
 		t.Fatalf("user_id = %v want %v", claims["user_id"], userID.String())
 	}
+
 	if claims["scope"] != "slowmo.read slowmo.write" {
 		t.Fatalf("scope = %v", claims["scope"])
 	}

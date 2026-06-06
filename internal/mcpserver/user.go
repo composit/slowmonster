@@ -30,6 +30,7 @@ func registerUserTools(s *mcp.Server, getSession func(ctx context.Context) (*cli
 		if !ok {
 			return nil, GetCurrentUserOutput{}, &Error{Code: "unauthenticated", Message: "no claims"}
 		}
+
 		if !claims.HasScope("slowmo.read") {
 			return nil, GetCurrentUserOutput{}, &Error{Code: "permission_denied", Message: "scope slowmo.read required"}
 		}
@@ -45,13 +46,14 @@ func registerUserTools(s *mcp.Server, getSession func(ctx context.Context) (*cli
 		}
 
 		out := GetCurrentUserOutput{
-			UserID:   u.Id,
-			Username: u.Username,
-			Timezone: u.Timezone,
+			UserID:   u.GetId(),
+			Username: u.GetUsername(),
+			Timezone: u.GetTimezone(),
 		}
+
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{
-				&mcp.TextContent{Text: fmt.Sprintf("Authenticated as %s (timezone: %s)", u.Username, u.Timezone)},
+				&mcp.TextContent{Text: fmt.Sprintf("Authenticated as %s (timezone: %s)", u.GetUsername(), u.GetTimezone())},
 			},
 		}, out, nil
 	})

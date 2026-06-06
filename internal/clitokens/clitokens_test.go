@@ -1,6 +1,7 @@
 package clitokens
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"strings"
 	"testing"
@@ -27,7 +28,7 @@ func TestGenerate_PrefixAndShape(t *testing.T) {
 	}
 
 	want := sha256.Sum256([]byte(tok))
-	if string(hash) != string(want[:]) {
+	if !bytes.Equal(hash, want[:]) {
 		t.Fatalf("hash mismatch")
 	}
 }
@@ -36,7 +37,8 @@ func TestGenerate_Unique(t *testing.T) {
 	t.Parallel()
 
 	seen := make(map[string]struct{}, 100)
-	for i := 0; i < 100; i++ {
+
+	for i := range 100 {
 		tok, _, err := Generate()
 		if err != nil {
 			t.Fatalf("Generate: %v", err)

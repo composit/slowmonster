@@ -27,23 +27,23 @@ const authzCodeRandomBytes = 32
 // AuthzCodeInput holds the parameters needed to issue an authorization code.
 type AuthzCodeInput struct {
 	ClientID      string
-	UserID        uuid.UUID
 	RedirectURI   string
 	CodeChallenge string
 	Scope         string
 	Resource      string
+	UserID        uuid.UUID
 }
 
 // AuthzCode is the persistent shape of an oauth_authz_codes row.
 type AuthzCode struct {
-	ID            uuid.UUID
+	ExpiresAt     time.Time
 	ClientID      string
-	UserID        uuid.UUID
 	RedirectURI   string
 	CodeChallenge string
 	Scope         string
 	Resource      string
-	ExpiresAt     time.Time
+	ID            uuid.UUID
+	UserID        uuid.UUID
 }
 
 // IssueAuthzCode generates a plaintext code, inserts the hash, and returns the plaintext.
@@ -91,6 +91,7 @@ func RedeemAuthzCode(ctx context.Context, plain string) (AuthzCode, error) {
 	if err != nil {
 		return AuthzCode{}, fmt.Errorf("oauth.RedeemAuthzCode: begin: %w", err)
 	}
+
 	defer func() { _ = tx.Rollback(ctx) }() //nolint:errcheck // rollback after commit is a no-op
 
 	rows, err := tx.Query(ctx,

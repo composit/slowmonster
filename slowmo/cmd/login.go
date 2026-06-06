@@ -16,8 +16,10 @@ import (
 var ErrHTTPBaseURLRequired = errors.New("http_base_url is required for device-code login (set in config or use --password)")
 
 func newLoginCmd() *cobra.Command {
-	var username, password string
-	var passwordMode bool
+	var (
+		username, password string
+		passwordMode       bool
+	)
 
 	cmd := &cobra.Command{
 		Use:   "login",

@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 
@@ -40,6 +41,7 @@ func (s *Session) GetTicketsCtx(ctx context.Context) ([]*api.Ticket, error) {
 	if err != nil {
 		return nil, fmt.Errorf("there was an error connecting to the tickets API: %w", err)
 	}
+
 	return collectStream(stream)
 }
 
@@ -50,6 +52,7 @@ func (s *Session) CreateTicketCtx(ctx context.Context, t *api.Ticket) (*api.Tick
 	if err != nil {
 		return nil, fmt.Errorf("failed to create ticket: %w", err)
 	}
+
 	return out, nil
 }
 
@@ -60,6 +63,7 @@ func (s *Session) UpdateTicketCtx(ctx context.Context, t *api.Ticket) (*api.Tick
 	if err != nil {
 		return nil, fmt.Errorf("failed to update ticket: %w", err)
 	}
+
 	return out, nil
 }
 
@@ -73,6 +77,7 @@ func (s *Session) ReorderTicketsCtx(ctx context.Context, orders []TicketOrder, c
 			Order:    o.Order,
 		}
 	}
+
 	_, err := s.tickets.ReorderTickets(ctx, &api.ReorderTicketsRequest{
 		TicketOrders: protoOrders,
 		ClearIds:     clearIDs,
@@ -80,6 +85,7 @@ func (s *Session) ReorderTicketsCtx(ctx context.Context, orders []TicketOrder, c
 	if err != nil {
 		return fmt.Errorf("failed to reorder tickets: %w", err)
 	}
+
 	return nil
 }
 
@@ -87,7 +93,7 @@ func (s *Session) ReorderTicketsCtx(ctx context.Context, orders []TicketOrder, c
 // upstream gRPC API has no DeleteTicket method, so this returns an
 // unimplemented error that the MCP tool surfaces honestly.
 func (s *Session) DeleteTicketCtx(_ context.Context, _ *api.Ticket) error {
-	return fmt.Errorf("DeleteTicket is not implemented in the slowmonster server")
+	return errors.New("DeleteTicket is not implemented in the slowmonster server")
 }
 
 // CreateTicket calls the API to create an amount

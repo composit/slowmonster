@@ -8,6 +8,7 @@ import (
 	"encoding/base32"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,15 +20,15 @@ import (
 
 // Client is the persistent shape of an oauth_clients row.
 type Client struct {
-	ID                      uuid.UUID `db:"id"`
-	ClientID                string    `db:"client_id"`
-	ClientSecretHash        []byte    `db:"client_secret_hash"`
-	Name                    string    `db:"name"`
-	RedirectURIs            []string  `db:"redirect_uris"`
-	TokenEndpointAuthMethod string    `db:"token_endpoint_auth_method"`
-	GrantTypes              []string  `db:"grant_types"`
-	Scope                   string    `db:"scope"`
 	CreatedAt               time.Time `db:"created_at"`
+	ClientID                string    `db:"client_id"`
+	Name                    string    `db:"name"`
+	TokenEndpointAuthMethod string    `db:"token_endpoint_auth_method"`
+	Scope                   string    `db:"scope"`
+	ClientSecretHash        []byte    `db:"client_secret_hash"`
+	RedirectURIs            []string  `db:"redirect_uris"`
+	GrantTypes              []string  `db:"grant_types"`
+	ID                      uuid.UUID `db:"id"`
 }
 
 const (
@@ -48,21 +49,21 @@ var clientEncoding = base32.StdEncoding.WithPadding(base32.NoPadding)
 // one of "none", "client_secret_basic", "client_secret_post".
 type Registration struct {
 	Name                    string
-	RedirectURIs            []string
-	GrantTypes              []string
 	Scope                   string
 	TokenEndpointAuthMethod string
+	RedirectURIs            []string
+	GrantTypes              []string
 }
 
 // Register inserts a new client and returns the persisted row plus the
 // plaintext secret (only for confidential clients; empty for public).
 func Register(ctx context.Context, in Registration) (Client, string, error) {
 	if in.Name == "" {
-		return Client{}, "", fmt.Errorf("oauth.Register: name required")
+		return Client{}, "", errors.New("oauth.Register: name required")
 	}
 
 	if len(in.RedirectURIs) == 0 {
-		return Client{}, "", fmt.Errorf("oauth.Register: at least one redirect_uri required")
+		return Client{}, "", errors.New("oauth.Register: at least one redirect_uri required")
 	}
 
 	method := in.TokenEndpointAuthMethod
@@ -164,10 +165,8 @@ func LookupByID(ctx context.Context, clientID string) (Client, error) {
 // ValidateRedirectURI reports whether uri is in the client's registered set
 // (exact string match per RFC 6749 §3.1.2).
 func (c Client) ValidateRedirectURI(uri string) error {
-	for _, r := range c.RedirectURIs {
-		if r == uri {
-			return nil
-		}
+	if slices.Contains(c.RedirectURIs, uri) {
+		return nil
 	}
 
 	return ErrRedirectURIMismatch

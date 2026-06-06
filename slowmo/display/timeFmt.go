@@ -8,6 +8,7 @@ const EditFormat = "2006-01-02 15:04:05"
 // TimeStr returns a time formatted for human readability in a specific location
 func TimeStr(t *time.Time, loc *time.Location) string {
 	lt := t.In(loc)
+
 	now := time.Now().In(loc)
 	if lt.Year() == now.Year() && lt.YearDay() == now.YearDay() {
 		return lt.Format("03:04:05 PM")

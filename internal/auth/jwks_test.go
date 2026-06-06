@@ -51,9 +51,11 @@ func TestJWKS_SingleECP521Key(t *testing.T) {
 	if k.Kty != "EC" || k.Crv != "P-521" || k.Use != "sig" || k.Alg != "ES512" {
 		t.Fatalf("unexpected JWK shape: %+v", k)
 	}
+
 	if k.Kid != kid {
 		t.Fatalf("kid mismatch: JWK %q vs returned %q", k.Kid, kid)
 	}
+
 	if k.X == "" || k.Y == "" {
 		t.Fatalf("missing x/y")
 	}

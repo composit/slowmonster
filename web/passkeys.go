@@ -24,6 +24,7 @@ func (h *handlers) passkeysPage(w http.ResponseWriter, r *http.Request) {
 	creds, err := credentials.List(r.Context(), userID)
 	if err != nil {
 		h.serverError(w, "loading credentials", err)
+
 		return
 	}
 
@@ -68,24 +69,28 @@ func (h *handlers) passkeyRegisterBegin(w http.ResponseWriter, r *http.Request) 
 	var body registerBeginRequest
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
+
 		return
 	}
 
 	body.Name = strings.TrimSpace(body.Name)
 	if body.Name == "" || len(body.Name) > 64 {
 		http.Error(w, "name required (max 64 chars)", http.StatusBadRequest)
+
 		return
 	}
 
 	user, err := auth.GetUserByID(r.Context(), userID)
 	if err != nil {
 		h.serverError(w, "loading user", err)
+
 		return
 	}
 
 	creds, err := credentials.List(r.Context(), userID)
 	if err != nil {
 		h.serverError(w, "loading credentials", err)
+
 		return
 	}
 
@@ -115,6 +120,7 @@ func (h *handlers) passkeyRegisterBegin(w http.ResponseWriter, r *http.Request) 
 	)
 	if err != nil {
 		h.serverError(w, "begin registration", err)
+
 		return
 	}
 
@@ -143,6 +149,7 @@ func (h *handlers) passkeyRegisterFinish(w http.ResponseWriter, r *http.Request)
 	cookie, err := r.Cookie(waSessionCookie)
 	if err != nil {
 		http.Error(w, "missing session cookie", http.StatusBadRequest)
+
 		return
 	}
 
@@ -156,18 +163,21 @@ func (h *handlers) passkeyRegisterFinish(w http.ResponseWriter, r *http.Request)
 
 	if entry.UserID != userID {
 		http.Error(w, "session does not match user", http.StatusForbidden)
+
 		return
 	}
 
 	user, err := auth.GetUserByID(r.Context(), userID)
 	if err != nil {
 		h.serverError(w, "loading user", err)
+
 		return
 	}
 
 	creds, err := credentials.List(r.Context(), userID)
 	if err != nil {
 		h.serverError(w, "loading credentials", err)
+
 		return
 	}
 
@@ -183,6 +193,7 @@ func (h *handlers) passkeyRegisterFinish(w http.ResponseWriter, r *http.Request)
 
 	if _, err := credentials.Insert(r.Context(), userID, entry.Name, cred); err != nil {
 		h.serverError(w, "persisting credential", err)
+
 		return
 	}
 
@@ -203,12 +214,14 @@ func (h *handlers) passkeyDelete(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(idStr)
 	if err != nil {
 		http.Error(w, "invalid credential id", http.StatusBadRequest)
+
 		return
 	}
 
 	if err := credentials.DeleteByID(r.Context(), userID, id); err != nil {
 		if errors.Is(err, credentials.ErrNotOwned) {
 			http.Error(w, "not your credential", http.StatusForbidden)
+
 			return
 		}
 

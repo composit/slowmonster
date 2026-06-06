@@ -2,7 +2,7 @@
 package mcpserver
 
 import (
-	"fmt"
+	"errors"
 	"strings"
 
 	"github.com/spf13/viper"
@@ -10,17 +10,17 @@ import (
 
 // Config holds the runtime configuration for the MCP server.
 type Config struct {
-	Listen          string // bind address, e.g. ":9090"
-	PublicURL       string // external base URL, e.g. "https://mcp.example.com/"
-	ASIssuer        string // OAuth issuer URL the AS publishes
-	ASMetadataURL   string // .well-known/oauth-authorization-server URL (derived from ASIssuer)
-	JWKSURL         string // JWKS URL (also derivable)
+	Listen          string
+	PublicURL       string
+	ASIssuer        string
+	ASMetadataURL   string
+	JWKSURL         string
 	GRPCHost        string
-	GRPCPort        int
-	GRPCSkipTLS     bool
 	TLSCert         string
 	TLSKey          string
 	ScopesSupported []string
+	GRPCPort        int
+	GRPCSkipTLS     bool
 }
 
 // Load reads SLOWMCP_* env vars into a Config. Required fields are validated.
@@ -47,16 +47,19 @@ func Load() (Config, error) {
 	}
 
 	if cfg.PublicURL == "/" {
-		return Config{}, fmt.Errorf("SLOWMCP_PUBLIC_URL is required")
+		return Config{}, errors.New("SLOWMCP_PUBLIC_URL is required")
 	}
+
 	if cfg.ASIssuer == "" {
-		return Config{}, fmt.Errorf("SLOWMCP_AS_ISSUER is required")
+		return Config{}, errors.New("SLOWMCP_AS_ISSUER is required")
 	}
+
 	if cfg.GRPCHost == "" {
-		return Config{}, fmt.Errorf("SLOWMCP_GRPC_HOST is required")
+		return Config{}, errors.New("SLOWMCP_GRPC_HOST is required")
 	}
+
 	if cfg.GRPCPort == 0 {
-		return Config{}, fmt.Errorf("SLOWMCP_GRPC_PORT is required")
+		return Config{}, errors.New("SLOWMCP_GRPC_PORT is required")
 	}
 
 	cfg.ASMetadataURL = strings.TrimRight(cfg.ASIssuer, "/") + "/.well-known/oauth-authorization-server"

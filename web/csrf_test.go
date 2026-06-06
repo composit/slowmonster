@@ -11,7 +11,7 @@ func TestCSRFTokenGeneration(t *testing.T) {
 	t.Parallel()
 
 	rec := httptest.NewRecorder()
-	tok := ensureCSRFToken(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	tok := ensureCSRFToken(rec, httptest.NewRequest(http.MethodGet, "/", http.NoBody))
 
 	if len(tok) < 32 {
 		t.Fatalf("CSRF token too short: %d", len(tok))
@@ -25,7 +25,7 @@ func TestCSRFTokenGeneration(t *testing.T) {
 func TestCSRFTokenReusedFromCookie(t *testing.T) {
 	t.Parallel()
 
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req := httptest.NewRequest(http.MethodGet, "/", http.NoBody)
 	req.AddCookie(&http.Cookie{Name: csrfCookieName, Value: "abc123def456ghi789jkl012mno345pq"})
 
 	rec := httptest.NewRecorder()
@@ -45,7 +45,7 @@ func TestCSRFVerifyAcceptsHeader(t *testing.T) {
 
 	const token = "abc123def456ghi789jkl012mno345pq"
 
-	req := httptest.NewRequest(http.MethodPost, "/x", nil)
+	req := httptest.NewRequest(http.MethodPost, "/x", http.NoBody)
 	req.AddCookie(&http.Cookie{Name: csrfCookieName, Value: token})
 	req.Header.Set("X-CSRF-Token", token)
 
@@ -72,7 +72,7 @@ func TestCSRFVerifyAcceptsFormField(t *testing.T) {
 func TestCSRFVerifyRejectsMismatch(t *testing.T) {
 	t.Parallel()
 
-	req := httptest.NewRequest(http.MethodPost, "/x", nil)
+	req := httptest.NewRequest(http.MethodPost, "/x", http.NoBody)
 	req.AddCookie(&http.Cookie{Name: csrfCookieName, Value: "expected"})
 	req.Header.Set("X-CSRF-Token", "wrong")
 
@@ -84,7 +84,7 @@ func TestCSRFVerifyRejectsMismatch(t *testing.T) {
 func TestCSRFVerifyRejectsMissingCookie(t *testing.T) {
 	t.Parallel()
 
-	req := httptest.NewRequest(http.MethodPost, "/x", nil)
+	req := httptest.NewRequest(http.MethodPost, "/x", http.NoBody)
 	req.Header.Set("X-CSRF-Token", "anything")
 
 	if verifyCSRF(req) {

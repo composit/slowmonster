@@ -14,9 +14,9 @@ const (
 // UserCodeLockout is an in-memory per-user_code failed-lookup counter.
 // Single instance per process; mirrors recovery.Limiter's shape.
 type UserCodeLockout struct {
-	mu       sync.Mutex
 	failures map[string][]time.Time
 	now      func() time.Time
+	mu       sync.Mutex
 }
 
 // NewUserCodeLockout returns an empty lockout. Pass time.Now in
@@ -85,6 +85,7 @@ func (l *UserCodeLockout) gc(userCode string) {
 
 	if len(pruned) == 0 {
 		delete(l.failures, userCode)
+
 		return
 	}
 

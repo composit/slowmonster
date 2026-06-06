@@ -32,6 +32,7 @@ func main() {
 	}
 
 	errCh := make(chan error, 1)
+
 	go func() { errCh <- srv.Start(ctx) }()
 
 	select {

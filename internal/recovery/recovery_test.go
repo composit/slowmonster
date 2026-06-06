@@ -8,7 +8,7 @@ import (
 func TestGenerateCodeFormat(t *testing.T) {
 	t.Parallel()
 
-	for i := 0; i < 20; i++ {
+	for range 20 {
 		code, err := generateCode()
 		if err != nil {
 			t.Fatalf("generateCode: %v", err)

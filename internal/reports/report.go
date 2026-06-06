@@ -55,7 +55,7 @@ type Entry struct {
 // by userID returns ErrTicketNotOwned.
 func Create(ctx context.Context, userID uuid.UUID, name string, entries []Entry) (*Report, error) {
 	if len(entries) == 0 {
-		return nil, fmt.Errorf("report must have at least one entry")
+		return nil, errors.New("report must have at least one entry")
 	}
 
 	if err := checkTicketOwnership(ctx, userID, entries); err != nil {

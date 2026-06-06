@@ -111,6 +111,7 @@ func (h *handlers) activateDecide(w http.ResponseWriter, r *http.Request, userCo
 
 	if userCode == "" || (decision != "approve" && decision != "deny") {
 		http.Error(w, "invalid request", http.StatusBadRequest)
+
 		return
 	}
 

@@ -9,9 +9,9 @@ import (
 
 // User is a webauthn.User adapter for our domain user + credentials.
 type User struct {
-	id          uuid.UUID
 	username    string
 	credentials []credentials.Credential
+	id          uuid.UUID
 }
 
 // NewUser builds a User. Caller fetches credentials via the credentials
@@ -23,6 +23,7 @@ func NewUser(id uuid.UUID, username string, creds []credentials.Credential) User
 // WebAuthnID returns the user handle. We use the UUID's raw bytes.
 func (u User) WebAuthnID() []byte {
 	b, _ := u.id.MarshalBinary()
+
 	return b
 }
 
@@ -44,6 +45,7 @@ func (u User) WebAuthnCredentials() []webauthn.Credential {
 
 	for _, c := range u.credentials {
 		var aaguid []byte
+
 		if c.AAGUID != nil {
 			b, _ := c.AAGUID.MarshalBinary()
 			aaguid = b

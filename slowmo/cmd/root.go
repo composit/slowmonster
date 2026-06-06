@@ -144,10 +144,10 @@ func initApp(ctx context.Context, cfgFile string, verbose bool) (*App, error) {
 				return nil, fmt.Errorf("failed to get home dir: %w", err)
 			}
 
-			configHome = fmt.Sprintf("%s/.config", home)
+			configHome = home + "/.config"
 		}
 
-		viper.AddConfigPath(fmt.Sprintf("%s/slowmo", configHome))
+		viper.AddConfigPath(configHome + "/slowmo")
 		viper.AddConfigPath(".")
 		viper.SetConfigName("config")
 
@@ -213,10 +213,10 @@ func newClient() (*client.Session, error) {
 				return nil, fmt.Errorf("failed to get home dir: %w", err)
 			}
 
-			stateHome = fmt.Sprintf("%s/.local/state", home)
+			stateHome = home + "/.local/state"
 		}
 
-		tokenFile = fmt.Sprintf("%s/slowmo/token", stateHome)
+		tokenFile = stateHome + "/slowmo/token"
 	}
 
 	skipTLS := viper.GetBool("api_skip_tls")

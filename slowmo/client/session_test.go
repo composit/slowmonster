@@ -12,6 +12,7 @@ func TestNewSessionNormalizesAPIURLWithScheme(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewSession() error = %v", err)
 	}
+
 	t.Cleanup(func() {
 		if errClose := session.CloseConn(); errClose != nil {
 			t.Errorf("CloseConn() error = %v", errClose)

@@ -7,7 +7,8 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/internal/timezones"
 )
 
-func strPtr(s string) *string { return &s }
+//go:fix inline
+func strPtr(s string) *string { return new(s) }
 
 func TestLoad(t *testing.T) {
 	t.Parallel()
@@ -18,10 +19,10 @@ func TestLoad(t *testing.T) {
 		want string
 	}{
 		{"nil falls back to UTC", nil, "UTC"},
-		{"empty string falls back to UTC", strPtr(""), "UTC"},
-		{"explicit UTC", strPtr("UTC"), "UTC"},
-		{"valid IANA name", strPtr("America/New_York"), "America/New_York"},
-		{"unknown name falls back to UTC", strPtr("Mars/Olympus_Mons"), "UTC"},
+		{"empty string falls back to UTC", new(""), "UTC"},
+		{"explicit UTC", new("UTC"), "UTC"},
+		{"valid IANA name", new("America/New_York"), "America/New_York"},
+		{"unknown name falls back to UTC", new("Mars/Olympus_Mons"), "UTC"},
 	}
 
 	for _, tc := range tests {
@@ -43,7 +44,7 @@ func TestLoad(t *testing.T) {
 func TestLoadReturnsTimeUTCSentinelForUTC(t *testing.T) {
 	t.Parallel()
 
-	got := timezones.Load(strPtr("UTC"))
+	got := timezones.Load(new("UTC"))
 	if got != time.UTC {
 		t.Fatalf("Load(\"UTC\") = %p, want time.UTC (%p)", got, time.UTC)
 	}

@@ -32,6 +32,7 @@ func (h *handlers) oauthJWKS(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		slog.ErrorContext(r.Context(), "oauth jwks render", "error", err)
 		http.Error(w, "internal", http.StatusInternalServerError)
+
 		return
 	}
 

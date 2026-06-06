@@ -11,19 +11,19 @@ func TestValidateName(t *testing.T) {
 	t.Parallel()
 
 	cases := []struct {
+		wantErr error
 		name    string
 		input   string
-		wantErr error
 	}{
-		{"simple", "weekly", nil},
-		{"with hyphens", "weekly-review", nil},
-		{"digits ok", "q1-2026", nil},
-		{"starts with digit ok", "1-foo", nil},
-		{"empty rejected", "", reports.ErrInvalidName},
-		{"uppercase rejected", "Weekly", reports.ErrInvalidName},
-		{"space rejected", "weekly review", reports.ErrInvalidName},
-		{"underscore rejected", "weekly_review", reports.ErrInvalidName},
-		{"leading hyphen rejected", "-weekly", reports.ErrInvalidName},
+		{name: "simple", input: "weekly", wantErr: nil},
+		{name: "with hyphens", input: "weekly-review", wantErr: nil},
+		{name: "digits ok", input: "q1-2026", wantErr: nil},
+		{name: "starts with digit ok", input: "1-foo", wantErr: nil},
+		{name: "empty rejected", input: "", wantErr: reports.ErrInvalidName},
+		{name: "uppercase rejected", input: "Weekly", wantErr: reports.ErrInvalidName},
+		{name: "space rejected", input: "weekly review", wantErr: reports.ErrInvalidName},
+		{name: "underscore rejected", input: "weekly_review", wantErr: reports.ErrInvalidName},
+		{name: "leading hyphen rejected", input: "-weekly", wantErr: reports.ErrInvalidName},
 	}
 
 	for _, c := range cases {

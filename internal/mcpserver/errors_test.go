@@ -28,7 +28,6 @@ func TestGRPCStatusToMCPError(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
@@ -37,6 +36,7 @@ func TestGRPCStatusToMCPError(t *testing.T) {
 				if got != nil {
 					t.Fatalf("nil input must produce nil output, got %v", got)
 				}
+
 				return
 			}
 
@@ -70,5 +70,6 @@ func indexOf(s, sub string) int {
 			return i
 		}
 	}
+
 	return -1
 }

@@ -27,19 +27,19 @@ const refreshTokenRandomBytes = 32
 // RefreshTokenInput holds the parameters needed to issue or rotate a refresh token.
 type RefreshTokenInput struct {
 	ClientID string
-	UserID   uuid.UUID
 	Scope    string
 	Resource string
+	UserID   uuid.UUID
 }
 
 // RefreshToken is the persistent shape of an oauth_refresh_tokens row, minus the hash.
 type RefreshToken struct {
-	ID        uuid.UUID
+	ExpiresAt time.Time
 	ClientID  string
-	UserID    uuid.UUID
 	Scope     string
 	Resource  string
-	ExpiresAt time.Time
+	ID        uuid.UUID
+	UserID    uuid.UUID
 }
 
 // IssueRefreshToken inserts a new refresh token row and returns the plaintext.
@@ -83,6 +83,7 @@ func RotateRefreshToken(ctx context.Context, plain, clientID string) (RefreshTok
 	if err != nil {
 		return RefreshToken{}, "", fmt.Errorf("oauth.RotateRefreshToken: begin: %w", err)
 	}
+
 	defer func() { _ = tx.Rollback(ctx) }() //nolint:errcheck // rollback after commit is a no-op
 
 	rows, err := tx.Query(ctx,

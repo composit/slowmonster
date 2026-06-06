@@ -63,9 +63,11 @@ func CalculateOrderValues(items []OrderItem) []OrderItem {
 	}
 
 	allNil := true
+
 	for _, item := range items {
 		if item.ExistingOrder != nil {
 			allNil = false
+
 			break
 		}
 	}
@@ -75,6 +77,7 @@ func CalculateOrderValues(items []OrderItem) []OrderItem {
 			items[i].NewOrder = float64(i + 1)
 			items[i].Changed = true
 		}
+
 		return items
 	}
 
@@ -102,6 +105,7 @@ func findInPlaceItems(items []OrderItem) []bool {
 	inPlace := make([]bool, len(items))
 
 	var seq []seqEntry
+
 	for i, item := range items {
 		if item.ExistingOrder != nil {
 			seq = append(seq, seqEntry{index: i, order: *item.ExistingOrder})
@@ -128,6 +132,7 @@ func longestNonDecreasingSubseq(seq []seqEntry) []int {
 
 	dp := make([]int, n)
 	prev := make([]int, n)
+
 	for i := range dp {
 		dp[i] = 1
 		prev[i] = -1
@@ -137,12 +142,13 @@ func longestNonDecreasingSubseq(seq []seqEntry) []int {
 	bestEnd := 0
 
 	for i := 1; i < n; i++ {
-		for j := 0; j < i; j++ {
+		for j := range i {
 			if seq[j].order <= seq[i].order && dp[j]+1 > dp[i] {
 				dp[i] = dp[j] + 1
 				prev[i] = j
 			}
 		}
+
 		if dp[i] >= bestLen {
 			bestLen = dp[i]
 			bestEnd = i
@@ -150,6 +156,7 @@ func longestNonDecreasingSubseq(seq []seqEntry) []int {
 	}
 
 	result := make([]int, bestLen)
+
 	idx := bestEnd
 	for i := bestLen - 1; i >= 0; i-- {
 		result[i] = seq[idx].index
@@ -166,6 +173,7 @@ func orderBetween(items []OrderItem, i int, inPlace []bool) float64 {
 		if inPlace[j] || items[j].Changed {
 			o := items[j].NewOrder
 			prevOrder = &o
+
 			break
 		}
 	}
@@ -174,6 +182,7 @@ func orderBetween(items []OrderItem, i int, inPlace []bool) float64 {
 		if inPlace[j] {
 			o := *items[j].ExistingOrder
 			nextOrder = &o
+
 			break
 		}
 	}
@@ -247,6 +256,7 @@ func BuildOrderedItems(entries []string, existingChildren []ChildInfo) ([]OrderI
 			idx := len(items)
 			items = append(items, OrderItem{ID: "", ExistingOrder: nil})
 			newDescs[idx] = entry
+
 			continue
 		}
 
@@ -293,10 +303,10 @@ func ApplyOrderUpdates(c client.TicketClient, results []OrderItem, childByID map
 // the source and the Order field replaced with the given value.
 func cloneTicketWithOrder(src *api.Ticket, order *float64) *api.Ticket {
 	return &api.Ticket{
-		Id:          src.Id,
-		Description: src.Description,
-		Notes:       src.Notes,
-		DaysInWeek:  src.DaysInWeek,
+		Id:          src.GetId(),
+		Description: src.GetDescription(),
+		Notes:       src.GetNotes(),
+		DaysInWeek:  src.GetDaysInWeek(),
 		Priority:    src.Priority,
 		ParentId:    src.ParentId,
 		ClosedAt:    src.ClosedAt,

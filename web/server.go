@@ -29,16 +29,14 @@ const readHeaderTimeout = 10 * time.Second
 type Config struct {
 	PublicKeyFile       string
 	PrivateKeyFile      string
-	CookiesSecure       bool
 	RPDisplayName       string
 	RPID                string
-	RPOrigins           []string
 	PublicHTTPBaseURL   string
+	IssuerURL           string
+	RPOrigins           []string
+	OAuthScopes         []string
 	PollIntervalSeconds int
-
-	// OAuth AS settings.
-	IssuerURL   string
-	OAuthScopes []string
+	CookiesSecure       bool
 }
 
 // NewServer creates a configured HTTP server.

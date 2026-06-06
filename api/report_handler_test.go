@@ -55,8 +55,8 @@ func TestProtoEntryToInternalRejectsInvalidEnums(t *testing.T) {
 	const validTicketID = "00000000-0000-0000-0000-000000000001"
 
 	cases := []struct {
-		name  string
 		entry *ReportEntry
+		name  string
 	}{
 		{
 			name:  "bad metric",

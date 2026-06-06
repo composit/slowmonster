@@ -108,7 +108,7 @@ func aToTicket(a *Ticket) (*tickets.Ticket, error) {
 	var parentID *uuid.UUID
 
 	if a.ParentId != nil {
-		p, err := uuid.Parse(*a.ParentId)
+		p, err := uuid.Parse(a.GetParentId())
 		if err != nil {
 			return nil, fmt.Errorf("parsing parent id: %w", err)
 		}

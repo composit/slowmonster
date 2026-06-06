@@ -45,10 +45,12 @@ func TestAuthorizationServerMetadata_RequiredFields(t *testing.T) {
 
 	// Must advertise both authorization_code and refresh_token.
 	grants, _ := parsed["grant_types_supported"].([]any)
+
 	gset := map[string]bool{}
 	for _, g := range grants {
 		gset[g.(string)] = true
 	}
+
 	if !gset["authorization_code"] || !gset["refresh_token"] {
 		t.Errorf("grant_types_supported missing required values: %v", grants)
 	}
@@ -56,12 +58,15 @@ func TestAuthorizationServerMetadata_RequiredFields(t *testing.T) {
 	if parsed["issuer"] != "https://slowmonster.test/" {
 		t.Errorf("issuer = %v", parsed["issuer"])
 	}
+
 	if parsed["authorization_endpoint"] != "https://slowmonster.test/oauth/authorize" {
 		t.Errorf("authorization_endpoint = %v", parsed["authorization_endpoint"])
 	}
+
 	if parsed["token_endpoint"] != "https://slowmonster.test/oauth/token" {
 		t.Errorf("token_endpoint = %v", parsed["token_endpoint"])
 	}
+
 	if parsed["jwks_uri"] != "https://slowmonster.test/oauth/jwks" {
 		t.Errorf("jwks_uri = %v", parsed["jwks_uri"])
 	}

@@ -20,14 +20,14 @@ func TestParseFormDateTime(t *testing.T) {
 	ny := mustLoc(t, "America/New_York")
 
 	tests := []struct {
+		loc     *time.Location
 		name    string
 		in      string
-		loc     *time.Location
+		wantUTC string
 		wantNil bool
-		wantUTC string // expected RFC3339 in UTC; ignored if wantNil
 	}{
-		{"empty returns nil", "", time.UTC, true, ""},
-		{"invalid returns nil", "not-a-date", time.UTC, true, ""},
+		{name: "empty returns nil", in: "", loc: time.UTC, wantNil: true, wantUTC: ""},
+		{name: "invalid returns nil", in: "not-a-date", loc: time.UTC, wantNil: true, wantUTC: ""},
 		{
 			name:    "UTC interpretation",
 			in:      "2026-04-29T15:00",
@@ -100,7 +100,7 @@ func TestParseFormFloat(t *testing.T) {
 	}
 }
 
-// TestSetTimezoneInvalidReturns400 verifies that submitting an unrecognised IANA
+// TestSetTimezoneInvalidReturns400 verifies that submitting an unrecognized IANA
 // name returns 400 without touching the database.
 //
 // NOTE: the happy-path (valid timezone → DB write → footer re-render) requires
@@ -154,7 +154,7 @@ func TestHealthz(t *testing.T) {
 
 	h := &handlers{}
 
-	req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+	req := httptest.NewRequest(http.MethodGet, "/healthz", http.NoBody)
 	w := httptest.NewRecorder()
 
 	h.healthz(w, req)

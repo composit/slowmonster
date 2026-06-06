@@ -51,7 +51,7 @@ func FindChildren(tickets []*api.Ticket, parentID string) []*api.Ticket {
 	var children []*api.Ticket
 
 	for _, t := range tickets {
-		if t.ParentId != nil && *t.ParentId == parentID {
+		if t.ParentId != nil && t.GetParentId() == parentID {
 			children = append(children, t)
 		}
 	}

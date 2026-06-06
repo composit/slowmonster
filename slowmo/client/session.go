@@ -23,23 +23,17 @@ import (
 
 // Session represents a session with the API endpoint
 type Session struct {
-	Conn      *grpc.ClientConn
-	TokenFile string
-
-	// TokenProvider, when non-nil, is preferred over TokenFile. The MCP
-	// server uses this to forward the inbound bearer token without touching
-	// the filesystem. Set this on a Session that is otherwise constructed
-	// via NewSession; do not set both.
+	tickets       api.TicketServClient
+	times         api.TimeServClient
+	amounts       api.AmountServClient
+	reports       api.ReportServClient
+	invoices      api.InvoiceServClient
+	users         api.UserServClient
+	sessions      api.SessionServClient
+	authsvc       api.AuthServClient
+	Conn          *grpc.ClientConn
 	TokenProvider func() (string, error)
-
-	tickets  api.TicketServClient
-	times    api.TimeServClient
-	amounts  api.AmountServClient
-	reports  api.ReportServClient
-	invoices api.InvoiceServClient
-	users    api.UserServClient
-	sessions api.SessionServClient
-	authsvc  api.AuthServClient
+	TokenFile     string
 }
 
 // NewSession opens a connection to the API and returns a populated session
@@ -170,8 +164,10 @@ func (s *Session) setRequestMetadata(ctx context.Context) context.Context {
 		token, err := s.TokenProvider()
 		if err != nil {
 			slog.WarnContext(ctx, "TokenProvider error, no token set in request", "error", err)
+
 			break
 		}
+
 		md.Append("token", token)
 
 	default:

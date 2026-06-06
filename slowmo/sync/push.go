@@ -89,6 +89,7 @@ func doPush(c PushClient, absPath string, loc *time.Location, dataDirOverride st
 	for _, t := range allTickets {
 		if t.GetId() == fullID {
 			serverTicket = t
+
 			break
 		}
 	}
@@ -154,7 +155,7 @@ func doPush(c PushClient, absPath string, loc *time.Location, dataDirOverride st
 			refreshedTicket = t
 		}
 
-		if t.ParentId != nil && *t.ParentId == fullID {
+		if t.ParentId != nil && t.GetParentId() == fullID {
 			children = append(children, t)
 		}
 	}
@@ -248,13 +249,16 @@ func pushChildChanges(c PushClient, ft *FileTicket, ticketID string, allTickets 
 
 			if childFullID == "" {
 				slog.Warn("unknown child ticket, skipping", "shortID", childShortID)
+
 				continue
 			}
 
 			var desc string
+
 			for _, c := range allChildren {
 				if c.ID == childFullID {
 					desc = c.Description
+
 					break
 				}
 			}
@@ -311,6 +315,7 @@ func filterOpenAPI(tickets []*api.Ticket) []*api.Ticket {
 			open = append(open, t)
 		}
 	}
+
 	return open
 }
 

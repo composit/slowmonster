@@ -16,9 +16,9 @@ import (
 type tokenResponse struct {
 	AccessToken  string `json:"access_token"`
 	TokenType    string `json:"token_type"`
-	ExpiresIn    int64  `json:"expires_in"`
 	RefreshToken string `json:"refresh_token,omitempty"`
 	Scope        string `json:"scope"`
+	ExpiresIn    int64  `json:"expires_in"`
 }
 
 const accessTokenLifetime = time.Hour
@@ -28,10 +28,13 @@ const grantTypeDeviceCodeForm = "urn:ietf:params:oauth:grant-type:device_code"
 func (h *handlers) oauthToken(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeOAuthError(w, http.StatusMethodNotAllowed, "invalid_request", "POST required")
+
 		return
 	}
+
 	if err := r.ParseForm(); err != nil {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_request", "form parse")
+
 		return
 	}
 
@@ -56,17 +59,20 @@ func (h *handlers) oauthTokenAuthCode(w http.ResponseWriter, r *http.Request) {
 
 	if codePlain == "" || clientID == "" || redirectURI == "" || verifier == "" {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_request", "missing required parameter")
+
 		return
 	}
 
 	client, err := oauth.LookupByID(r.Context(), clientID)
 	if err != nil {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_client", "unknown client_id")
+
 		return
 	}
 
 	if client.TokenEndpointAuthMethod != "none" && !client.VerifyClientSecret(clientSecret) {
 		writeOAuthError(w, http.StatusUnauthorized, "invalid_client", "client authentication failed")
+
 		return
 	}
 
@@ -79,16 +85,19 @@ func (h *handlers) oauthTokenAuthCode(w http.ResponseWriter, r *http.Request) {
 			slog.ErrorContext(r.Context(), "oauth token redeem", "error", err)
 			writeOAuthError(w, http.StatusInternalServerError, "server_error", "redeem failed")
 		}
+
 		return
 	}
 
 	if code.ClientID != clientID || code.RedirectURI != redirectURI {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_grant", "code does not match client/redirect")
+
 		return
 	}
 
 	if !oauth.VerifyS256(verifier, code.CodeChallenge) {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_grant", "PKCE verification failed")
+
 		return
 	}
 
@@ -102,16 +111,20 @@ func (h *handlers) oauthTokenRefresh(w http.ResponseWriter, r *http.Request) {
 
 	if rtPlain == "" || clientID == "" {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_request", "missing required parameter")
+
 		return
 	}
 
 	client, err := oauth.LookupByID(r.Context(), clientID)
 	if err != nil {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_client", "unknown client_id")
+
 		return
 	}
+
 	if client.TokenEndpointAuthMethod != "none" && !client.VerifyClientSecret(clientSecret) {
 		writeOAuthError(w, http.StatusUnauthorized, "invalid_client", "client authentication failed")
+
 		return
 	}
 
@@ -126,6 +139,7 @@ func (h *handlers) oauthTokenRefresh(w http.ResponseWriter, r *http.Request) {
 			slog.ErrorContext(r.Context(), "oauth token refresh", "error", err)
 			writeOAuthError(w, http.StatusInternalServerError, "server_error", "refresh failed")
 		}
+
 		return
 	}
 
@@ -133,6 +147,7 @@ func (h *handlers) oauthTokenRefresh(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		slog.ErrorContext(r.Context(), "oauth token mint access", "error", err)
 		writeOAuthError(w, http.StatusInternalServerError, "server_error", "mint failed")
+
 		return
 	}
 
@@ -150,6 +165,7 @@ func (h *handlers) issueTokenPair(w http.ResponseWriter, r *http.Request, userID
 	if err != nil {
 		slog.ErrorContext(r.Context(), "oauth issue mint access", "error", err)
 		writeOAuthError(w, http.StatusInternalServerError, "server_error", "mint failed")
+
 		return
 	}
 
@@ -162,6 +178,7 @@ func (h *handlers) issueTokenPair(w http.ResponseWriter, r *http.Request, userID
 	if err != nil {
 		slog.ErrorContext(r.Context(), "oauth issue refresh", "error", err)
 		writeOAuthError(w, http.StatusInternalServerError, "server_error", "refresh issue failed")
+
 		return
 	}
 

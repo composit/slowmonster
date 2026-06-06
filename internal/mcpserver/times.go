@@ -22,18 +22,18 @@ type TimeDTO struct {
 
 func timeToDTO(t *api.Time) TimeDTO {
 	return TimeDTO{
-		ID: t.Id, TicketID: t.TicketId, Description: t.Description,
-		StartedAt: formatUnixNano(t.StartedAt),
-		EndedAt:   formatUnixNano(t.EndedAt),
-		CreatedAt: formatUnixNano(t.CreatedAt),
-		UpdatedAt: formatUnixNano(t.UpdatedAt),
+		ID: t.GetId(), TicketID: t.GetTicketId(), Description: t.GetDescription(),
+		StartedAt: formatUnixNano(t.GetStartedAt()),
+		EndedAt:   formatUnixNano(t.GetEndedAt()),
+		CreatedAt: formatUnixNano(t.GetCreatedAt()),
+		UpdatedAt: formatUnixNano(t.GetUpdatedAt()),
 	}
 }
 
 type ListTimesInput struct {
-	TicketIDs     []string `json:"ticket_ids,omitempty"`
 	StartedAfter  string   `json:"started_after,omitempty"`
 	StartedBefore string   `json:"started_before,omitempty"`
+	TicketIDs     []string `json:"ticket_ids,omitempty"`
 	OmitEnded     bool     `json:"omit_ended,omitempty"`
 }
 type ListTimesOutput struct {
@@ -58,11 +58,11 @@ type CreateTimeOutput struct {
 }
 
 type UpdateTimeInput struct {
-	ID          string  `json:"id"`
 	TicketID    *string `json:"ticket_id,omitempty"`
 	StartedAt   *string `json:"started_at,omitempty"`
 	EndedAt     *string `json:"ended_at,omitempty"`
 	Description *string `json:"description,omitempty"`
+	ID          string  `json:"id"`
 }
 type UpdateTimeOutput struct {
 	Time TimeDTO `json:"time"`
@@ -84,33 +84,41 @@ func registerTimeTools(s *mcp.Server, getSession func(ctx context.Context) (*cli
 		if err := requireScope(ctx, "slowmo.read"); err != nil {
 			return nil, ListTimesOutput{}, err
 		}
+
 		sess, err := getSession(ctx)
 		if err != nil {
 			return nil, ListTimesOutput{}, internalErr(err)
 		}
+
 		q := &api.TimeQuery{TicketIds: in.TicketIDs, OmitEnded: in.OmitEnded}
 		if in.StartedAfter != "" {
 			ns, err := parseRFC3339(in.StartedAfter)
 			if err != nil {
 				return nil, ListTimesOutput{}, &Error{Code: "invalid_input", Message: err.Error()}
 			}
+
 			q.StartedAfter = ns
 		}
+
 		if in.StartedBefore != "" {
 			ns, err := parseRFC3339(in.StartedBefore)
 			if err != nil {
 				return nil, ListTimesOutput{}, &Error{Code: "invalid_input", Message: err.Error()}
 			}
+
 			q.StartedBefore = ns
 		}
+
 		times, err := sess.GetTimesCtx(ctx, q)
 		if err != nil {
 			return nil, ListTimesOutput{}, GRPCStatusToMCPError(err)
 		}
+
 		out := ListTimesOutput{Times: make([]TimeDTO, 0, len(times))}
 		for _, t := range times {
 			out.Times = append(out.Times, timeToDTO(t))
 		}
+
 		return summaryResult(fmt.Sprintf("%d times", len(out.Times))), out, nil
 	})
 
@@ -122,19 +130,23 @@ func registerTimeTools(s *mcp.Server, getSession func(ctx context.Context) (*cli
 		if err := requireScope(ctx, "slowmo.read"); err != nil {
 			return nil, GetTimeOutput{}, err
 		}
+
 		sess, err := getSession(ctx)
 		if err != nil {
 			return nil, GetTimeOutput{}, internalErr(err)
 		}
+
 		times, err := sess.GetTimesCtx(ctx, &api.TimeQuery{})
 		if err != nil {
 			return nil, GetTimeOutput{}, GRPCStatusToMCPError(err)
 		}
+
 		for _, t := range times {
-			if t.Id == in.ID {
-				return summaryResult(t.Description), GetTimeOutput{Time: timeToDTO(t)}, nil
+			if t.GetId() == in.ID {
+				return summaryResult(t.GetDescription()), GetTimeOutput{Time: timeToDTO(t)}, nil
 			}
 		}
+
 		return nil, GetTimeOutput{}, &Error{Code: "not_found", Message: in.ID}
 	})
 
@@ -145,25 +157,31 @@ func registerTimeTools(s *mcp.Server, getSession func(ctx context.Context) (*cli
 		if err := requireScope(ctx, "slowmo.write"); err != nil {
 			return nil, CreateTimeOutput{}, err
 		}
+
 		sess, err := getSession(ctx)
 		if err != nil {
 			return nil, CreateTimeOutput{}, internalErr(err)
 		}
+
 		started, err := parseRFC3339(in.StartedAt)
 		if err != nil {
 			return nil, CreateTimeOutput{}, &Error{Code: "invalid_input", Message: err.Error()}
 		}
+
 		t := &api.Time{TicketId: in.TicketID, StartedAt: started, Description: in.Description}
 		if in.EndedAt != "" {
 			ns, err := parseRFC3339(in.EndedAt)
 			if err != nil {
 				return nil, CreateTimeOutput{}, &Error{Code: "invalid_input", Message: err.Error()}
 			}
+
 			t.EndedAt = ns
 		}
+
 		if err := sess.CreateTimeCtx(ctx, t); err != nil {
 			return nil, CreateTimeOutput{}, GRPCStatusToMCPError(err)
 		}
+
 		return summaryResult("created time"), CreateTimeOutput{Time: timeToDTO(t)}, nil
 	})
 
@@ -174,30 +192,39 @@ func registerTimeTools(s *mcp.Server, getSession func(ctx context.Context) (*cli
 		if err := requireScope(ctx, "slowmo.write"); err != nil {
 			return nil, UpdateTimeOutput{}, err
 		}
+
 		sess, err := getSession(ctx)
 		if err != nil {
 			return nil, UpdateTimeOutput{}, internalErr(err)
 		}
+
 		all, err := sess.GetTimesCtx(ctx, &api.TimeQuery{})
 		if err != nil {
 			return nil, UpdateTimeOutput{}, GRPCStatusToMCPError(err)
 		}
+
 		var existing *api.Time
+
 		for _, t := range all {
-			if t.Id == in.ID {
+			if t.GetId() == in.ID {
 				existing = t
+
 				break
 			}
 		}
+
 		if existing == nil {
 			return nil, UpdateTimeOutput{}, &Error{Code: "not_found", Message: in.ID}
 		}
+
 		if in.TicketID != nil {
 			existing.TicketId = *in.TicketID
 		}
+
 		if in.Description != nil {
 			existing.Description = *in.Description
 		}
+
 		for _, p := range []struct {
 			in  *string
 			out *int64
@@ -208,37 +235,46 @@ func registerTimeTools(s *mcp.Server, getSession func(ctx context.Context) (*cli
 			if p.in == nil {
 				continue
 			}
+
 			if *p.in == "" {
 				*p.out = 0
+
 				continue
 			}
+
 			ns, err := parseRFC3339(*p.in)
 			if err != nil {
 				return nil, UpdateTimeOutput{}, &Error{Code: "invalid_input", Message: err.Error()}
 			}
+
 			*p.out = ns
 		}
+
 		if err := sess.UpdateTimeCtx(ctx, existing); err != nil {
 			return nil, UpdateTimeOutput{}, GRPCStatusToMCPError(err)
 		}
+
 		return summaryResult("updated time"), UpdateTimeOutput{Time: timeToDTO(existing)}, nil
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "delete_time",
 		Description: "Delete a time entry.",
-		Annotations: &mcp.ToolAnnotations{DestructiveHint: boolPtr(true)},
+		Annotations: &mcp.ToolAnnotations{DestructiveHint: new(true)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in DeleteTimeInput) (*mcp.CallToolResult, DeleteTimeOutput, error) {
 		if err := requireScope(ctx, "slowmo.write"); err != nil {
 			return nil, DeleteTimeOutput{}, err
 		}
+
 		sess, err := getSession(ctx)
 		if err != nil {
 			return nil, DeleteTimeOutput{}, internalErr(err)
 		}
+
 		if err := sess.DeleteTimeCtx(ctx, &api.Time{Id: in.ID}); err != nil {
 			return nil, DeleteTimeOutput{}, GRPCStatusToMCPError(err)
 		}
+
 		return summaryResult("deleted"), DeleteTimeOutput{OK: true}, nil
 	})
 }

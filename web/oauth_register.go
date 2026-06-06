@@ -11,21 +11,21 @@ import (
 
 type registerRequest struct {
 	ClientName              string   `json:"client_name"`
-	RedirectURIs            []string `json:"redirect_uris"`
-	GrantTypes              []string `json:"grant_types,omitempty"`
 	Scope                   string   `json:"scope,omitempty"`
 	TokenEndpointAuthMethod string   `json:"token_endpoint_auth_method,omitempty"`
+	RedirectURIs            []string `json:"redirect_uris"`
+	GrantTypes              []string `json:"grant_types,omitempty"`
 }
 
 type registerResponse struct {
 	ClientID                string   `json:"client_id"`
 	ClientSecret            string   `json:"client_secret,omitempty"`
-	ClientIDIssuedAt        int64    `json:"client_id_issued_at"`
-	RedirectURIs            []string `json:"redirect_uris"`
-	GrantTypes              []string `json:"grant_types"`
 	Scope                   string   `json:"scope"`
 	TokenEndpointAuthMethod string   `json:"token_endpoint_auth_method"`
 	ClientName              string   `json:"client_name"`
+	RedirectURIs            []string `json:"redirect_uris"`
+	GrantTypes              []string `json:"grant_types"`
+	ClientIDIssuedAt        int64    `json:"client_id_issued_at"`
 }
 
 type oauthError struct {
@@ -42,26 +42,32 @@ func writeOAuthError(w http.ResponseWriter, status int, code, desc string) {
 func (h *handlers) oauthRegister(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeOAuthError(w, http.StatusMethodNotAllowed, "invalid_request", "POST required")
+
 		return
 	}
 
 	if ct := r.Header.Get("Content-Type"); ct != "application/json" && ct != "application/json; charset=utf-8" {
 		writeOAuthError(w, http.StatusUnsupportedMediaType, "invalid_request", "Content-Type must be application/json")
+
 		return
 	}
 
 	var in registerRequest
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_client_metadata", "malformed JSON")
+
 		return
 	}
 
 	if in.ClientName == "" {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_client_metadata", "client_name required")
+
 		return
 	}
+
 	if len(in.RedirectURIs) == 0 {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_redirect_uri", "redirect_uris required")
+
 		return
 	}
 
@@ -75,11 +81,13 @@ func (h *handlers) oauthRegister(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if errors.Is(err, oauth.ErrInvalidScope) {
 			writeOAuthError(w, http.StatusBadRequest, "invalid_scope", err.Error())
+
 			return
 		}
 
 		slog.ErrorContext(r.Context(), "oauth register", "error", err)
 		writeOAuthError(w, http.StatusInternalServerError, "server_error", "registration failed")
+
 		return
 	}
 
@@ -96,6 +104,7 @@ func (h *handlers) oauthRegister(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
+
 	if err := json.NewEncoder(w).Encode(resp); err != nil {
 		slog.ErrorContext(r.Context(), "oauth register encode", "error", err)
 	}

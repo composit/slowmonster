@@ -65,6 +65,7 @@ func (s *Session) GetAmountsCtx(ctx context.Context, q *api.AmountQuery) ([]*api
 	if err != nil {
 		return nil, fmt.Errorf("there was an error connecting to the amounts API: %w", err)
 	}
+
 	return collectStream(stream)
 }
 
@@ -75,8 +76,10 @@ func (s *Session) CreateAmountCtx(ctx context.Context, a *api.Amount) error {
 	if err != nil {
 		return fmt.Errorf("failed to create amount: %w", err)
 	}
+
 	proto.Reset(a)
 	proto.Merge(a, out)
+
 	return nil
 }
 
@@ -87,8 +90,10 @@ func (s *Session) UpdateAmountCtx(ctx context.Context, a *api.Amount) error {
 	if err != nil {
 		return fmt.Errorf("failed to update amount: %w", err)
 	}
+
 	proto.Reset(a)
 	proto.Merge(a, out)
+
 	return nil
 }
 
@@ -97,5 +102,6 @@ func (s *Session) DeleteAmountCtx(ctx context.Context, a *api.Amount) error {
 	if _, err := s.amounts.DeleteAmount(ctx, a); err != nil {
 		return fmt.Errorf("failed to delete amount: %w", err)
 	}
+
 	return nil
 }

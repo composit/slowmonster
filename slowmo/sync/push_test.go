@@ -16,11 +16,13 @@ type mockPushClient struct {
 func (m *mockPushClient) GetTickets() ([]*api.Ticket, error) { return nil, nil }
 func (m *mockPushClient) CreateTicket(t *api.Ticket) error {
 	m.created = append(m.created, t)
+
 	return nil
 }
 
 func (m *mockPushClient) UpdateTicket(t *api.Ticket) error {
 	m.updated = append(m.updated, t)
+
 	return nil
 }
 func (m *mockPushClient) DeleteTicket(*api.Ticket) error                      { return nil }

@@ -111,12 +111,14 @@ func (c *TestTicketClient) GetTickets() ([]*api.Ticket, error) {
 // CreateTicket implements client.TicketClient.
 func (c *TestTicketClient) CreateTicket(t *api.Ticket) error {
 	c.CreatedTickets = append(c.CreatedTickets, t)
+
 	return c.Error
 }
 
 // UpdateTicket implements client.TicketClient.
 func (c *TestTicketClient) UpdateTicket(t *api.Ticket) error {
 	c.UpdatedTickets = append(c.UpdatedTickets, t)
+
 	return c.Error
 }
 
@@ -129,5 +131,6 @@ func (c *TestTicketClient) DeleteTicket(_ *api.Ticket) error {
 func (c *TestTicketClient) ReorderTickets(orders []client.TicketOrder, clearIDs []string) error {
 	c.ReorderedOrders = orders
 	c.ClearedIDs = clearIDs
+
 	return c.Error
 }

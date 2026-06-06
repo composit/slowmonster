@@ -28,6 +28,7 @@ func (h *handlers) oauthDeviceCode(w http.ResponseWriter, r *http.Request) {
 	if r.ContentLength > 0 {
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			http.Error(w, "invalid request body", http.StatusBadRequest)
+
 			return
 		}
 	}
@@ -35,6 +36,7 @@ func (h *handlers) oauthDeviceCode(w http.ResponseWriter, r *http.Request) {
 	result, err := devicecodes.Create(r.Context(), body.ClientName)
 	if err != nil {
 		h.serverError(w, "creating device code", err)
+
 		return
 	}
 
@@ -68,6 +70,7 @@ func (h *handlers) oauthTokenDeviceCode(w http.ResponseWriter, r *http.Request) 
 
 	if deviceCode == "" {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_request", "")
+
 		return
 	}
 
@@ -77,19 +80,25 @@ func (h *handlers) oauthTokenDeviceCode(w http.ResponseWriter, r *http.Request) 
 	switch {
 	case errors.Is(err, devicecodes.ErrNotFound):
 		writeOAuthError(w, http.StatusBadRequest, "expired_token", "")
+
 		return
 	case errors.Is(err, devicecodes.ErrExpired):
 		_ = devicecodes.DeleteByID(r.Context(), row.ID)
+
 		h.pollGuard.Forget(string(hash))
 		writeOAuthError(w, http.StatusBadRequest, "expired_token", "")
+
 		return
 	case errors.Is(err, devicecodes.ErrAlreadyDenied):
 		_ = devicecodes.DeleteByID(r.Context(), row.ID)
+
 		h.pollGuard.Forget(string(hash))
 		writeOAuthError(w, http.StatusBadRequest, "access_denied", "")
+
 		return
 	case err != nil:
 		h.serverError(w, "looking up device code", err)
+
 		return
 	}
 
@@ -104,6 +113,7 @@ func (h *handlers) oauthTokenDeviceCode(w http.ResponseWriter, r *http.Request) 
 
 	if row.ApprovedAt == nil {
 		writeOAuthError(w, http.StatusBadRequest, "authorization_pending", "")
+
 		return
 	}
 

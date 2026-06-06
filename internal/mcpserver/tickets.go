@@ -15,34 +15,34 @@ import (
 // TicketDTO is the MCP-side shape of a ticket — same fields as api.Ticket
 // but with timestamps as RFC3339 strings.
 type TicketDTO struct {
-	ID              string   `json:"id"`
-	Description     string   `json:"description"`
-	ClosedAt        string   `json:"closed_at,omitempty"`
-	DaysInWeek      float64  `json:"days_in_week"`
 	Priority        *int64   `json:"priority,omitempty"`
+	RecurrenceCount *int64   `json:"recurrence_count,omitempty"`
+	Order           *float64 `json:"order,omitempty"`
+	Notes           string   `json:"notes"`
+	UpdatedAt       string   `json:"updated_at"`
 	ParentID        string   `json:"parent_id,omitempty"`
 	StartTime       string   `json:"start_time,omitempty"`
 	DueDate         string   `json:"due_date,omitempty"`
-	Notes           string   `json:"notes"`
+	ID              string   `json:"id"`
 	CreatedAt       string   `json:"created_at"`
-	UpdatedAt       string   `json:"updated_at"`
-	Order           *float64 `json:"order,omitempty"`
+	DueDateAnchor   string   `json:"due_date_anchor,omitempty"`
+	ClosedAt        string   `json:"closed_at,omitempty"`
 	CompletedAt     string   `json:"completed_at,omitempty"`
-	RecurrenceCount *int64   `json:"recurrence_count,omitempty"`
+	Description     string   `json:"description"`
 	RecurrenceUnit  string   `json:"recurrence_unit,omitempty"`
 	StartTimeAnchor string   `json:"start_time_anchor,omitempty"`
-	DueDateAnchor   string   `json:"due_date_anchor,omitempty"`
+	DaysInWeek      float64  `json:"days_in_week"`
 }
 
 func ticketToDTO(t *api.Ticket) TicketDTO {
 	d := TicketDTO{
-		ID:              t.Id,
-		Description:     t.Description,
-		DaysInWeek:      t.DaysInWeek,
+		ID:              t.GetId(),
+		Description:     t.GetDescription(),
+		DaysInWeek:      t.GetDaysInWeek(),
 		ParentID:        derefStringPtr(t.ParentId),
-		Notes:           t.Notes,
-		CreatedAt:       formatUnixNano(t.CreatedAt),
-		UpdatedAt:       formatUnixNano(t.UpdatedAt),
+		Notes:           t.GetNotes(),
+		CreatedAt:       formatUnixNano(t.GetCreatedAt()),
+		UpdatedAt:       formatUnixNano(t.GetUpdatedAt()),
 		ClosedAt:        formatUnixNano(derefInt64(t.ClosedAt)),
 		StartTime:       formatUnixNano(derefInt64(t.StartTime)),
 		DueDate:         formatUnixNano(derefInt64(t.DueDate)),
@@ -52,17 +52,20 @@ func ticketToDTO(t *api.Ticket) TicketDTO {
 		DueDateAnchor:   formatUnixNano(derefInt64(t.DueDateAnchor)),
 	}
 	if t.Priority != nil {
-		v := *t.Priority
+		v := t.GetPriority()
 		d.Priority = &v
 	}
+
 	if t.Order != nil {
-		v := *t.Order
+		v := t.GetOrder()
 		d.Order = &v
 	}
+
 	if t.RecurrenceCount != nil {
-		v := *t.RecurrenceCount
+		v := t.GetRecurrenceCount()
 		d.RecurrenceCount = &v
 	}
+
 	return d
 }
 
@@ -71,24 +74,25 @@ func ticketToDTO(t *api.Ticket) TicketDTO {
 // hundreds of KB per ticket and would blow the result token budget across a
 // full list. The full notes are available via get_ticket.
 type TicketListItem struct {
+	Priority    *int64   `json:"priority,omitempty"`
+	Order       *float64 `json:"order,omitempty"`
 	ID          string   `json:"id"`
 	Description string   `json:"description"`
-	Priority    *int64   `json:"priority,omitempty"`
 	ParentID    string   `json:"parent_id,omitempty"`
-	DaysInWeek  float64  `json:"days_in_week"`
 	StartTime   string   `json:"start_time,omitempty"`
 	DueDate     string   `json:"due_date,omitempty"`
-	Order       *float64 `json:"order,omitempty"`
 	ClosedAt    string   `json:"closed_at,omitempty"`
 	CompletedAt string   `json:"completed_at,omitempty"`
 	CreatedAt   string   `json:"created_at"`
 	UpdatedAt   string   `json:"updated_at"`
+	DaysInWeek  float64  `json:"days_in_week"`
 }
 
 // ticketToListItem projects a ticket into the notes-free list shape, reusing
 // ticketToDTO for the timestamp/pointer conversions.
 func ticketToListItem(t *api.Ticket) TicketListItem {
 	d := ticketToDTO(t)
+
 	return TicketListItem{
 		ID:          d.ID,
 		Description: d.Description,
@@ -113,15 +117,19 @@ func formatTicketList(items []TicketListItem) string {
 	if len(items) == 0 {
 		return "0 tickets"
 	}
+
 	var b strings.Builder
 	fmt.Fprintf(&b, "%d tickets\n", len(items))
+
 	for _, it := range items {
 		prio := "P-"
 		if it.Priority != nil {
 			prio = fmt.Sprintf("P%d", *it.Priority)
 		}
+
 		fmt.Fprintf(&b, "%s\t%s\t%s\n", prio, it.ID, it.Description)
 	}
+
 	return strings.TrimRight(b.String(), "\n")
 }
 
@@ -131,27 +139,35 @@ func formatTicketDetail(d TicketDTO) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s\n", d.Description)
 	fmt.Fprintf(&b, "id: %s\n", d.ID)
+
 	if d.Priority != nil {
 		fmt.Fprintf(&b, "priority: %d\n", *d.Priority)
 	}
+
 	if d.ParentID != "" {
 		fmt.Fprintf(&b, "parent_id: %s\n", d.ParentID)
 	}
+
 	if d.StartTime != "" {
 		fmt.Fprintf(&b, "start_time: %s\n", d.StartTime)
 	}
+
 	if d.DueDate != "" {
 		fmt.Fprintf(&b, "due_date: %s\n", d.DueDate)
 	}
+
 	if d.CompletedAt != "" {
 		fmt.Fprintf(&b, "completed_at: %s\n", d.CompletedAt)
 	}
+
 	if d.ClosedAt != "" {
 		fmt.Fprintf(&b, "closed_at: %s\n", d.ClosedAt)
 	}
+
 	if d.Notes != "" {
 		fmt.Fprintf(&b, "notes:\n%s\n", d.Notes)
 	}
+
 	return strings.TrimRight(b.String(), "\n")
 }
 
@@ -159,6 +175,7 @@ func derefStringPtr(p *string) string {
 	if p == nil {
 		return ""
 	}
+
 	return *p
 }
 
@@ -166,15 +183,16 @@ func derefInt64(p *int64) int64 {
 	if p == nil {
 		return 0
 	}
+
 	return *p
 }
 
 // ---- list_tickets ----
 
 type ListTicketsInput struct {
+	Priority         *int64 `json:"priority,omitempty"          jsonschema:"if set, return only tickets whose priority exactly equals this value"`
 	IncludeCompleted bool   `json:"include_completed,omitempty" jsonschema:"include completed tickets"`
 	IncludeClosed    bool   `json:"include_closed,omitempty"    jsonschema:"include closed tickets"`
-	Priority         *int64 `json:"priority,omitempty"          jsonschema:"if set, return only tickets whose priority exactly equals this value"`
 }
 type ListTicketsOutput struct {
 	Tickets []TicketListItem `json:"tickets"`
@@ -202,17 +220,17 @@ type GetTicketOutput struct {
 // ---- create_ticket ----
 
 type CreateTicketInput struct {
+	Priority        *int64  `json:"priority,omitempty"`
+	RecurrenceCount *int64  `json:"recurrence_count,omitempty"`
 	Description     string  `json:"description"`
 	ParentID        string  `json:"parent_id,omitempty"`
-	Priority        *int64  `json:"priority,omitempty"`
-	DaysInWeek      float64 `json:"days_in_week,omitempty"`
 	StartTime       string  `json:"start_time,omitempty"`
 	DueDate         string  `json:"due_date,omitempty"`
 	Notes           string  `json:"notes,omitempty"`
-	RecurrenceCount *int64  `json:"recurrence_count,omitempty"`
 	RecurrenceUnit  string  `json:"recurrence_unit,omitempty"`
 	StartTimeAnchor string  `json:"start_time_anchor,omitempty"`
 	DueDateAnchor   string  `json:"due_date_anchor,omitempty"`
+	DaysInWeek      float64 `json:"days_in_week,omitempty"`
 }
 type CreateTicketOutput struct {
 	Ticket TicketDTO `json:"ticket"`
@@ -221,7 +239,6 @@ type CreateTicketOutput struct {
 // ---- update_ticket ----
 
 type UpdateTicketInput struct {
-	ID              string   `json:"id"`
 	Description     *string  `json:"description,omitempty"`
 	ParentID        *string  `json:"parent_id,omitempty"`
 	Priority        *int64   `json:"priority,omitempty"`
@@ -231,6 +248,7 @@ type UpdateTicketInput struct {
 	Notes           *string  `json:"notes,omitempty"`
 	RecurrenceCount *int64   `json:"recurrence_count,omitempty"`
 	RecurrenceUnit  *string  `json:"recurrence_unit,omitempty"`
+	ID              string   `json:"id"`
 }
 type UpdateTicketOutput struct {
 	Ticket TicketDTO `json:"ticket"`
@@ -276,15 +294,19 @@ func registerTicketTools(s *mcp.Server, getSession func(ctx context.Context) (*c
 		if err := requireScope(ctx, "slowmo.read"); err != nil {
 			return nil, ListTicketsOutput{}, err
 		}
+
 		sess, err := getSession(ctx)
 		if err != nil {
 			return nil, ListTicketsOutput{}, internalErr(err)
 		}
+
 		tickets, err := sess.GetTicketsCtx(ctx)
 		if err != nil {
 			return nil, ListTicketsOutput{}, GRPCStatusToMCPError(err)
 		}
+
 		out := ListTicketsOutput{Tickets: filterTickets(tickets, in.IncludeCompleted, in.IncludeClosed, in.Priority)}
+
 		return summaryResult(formatTicketList(out.Tickets)), out, nil
 	})
 
@@ -297,27 +319,33 @@ func registerTicketTools(s *mcp.Server, getSession func(ctx context.Context) (*c
 		if err := requireScope(ctx, "slowmo.read"); err != nil {
 			return nil, FindTicketsOutput{}, err
 		}
+
 		if in.Limit <= 0 {
 			in.Limit = 10
 		}
+
 		sess, err := getSession(ctx)
 		if err != nil {
 			return nil, FindTicketsOutput{}, internalErr(err)
 		}
+
 		all, err := sess.GetTicketsCtx(ctx)
 		if err != nil {
 			return nil, FindTicketsOutput{}, GRPCStatusToMCPError(err)
 		}
+
 		q := strings.ToLower(in.Query)
 		out := FindTicketsOutput{}
+
 		for _, t := range all {
-			if strings.Contains(strings.ToLower(t.Description), q) || strings.Contains(strings.ToLower(t.Notes), q) {
+			if strings.Contains(strings.ToLower(t.GetDescription()), q) || strings.Contains(strings.ToLower(t.GetNotes()), q) {
 				out.Tickets = append(out.Tickets, ticketToListItem(t))
 				if len(out.Tickets) >= in.Limit {
 					break
 				}
 			}
 		}
+
 		return summaryResult(formatTicketList(out.Tickets)), out, nil
 	})
 
@@ -330,20 +358,25 @@ func registerTicketTools(s *mcp.Server, getSession func(ctx context.Context) (*c
 		if err := requireScope(ctx, "slowmo.read"); err != nil {
 			return nil, GetTicketOutput{}, err
 		}
+
 		sess, err := getSession(ctx)
 		if err != nil {
 			return nil, GetTicketOutput{}, internalErr(err)
 		}
+
 		all, err := sess.GetTicketsCtx(ctx)
 		if err != nil {
 			return nil, GetTicketOutput{}, GRPCStatusToMCPError(err)
 		}
+
 		for _, t := range all {
-			if t.Id == in.ID {
+			if t.GetId() == in.ID {
 				d := ticketToDTO(t)
+
 				return summaryResult(formatTicketDetail(d)), GetTicketOutput{Ticket: d}, nil
 			}
 		}
+
 		return nil, GetTicketOutput{}, &Error{Code: "not_found", Message: "no ticket with id " + in.ID}
 	})
 
@@ -355,19 +388,23 @@ func registerTicketTools(s *mcp.Server, getSession func(ctx context.Context) (*c
 		if err := requireScope(ctx, "slowmo.write"); err != nil {
 			return nil, CreateTicketOutput{}, err
 		}
+
 		sess, err := getSession(ctx)
 		if err != nil {
 			return nil, CreateTicketOutput{}, internalErr(err)
 		}
+
 		t, err := buildTicketForCreate(in)
 		if err != nil {
 			return nil, CreateTicketOutput{}, &Error{Code: "invalid_input", Message: err.Error()}
 		}
+
 		created, err := sess.CreateTicketCtx(ctx, t)
 		if err != nil {
 			return nil, CreateTicketOutput{}, GRPCStatusToMCPError(err)
 		}
-		return summaryResult("created " + created.Description), CreateTicketOutput{Ticket: ticketToDTO(created)}, nil
+
+		return summaryResult("created " + created.GetDescription()), CreateTicketOutput{Ticket: ticketToDTO(created)}, nil
 	})
 
 	// update_ticket
@@ -378,32 +415,41 @@ func registerTicketTools(s *mcp.Server, getSession func(ctx context.Context) (*c
 		if err := requireScope(ctx, "slowmo.write"); err != nil {
 			return nil, UpdateTicketOutput{}, err
 		}
+
 		sess, err := getSession(ctx)
 		if err != nil {
 			return nil, UpdateTicketOutput{}, internalErr(err)
 		}
+
 		all, err := sess.GetTicketsCtx(ctx)
 		if err != nil {
 			return nil, UpdateTicketOutput{}, GRPCStatusToMCPError(err)
 		}
+
 		var existing *api.Ticket
+
 		for _, t := range all {
-			if t.Id == in.ID {
+			if t.GetId() == in.ID {
 				existing = t
+
 				break
 			}
 		}
+
 		if existing == nil {
 			return nil, UpdateTicketOutput{}, &Error{Code: "not_found", Message: in.ID}
 		}
+
 		if err := mergeTicketUpdate(existing, in); err != nil {
 			return nil, UpdateTicketOutput{}, &Error{Code: "invalid_input", Message: err.Error()}
 		}
+
 		updated, err := sess.UpdateTicketCtx(ctx, existing)
 		if err != nil {
 			return nil, UpdateTicketOutput{}, GRPCStatusToMCPError(err)
 		}
-		return summaryResult("updated " + updated.Description), UpdateTicketOutput{Ticket: ticketToDTO(updated)}, nil
+
+		return summaryResult("updated " + updated.GetDescription()), UpdateTicketOutput{Ticket: ticketToDTO(updated)}, nil
 	})
 
 	// close_ticket
@@ -415,6 +461,7 @@ func registerTicketTools(s *mcp.Server, getSession func(ctx context.Context) (*c
 		if err := requireScope(ctx, "slowmo.write"); err != nil {
 			return nil, CreateTicketOutput{}, err
 		}
+
 		return setTicketTimestamp(ctx, getSession, in.ID, "closed")
 	})
 
@@ -427,6 +474,7 @@ func registerTicketTools(s *mcp.Server, getSession func(ctx context.Context) (*c
 		if err := requireScope(ctx, "slowmo.write"); err != nil {
 			return nil, CreateTicketOutput{}, err
 		}
+
 		return setTicketTimestamp(ctx, getSession, in.ID, "completed")
 	})
 
@@ -439,17 +487,21 @@ func registerTicketTools(s *mcp.Server, getSession func(ctx context.Context) (*c
 		if err := requireScope(ctx, "slowmo.write"); err != nil {
 			return nil, ReorderTicketsOutput{}, err
 		}
+
 		sess, err := getSession(ctx)
 		if err != nil {
 			return nil, ReorderTicketsOutput{}, internalErr(err)
 		}
+
 		orders := make([]client.TicketOrder, len(in.Orders))
 		for i, o := range in.Orders {
 			orders[i] = client.TicketOrder{TicketID: o.TicketID, Priority: o.Priority, Order: o.Order}
 		}
+
 		if err := sess.ReorderTicketsCtx(ctx, orders, in.ClearIDs); err != nil {
 			return nil, ReorderTicketsOutput{}, GRPCStatusToMCPError(err)
 		}
+
 		return summaryResult(fmt.Sprintf("reordered %d", len(orders))), ReorderTicketsOutput{OK: true}, nil
 	})
 
@@ -457,7 +509,7 @@ func registerTicketTools(s *mcp.Server, getSession func(ctx context.Context) (*c
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "delete_ticket",
 		Description: "Delete a ticket. NOTE: server-side handler is currently unimplemented; this tool will return 'unimplemented' until the upstream RPC lands.",
-		Annotations: &mcp.ToolAnnotations{DestructiveHint: boolPtr(true)},
+		Annotations: &mcp.ToolAnnotations{DestructiveHint: new(true)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in DeleteTicketInput) (*mcp.CallToolResult, DeleteTicketOutput, error) {
 		if err := requireScope(ctx, "slowmo.write"); err != nil {
 			return nil, DeleteTicketOutput{}, err
@@ -481,26 +533,32 @@ func requireScope(ctx context.Context, scope string) error {
 	if !ok {
 		return &Error{Code: "unauthenticated", Message: "no claims on context"}
 	}
+
 	if !claims.HasScope(scope) {
 		return &Error{Code: "permission_denied", Message: "scope " + scope + " required"}
 	}
+
 	return nil
 }
 
 func filterTickets(in []*api.Ticket, includeCompleted, includeClosed bool, priority *int64) []TicketListItem {
 	out := make([]TicketListItem, 0, len(in))
 	for _, t := range in {
-		if !includeClosed && t.ClosedAt != nil && *t.ClosedAt != 0 {
+		if !includeClosed && t.ClosedAt != nil && t.GetClosedAt() != 0 {
 			continue
 		}
-		if !includeCompleted && t.CompletedAt != nil && *t.CompletedAt != 0 {
+
+		if !includeCompleted && t.CompletedAt != nil && t.GetCompletedAt() != 0 {
 			continue
 		}
-		if priority != nil && (t.Priority == nil || *t.Priority != *priority) {
+
+		if priority != nil && (t.Priority == nil || t.GetPriority() != *priority) {
 			continue
 		}
+
 		out = append(out, ticketToListItem(t))
 	}
+
 	return out
 }
 
@@ -516,28 +574,33 @@ func buildTicketForCreate(in CreateTicketInput) (*api.Ticket, error) {
 		p := in.ParentID
 		t.ParentId = &p
 	}
+
 	if in.RecurrenceUnit != "" {
 		r := in.RecurrenceUnit
 		t.RecurrenceUnit = &r
 	}
+
 	for _, p := range []struct {
-		s   string
 		out **int64
+		s   string
 	}{
-		{in.StartTime, &t.StartTime},
-		{in.DueDate, &t.DueDate},
-		{in.StartTimeAnchor, &t.StartTimeAnchor},
-		{in.DueDateAnchor, &t.DueDateAnchor},
+		{s: in.StartTime, out: &t.StartTime},
+		{s: in.DueDate, out: &t.DueDate},
+		{s: in.StartTimeAnchor, out: &t.StartTimeAnchor},
+		{s: in.DueDateAnchor, out: &t.DueDateAnchor},
 	} {
 		if p.s == "" {
 			continue
 		}
+
 		ns, err := parseRFC3339(p.s)
 		if err != nil {
 			return nil, err
 		}
+
 		*p.out = &ns
 	}
+
 	return t, nil
 }
 
@@ -545,26 +608,33 @@ func mergeTicketUpdate(existing *api.Ticket, in UpdateTicketInput) error {
 	if in.Description != nil {
 		existing.Description = *in.Description
 	}
+
 	if in.Notes != nil {
 		existing.Notes = *in.Notes
 	}
+
 	if in.DaysInWeek != nil {
 		existing.DaysInWeek = *in.DaysInWeek
 	}
+
 	if in.Priority != nil {
 		existing.Priority = in.Priority
 	}
+
 	if in.ParentID != nil {
 		v := *in.ParentID
 		existing.ParentId = &v
 	}
+
 	if in.RecurrenceCount != nil {
 		existing.RecurrenceCount = in.RecurrenceCount
 	}
+
 	if in.RecurrenceUnit != nil {
 		v := *in.RecurrenceUnit
 		existing.RecurrenceUnit = &v
 	}
+
 	for _, p := range []struct {
 		s   *string
 		out **int64
@@ -575,18 +645,24 @@ func mergeTicketUpdate(existing *api.Ticket, in UpdateTicketInput) error {
 		if p.s == nil {
 			continue
 		}
+
 		if *p.s == "" {
 			// Explicit empty string clears the timestamp.
 			var z int64
+
 			*p.out = &z
+
 			continue
 		}
+
 		ns, err := parseRFC3339(*p.s)
 		if err != nil {
 			return err
 		}
+
 		*p.out = &ns
 	}
+
 	return nil
 }
 
@@ -595,21 +671,28 @@ func setTicketTimestamp(ctx context.Context, getSession func(ctx context.Context
 	if err != nil {
 		return nil, CreateTicketOutput{}, internalErr(err)
 	}
+
 	all, err := sess.GetTicketsCtx(ctx)
 	if err != nil {
 		return nil, CreateTicketOutput{}, GRPCStatusToMCPError(err)
 	}
+
 	var existing *api.Ticket
+
 	for _, t := range all {
-		if t.Id == id {
+		if t.GetId() == id {
 			existing = t
+
 			break
 		}
 	}
+
 	if existing == nil {
 		return nil, CreateTicketOutput{}, &Error{Code: "not_found", Message: id}
 	}
+
 	now := nowNano()
+
 	switch field {
 	case "closed":
 		existing.ClosedAt = &now
@@ -618,11 +701,13 @@ func setTicketTimestamp(ctx context.Context, getSession func(ctx context.Context
 	default:
 		return nil, CreateTicketOutput{}, &Error{Code: "internal", Message: "unknown field " + field}
 	}
+
 	updated, err := sess.UpdateTicketCtx(ctx, existing)
 	if err != nil {
 		return nil, CreateTicketOutput{}, GRPCStatusToMCPError(err)
 	}
-	return summaryResult(field + " " + updated.Description), CreateTicketOutput{Ticket: ticketToDTO(updated)}, nil
+
+	return summaryResult(field + " " + updated.GetDescription()), CreateTicketOutput{Ticket: ticketToDTO(updated)}, nil
 }
 
 func nowNano() int64 { return timeNowNano() }
@@ -633,4 +718,5 @@ var (
 	timeNow     = time.Now
 )
 
-func boolPtr(b bool) *bool { return &b }
+//go:fix inline
+func boolPtr(b bool) *bool { return new(b) }

@@ -27,8 +27,8 @@ type Returner struct {
 }
 
 type selectStep struct {
-	value string
 	err   error
+	value string
 }
 
 // NewReturner returns an instance of Returner with input and output.

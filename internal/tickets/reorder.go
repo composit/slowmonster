@@ -36,6 +36,7 @@ func ReorderTickets(ctx context.Context, userID uuid.UUID, items []TicketReorder
 	for _, item := range items {
 		allIDs = append(allIDs, item.ID)
 	}
+
 	allIDs = append(allIDs, clearIDs...)
 
 	if len(allIDs) > 0 {

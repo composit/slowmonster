@@ -4,8 +4,9 @@ import (
 	"testing"
 )
 
+//go:fix inline
 func float64Ptr(f float64) *float64 {
-	return &f
+	return new(f)
 }
 
 func TestCalculateOrderValuesFirstTime(t *testing.T) {
@@ -31,9 +32,9 @@ func TestCalculateOrderValuesNoChange(t *testing.T) {
 	t.Parallel()
 
 	items := []OrderItem{
-		{ID: "a", ExistingOrder: float64Ptr(1.0)},
-		{ID: "b", ExistingOrder: float64Ptr(2.0)},
-		{ID: "c", ExistingOrder: float64Ptr(3.0)},
+		{ID: "a", ExistingOrder: new(1.0)},
+		{ID: "b", ExistingOrder: new(2.0)},
+		{ID: "c", ExistingOrder: new(3.0)},
 	}
 
 	result := CalculateOrderValues(items)
@@ -50,9 +51,9 @@ func TestCalculateOrderValuesInsertBetween(t *testing.T) {
 
 	// Move item c between a and b
 	items := []OrderItem{
-		{ID: "a", ExistingOrder: float64Ptr(1.0)},
-		{ID: "c", ExistingOrder: float64Ptr(3.0)},
-		{ID: "b", ExistingOrder: float64Ptr(2.0)},
+		{ID: "a", ExistingOrder: new(1.0)},
+		{ID: "c", ExistingOrder: new(3.0)},
+		{ID: "b", ExistingOrder: new(2.0)},
 	}
 
 	result := CalculateOrderValues(items)
@@ -74,9 +75,9 @@ func TestCalculateOrderValuesInsertAtStart(t *testing.T) {
 	t.Parallel()
 
 	items := []OrderItem{
-		{ID: "c", ExistingOrder: float64Ptr(3.0)},
-		{ID: "a", ExistingOrder: float64Ptr(1.0)},
-		{ID: "b", ExistingOrder: float64Ptr(2.0)},
+		{ID: "c", ExistingOrder: new(3.0)},
+		{ID: "a", ExistingOrder: new(1.0)},
+		{ID: "b", ExistingOrder: new(2.0)},
 	}
 
 	result := CalculateOrderValues(items)
@@ -98,9 +99,9 @@ func TestCalculateOrderValuesInsertAtEnd(t *testing.T) {
 	t.Parallel()
 
 	items := []OrderItem{
-		{ID: "b", ExistingOrder: float64Ptr(2.0)},
-		{ID: "c", ExistingOrder: float64Ptr(3.0)},
-		{ID: "a", ExistingOrder: float64Ptr(1.0)},
+		{ID: "b", ExistingOrder: new(2.0)},
+		{ID: "c", ExistingOrder: new(3.0)},
+		{ID: "a", ExistingOrder: new(1.0)},
 	}
 
 	result := CalculateOrderValues(items)
@@ -122,9 +123,9 @@ func TestCalculateOrderValuesNewItemBetween(t *testing.T) {
 	t.Parallel()
 
 	items := []OrderItem{
-		{ID: "a", ExistingOrder: float64Ptr(1.0)},
+		{ID: "a", ExistingOrder: new(1.0)},
 		{ID: "new", ExistingOrder: nil},
-		{ID: "b", ExistingOrder: float64Ptr(2.0)},
+		{ID: "b", ExistingOrder: new(2.0)},
 	}
 
 	result := CalculateOrderValues(items)
@@ -146,8 +147,8 @@ func TestFormatChildEntries(t *testing.T) {
 	t.Parallel()
 
 	children := []ChildInfo{
-		{ID: "019632ab-1234-7000-8000-000000000001", Description: "Fix login bug", Order: float64Ptr(1.0)},
-		{ID: "019632ab-5678-7000-8000-000000000002", Description: "Add caching", Order: float64Ptr(2.0)},
+		{ID: "019632ab-1234-7000-8000-000000000001", Description: "Fix login bug", Order: new(1.0)},
+		{ID: "019632ab-5678-7000-8000-000000000002", Description: "Add caching", Order: new(2.0)},
 	}
 
 	entries := FormatChildEntries(children)

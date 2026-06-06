@@ -66,6 +66,7 @@ func (s *Session) GetTimesCtx(ctx context.Context, q *api.TimeQuery) ([]*api.Tim
 	if err != nil {
 		return nil, fmt.Errorf("there was an error connecting to the times API: %w", err)
 	}
+
 	return collectStream(stream)
 }
 
@@ -76,8 +77,10 @@ func (s *Session) CreateTimeCtx(ctx context.Context, t *api.Time) error {
 	if err != nil {
 		return fmt.Errorf("failed to create time: %w", err)
 	}
+
 	proto.Reset(t)
 	proto.Merge(t, out)
+
 	return nil
 }
 
@@ -88,8 +91,10 @@ func (s *Session) UpdateTimeCtx(ctx context.Context, t *api.Time) error {
 	if err != nil {
 		return fmt.Errorf("failed to update time: %w", err)
 	}
+
 	proto.Reset(t)
 	proto.Merge(t, out)
+
 	return nil
 }
 
@@ -98,5 +103,6 @@ func (s *Session) DeleteTimeCtx(ctx context.Context, t *api.Time) error {
 	if _, err := s.times.DeleteTime(ctx, t); err != nil {
 		return fmt.Errorf("failed to delete time: %w", err)
 	}
+
 	return nil
 }

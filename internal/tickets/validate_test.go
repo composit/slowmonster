@@ -16,9 +16,9 @@ func TestValidateTicket(t *testing.T) {
 	strp := func(s string) *string { return &s }
 
 	tests := []struct {
+		wantErr error
 		name    string
 		ticket  Ticket
-		wantErr error
 	}{
 		{
 			name:    "no recurrence is fine",

@@ -5,6 +5,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/x509"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -26,6 +27,7 @@ func (h *handlers) requireAuth(next http.Handler) http.Handler {
 		cookie, err := r.Cookie(cookieName)
 		if err != nil {
 			target := "/login"
+
 			if r.Method == http.MethodGet {
 				if n := r.URL.RequestURI(); n != "" && n != "/" {
 					target = "/login?next=" + url.QueryEscape(n)
@@ -33,6 +35,7 @@ func (h *handlers) requireAuth(next http.Handler) http.Handler {
 			}
 
 			http.Redirect(w, r, target, http.StatusSeeOther)
+
 			return
 		}
 
@@ -42,6 +45,7 @@ func (h *handlers) requireAuth(next http.Handler) http.Handler {
 			h.clearSessionCookie(w)
 
 			target := "/login"
+
 			if r.Method == http.MethodGet {
 				if n := r.URL.RequestURI(); n != "" && n != "/" {
 					target = "/login?next=" + url.QueryEscape(n)
@@ -84,17 +88,17 @@ func (h *handlers) validateToken(tokenStr string) (uuid.UUID, error) {
 	}
 
 	if !token.Valid {
-		return uuid.Nil, fmt.Errorf("invalid token") //nolint:err113 // simple validation error
+		return uuid.Nil, errors.New("invalid token") //nolint:err113 // simple validation error
 	}
 
 	claims, ok := token.Claims.(jwt.MapClaims)
 	if !ok {
-		return uuid.Nil, fmt.Errorf("failed to read token claims") //nolint:err113 // simple validation error
+		return uuid.Nil, errors.New("failed to read token claims") //nolint:err113 // simple validation error
 	}
 
 	idStr, ok := claims["user_id"].(string)
 	if !ok {
-		return uuid.Nil, fmt.Errorf("missing user_id in token") //nolint:err113 // simple validation error
+		return uuid.Nil, errors.New("missing user_id in token") //nolint:err113 // simple validation error
 	}
 
 	uid, err := uuid.Parse(idStr)
@@ -113,7 +117,7 @@ func parsePublicKey(filename string) (*ecdsa.PublicKey, error) {
 
 	block, _ := pem.Decode(pemData)
 	if block == nil {
-		return nil, fmt.Errorf("failed to decode PEM block") //nolint:err113 // simple error
+		return nil, errors.New("failed to decode PEM block") //nolint:err113 // simple error
 	}
 
 	pub, err := x509.ParsePKIXPublicKey(block.Bytes)
@@ -123,7 +127,7 @@ func parsePublicKey(filename string) (*ecdsa.PublicKey, error) {
 
 	ecKey, ok := pub.(*ecdsa.PublicKey)
 	if !ok {
-		return nil, fmt.Errorf("public key is not ECDSA") //nolint:err113 // simple error
+		return nil, errors.New("public key is not ECDSA") //nolint:err113 // simple error
 	}
 
 	return ecKey, nil

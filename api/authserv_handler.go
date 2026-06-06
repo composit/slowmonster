@@ -25,6 +25,7 @@ func userIDFromCtx(ctx context.Context) (uuid.UUID, error) {
 
 func cliTokenIDFromCtx(ctx context.Context) (uuid.UUID, bool) {
 	id, ok := ctx.Value(keys.CLITokenID{}).(uuid.UUID)
+
 	return id, ok
 }
 

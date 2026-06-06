@@ -25,18 +25,19 @@ func RenderText(inv *api.Invoice, loc *time.Location) []byte {
 		endInclusive.Format("2006-01-02"))
 
 	tw := tabwriter.NewWriter(&b, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "Description\tHours\tAmount") //nolint:errcheck // tabwriter writes to bytes.Buffer; cannot fail
+	fmt.Fprintln(tw, "Description\tHours\tAmount")
 
 	var totalHours, totalAmount float64
+
 	for _, ln := range inv.GetLines() {
-		fmt.Fprintf(tw, "%s\t%.2f\t%.2f\n", //nolint:errcheck // tabwriter writes to bytes.Buffer; cannot fail
+		fmt.Fprintf(tw, "%s\t%.2f\t%.2f\n",
 			ln.GetTicketDescription(), ln.GetTimeHours(), ln.GetAmountTotal())
 
 		totalHours += ln.GetTimeHours()
 		totalAmount += ln.GetAmountTotal()
 	}
 
-	fmt.Fprintf(tw, "TOTAL\t%.2f\t%.2f\n", totalHours, totalAmount) //nolint:errcheck // tabwriter writes to bytes.Buffer; cannot fail
+	fmt.Fprintf(tw, "TOTAL\t%.2f\t%.2f\n", totalHours, totalAmount)
 
 	_ = tw.Flush() // tabwriter writes to bytes.Buffer; cannot fail.
 

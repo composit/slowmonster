@@ -17,26 +17,26 @@ type AmountDTO struct {
 	ID          string  `json:"id"`
 	TicketID    string  `json:"ticket_id"`
 	Description string  `json:"description"`
-	Amount      float64 `json:"amount"`
 	AmountedAt  string  `json:"amounted_at"`
 	CreatedAt   string  `json:"created_at"`
 	UpdatedAt   string  `json:"updated_at"`
+	Amount      float64 `json:"amount"`
 }
 
 func amountToDTO(a *api.Amount) AmountDTO {
 	return AmountDTO{
-		ID: a.Id, TicketID: a.TicketId, Description: a.Description, Amount: a.Amount,
-		AmountedAt: formatUnixNano(a.AmountedAt),
-		CreatedAt:  formatUnixNano(a.CreatedAt),
-		UpdatedAt:  formatUnixNano(a.UpdatedAt),
+		ID: a.GetId(), TicketID: a.GetTicketId(), Description: a.GetDescription(), Amount: a.GetAmount(),
+		AmountedAt: formatUnixNano(a.GetAmountedAt()),
+		CreatedAt:  formatUnixNano(a.GetCreatedAt()),
+		UpdatedAt:  formatUnixNano(a.GetUpdatedAt()),
 	}
 }
 
 // ListAmountsInput is the input for list_amounts.
 type ListAmountsInput struct {
-	TicketIDs      []string `json:"ticket_ids,omitempty"`
 	AmountedAfter  string   `json:"amounted_after,omitempty"`
 	AmountedBefore string   `json:"amounted_before,omitempty"`
+	TicketIDs      []string `json:"ticket_ids,omitempty"`
 }
 
 // ListAmountsOutput is the output for list_amounts.
@@ -57,9 +57,9 @@ type GetAmountOutput struct {
 // CreateAmountInput is the input for create_amount.
 type CreateAmountInput struct {
 	TicketID    string  `json:"ticket_id"`
-	Amount      float64 `json:"amount"`
 	AmountedAt  string  `json:"amounted_at,omitempty"`
 	Description string  `json:"description,omitempty"`
+	Amount      float64 `json:"amount"`
 }
 
 // CreateAmountOutput is the output for create_amount.
@@ -69,11 +69,11 @@ type CreateAmountOutput struct {
 
 // UpdateAmountInput is the input for update_amount.
 type UpdateAmountInput struct {
-	ID          string   `json:"id"`
 	TicketID    *string  `json:"ticket_id,omitempty"`
 	Amount      *float64 `json:"amount,omitempty"`
 	AmountedAt  *string  `json:"amounted_at,omitempty"`
 	Description *string  `json:"description,omitempty"`
+	ID          string   `json:"id"`
 }
 
 // UpdateAmountOutput is the output for update_amount.
@@ -100,33 +100,41 @@ func registerAmountTools(s *mcp.Server, getSession func(ctx context.Context) (*c
 		if err := requireScope(ctx, "slowmo.read"); err != nil {
 			return nil, ListAmountsOutput{}, err
 		}
+
 		sess, err := getSession(ctx)
 		if err != nil {
 			return nil, ListAmountsOutput{}, internalErr(err)
 		}
+
 		q := &api.AmountQuery{TicketIds: in.TicketIDs}
 		if in.AmountedAfter != "" {
 			ns, err := parseRFC3339(in.AmountedAfter)
 			if err != nil {
 				return nil, ListAmountsOutput{}, &Error{Code: "invalid_input", Message: err.Error()}
 			}
+
 			q.AmountedAfter = ns
 		}
+
 		if in.AmountedBefore != "" {
 			ns, err := parseRFC3339(in.AmountedBefore)
 			if err != nil {
 				return nil, ListAmountsOutput{}, &Error{Code: "invalid_input", Message: err.Error()}
 			}
+
 			q.AmountedBefore = ns
 		}
+
 		amounts, err := sess.GetAmountsCtx(ctx, q)
 		if err != nil {
 			return nil, ListAmountsOutput{}, GRPCStatusToMCPError(err)
 		}
+
 		out := ListAmountsOutput{Amounts: make([]AmountDTO, 0, len(amounts))}
 		for _, a := range amounts {
 			out.Amounts = append(out.Amounts, amountToDTO(a))
 		}
+
 		return summaryResult(fmt.Sprintf("%d amounts", len(out.Amounts))), out, nil
 	})
 
@@ -138,19 +146,23 @@ func registerAmountTools(s *mcp.Server, getSession func(ctx context.Context) (*c
 		if err := requireScope(ctx, "slowmo.read"); err != nil {
 			return nil, GetAmountOutput{}, err
 		}
+
 		sess, err := getSession(ctx)
 		if err != nil {
 			return nil, GetAmountOutput{}, internalErr(err)
 		}
+
 		amounts, err := sess.GetAmountsCtx(ctx, &api.AmountQuery{})
 		if err != nil {
 			return nil, GetAmountOutput{}, GRPCStatusToMCPError(err)
 		}
+
 		for _, a := range amounts {
-			if a.Id == in.ID {
-				return summaryResult(a.Description), GetAmountOutput{Amount: amountToDTO(a)}, nil
+			if a.GetId() == in.ID {
+				return summaryResult(a.GetDescription()), GetAmountOutput{Amount: amountToDTO(a)}, nil
 			}
 		}
+
 		return nil, GetAmountOutput{}, &Error{Code: "not_found", Message: in.ID}
 	})
 
@@ -161,22 +173,28 @@ func registerAmountTools(s *mcp.Server, getSession func(ctx context.Context) (*c
 		if err := requireScope(ctx, "slowmo.write"); err != nil {
 			return nil, CreateAmountOutput{}, err
 		}
+
 		sess, err := getSession(ctx)
 		if err != nil {
 			return nil, CreateAmountOutput{}, internalErr(err)
 		}
+
 		amountedAt := time.Now().UTC().UnixNano()
+
 		if in.AmountedAt != "" {
 			ns, err := parseRFC3339(in.AmountedAt)
 			if err != nil {
 				return nil, CreateAmountOutput{}, &Error{Code: "invalid_input", Message: err.Error()}
 			}
+
 			amountedAt = ns
 		}
+
 		a := &api.Amount{TicketId: in.TicketID, Amount: in.Amount, AmountedAt: amountedAt, Description: in.Description}
 		if err := sess.CreateAmountCtx(ctx, a); err != nil {
 			return nil, CreateAmountOutput{}, GRPCStatusToMCPError(err)
 		}
+
 		return summaryResult(fmt.Sprintf("added %v", in.Amount)), CreateAmountOutput{Amount: amountToDTO(a)}, nil
 	})
 
@@ -187,33 +205,43 @@ func registerAmountTools(s *mcp.Server, getSession func(ctx context.Context) (*c
 		if err := requireScope(ctx, "slowmo.write"); err != nil {
 			return nil, UpdateAmountOutput{}, err
 		}
+
 		sess, err := getSession(ctx)
 		if err != nil {
 			return nil, UpdateAmountOutput{}, internalErr(err)
 		}
+
 		all, err := sess.GetAmountsCtx(ctx, &api.AmountQuery{})
 		if err != nil {
 			return nil, UpdateAmountOutput{}, GRPCStatusToMCPError(err)
 		}
+
 		var existing *api.Amount
+
 		for _, a := range all {
-			if a.Id == in.ID {
+			if a.GetId() == in.ID {
 				existing = a
+
 				break
 			}
 		}
+
 		if existing == nil {
 			return nil, UpdateAmountOutput{}, &Error{Code: "not_found", Message: in.ID}
 		}
+
 		if in.TicketID != nil {
 			existing.TicketId = *in.TicketID
 		}
+
 		if in.Amount != nil {
 			existing.Amount = *in.Amount
 		}
+
 		if in.Description != nil {
 			existing.Description = *in.Description
 		}
+
 		if in.AmountedAt != nil {
 			if *in.AmountedAt == "" {
 				existing.AmountedAt = 0
@@ -222,30 +250,36 @@ func registerAmountTools(s *mcp.Server, getSession func(ctx context.Context) (*c
 				if err != nil {
 					return nil, UpdateAmountOutput{}, &Error{Code: "invalid_input", Message: err.Error()}
 				}
+
 				existing.AmountedAt = ns
 			}
 		}
+
 		if err := sess.UpdateAmountCtx(ctx, existing); err != nil {
 			return nil, UpdateAmountOutput{}, GRPCStatusToMCPError(err)
 		}
+
 		return summaryResult("updated amount"), UpdateAmountOutput{Amount: amountToDTO(existing)}, nil
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "delete_amount",
 		Description: "Delete an amount entry.",
-		Annotations: &mcp.ToolAnnotations{DestructiveHint: boolPtr(true)},
+		Annotations: &mcp.ToolAnnotations{DestructiveHint: new(true)},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in DeleteAmountInput) (*mcp.CallToolResult, DeleteAmountOutput, error) {
 		if err := requireScope(ctx, "slowmo.write"); err != nil {
 			return nil, DeleteAmountOutput{}, err
 		}
+
 		sess, err := getSession(ctx)
 		if err != nil {
 			return nil, DeleteAmountOutput{}, internalErr(err)
 		}
+
 		if err := sess.DeleteAmountCtx(ctx, &api.Amount{Id: in.ID}); err != nil {
 			return nil, DeleteAmountOutput{}, GRPCStatusToMCPError(err)
 		}
+
 		return summaryResult("deleted"), DeleteAmountOutput{OK: true}, nil
 	})
 }

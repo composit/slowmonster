@@ -48,24 +48,24 @@ func SortForDisplay(tix []*api.Ticket, now time.Time) {
 //   - Priority N (N>=3): explicit priority=N
 //   - Unprioritized: everything else (hasPriority=false)
 func apiEffectivePriority(t *api.Ticket, now, oneWeek time.Time) (priority int64, hasPriority bool) {
-	if t.Priority != nil && *t.Priority == 1 {
+	if t.Priority != nil && t.GetPriority() == 1 {
 		return 1, true
 	}
 
-	if t.DueDate != nil && !time.Unix(0, *t.DueDate).After(oneWeek) {
+	if t.DueDate != nil && !time.Unix(0, t.GetDueDate()).After(oneWeek) {
 		return 1, true
 	}
 
-	if t.Priority != nil && *t.Priority == 2 {
+	if t.Priority != nil && t.GetPriority() == 2 {
 		return 2, true
 	}
 
-	if t.StartTime != nil && !time.Unix(0, *t.StartTime).After(now) {
+	if t.StartTime != nil && !time.Unix(0, t.GetStartTime()).After(now) {
 		return 2, true
 	}
 
-	if t.Priority != nil && *t.Priority >= 3 {
-		return *t.Priority, true
+	if t.Priority != nil && t.GetPriority() >= 3 {
+		return t.GetPriority(), true
 	}
 
 	return 0, false

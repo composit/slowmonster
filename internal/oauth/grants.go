@@ -14,9 +14,9 @@ import (
 
 // Grant is the persistent shape of an oauth_grants row.
 type Grant struct {
-	UserID   uuid.UUID
 	ClientID string
 	Scope    string
+	UserID   uuid.UUID
 }
 
 // RememberGrant upserts a remembered-consent row for (userID, clientID). On

@@ -67,6 +67,7 @@ func newAuthListCmd() *cobra.Command {
 			tokens := resp.GetTokens()
 			if len(tokens) == 0 {
 				app.UI.Displayln("No CLI tokens.")
+
 				return nil
 			}
 

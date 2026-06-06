@@ -41,6 +41,7 @@ func main() {
 		slog.ErrorContext(ctx, "failed to bind oauth.issuer env", "error", errBind)
 		os.Exit(1)
 	}
+
 	viper.SetDefault("oauth.scopes_supported", []string{"slowmo.read", "slowmo.write"})
 
 	// If OAuth issuer is unset, default to the public HTTP base URL — and refuse
@@ -51,6 +52,7 @@ func main() {
 			slog.ErrorContext(ctx, "neither SLOWMOSRV_OAUTH_ISSUER nor public_http_base_url is set; OAuth AS cannot start")
 			os.Exit(1)
 		}
+
 		viper.Set("oauth.issuer", base)
 		slog.WarnContext(ctx, "OAuth issuer not explicitly set; defaulting to public_http_base_url", "issuer", base)
 	}
@@ -148,6 +150,7 @@ func serve(ctx context.Context, grpcPort, httpPort int, privateKeyFile, publicKe
 		<-gctx.Done()
 		slog.InfoContext(ctx, "shutting down servers")
 		grpcServer.GracefulStop()
+
 		return httpServer.Shutdown(context.Background())
 	})
 
@@ -178,12 +181,12 @@ func getConfig(ctx context.Context) error {
 
 	configHome := os.Getenv("XDG_CONFIG_HOME")
 	if configHome == "" {
-		configHome = fmt.Sprintf("%s/.config", home)
+		configHome = home + "/.config"
 	}
 
 	viper.SetDefault("http_port", 8080)
-	viper.SetDefault("private_key_file", fmt.Sprintf("%s/slowmonster/keys/private.pem", configHome))
-	viper.SetDefault("public_key_file", fmt.Sprintf("%s/slowmonster/keys/public.pem", configHome))
+	viper.SetDefault("private_key_file", configHome+"/slowmonster/keys/private.pem")
+	viper.SetDefault("public_key_file", configHome+"/slowmonster/keys/public.pem")
 
 	viper.AddConfigPath(home)
 	viper.AddConfigPath(".")

@@ -113,6 +113,7 @@ func UpdateAmount(ctx context.Context, userID uuid.UUID, amount *Amount) (*Amoun
 		if errors.Is(err, pgx.ErrNoRows) {
 			return &Amount{}, ErrNotFound
 		}
+
 		return &Amount{}, fmt.Errorf("failed to find amount record to update: %w", err)
 	}
 

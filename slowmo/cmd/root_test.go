@@ -24,6 +24,7 @@ func TestInitAppUsesDefaultCLIConfig(t *testing.T) {
 	if err != nil {
 		t.Fatalf("initApp() error = %v", err)
 	}
+
 	t.Cleanup(func() {
 		if errClose := app.Client.CloseConn(); errClose != nil {
 			t.Errorf("CloseConn() error = %v", errClose)

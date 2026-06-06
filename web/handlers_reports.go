@@ -15,6 +15,7 @@ func (h *handlers) reportsIndex(w http.ResponseWriter, r *http.Request) {
 	defs, err := reports.List(r.Context(), userID)
 	if err != nil {
 		h.serverError(w, "loading reports", err)
+
 		return
 	}
 
@@ -31,6 +32,7 @@ func (h *handlers) reportDetail(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimSpace(r.PathValue("name"))
 	if name == "" {
 		http.NotFound(w, r)
+
 		return
 	}
 
@@ -38,6 +40,7 @@ func (h *handlers) reportDetail(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if errors.Is(err, reports.ErrNotFound) {
 			http.NotFound(w, r)
+
 			return
 		}
 
@@ -49,6 +52,7 @@ func (h *handlers) reportDetail(w http.ResponseWriter, r *http.Request) {
 	executed, err := reports.RunOne(r.Context(), userID, def)
 	if err != nil {
 		h.serverError(w, "running report", err)
+
 		return
 	}
 
@@ -60,6 +64,7 @@ func (h *handlers) reportDetail(w http.ResponseWriter, r *http.Request) {
 
 	if isHTMX(r) {
 		h.render(w, r, "report_detail_partial.html", data)
+
 		return
 	}
 

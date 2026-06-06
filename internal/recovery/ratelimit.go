@@ -19,9 +19,9 @@ type Clock func() time.Time
 // with a fixed lockout period. Single-instance only by design; if the
 // app is ever scaled out this needs to move to the DB or Redis.
 type Limiter struct {
-	mu       sync.Mutex
 	failures map[string][]time.Time
 	now      Clock
+	mu       sync.Mutex
 }
 
 // NewLimiter returns an empty limiter. Pass time.Now in production.
@@ -100,6 +100,7 @@ func (l *Limiter) gc(username string) {
 
 	if len(pruned) == 0 {
 		delete(l.failures, username)
+
 		return
 	}
 

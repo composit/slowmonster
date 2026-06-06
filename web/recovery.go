@@ -15,17 +15,20 @@ func (h *handlers) recoveryCodesSetup(w http.ResponseWriter, r *http.Request) {
 	count, err := recovery.CountUnused(r.Context(), userID)
 	if err != nil {
 		h.serverError(w, "checking recovery codes", err)
+
 		return
 	}
 
 	if count > 0 {
 		http.Redirect(w, r, "/recovery-codes", http.StatusSeeOther)
+
 		return
 	}
 
 	codes, err := recovery.Persist(r.Context(), userID)
 	if err != nil {
 		h.serverError(w, "generating recovery codes", err)
+
 		return
 	}
 
@@ -42,6 +45,7 @@ func (h *handlers) recoveryCodesStatus(w http.ResponseWriter, r *http.Request) {
 	count, err := recovery.CountUnused(r.Context(), userID)
 	if err != nil {
 		h.serverError(w, "loading recovery code count", err)
+
 		return
 	}
 
@@ -58,6 +62,7 @@ func (h *handlers) recoveryCodesRegenerate(w http.ResponseWriter, r *http.Reques
 	codes, err := recovery.Persist(r.Context(), userID)
 	if err != nil {
 		h.serverError(w, "regenerating recovery codes", err)
+
 		return
 	}
 

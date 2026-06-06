@@ -22,8 +22,10 @@ func resourceMetaHandler(cfg Config) http.HandlerFunc {
 			ScopesSupported:        cfg.ScopesSupported,
 			BearerMethodsSupported: []string{"header"},
 		}
+
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "public, max-age=300")
+
 		if err := json.NewEncoder(w).Encode(doc); err != nil {
 			slog.ErrorContext(r.Context(), "resource meta encode", "error", err)
 		}

@@ -18,7 +18,7 @@ import (
 func TestDeviceCodeLogin_HappyPath(t *testing.T) {
 	t.Parallel()
 
-	var polls int32
+	var polls atomic.Int32
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/oauth/device/code", func(w http.ResponseWriter, _ *http.Request) {
@@ -34,10 +34,11 @@ func TestDeviceCodeLogin_HappyPath(t *testing.T) {
 	})
 
 	mux.HandleFunc("/oauth/token", func(w http.ResponseWriter, _ *http.Request) {
-		n := atomic.AddInt32(&polls, 1)
+		n := polls.Add(1)
 		if n < 2 {
 			w.WriteHeader(http.StatusBadRequest)
 			_ = json.NewEncoder(w).Encode(map[string]string{"error": "authorization_pending"})
+
 			return
 		}
 
@@ -158,6 +159,7 @@ func TestDeviceCodeLogin_PathOnlyURIResolvedAgainstBaseURL(t *testing.T) {
 		TokenFile:  tokenFile,
 		OpenBrowser: func(s string) error {
 			openedURL = s
+
 			return nil
 		},
 		Sleep: func(time.Duration) {},
@@ -236,6 +238,7 @@ func TestDeviceCodeLogin_SlowDownBumps(t *testing.T) {
 
 	// After slow_down, the CLI must add 5s to its next sleep.
 	foundBump := false
+
 	for _, s := range sleeps {
 		if s >= 5*time.Second {
 			foundBump = true

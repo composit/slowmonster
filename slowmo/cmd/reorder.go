@@ -13,6 +13,7 @@ func newReorderCmd() *cobra.Command {
 		Long:  `Opens your editor with a list of open tickets. Reorder the lines to set new priorities.`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			app := appFromCmd(cmd)
+
 			return tickets.ReorderTickets(app.Client, app.UI)
 		},
 	}

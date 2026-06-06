@@ -14,10 +14,12 @@ import (
 
 func mustLoc(t *testing.T, name string) *time.Location {
 	t.Helper()
+
 	loc, err := time.LoadLocation(name)
 	if err != nil {
 		t.Fatalf("LoadLocation(%q): %v", name, err)
 	}
+
 	return loc
 }
 
@@ -41,6 +43,7 @@ func TestTimezoneAwareFormatDateTime(t *testing.T) {
 			t.Parallel()
 
 			funcs := timezoneAwareFuncs(tc.loc)
+
 			fn, ok := funcs["formatDateTime"].(func(*time.Time) string)
 			if !ok {
 				t.Fatalf("formatDateTime not registered or wrong signature")
@@ -79,6 +82,7 @@ func TestTimezoneAwareFormatDateInputUsesLocalCalendarDay(t *testing.T) {
 	instant := time.Date(2026, 4, 30, 3, 0, 0, 0, time.UTC)
 
 	funcs := timezoneAwareFuncs(mustLoc(t, "America/New_York"))
+
 	fn, ok := funcs["formatDateInput"].(func(*time.Time) string)
 	if !ok {
 		t.Fatalf("formatDateInput not registered or wrong signature")
@@ -138,11 +142,11 @@ func TestRenderWithLocAutoDetectScriptToggle(t *testing.T) {
 
 	for _, tc := range []struct {
 		name  string
-		isSet bool
 		want  string
+		isSet bool
 	}{
-		{"auto-detect emits when not set", false, "AUTO"},
-		{"auto-detect omitted when set", true, "MANUAL"},
+		{name: "auto-detect emits when not set", isSet: false, want: "AUTO"},
+		{name: "auto-detect omitted when set", isSet: true, want: "MANUAL"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rr := httptest.NewRecorder()

@@ -36,49 +36,46 @@ type handlers struct {
 	wa                  *webauthn.WebAuthn
 	sessions            *internalwa.Sessions
 	recoveryLimiter     *recovery.Limiter
-	privateKeyFile      string
-	cookiesSecure       bool
-	publicHTTPBaseURL   string
-	pollIntervalSeconds int
 	pollGuard           *devicecodes.PollGuard
 	userCodeLockout     *devicecodes.UserCodeLockout
+	privateKeyFile      string
+	publicHTTPBaseURL   string
 	issuer              oauth.Issuer
+	pollIntervalSeconds int
+	cookiesSecure       bool
 }
 
 type pageData struct {
-	Title             string
-	Ticket            *tickets.Ticket
-	Tickets           []tickets.Ticket
-	Times             []tickets.Time
-	Amounts           []tickets.Amount
-	Credentials       []credentials.Credential
-	RecoveryCodes     []string
-	RecoveryCodeCount int
 	Time              *tickets.Time
-	Amount            *tickets.Amount
-	Breadcrumbs       []tickets.Ticket
-	ParentID          string
+	Ticket            *tickets.Ticket
+	Executed          *reports.Executed
+	Report            *reports.Report
 	RunningTime       *tickets.Time
-	RunningTimers     []tickets.Time
+	Amount            *tickets.Amount
 	Error             string
-	Banner            string
 	CSRFToken         string
+	Next              string
+	TokenName         string
+	ClientName        string
+	ParentID          string
+	UserCode          string
 	TimezoneName      string
-	TimezoneIsSet     bool
+	Title             string
+	Banner            string
+	Amounts           []tickets.Amount
+	PriorityLevels    []priorityCount
+	RecoveryCodes     []string
 	IANAZones         []string
-
-	Reports  []reports.Report
-	Report   *reports.Report
-	Executed *reports.Executed
-
-	PriorityLevels []priorityCount
-	PriorityLevel  int64
-	PriorityRows   []priorityRow
-
-	UserCode   string
-	ClientName string
-	TokenName  string
-	Next       string
+	Reports           []reports.Report
+	Times             []tickets.Time
+	Tickets           []tickets.Ticket
+	RunningTimers     []tickets.Time
+	Credentials       []credentials.Credential
+	PriorityRows      []priorityRow
+	Breadcrumbs       []tickets.Ticket
+	RecoveryCodeCount int
+	PriorityLevel     int64
+	TimezoneIsSet     bool
 }
 
 func userIDFromRequest(r *http.Request) uuid.UUID {
@@ -147,6 +144,7 @@ func (h *handlers) logout(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) rootTickets(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/" {
 		http.NotFound(w, r)
+
 		return
 	}
 
@@ -155,6 +153,7 @@ func (h *handlers) rootTickets(w http.ResponseWriter, r *http.Request) {
 	tix, err := tickets.GetTicketsByParent(r.Context(), userID, nil)
 	if err != nil {
 		h.serverError(w, "loading tickets", err)
+
 		return
 	}
 
@@ -174,18 +173,21 @@ func (h *handlers) ticketDetail(w http.ResponseWriter, r *http.Request) {
 	ticketID, err := uuid.Parse(r.PathValue("id"))
 	if err != nil {
 		http.NotFound(w, r)
+
 		return
 	}
 
 	ticket, err := tickets.GetTicketByID(r.Context(), userID, ticketID)
 	if err != nil {
 		http.NotFound(w, r)
+
 		return
 	}
 
 	children, err := tickets.GetTicketsByParent(r.Context(), userID, &ticketID)
 	if err != nil {
 		h.serverError(w, "loading children", err)
+
 		return
 	}
 
@@ -195,6 +197,7 @@ func (h *handlers) ticketDetail(w http.ResponseWriter, r *http.Request) {
 	ancestors, err := tickets.GetAncestors(r.Context(), userID, ticketID)
 	if err != nil {
 		h.serverError(w, "loading breadcrumbs", err)
+
 		return
 	}
 
@@ -210,6 +213,7 @@ func (h *handlers) ticketDetail(w http.ResponseWriter, r *http.Request) {
 
 	if isHTMX(r) {
 		h.render(w, r, "ticket_detail_partial.html", data)
+
 		return
 	}
 
@@ -252,6 +256,7 @@ func (h *handlers) createTicket(w http.ResponseWriter, r *http.Request) { //noli
 	count, unit, recErr := parseRecurrence(r)
 	if recErr != nil {
 		http.Error(w, recErr.Error(), http.StatusBadRequest)
+
 		return
 	}
 
@@ -268,6 +273,7 @@ func (h *handlers) createTicket(w http.ResponseWriter, r *http.Request) { //noli
 	_, err := tickets.CreateTicket(r.Context(), userID, ticket)
 	if err != nil {
 		h.serverError(w, "creating ticket", err)
+
 		return
 	}
 
@@ -278,6 +284,7 @@ func (h *handlers) createTicket(w http.ResponseWriter, r *http.Request) { //noli
 
 	if isHTMX(r) {
 		w.Header().Set("HX-Redirect", redirectTo)
+
 		return
 	}
 
@@ -291,12 +298,14 @@ func (h *handlers) editTicketForm(w http.ResponseWriter, r *http.Request) {
 	ticketID, err := uuid.Parse(r.PathValue("id"))
 	if err != nil {
 		http.NotFound(w, r)
+
 		return
 	}
 
 	ticket, err := tickets.GetTicketByID(r.Context(), userID, ticketID)
 	if err != nil {
 		http.NotFound(w, r)
+
 		return
 	}
 
@@ -305,6 +314,7 @@ func (h *handlers) editTicketForm(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		h.serverError(w, "loading times", err)
+
 		return
 	}
 
@@ -317,6 +327,7 @@ func (h *handlers) editTicketForm(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		h.serverError(w, "loading amounts", err)
+
 		return
 	}
 
@@ -339,6 +350,7 @@ func (h *handlers) updateTicket(w http.ResponseWriter, r *http.Request) {
 	ticketID, err := uuid.Parse(r.PathValue("id"))
 	if err != nil {
 		http.NotFound(w, r)
+
 		return
 	}
 
@@ -369,6 +381,7 @@ func (h *handlers) updateTicket(w http.ResponseWriter, r *http.Request) {
 	count, unit, recErr := parseRecurrence(r)
 	if recErr != nil {
 		http.Error(w, recErr.Error(), http.StatusBadRequest)
+
 		return
 	}
 
@@ -390,6 +403,7 @@ func (h *handlers) updateTicket(w http.ResponseWriter, r *http.Request) {
 	_, err = tickets.UpdateTicket(r.Context(), userID, ticket)
 	if err != nil {
 		h.serverError(w, "updating ticket", err)
+
 		return
 	}
 
@@ -397,6 +411,7 @@ func (h *handlers) updateTicket(w http.ResponseWriter, r *http.Request) {
 
 	if isHTMX(r) {
 		w.Header().Set("HX-Redirect", redirectTo)
+
 		return
 	}
 
@@ -410,12 +425,14 @@ func (h *handlers) toggleClosed(w http.ResponseWriter, r *http.Request) {
 	ticketID, err := uuid.Parse(r.PathValue("id"))
 	if err != nil {
 		http.NotFound(w, r)
+
 		return
 	}
 
 	ticket, err := tickets.GetTicketByID(r.Context(), userID, ticketID)
 	if err != nil {
 		http.NotFound(w, r)
+
 		return
 	}
 
@@ -429,6 +446,7 @@ func (h *handlers) toggleClosed(w http.ResponseWriter, r *http.Request) {
 	ticket, err = tickets.UpdateTicket(r.Context(), userID, ticket)
 	if err != nil {
 		h.serverError(w, "toggling closed", err)
+
 		return
 	}
 
@@ -442,12 +460,14 @@ func (h *handlers) toggleComplete(w http.ResponseWriter, r *http.Request) {
 	ticketID, err := uuid.Parse(r.PathValue("id"))
 	if err != nil {
 		http.NotFound(w, r)
+
 		return
 	}
 
 	ticket, err := tickets.GetTicketByID(r.Context(), userID, ticketID)
 	if err != nil {
 		http.NotFound(w, r)
+
 		return
 	}
 
@@ -461,6 +481,7 @@ func (h *handlers) toggleComplete(w http.ResponseWriter, r *http.Request) {
 	ticket, err = tickets.UpdateTicket(r.Context(), userID, ticket)
 	if err != nil {
 		h.serverError(w, "toggling completion", err)
+
 		return
 	}
 
@@ -474,6 +495,7 @@ func (h *handlers) startTimer(w http.ResponseWriter, r *http.Request) {
 	ticketID, err := uuid.Parse(r.PathValue("id"))
 	if err != nil {
 		http.NotFound(w, r)
+
 		return
 	}
 
@@ -486,6 +508,7 @@ func (h *handlers) startTimer(w http.ResponseWriter, r *http.Request) {
 	_, err = tickets.CreateTime(r.Context(), userID, timeRecord)
 	if err != nil {
 		h.serverError(w, "starting timer", err)
+
 		return
 	}
 
@@ -493,6 +516,7 @@ func (h *handlers) startTimer(w http.ResponseWriter, r *http.Request) {
 		ticket, ticketErr := tickets.GetTicketByID(r.Context(), userID, ticketID)
 		if ticketErr != nil {
 			h.serverError(w, "fetching ticket after timer start", ticketErr)
+
 			return
 		}
 
@@ -513,6 +537,7 @@ func (h *handlers) stopTimer(w http.ResponseWriter, r *http.Request) {
 	ticketID, err := uuid.Parse(r.PathValue("id"))
 	if err != nil {
 		http.NotFound(w, r)
+
 		return
 	}
 
@@ -528,6 +553,7 @@ func (h *handlers) stopTimer(w http.ResponseWriter, r *http.Request) {
 			ticket, ticketErr := tickets.GetTicketByID(r.Context(), userID, ticketID)
 			if ticketErr != nil {
 				h.serverError(w, "fetching ticket", ticketErr)
+
 				return
 			}
 
@@ -547,6 +573,7 @@ func (h *handlers) stopTimer(w http.ResponseWriter, r *http.Request) {
 	_, err = tickets.UpdateTime(r.Context(), userID, running)
 	if err != nil {
 		h.serverError(w, "stopping timer", err)
+
 		return
 	}
 
@@ -560,6 +587,7 @@ func (h *handlers) stopTimer(w http.ResponseWriter, r *http.Request) {
 		ticket, ticketErr := tickets.GetTicketByID(r.Context(), userID, ticketID)
 		if ticketErr != nil {
 			h.serverError(w, "fetching ticket after timer stop", ticketErr)
+
 			return
 		}
 
@@ -582,6 +610,7 @@ func (h *handlers) reorderTickets(w http.ResponseWriter, r *http.Request) {
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "invalid request", http.StatusBadRequest)
+
 		return
 	}
 
@@ -590,6 +619,7 @@ func (h *handlers) reorderTickets(w http.ResponseWriter, r *http.Request) {
 		id, err := uuid.Parse(idStr)
 		if err != nil {
 			http.Error(w, "invalid ticket ID", http.StatusBadRequest)
+
 			return
 		}
 
@@ -598,6 +628,7 @@ func (h *handlers) reorderTickets(w http.ResponseWriter, r *http.Request) {
 
 	if err := tickets.SetTicketOrders(r.Context(), userID, ids); err != nil {
 		h.serverError(w, "reordering tickets", err)
+
 		return
 	}
 
@@ -744,6 +775,7 @@ func loadRunningTimers(ctx context.Context, userID uuid.UUID) []tickets.Time {
 	})
 	if err != nil {
 		slog.Warn("loading running timers", "user_id", userID, "error", err)
+
 		return nil
 	}
 
@@ -797,11 +829,13 @@ func (h *handlers) createTime(w http.ResponseWriter, r *http.Request) {
 	ticketID, err := uuid.Parse(r.PathValue("id"))
 	if err != nil {
 		http.NotFound(w, r)
+
 		return
 	}
 
 	if _, err := tickets.GetTicketByID(r.Context(), userID, ticketID); err != nil {
 		http.NotFound(w, r)
+
 		return
 	}
 
@@ -814,6 +848,7 @@ func (h *handlers) createTime(w http.ResponseWriter, r *http.Request) {
 	created, err := tickets.CreateTime(r.Context(), userID, timeRecord)
 	if err != nil {
 		h.serverError(w, "creating time", err)
+
 		return
 	}
 
@@ -828,6 +863,7 @@ func (h *handlers) updateTime(w http.ResponseWriter, r *http.Request) {
 	timeID, err := uuid.Parse(r.PathValue("id"))
 	if err != nil {
 		http.NotFound(w, r)
+
 		return
 	}
 
@@ -836,12 +872,14 @@ func (h *handlers) updateTime(w http.ResponseWriter, r *http.Request) {
 	startedAt := parseFormDateTime(r.FormValue("started_at"), loc)
 	if startedAt == nil {
 		http.Error(w, "started_at is required", http.StatusBadRequest)
+
 		return
 	}
 
 	endedAt := parseFormDateTime(r.FormValue("ended_at"), loc)
 	if endedAt != nil && !endedAt.After(*startedAt) {
 		http.Error(w, "ended_at must be after started_at", http.StatusBadRequest)
+
 		return
 	}
 
@@ -853,9 +891,12 @@ func (h *handlers) updateTime(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if errors.Is(err, tickets.ErrNotFound) {
 			http.NotFound(w, r)
+
 			return
 		}
+
 		h.serverError(w, "updating time", err)
+
 		return
 	}
 
@@ -869,15 +910,19 @@ func (h *handlers) deleteTime(w http.ResponseWriter, r *http.Request) {
 	timeID, err := uuid.Parse(r.PathValue("id"))
 	if err != nil {
 		http.NotFound(w, r)
+
 		return
 	}
 
 	if _, err := tickets.DeleteTime(r.Context(), userID, &tickets.Time{ID: timeID}); err != nil {
 		if errors.Is(err, tickets.ErrNotFound) {
 			http.NotFound(w, r)
+
 			return
 		}
+
 		h.serverError(w, "deleting time", err)
+
 		return
 	}
 
@@ -892,11 +937,13 @@ func (h *handlers) createAmount(w http.ResponseWriter, r *http.Request) {
 	ticketID, err := uuid.Parse(r.PathValue("id"))
 	if err != nil {
 		http.NotFound(w, r)
+
 		return
 	}
 
 	if _, err := tickets.GetTicketByID(r.Context(), userID, ticketID); err != nil {
 		http.NotFound(w, r)
+
 		return
 	}
 
@@ -910,6 +957,7 @@ func (h *handlers) createAmount(w http.ResponseWriter, r *http.Request) {
 	created, err := tickets.CreateAmount(r.Context(), userID, amount)
 	if err != nil {
 		h.serverError(w, "creating amount", err)
+
 		return
 	}
 
@@ -924,12 +972,14 @@ func (h *handlers) updateAmount(w http.ResponseWriter, r *http.Request) {
 	amountID, err := uuid.Parse(r.PathValue("id"))
 	if err != nil {
 		http.NotFound(w, r)
+
 		return
 	}
 
 	value, ok := parseFormFloat(r.FormValue("amount"))
 	if !ok {
 		http.Error(w, "amount must be a number", http.StatusBadRequest)
+
 		return
 	}
 
@@ -938,6 +988,7 @@ func (h *handlers) updateAmount(w http.ResponseWriter, r *http.Request) {
 	amountedAt := parseFormDateTime(r.FormValue("amounted_at"), loc)
 	if amountedAt == nil {
 		http.Error(w, "amounted_at is required", http.StatusBadRequest)
+
 		return
 	}
 
@@ -949,9 +1000,12 @@ func (h *handlers) updateAmount(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if errors.Is(err, tickets.ErrNotFound) {
 			http.NotFound(w, r)
+
 			return
 		}
+
 		h.serverError(w, "updating amount", err)
+
 		return
 	}
 
@@ -965,15 +1019,19 @@ func (h *handlers) deleteAmount(w http.ResponseWriter, r *http.Request) {
 	amountID, err := uuid.Parse(r.PathValue("id"))
 	if err != nil {
 		http.NotFound(w, r)
+
 		return
 	}
 
 	if _, err := tickets.DeleteAmount(r.Context(), userID, &tickets.Amount{ID: amountID}); err != nil {
 		if errors.Is(err, tickets.ErrNotFound) {
 			http.NotFound(w, r)
+
 			return
 		}
+
 		h.serverError(w, "deleting amount", err)
+
 		return
 	}
 
@@ -988,11 +1046,13 @@ func (h *handlers) setTimezone(w http.ResponseWriter, r *http.Request) {
 
 	if err := timezones.Validate(name); err != nil {
 		http.Error(w, "invalid timezone", http.StatusBadRequest)
+
 		return
 	}
 
 	if err := auth.UpdateUserTimezone(r.Context(), userID, name); err != nil {
 		h.serverError(w, "updating timezone", err)
+
 		return
 	}
 

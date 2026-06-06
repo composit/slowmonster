@@ -23,6 +23,7 @@ func Load(name *string) *time.Location {
 	loc, err := time.LoadLocation(*name)
 	if err != nil {
 		slog.Warn("unknown timezone, falling back to UTC", "name", *name, "error", err)
+
 		return time.UTC
 	}
 

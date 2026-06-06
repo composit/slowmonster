@@ -23,7 +23,7 @@ func TestReportDetailPartial_OmitsNavHeader(t *testing.T) {
 
 	h := newTestHandlers(t, time.Now)
 
-	r := httptest.NewRequest(http.MethodGet, "/reports/Weekly", nil)
+	r := httptest.NewRequest(http.MethodGet, "/reports/Weekly", http.NoBody)
 	w := httptest.NewRecorder()
 
 	h.render(w, r, "report_detail_partial.html", pageData{
@@ -35,6 +35,7 @@ func TestReportDetailPartial_OmitsNavHeader(t *testing.T) {
 	if strings.Contains(body, navMarker) {
 		t.Fatalf("partial unexpectedly contains nav header; got %q", body)
 	}
+
 	if !strings.Contains(body, "Weekly") {
 		t.Fatalf("partial missing report name; got %q", body)
 	}
@@ -47,7 +48,7 @@ func TestReportDetailPage_SingleNavHeader(t *testing.T) {
 
 	h := newTestHandlers(t, time.Now)
 
-	r := httptest.NewRequest(http.MethodGet, "/reports/Weekly", nil)
+	r := httptest.NewRequest(http.MethodGet, "/reports/Weekly", http.NoBody)
 	w := httptest.NewRecorder()
 
 	h.render(w, r, "report_detail_page.html", pageData{

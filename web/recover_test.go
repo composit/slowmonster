@@ -44,7 +44,7 @@ func TestRecoverPage_RendersForm(t *testing.T) {
 
 	h := newTestHandlers(t, time.Now)
 
-	r := httptest.NewRequest("GET", "/recover", nil)
+	r := httptest.NewRequest(http.MethodGet, "/recover", http.NoBody)
 	w := httptest.NewRecorder()
 
 	h.recoverPage(w, r)
@@ -68,8 +68,9 @@ func TestRecoverSubmit_EmptyFormShowsGenericError(t *testing.T) {
 	h := newTestHandlers(t, time.Now)
 
 	body := strings.NewReader("username=&code=")
-	r := httptest.NewRequest("POST", "/recover", body)
+	r := httptest.NewRequest(http.MethodPost, "/recover", body)
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
 	w := httptest.NewRecorder()
 
 	h.recoverSubmit(w, r)
@@ -93,13 +94,14 @@ func TestRecoverSubmit_RateLimited(t *testing.T) {
 
 	// Manually push the limiter past threshold so we exercise the
 	// rate-limit branch without needing a real DB to drive failures.
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		h.recoveryLimiter.RecordFailure("alice")
 	}
 
 	body := strings.NewReader("username=alice&code=ABCD-EFGH-JKMN")
-	r := httptest.NewRequest("POST", "/recover", body)
+	r := httptest.NewRequest(http.MethodPost, "/recover", body)
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
 	w := httptest.NewRecorder()
 
 	h.recoverSubmit(w, r)

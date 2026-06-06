@@ -9,10 +9,10 @@ func TestAddMonthsClamped(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name   string
 		in     time.Time
-		months int
 		want   time.Time
+		name   string
+		months int
 	}{
 		{
 			name:   "no clamp needed (day <= 28)",
@@ -80,10 +80,10 @@ func TestAddYearsClamped(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name  string
 		in    time.Time
-		years int
 		want  time.Time
+		name  string
+		years int
 	}{
 		{
 			name:  "Feb 29 leap to non-leap year clamps to Feb 28",
@@ -129,20 +129,20 @@ func TestAdvance(t *testing.T) {
 	anchor := time.Date(2025, time.January, 30, 9, 0, 0, 0, time.UTC)
 
 	tests := []struct {
+		want  time.Time
 		name  string
+		unit  string
 		n     int64
 		count int64
-		unit  string
-		want  time.Time
 	}{
-		{"day n=1 count=1", 1, 1, "day", time.Date(2025, time.January, 31, 9, 0, 0, 0, time.UTC)},
-		{"day n=2 count=3", 2, 3, "day", time.Date(2025, time.February, 5, 9, 0, 0, 0, time.UTC)},
-		{"week n=1 count=1", 1, 1, "week", time.Date(2025, time.February, 6, 9, 0, 0, 0, time.UTC)},
-		{"week n=2 count=2", 2, 2, "week", time.Date(2025, time.February, 27, 9, 0, 0, 0, time.UTC)},
-		{"month n=1 count=1 clamps", 1, 1, "month", time.Date(2025, time.February, 28, 9, 0, 0, 0, time.UTC)},
-		{"month n=2 count=1 sticky", 2, 1, "month", time.Date(2025, time.March, 30, 9, 0, 0, 0, time.UTC)},
-		{"year n=1 count=1", 1, 1, "year", time.Date(2026, time.January, 30, 9, 0, 0, 0, time.UTC)},
-		{"year n=2 count=3 (6 years)", 2, 3, "year", time.Date(2031, time.January, 30, 9, 0, 0, 0, time.UTC)},
+		{name: "day n=1 count=1", n: 1, count: 1, unit: "day", want: time.Date(2025, time.January, 31, 9, 0, 0, 0, time.UTC)},
+		{name: "day n=2 count=3", n: 2, count: 3, unit: "day", want: time.Date(2025, time.February, 5, 9, 0, 0, 0, time.UTC)},
+		{name: "week n=1 count=1", n: 1, count: 1, unit: "week", want: time.Date(2025, time.February, 6, 9, 0, 0, 0, time.UTC)},
+		{name: "week n=2 count=2", n: 2, count: 2, unit: "week", want: time.Date(2025, time.February, 27, 9, 0, 0, 0, time.UTC)},
+		{name: "month n=1 count=1 clamps", n: 1, count: 1, unit: "month", want: time.Date(2025, time.February, 28, 9, 0, 0, 0, time.UTC)},
+		{name: "month n=2 count=1 sticky", n: 2, count: 1, unit: "month", want: time.Date(2025, time.March, 30, 9, 0, 0, 0, time.UTC)},
+		{name: "year n=1 count=1", n: 1, count: 1, unit: "year", want: time.Date(2026, time.January, 30, 9, 0, 0, 0, time.UTC)},
+		{name: "year n=2 count=3 (6 years)", n: 2, count: 3, unit: "year", want: time.Date(2031, time.January, 30, 9, 0, 0, 0, time.UTC)},
 	}
 
 	for _, tc := range tests {
@@ -339,11 +339,11 @@ func TestApplyAnchorLifecycle(t *testing.T) {
 	timep := func(tt time.Time) *time.Time { return &tt }
 
 	tests := []struct {
+		wantStartAnchor *time.Time
+		wantDueAnchor   *time.Time
 		name            string
 		old             Ticket
 		merged          Ticket
-		wantStartAnchor *time.Time
-		wantDueAnchor   *time.Time
 	}{
 		{
 			name: "recurrence newly added with start_time snapshots anchor",

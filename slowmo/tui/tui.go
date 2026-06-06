@@ -29,13 +29,13 @@ type TUIClient interface {
 
 // Model is the bubbletea model for the TUI.
 type Model struct {
-	tickets  []*api.Ticket
-	cursor   int
-	parentID *string // nil = top-level view
-	stack    []stackEntry
 	client   TUIClient
 	ui       ui.Interactor
+	parentID *string
 	status   string
+	tickets  []*api.Ticket
+	stack    []stackEntry
+	cursor   int
 	quitting bool
 }
 
@@ -64,7 +64,7 @@ func (m Model) VisibleTickets() []*api.Ticket {
 				visible = append(visible, t)
 			}
 		} else {
-			if t.ParentId != nil && *t.ParentId == *m.parentID {
+			if t.ParentId != nil && t.GetParentId() == *m.parentID {
 				visible = append(visible, t)
 			}
 		}
@@ -90,13 +90,13 @@ func (m Model) Init() tea.Cmd {
 }
 
 type ticketsRefreshedMsg struct {
-	tickets []*api.Ticket
 	err     error
+	tickets []*api.Ticket
 }
 
 type timeStartedMsg struct {
-	ticketDesc string
 	err        error
+	ticketDesc string
 }
 
 // Update implements tea.Model.
@@ -118,7 +118,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.err != nil {
 			m.status = fmt.Sprintf("Error: %s", msg.err)
 		} else {
-			m.status = fmt.Sprintf("Started: %s", msg.ticketDesc)
+			m.status = "Started: " + msg.ticketDesc
 		}
 
 		return m, nil
@@ -261,7 +261,7 @@ func (m Model) headerText() string {
 
 	for _, t := range m.tickets {
 		if t.GetId() == *m.parentID {
-			return fmt.Sprintf("Children of: %s", t.GetDescription())
+			return "Children of: " + t.GetDescription()
 		}
 	}
 

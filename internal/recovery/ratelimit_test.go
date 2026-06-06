@@ -12,7 +12,7 @@ func TestLimiter_AllowsBelowThreshold(t *testing.T) {
 	clock := func() time.Time { return now }
 	l := NewLimiter(clock)
 
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		if !l.Allow("alice") {
 			t.Fatalf("attempt %d should be allowed", i+1)
 		}
@@ -32,7 +32,7 @@ func TestLimiter_BlocksAtThreshold(t *testing.T) {
 	clock := func() time.Time { return now }
 	l := NewLimiter(clock)
 
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		if !l.Allow("alice") {
 			t.Fatalf("attempt %d should be allowed before lockout", i+1)
 		}
@@ -53,7 +53,7 @@ func TestLimiter_ClearsOldFailuresOutsideWindow(t *testing.T) {
 	clock := func() time.Time { return cur }
 	l := NewLimiter(clock)
 
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		_ = l.Allow("alice")
 		l.RecordFailure("alice")
 	}
@@ -77,7 +77,7 @@ func TestLimiter_PerUsername(t *testing.T) {
 	clock := func() time.Time { return now }
 	l := NewLimiter(clock)
 
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		_ = l.Allow("alice")
 		l.RecordFailure("alice")
 	}
@@ -100,7 +100,7 @@ func TestLimiter_OldFailuresOutsideSlidingWindowDontCount(t *testing.T) {
 	l := NewLimiter(clock)
 
 	// Four failures right now.
-	for i := 0; i < 4; i++ {
+	for range 4 {
 		_ = l.Allow("alice")
 		l.RecordFailure("alice")
 	}
@@ -108,7 +108,7 @@ func TestLimiter_OldFailuresOutsideSlidingWindowDontCount(t *testing.T) {
 	// Skip 16 minutes — those four are now outside the 15-minute window.
 	cur = cur.Add(16 * time.Minute)
 
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		if !l.Allow("alice") {
 			t.Fatalf("attempt %d should be allowed (old failures outside window)", i+1)
 		}
@@ -124,14 +124,14 @@ func TestLimiter_RecordSuccessClearsState(t *testing.T) {
 	clock := func() time.Time { return now }
 	l := NewLimiter(clock)
 
-	for i := 0; i < 4; i++ {
+	for range 4 {
 		_ = l.Allow("alice")
 		l.RecordFailure("alice")
 	}
 
 	l.RecordSuccess("alice")
 
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		if !l.Allow("alice") {
 			t.Fatalf("attempt %d should be allowed after RecordSuccess cleared state", i+1)
 		}
