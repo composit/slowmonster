@@ -19,15 +19,15 @@ import (
 
 // Client is the persistent shape of an oauth_clients row.
 type Client struct {
-	ID                       uuid.UUID `db:"id"`
-	ClientID                 string    `db:"client_id"`
-	ClientSecretHash         []byte    `db:"client_secret_hash"`
-	Name                     string    `db:"name"`
-	RedirectURIs             []string  `db:"redirect_uris"`
-	TokenEndpointAuthMethod  string    `db:"token_endpoint_auth_method"`
-	GrantTypes               []string  `db:"grant_types"`
-	Scope                    string    `db:"scope"`
-	CreatedAt                time.Time `db:"created_at"`
+	ID                      uuid.UUID `db:"id"`
+	ClientID                string    `db:"client_id"`
+	ClientSecretHash        []byte    `db:"client_secret_hash"`
+	Name                    string    `db:"name"`
+	RedirectURIs            []string  `db:"redirect_uris"`
+	TokenEndpointAuthMethod string    `db:"token_endpoint_auth_method"`
+	GrantTypes              []string  `db:"grant_types"`
+	Scope                   string    `db:"scope"`
+	CreatedAt               time.Time `db:"created_at"`
 }
 
 const (

@@ -628,7 +628,9 @@ func setTicketTimestamp(ctx context.Context, getSession func(ctx context.Context
 func nowNano() int64 { return timeNowNano() }
 
 // timeNowNano is a var so tests can stub it.
-var timeNowNano = func() int64 { return timeNow().UnixNano() }
-var timeNow = time.Now
+var (
+	timeNowNano = func() int64 { return timeNow().UnixNano() }
+	timeNow     = time.Now
+)
 
 func boolPtr(b bool) *bool { return &b }

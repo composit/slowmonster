@@ -5,8 +5,9 @@ import (
 	"fmt"
 	"log/slog"
 
-	"git.sr.ht/~mr_mattr/slowmonster/api"
 	"google.golang.org/protobuf/proto"
+
+	"git.sr.ht/~mr_mattr/slowmonster/api"
 )
 
 // AmountClient is the interface to the amounts API

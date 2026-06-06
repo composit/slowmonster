@@ -50,4 +50,3 @@ func GRPCStatusToMCPError(err error) error {
 		return &Error{Code: "internal", Message: st.Message()}
 	}
 }
-
