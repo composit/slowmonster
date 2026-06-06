@@ -11,6 +11,19 @@
 </div>
 {{end}}
 
+{{define "ticket_completed_control"}}
+<div id="ticket-completed-{{.Ticket.ID}}" class="ticket-completed">
+  <label>
+    <input type="checkbox" {{if .Ticket.CompletedAt}}checked{{end}}
+      hx-post="/tickets/{{.Ticket.ID}}/complete"
+      hx-target="#ticket-completed-{{.Ticket.ID}}"
+      hx-swap="outerHTML">
+    Completed
+  </label>
+  {{if .Ticket.CompletedAt}}<span class="ticket-completed-at">{{formatDateTime .Ticket.CompletedAt}}</span>{{end}}
+</div>
+{{end}}
+
 {{define "ticket_detail_partial.html"}}
 {{template "breadcrumbs" .}}
 
@@ -21,6 +34,8 @@
       <a href="/tickets/{{.Ticket.ID}}/edit" class="button secondary">Edit</a>
     </div>
   </div>
+
+  {{template "ticket_completed_control" .}}
 
   {{template "ticket_closed_control" .}}
 

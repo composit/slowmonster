@@ -108,6 +108,14 @@ func isHTMX(r *http.Request) bool {
 	return r.Header.Get("HX-Request") == "true"
 }
 
+// completedControlRequest reports whether a /tickets/{id}/complete toggle was
+// triggered by the detail-page "Completed" control (which targets
+// #ticket-completed-<id>) rather than the list-page checkbox (which targets
+// #ticket-<id>). It lets toggleComplete render the right fragment back.
+func completedControlRequest(r *http.Request) bool {
+	return strings.HasPrefix(r.Header.Get("Hx-Target"), "ticket-completed-")
+}
+
 // loginPage renders the login form.
 func (h *handlers) loginPage(w http.ResponseWriter, r *http.Request) {
 	h.render(w, r, "login.html", pageData{
@@ -485,7 +493,16 @@ func (h *handlers) toggleComplete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.render(w, r, "ticket_list_item", pageData{Ticket: ticket})
+	// The /complete endpoint is hit from two places: the list-page checkbox
+	// (wants the ticket_list_item row back) and the detail-page control (wants
+	// the self-contained ticket_completed_control back). Disambiguate via the
+	// htmx HX-Target header, mirroring how stopTimer distinguishes contexts.
+	fragment := "ticket_list_item"
+	if completedControlRequest(r) {
+		fragment = "ticket_completed_control"
+	}
+
+	h.render(w, r, fragment, pageData{Ticket: ticket})
 }
 
 // startTimer starts a new time entry for a ticket.
