@@ -29,11 +29,14 @@ type sessionCtxKey struct{}
 // request context so the conn-level gRPC interceptors can forward it.
 type bearerCtxKey struct{}
 
-var (
-	claimsKey  = claimsCtxKey{}
-	sessionKey = sessionCtxKey{}
-	bearerKey  = bearerCtxKey{}
+const (
+	// readHeaderTimeout bounds how long the server waits for request headers.
+	readHeaderTimeout = 10 * time.Second
+	// shutdownTimeout bounds graceful shutdown.
+	shutdownTimeout = 5 * time.Second
 )
+
+var errNoSession = errors.New("no session on context (unauthenticated?)")
 
 // Server bundles the long-lived state.
 type Server struct {
@@ -45,8 +48,8 @@ type Server struct {
 }
 
 // New constructs a Server; caller must call Start and Stop.
-func New(cfg Config) (*Server, error) {
-	conn, err := dialGRPC(cfg)
+func New(cfg Config) (*Server, error) { //nolint:gocritic // cfg is part of the exported API; keep value parameter
+	conn, err := dialGRPC(&cfg)
 	if err != nil {
 		return nil, fmt.Errorf("dial grpc: %w", err)
 	}
@@ -72,13 +75,13 @@ func New(cfg Config) (*Server, error) {
 	RegisterAll(mcpSrv, s.sessionFromContext)
 
 	mux := http.NewServeMux()
-	mux.Handle("GET /.well-known/oauth-protected-resource", resourceMetaHandler(cfg))
+	mux.Handle("GET /.well-known/oauth-protected-resource", resourceMetaHandler(&cfg))
 	mux.Handle("/mcp", s.authMiddleware(s.mcpHandler()))
 
 	s.httpSrv = &http.Server{
 		Addr:              cfg.Listen,
 		Handler:           mux,
-		ReadHeaderTimeout: 10 * time.Second,
+		ReadHeaderTimeout: readHeaderTimeout,
 	}
 
 	return s, nil
@@ -107,7 +110,7 @@ func (s *Server) Start(ctx context.Context) error {
 
 // Stop performs graceful shutdown.
 func (s *Server) Stop(ctx context.Context) error {
-	shutdownCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	shutdownCtx, cancel := context.WithTimeout(ctx, shutdownTimeout)
 	defer cancel()
 
 	if err := s.httpSrv.Shutdown(shutdownCtx); err != nil {
@@ -125,7 +128,7 @@ func (s *Server) Stop(ctx context.Context) error {
 // token from the request context (placed there by authMiddleware) and attaches
 // it as the "token" outgoing metadata header.
 func forwardBearerUnary(ctx context.Context, method string, req, reply any, cc *grpc.ClientConn, invoker grpc.UnaryInvoker, opts ...grpc.CallOption) error {
-	if tok, ok := ctx.Value(bearerKey).(string); ok && tok != "" {
+	if tok, ok := ctx.Value(bearerCtxKey{}).(string); ok && tok != "" {
 		ctx = metadata.AppendToOutgoingContext(ctx, "token", tok)
 	}
 
@@ -135,15 +138,17 @@ func forwardBearerUnary(ctx context.Context, method string, req, reply any, cc *
 // forwardBearerStream is a gRPC stream client interceptor that reads the bearer
 // token from the request context and attaches it as the "token" outgoing
 // metadata header.
+//
+//nolint:ireturn // signature is fixed by grpc.StreamClientInterceptor
 func forwardBearerStream(ctx context.Context, desc *grpc.StreamDesc, cc *grpc.ClientConn, method string, streamer grpc.Streamer, opts ...grpc.CallOption) (grpc.ClientStream, error) {
-	if tok, ok := ctx.Value(bearerKey).(string); ok && tok != "" {
+	if tok, ok := ctx.Value(bearerCtxKey{}).(string); ok && tok != "" {
 		ctx = metadata.AppendToOutgoingContext(ctx, "token", tok)
 	}
 
 	return streamer(ctx, desc, cc, method, opts...)
 }
 
-func dialGRPC(cfg Config) (*grpc.ClientConn, error) {
+func dialGRPC(cfg *Config) (*grpc.ClientConn, error) {
 	target := fmt.Sprintf("%s:%d", cfg.GRPCHost, cfg.GRPCPort)
 
 	opts := []grpc.DialOption{
@@ -156,7 +161,12 @@ func dialGRPC(cfg Config) (*grpc.ClientConn, error) {
 		opts = append(opts, grpc.WithTransportCredentials(credentials.NewTLS(&tls.Config{})))
 	}
 
-	return grpc.NewClient(target, opts...)
+	conn, err := grpc.NewClient(target, opts...)
+	if err != nil {
+		return nil, fmt.Errorf("grpc new client: %w", err)
+	}
+
+	return conn, nil
 }
 
 // authMiddleware extracts and validates the bearer; rejects with proper
@@ -185,9 +195,9 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 		sess := &client.Session{Conn: s.grpcConn}
 		client.AttachClients(sess, s.grpcConn)
 
-		ctx := context.WithValue(r.Context(), bearerKey, tok)
-		ctx = context.WithValue(ctx, claimsKey, claims)
-		ctx = context.WithValue(ctx, sessionKey, sess)
+		ctx := context.WithValue(r.Context(), bearerCtxKey{}, tok)
+		ctx = context.WithValue(ctx, claimsCtxKey{}, claims)
+		ctx = context.WithValue(ctx, sessionCtxKey{}, sess)
 
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
@@ -209,9 +219,9 @@ func (s *Server) mcpHandler() http.Handler {
 
 // sessionFromContext is the function tools call to grab the per-request session.
 func (s *Server) sessionFromContext(ctx context.Context) (*client.Session, error) {
-	sess, ok := ctx.Value(sessionKey).(*client.Session)
+	sess, ok := ctx.Value(sessionCtxKey{}).(*client.Session)
 	if !ok || sess == nil {
-		return nil, errors.New("no session on context (unauthenticated?)")
+		return nil, errNoSession
 	}
 
 	return sess, nil
@@ -219,7 +229,7 @@ func (s *Server) sessionFromContext(ctx context.Context) (*client.Session, error
 
 // claimsFromContext returns the validated Claims on the request context.
 func claimsFromContext(ctx context.Context) (Claims, bool) {
-	c, ok := ctx.Value(claimsKey).(Claims)
+	c, ok := ctx.Value(claimsCtxKey{}).(Claims)
 
 	return c, ok
 }

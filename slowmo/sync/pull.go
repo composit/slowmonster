@@ -31,8 +31,8 @@ func Pull(c PullClient, loc *time.Location, dataDirOverride string) error {
 		return fmt.Errorf("resolving data directory: %w", err)
 	}
 
-	if err := os.MkdirAll(baseDir, 0o700); err != nil {
-		return fmt.Errorf("creating data directory: %w", err)
+	if mkErr := os.MkdirAll(baseDir, dirPerm); mkErr != nil {
+		return fmt.Errorf("creating data directory: %w", mkErr)
 	}
 
 	allTickets, err := c.GetTickets()
@@ -46,59 +46,18 @@ func Pull(c PullClient, loc *time.Location, dataDirOverride string) error {
 		return nil
 	}
 
-	// Fetch all times and amounts in batch.
 	ticketIDs := make([]string, len(allTickets))
 	for i, t := range allTickets {
 		ticketIDs[i] = t.GetId()
 	}
 
-	allTimes, err := c.GetTimes(&api.TimeQuery{TicketIds: ticketIDs})
+	timesByTicket, amountsByTicket, err := fetchTimesAndAmounts(c, ticketIDs)
 	if err != nil {
-		return fmt.Errorf("fetching times: %w", err)
+		return err
 	}
 
-	allAmounts, err := c.GetAmounts(&api.AmountQuery{TicketIds: ticketIDs})
-	if err != nil {
-		return fmt.Errorf("fetching amounts: %w", err)
-	}
+	childrenByParent, rootTickets := indexTickets(allTickets)
 
-	// Index times and amounts by ticket ID.
-	timesByTicket := make(map[string][]*api.Time)
-	for _, t := range allTimes {
-		timesByTicket[t.GetTicketId()] = append(timesByTicket[t.GetTicketId()], t)
-	}
-
-	amountsByTicket := make(map[string][]*api.Amount)
-	for _, a := range allAmounts {
-		amountsByTicket[a.GetTicketId()] = append(amountsByTicket[a.GetTicketId()], a)
-	}
-
-	// Index tickets by ID and find parent/child relationships.
-	ticketByID := make(map[string]*api.Ticket, len(allTickets))
-	childrenByParent := make(map[string][]*api.Ticket)
-
-	var rootTickets []*api.Ticket
-
-	for _, t := range allTickets {
-		ticketByID[t.GetId()] = t
-
-		if t.ParentId != nil {
-			childrenByParent[t.GetParentId()] = append(childrenByParent[t.GetParentId()], t)
-		} else {
-			rootTickets = append(rootTickets, t)
-		}
-	}
-
-	// Sort children and roots for display using the same strategy as reorder.
-	now := time.Now()
-
-	for _, children := range childrenByParent {
-		tickets.SortForDisplay(children, now)
-	}
-
-	tickets.SortForDisplay(rootTickets, now)
-
-	// Load existing state.
 	state, err := LoadState(baseDir)
 	if err != nil {
 		return fmt.Errorf("loading state: %w", err)
@@ -107,30 +66,43 @@ func Pull(c PullClient, loc *time.Location, dataDirOverride string) error {
 	// Track which short IDs are present in the server response.
 	serverShortIDs := make(map[string]bool, len(allTickets))
 
-	// Write the ticket tree recursively.
+	if writeErr := writeAllTrees(baseDir, rootTickets, childrenByParent, timesByTicket, amountsByTicket, state, serverShortIDs, loc); writeErr != nil {
+		return writeErr
+	}
+
+	return finalizePull(c, baseDir, state, serverShortIDs, loc, len(allTickets))
+}
+
+// writeAllTrees writes each root ticket and its descendants to disk.
+func writeAllTrees(
+	baseDir string,
+	rootTickets []*api.Ticket,
+	childrenByParent map[string][]*api.Ticket,
+	timesByTicket map[string][]*api.Time,
+	amountsByTicket map[string][]*api.Amount,
+	state *State,
+	serverShortIDs map[string]bool,
+	loc *time.Location,
+) error {
 	for _, t := range rootTickets {
-		if err := writeTicketTree(baseDir, baseDir, t, childrenByParent, timesByTicket, amountsByTicket, state, serverShortIDs, loc); err != nil {
+		if err := writeTicketTree(baseDir, t, childrenByParent, timesByTicket, amountsByTicket, state, serverShortIDs, loc); err != nil {
 			return err
 		}
 	}
 
-	// Move removed tickets to trash.
+	return nil
+}
+
+// finalizePull trashes removed tickets, runs reports, and persists sync state.
+// Report errors are returned but only after state has been saved so ticket-pull
+// progress is never lost.
+func finalizePull(c PullClient, baseDir string, state *State, serverShortIDs map[string]bool, loc *time.Location, ticketCount int) error {
 	if err := trashRemovedTickets(baseDir, state, serverShortIDs); err != nil {
 		return fmt.Errorf("cleaning up removed tickets: %w", err)
 	}
 
-	var reportErr error
+	reportErr := runAndWriteReports(c, baseDir, state, loc)
 
-	executed, err := c.RunReports()
-	if err != nil {
-		slog.Warn("running reports failed; ticket data still persisted", "error", err)
-		reportErr = fmt.Errorf("running reports: %w", err)
-	} else if err := writeReports(baseDir, executed, state, loc); err != nil {
-		slog.Warn("writing reports failed; ticket data still persisted", "error", err)
-		reportErr = fmt.Errorf("writing reports: %w", err)
-	}
-
-	// Save state regardless of report errors so ticket-pull progress isn't lost.
 	state.LastPull = time.Now().UnixNano()
 
 	if err := state.Save(baseDir); err != nil {
@@ -141,13 +113,87 @@ func Pull(c PullClient, loc *time.Location, dataDirOverride string) error {
 		return reportErr
 	}
 
-	slog.Info("pull complete", "tickets", len(allTickets))
+	slog.Info("pull complete", "tickets", ticketCount)
+
+	return nil
+}
+
+// fetchTimesAndAmounts batch-fetches times and amounts for the given ticket IDs
+// and indexes them by ticket ID.
+//
+//nolint:gocritic // unnamedResult: (times, amounts, error) result types are self-evident
+func fetchTimesAndAmounts(c PullClient, ticketIDs []string) (map[string][]*api.Time, map[string][]*api.Amount, error) {
+	allTimes, err := c.GetTimes(&api.TimeQuery{TicketIds: ticketIDs})
+	if err != nil {
+		return nil, nil, fmt.Errorf("fetching times: %w", err)
+	}
+
+	allAmounts, err := c.GetAmounts(&api.AmountQuery{TicketIds: ticketIDs})
+	if err != nil {
+		return nil, nil, fmt.Errorf("fetching amounts: %w", err)
+	}
+
+	timesByTicket := make(map[string][]*api.Time)
+	for _, t := range allTimes {
+		timesByTicket[t.GetTicketId()] = append(timesByTicket[t.GetTicketId()], t)
+	}
+
+	amountsByTicket := make(map[string][]*api.Amount)
+	for _, a := range allAmounts {
+		amountsByTicket[a.GetTicketId()] = append(amountsByTicket[a.GetTicketId()], a)
+	}
+
+	return timesByTicket, amountsByTicket, nil
+}
+
+// indexTickets groups tickets into parent/child relationships and returns the
+// children map plus the root tickets, both sorted for display.
+func indexTickets(allTickets []*api.Ticket) (map[string][]*api.Ticket, []*api.Ticket) {
+	childrenByParent := make(map[string][]*api.Ticket)
+
+	var rootTickets []*api.Ticket
+
+	for _, t := range allTickets {
+		if t.ParentId != nil {
+			childrenByParent[t.GetParentId()] = append(childrenByParent[t.GetParentId()], t)
+		} else {
+			rootTickets = append(rootTickets, t)
+		}
+	}
+
+	now := time.Now()
+
+	for _, children := range childrenByParent {
+		tickets.SortForDisplay(children, now)
+	}
+
+	tickets.SortForDisplay(rootTickets, now)
+
+	return childrenByParent, rootTickets
+}
+
+// runAndWriteReports runs the server-side reports and writes them locally.
+// Report failures are logged and returned but must not abort a pull whose
+// ticket data has already been persisted.
+func runAndWriteReports(c PullClient, baseDir string, state *State, loc *time.Location) error {
+	executed, err := c.RunReports()
+	if err != nil {
+		slog.Warn("running reports failed; ticket data still persisted", "error", err)
+
+		return fmt.Errorf("running reports: %w", err)
+	}
+
+	if err := writeReports(baseDir, executed, state, loc); err != nil {
+		slog.Warn("writing reports failed; ticket data still persisted", "error", err)
+
+		return fmt.Errorf("writing reports: %w", err)
+	}
 
 	return nil
 }
 
 func writeTicketTree(
-	baseDir, parentDir string,
+	parentDir string,
 	t *api.Ticket,
 	childrenByParent map[string][]*api.Ticket,
 	timesByTicket map[string][]*api.Time,
@@ -161,7 +207,7 @@ func writeTicketTree(
 
 	ticketDir := filepath.Join(parentDir, shortID)
 
-	if err := os.MkdirAll(ticketDir, 0o700); err != nil {
+	if err := os.MkdirAll(ticketDir, dirPerm); err != nil {
 		return fmt.Errorf("creating ticket directory %s: %w", ticketDir, err)
 	}
 
@@ -174,12 +220,12 @@ func writeTicketTree(
 		return fmt.Errorf("marshaling ticket %s: %w", shortID, err)
 	}
 
-	if err := os.WriteFile(TicketYAMLPath(ticketDir), data, 0o600); err != nil {
+	if err := os.WriteFile(TicketYAMLPath(ticketDir), data, filePerm); err != nil {
 		return fmt.Errorf("writing ticket.slowmo.yaml for %s: %w", shortID, err)
 	}
 
 	// Write notes.slowmo.md.
-	if err := os.WriteFile(NotesPath(ticketDir), []byte(t.GetNotes()), 0o600); err != nil {
+	if err := os.WriteFile(NotesPath(ticketDir), []byte(t.GetNotes()), filePerm); err != nil {
 		return fmt.Errorf("writing notes.slowmo.md for %s: %w", shortID, err)
 	}
 
@@ -188,7 +234,7 @@ func writeTicketTree(
 
 	// Recurse into children.
 	for _, child := range children {
-		if err := writeTicketTree(baseDir, ticketDir, child, childrenByParent, timesByTicket, amountsByTicket, state, serverShortIDs, loc); err != nil {
+		if err := writeTicketTree(ticketDir, child, childrenByParent, timesByTicket, amountsByTicket, state, serverShortIDs, loc); err != nil {
 			return err
 		}
 	}
@@ -206,7 +252,7 @@ func trashRemovedTickets(baseDir string, state *State, serverShortIDs map[string
 		// We need to search for it since we don't track the full path in state.
 		trashBase := TrashDir(baseDir)
 
-		if err := os.MkdirAll(trashBase, 0o700); err != nil {
+		if err := os.MkdirAll(trashBase, dirPerm); err != nil {
 			return fmt.Errorf("creating trash directory: %w", err)
 		}
 
@@ -235,7 +281,7 @@ func trashRemovedTickets(baseDir string, state *State, serverShortIDs map[string
 func writeReports(baseDir string, executed []*api.ExecutedReport, state *State, loc *time.Location) error {
 	reportsDir := ReportsDir(baseDir)
 
-	if err := os.MkdirAll(reportsDir, 0o700); err != nil {
+	if err := os.MkdirAll(reportsDir, dirPerm); err != nil {
 		return fmt.Errorf("creating reports directory: %w", err)
 	}
 
@@ -252,7 +298,7 @@ func writeReports(baseDir string, executed []*api.ExecutedReport, state *State, 
 
 		data := slowmoreports.RenderMarkdown(r, loc)
 
-		if err := os.WriteFile(ReportPath(baseDir, name), data, 0o600); err != nil {
+		if err := os.WriteFile(ReportPath(baseDir, name), data, filePerm); err != nil {
 			return fmt.Errorf("writing report %s: %w", name, err)
 		}
 
@@ -285,7 +331,7 @@ func writeReports(baseDir string, executed []*api.ExecutedReport, state *State, 
 
 func trashReport(baseDir, name string) error {
 	trashBase := ReportsTrashDir(baseDir)
-	if err := os.MkdirAll(trashBase, 0o700); err != nil {
+	if err := os.MkdirAll(trashBase, dirPerm); err != nil {
 		return fmt.Errorf("creating trash directory: %w", err)
 	}
 
@@ -302,9 +348,9 @@ func trashReport(baseDir, name string) error {
 func findTicketDir(baseDir, shortID string) (string, bool) {
 	var result string
 
-	_ = filepath.WalkDir(baseDir, func(path string, d os.DirEntry, err error) error {
+	walkErr := filepath.WalkDir(baseDir, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
-			return nil
+			return nil //nolint:nilerr // skip unreadable entries and keep searching
 		}
 
 		if d.IsDir() && d.Name() == shortID && path != filepath.Join(baseDir, ".trash") {
@@ -320,6 +366,9 @@ func findTicketDir(baseDir, shortID string) (string, bool) {
 
 		return nil
 	})
+	if walkErr != nil {
+		slog.Warn("walking sync tree to locate ticket", "shortID", shortID, "error", walkErr)
+	}
 
 	return result, result != ""
 }

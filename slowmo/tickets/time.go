@@ -84,6 +84,7 @@ func ListTimes(c client.TimeClient, u ui.Interactor) error {
 	return nil
 }
 
+// AToTime converts an API time into the domain Time type.
 func AToTime(a *api.Time) Time {
 	t := Time{
 		ID:          a.GetId(),

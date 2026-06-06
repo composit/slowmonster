@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"errors"
+	"log/slog"
 	"os"
 
 	"github.com/cli/browser"
@@ -41,9 +42,12 @@ legacy username + password login instead (useful for local dev).`,
 				return ErrHTTPBaseURLRequired
 			}
 
-			host, _ := os.Hostname()
+			host, err := os.Hostname()
+			if err != nil {
+				slog.WarnContext(cmd.Context(), "could not determine hostname for client name", "error", err)
+			}
 
-			return auth.DeviceCodeLogin(auth.DeviceCodeConfig{
+			return auth.DeviceCodeLogin(cmd.Context(), auth.DeviceCodeConfig{
 				BaseURL:     baseURL,
 				ClientName:  host,
 				TokenFile:   app.Client.GetTokenFile(),

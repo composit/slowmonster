@@ -35,6 +35,7 @@ func Add(c client.AmountClient, u ui.Interactor, ticketID string, a float64, amo
 	return nil
 }
 
+// AToAmount converts an API amount into the domain Amount type.
 func AToAmount(a *api.Amount) Amount {
 	return Amount{
 		ID:          a.GetId(),
@@ -45,7 +46,7 @@ func AToAmount(a *api.Amount) Amount {
 	}
 }
 
-func amountToA(a Amount) *api.Amount {
+func amountToA(a *Amount) *api.Amount {
 	return &api.Amount{
 		TicketId:    a.TicketID,
 		Description: a.Description,

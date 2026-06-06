@@ -33,7 +33,7 @@ func GRPCStatusToMCPError(err error) error {
 		return &Error{Code: "internal", Message: err.Error()}
 	}
 
-	switch st.Code() {
+	switch st.Code() { //nolint:exhaustive // default intentionally maps all other gRPC codes to "internal"
 	case codes.NotFound:
 		return &Error{Code: "not_found", Message: st.Message()}
 	case codes.InvalidArgument:

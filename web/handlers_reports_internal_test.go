@@ -23,7 +23,7 @@ func TestReportDetailPartial_OmitsNavHeader(t *testing.T) {
 
 	h := newTestHandlers(t, time.Now)
 
-	r := httptest.NewRequest(http.MethodGet, "/reports/Weekly", http.NoBody)
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/reports/Weekly", http.NoBody)
 	w := httptest.NewRecorder()
 
 	h.render(w, r, "report_detail_partial.html", pageData{
@@ -48,7 +48,7 @@ func TestReportDetailPage_SingleNavHeader(t *testing.T) {
 
 	h := newTestHandlers(t, time.Now)
 
-	r := httptest.NewRequest(http.MethodGet, "/reports/Weekly", http.NoBody)
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/reports/Weekly", http.NoBody)
 	w := httptest.NewRecorder()
 
 	h.render(w, r, "report_detail_page.html", pageData{

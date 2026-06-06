@@ -38,7 +38,7 @@ func TestWriteReportsCreatesFiles(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	got, err := os.ReadFile(filepath.Join(baseDir, "reports", "weekly.md"))
+	got, err := os.ReadFile(filepath.Join(baseDir, "reports", "weekly.md")) //nolint:gosec // path built from test temp dir
 	if err != nil {
 		t.Fatalf("expected weekly.md to be written: %v", err)
 	}
@@ -81,7 +81,11 @@ func TestWriteReportsTrashesRemoved(t *testing.T) {
 		t.Errorf("expected stale removed from state.Reports; got %+v", state.Reports)
 	}
 
-	matches, _ := filepath.Glob(filepath.Join(baseDir, "reports", ".trash", "stale_*.md"))
+	matches, err := filepath.Glob(filepath.Join(baseDir, "reports", ".trash", "stale_*.md"))
+	if err != nil {
+		t.Fatalf("glob trashed files: %v", err)
+	}
+
 	if len(matches) != 1 {
 		t.Errorf("expected 1 trashed file, got %d (%v)", len(matches), matches)
 	}

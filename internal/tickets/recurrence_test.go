@@ -1,11 +1,13 @@
-package tickets
+package tickets_test
 
 import (
 	"testing"
 	"time"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
 
-func TestAddMonthsClamped(t *testing.T) {
+func TestAddMonthsClamped(t *testing.T) { //nolint:funlen // exhaustive table-driven test
 	t.Parallel()
 
 	tests := []struct {
@@ -68,7 +70,7 @@ func TestAddMonthsClamped(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			got := addMonthsClamped(tc.in, tc.months)
+			got := tickets.AddMonthsClamped(tc.in, tc.months)
 			if !got.Equal(tc.want) {
 				t.Errorf("got %v, want %v", got, tc.want)
 			}
@@ -115,7 +117,7 @@ func TestAddYearsClamped(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			got := addYearsClamped(tc.in, tc.years)
+			got := tickets.AddYearsClamped(tc.in, tc.years)
 			if !got.Equal(tc.want) {
 				t.Errorf("got %v, want %v", got, tc.want)
 			}
@@ -149,7 +151,7 @@ func TestAdvance(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			got := advance(anchor, tc.n, tc.count, tc.unit)
+			got := tickets.Advance(anchor, tc.n, tc.count, tc.unit)
 			if !got.Equal(tc.want) {
 				t.Errorf("got %v, want %v", got, tc.want)
 			}
@@ -157,7 +159,7 @@ func TestAdvance(t *testing.T) {
 	}
 }
 
-func TestApplyRecurrence(t *testing.T) {
+func TestApplyRecurrence(t *testing.T) { //nolint:funlen,cyclop // many independent subtest scenarios
 	t.Parallel()
 
 	int64p := func(i int64) *int64 { return &i }
@@ -171,7 +173,7 @@ func TestApplyRecurrence(t *testing.T) {
 		anchor := time.Date(2025, time.January, 1, 9, 0, 0, 0, time.UTC)
 		now := time.Date(2025, time.January, 5, 9, 0, 1, 0, time.UTC) // strictly past 9:00 on Jan 5
 
-		ticket := Ticket{
+		ticket := tickets.Ticket{
 			StartTime:       timep(anchor),
 			StartTimeAnchor: timep(anchor),
 			RecurrenceCount: int64p(1),
@@ -181,7 +183,7 @@ func TestApplyRecurrence(t *testing.T) {
 			Order:           float64p(1.5),
 		}
 
-		applyRecurrence(&ticket, now)
+		tickets.ApplyRecurrence(&ticket, now)
 
 		if ticket.StartTime == nil || !ticket.StartTime.Equal(time.Date(2025, time.January, 6, 9, 0, 0, 0, time.UTC)) {
 			t.Errorf("StartTime: got %v, want 2025-01-06 09:00", ticket.StartTime)
@@ -210,14 +212,14 @@ func TestApplyRecurrence(t *testing.T) {
 		anchor := time.Date(2025, time.January, 30, 0, 0, 0, 0, time.UTC)
 
 		// First completion on Feb 1.
-		first := Ticket{
+		first := tickets.Ticket{
 			StartTime:       timep(anchor),
 			StartTimeAnchor: timep(anchor),
 			RecurrenceCount: int64p(1),
 			RecurrenceUnit:  strp("month"),
 			CompletedAt:     timep(time.Date(2025, time.February, 1, 0, 0, 0, 0, time.UTC)),
 		}
-		applyRecurrence(&first, time.Date(2025, time.February, 1, 0, 0, 0, 0, time.UTC))
+		tickets.ApplyRecurrence(&first, time.Date(2025, time.February, 1, 0, 0, 0, 0, time.UTC))
 
 		want1 := time.Date(2025, time.February, 28, 0, 0, 0, 0, time.UTC)
 		if !first.StartTime.Equal(want1) {
@@ -229,14 +231,14 @@ func TestApplyRecurrence(t *testing.T) {
 		}
 
 		// Second completion on Mar 1 — anchor is still Jan 30.
-		second := Ticket{
+		second := tickets.Ticket{
 			StartTime:       timep(want1),
 			StartTimeAnchor: timep(anchor),
 			RecurrenceCount: int64p(1),
 			RecurrenceUnit:  strp("month"),
 			CompletedAt:     timep(time.Date(2025, time.March, 1, 0, 0, 0, 0, time.UTC)),
 		}
-		applyRecurrence(&second, time.Date(2025, time.March, 1, 0, 0, 0, 0, time.UTC))
+		tickets.ApplyRecurrence(&second, time.Date(2025, time.March, 1, 0, 0, 0, 0, time.UTC))
 
 		want2 := time.Date(2025, time.March, 30, 0, 0, 0, 0, time.UTC)
 		if !second.StartTime.Equal(want2) {
@@ -249,14 +251,14 @@ func TestApplyRecurrence(t *testing.T) {
 
 		anchor := time.Date(2024, time.February, 29, 0, 0, 0, 0, time.UTC)
 
-		ticket := Ticket{
+		ticket := tickets.Ticket{
 			StartTime:       timep(anchor),
 			StartTimeAnchor: timep(anchor),
 			RecurrenceCount: int64p(1),
 			RecurrenceUnit:  strp("year"),
 			CompletedAt:     timep(time.Date(2024, time.March, 1, 0, 0, 0, 0, time.UTC)),
 		}
-		applyRecurrence(&ticket, time.Date(2024, time.March, 1, 0, 0, 0, 0, time.UTC))
+		tickets.ApplyRecurrence(&ticket, time.Date(2024, time.March, 1, 0, 0, 0, 0, time.UTC))
 
 		want := time.Date(2025, time.February, 28, 0, 0, 0, 0, time.UTC)
 		if !ticket.StartTime.Equal(want) {
@@ -271,7 +273,7 @@ func TestApplyRecurrence(t *testing.T) {
 		dueAnchor := time.Date(2025, time.January, 16, 0, 0, 0, 0, time.UTC)
 		now := time.Date(2025, time.January, 20, 0, 0, 0, 0, time.UTC)
 
-		ticket := Ticket{
+		ticket := tickets.Ticket{
 			StartTime:       timep(startAnchor),
 			StartTimeAnchor: timep(startAnchor),
 			DueDate:         timep(dueAnchor),
@@ -280,7 +282,7 @@ func TestApplyRecurrence(t *testing.T) {
 			RecurrenceUnit:  strp("week"),
 			CompletedAt:     timep(now),
 		}
-		applyRecurrence(&ticket, now)
+		tickets.ApplyRecurrence(&ticket, now)
 
 		// Start needs N=3 (Jan 22) to be > Jan 20; due is fine at N=1 (Jan 23).
 		// We pick the larger N=3, so both advance by 3 weeks.
@@ -308,14 +310,14 @@ func TestApplyRecurrence(t *testing.T) {
 		anchor := time.Date(2025, time.January, 1, 0, 0, 0, 0, time.UTC)
 		now := time.Date(2025, time.January, 5, 0, 0, 0, 0, time.UTC)
 
-		ticket := Ticket{
+		ticket := tickets.Ticket{
 			DueDate:         timep(anchor),
 			DueDateAnchor:   timep(anchor),
 			RecurrenceCount: int64p(1),
 			RecurrenceUnit:  strp("day"),
 			CompletedAt:     timep(now),
 		}
-		applyRecurrence(&ticket, now)
+		tickets.ApplyRecurrence(&ticket, now)
 
 		if ticket.StartTime != nil {
 			t.Errorf("StartTime should stay nil, got %v", ticket.StartTime)
@@ -328,7 +330,7 @@ func TestApplyRecurrence(t *testing.T) {
 	})
 }
 
-func TestApplyAnchorLifecycle(t *testing.T) {
+func TestApplyAnchorLifecycle(t *testing.T) { //nolint:funlen // exhaustive table-driven test
 	t.Parallel()
 
 	jan1 := time.Date(2025, time.January, 1, 9, 0, 0, 0, time.UTC)
@@ -342,13 +344,13 @@ func TestApplyAnchorLifecycle(t *testing.T) {
 		wantStartAnchor *time.Time
 		wantDueAnchor   *time.Time
 		name            string
-		old             Ticket
-		merged          Ticket
+		old             tickets.Ticket
+		merged          tickets.Ticket
 	}{
 		{
 			name: "recurrence newly added with start_time snapshots anchor",
-			old:  Ticket{StartTime: timep(jan1)},
-			merged: Ticket{
+			old:  tickets.Ticket{StartTime: timep(jan1)},
+			merged: tickets.Ticket{
 				StartTime:       timep(jan1),
 				RecurrenceCount: int64p(1),
 				RecurrenceUnit:  strp("month"),
@@ -358,8 +360,8 @@ func TestApplyAnchorLifecycle(t *testing.T) {
 		},
 		{
 			name: "recurrence newly added with due_date snapshots anchor",
-			old:  Ticket{DueDate: timep(feb1)},
-			merged: Ticket{
+			old:  tickets.Ticket{DueDate: timep(feb1)},
+			merged: tickets.Ticket{
 				DueDate:         timep(feb1),
 				RecurrenceCount: int64p(2),
 				RecurrenceUnit:  strp("week"),
@@ -369,13 +371,13 @@ func TestApplyAnchorLifecycle(t *testing.T) {
 		},
 		{
 			name: "recurrence removed clears anchors",
-			old: Ticket{
+			old: tickets.Ticket{
 				StartTime:       timep(jan1),
 				StartTimeAnchor: timep(jan1),
 				RecurrenceCount: int64p(1),
 				RecurrenceUnit:  strp("day"),
 			},
-			merged: Ticket{
+			merged: tickets.Ticket{
 				StartTime:       timep(jan1),
 				StartTimeAnchor: timep(jan1), // stale carryover from old, should be cleared
 			},
@@ -384,13 +386,13 @@ func TestApplyAnchorLifecycle(t *testing.T) {
 		},
 		{
 			name: "start_time changed under active recurrence updates anchor",
-			old: Ticket{
+			old: tickets.Ticket{
 				StartTime:       timep(jan1),
 				StartTimeAnchor: timep(jan1),
 				RecurrenceCount: int64p(1),
 				RecurrenceUnit:  strp("month"),
 			},
-			merged: Ticket{
+			merged: tickets.Ticket{
 				StartTime:       timep(feb1),
 				StartTimeAnchor: timep(jan1), // user input never carries anchor; it's old's value pre-lifecycle
 				RecurrenceCount: int64p(1),
@@ -401,7 +403,7 @@ func TestApplyAnchorLifecycle(t *testing.T) {
 		},
 		{
 			name: "start_time cleared under active recurrence clears its anchor only",
-			old: Ticket{
+			old: tickets.Ticket{
 				StartTime:       timep(jan1),
 				StartTimeAnchor: timep(jan1),
 				DueDate:         timep(feb1),
@@ -409,7 +411,7 @@ func TestApplyAnchorLifecycle(t *testing.T) {
 				RecurrenceCount: int64p(1),
 				RecurrenceUnit:  strp("month"),
 			},
-			merged: Ticket{
+			merged: tickets.Ticket{
 				DueDate:         timep(feb1),
 				RecurrenceCount: int64p(1),
 				RecurrenceUnit:  strp("month"),
@@ -419,7 +421,7 @@ func TestApplyAnchorLifecycle(t *testing.T) {
 		},
 		{
 			name: "due_date cleared under active recurrence clears its anchor only",
-			old: Ticket{
+			old: tickets.Ticket{
 				StartTime:       timep(jan1),
 				StartTimeAnchor: timep(jan1),
 				DueDate:         timep(feb1),
@@ -427,7 +429,7 @@ func TestApplyAnchorLifecycle(t *testing.T) {
 				RecurrenceCount: int64p(1),
 				RecurrenceUnit:  strp("month"),
 			},
-			merged: Ticket{
+			merged: tickets.Ticket{
 				StartTime:       timep(jan1),
 				RecurrenceCount: int64p(1),
 				RecurrenceUnit:  strp("month"),
@@ -437,13 +439,13 @@ func TestApplyAnchorLifecycle(t *testing.T) {
 		},
 		{
 			name: "unchanged ticket keeps anchors",
-			old: Ticket{
+			old: tickets.Ticket{
 				StartTime:       timep(jan1),
 				StartTimeAnchor: timep(jan1),
 				RecurrenceCount: int64p(1),
 				RecurrenceUnit:  strp("month"),
 			},
-			merged: Ticket{
+			merged: tickets.Ticket{
 				StartTime:       timep(jan1),
 				StartTimeAnchor: timep(jan1),
 				RecurrenceCount: int64p(1),
@@ -454,8 +456,8 @@ func TestApplyAnchorLifecycle(t *testing.T) {
 		},
 		{
 			name: "no recurrence and no anchors stays clean",
-			old:  Ticket{StartTime: timep(jan1)},
-			merged: Ticket{
+			old:  tickets.Ticket{StartTime: timep(jan1)},
+			merged: tickets.Ticket{
 				StartTime: timep(feb1),
 			},
 			wantStartAnchor: nil,
@@ -468,13 +470,13 @@ func TestApplyAnchorLifecycle(t *testing.T) {
 			t.Parallel()
 
 			merged := tc.merged
-			applyAnchorLifecycle(&tc.old, &merged)
+			tickets.ApplyAnchorLifecycle(&tc.old, &merged)
 
-			if !timeEqualPtr(merged.StartTimeAnchor, tc.wantStartAnchor) {
+			if !tickets.TimeEqualPtr(merged.StartTimeAnchor, tc.wantStartAnchor) {
 				t.Errorf("StartTimeAnchor: got %v, want %v", merged.StartTimeAnchor, tc.wantStartAnchor)
 			}
 
-			if !timeEqualPtr(merged.DueDateAnchor, tc.wantDueAnchor) {
+			if !tickets.TimeEqualPtr(merged.DueDateAnchor, tc.wantDueAnchor) {
 				t.Errorf("DueDateAnchor: got %v, want %v", merged.DueDateAnchor, tc.wantDueAnchor)
 			}
 		})

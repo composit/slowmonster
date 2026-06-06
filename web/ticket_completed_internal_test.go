@@ -36,7 +36,7 @@ func TestCompletedControlRequest(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			r := httptest.NewRequest(http.MethodPost, "/tickets/"+id.String()+"/complete", http.NoBody)
+			r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/tickets/"+id.String()+"/complete", http.NoBody)
 			if tc.target != "" {
 				r.Header.Set("Hx-Target", tc.target)
 			}
@@ -56,7 +56,7 @@ func TestTicketCompletedControl_RendersUnchecked(t *testing.T) {
 	h := newTestHandlers(t, time.Now)
 
 	id := uuid.New()
-	r := httptest.NewRequest(http.MethodGet, "/tickets/"+id.String(), http.NoBody)
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/tickets/"+id.String(), http.NoBody)
 	w := httptest.NewRecorder()
 
 	h.render(w, r, "ticket_completed_control", pageData{Ticket: &tickets.Ticket{ID: id}})
@@ -90,7 +90,7 @@ func TestTicketCompletedControl_RendersChecked(t *testing.T) {
 
 	id := uuid.New()
 	now := time.Now()
-	r := httptest.NewRequest(http.MethodGet, "/tickets/"+id.String(), http.NoBody)
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/tickets/"+id.String(), http.NoBody)
 	w := httptest.NewRecorder()
 
 	h.render(w, r, "ticket_completed_control", pageData{Ticket: &tickets.Ticket{ID: id, CompletedAt: &now}})

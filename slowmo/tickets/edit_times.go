@@ -77,6 +77,8 @@ func submitTimeCreates(c client.TimeClient, wg *sync.WaitGroup, ec chan<- error,
 	}
 }
 
+// SubmitTimeUpdatesAsync sends time updates concurrently, reporting any
+// failures on ec and tracking outstanding work on wg.
 func SubmitTimeUpdatesAsync(c client.TimeClient, wg *sync.WaitGroup, ec chan<- error, updates []Time) {
 	for _, t := range updates {
 		wg.Add(1)
@@ -105,6 +107,8 @@ func submitTimeDeletes(c client.TimeClient, wg *sync.WaitGroup, ec chan<- error,
 	}
 }
 
+// SubmitTimeUpdates applies the creates, updates, and deletes in d, returning
+// a combined error if any individual operation fails.
 func SubmitTimeUpdates(c client.TimeClient, d TimeDiff) error {
 	//nolint:godox // known improvement
 	// TODO combine all this into one call
@@ -286,6 +290,8 @@ type TimeDiff struct {
 	Deletes []Time
 }
 
+// DiffTimes compares the original times ot with the new times nt and returns
+// the creates, updates, and deletes needed to reconcile them.
 func DiffTimes(ot, nt []Time) TimeDiff {
 	td := TimeDiff{
 		Deletes: findTimeDeletes(ot, nt),
@@ -349,6 +355,7 @@ OUTER:
 	return d
 }
 
+// DisplayTimeDiff prints a human-readable summary of the time diff to the user.
 func DisplayTimeDiff(u ui.Interactor, td TimeDiff) {
 	if len(td.Creates)+len(td.Updates)+len(td.Deletes) == 0 {
 		return

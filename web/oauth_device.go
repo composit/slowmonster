@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/google/uuid"
+
 	"git.sr.ht/~mr_mattr/slowmonster/internal/devicecodes"
 )
 
@@ -47,7 +49,7 @@ func (h *handlers) oauthDeviceCode(w http.ResponseWriter, r *http.Request) {
 		VerificationURI:         verifBase,
 		VerificationURIComplete: verifBase + "?code=" + devicecodes.FormatUserCode(result.UserCodePlain),
 		ExpiresIn:               int(devicecodes.DeviceCodeTTL.Seconds()),
-		Interval:                int(h.pollIntervalSeconds),
+		Interval:                h.pollIntervalSeconds,
 	}
 
 	slog.InfoContext(
@@ -57,7 +59,7 @@ func (h *handlers) oauthDeviceCode(w http.ResponseWriter, r *http.Request) {
 		"client_name", body.ClientName,
 	)
 
-	writeJSON(w, http.StatusOK, resp)
+	writeJSON(w, resp)
 }
 
 type tokenSuccess struct {
@@ -66,8 +68,9 @@ type tokenSuccess struct {
 }
 
 func (h *handlers) oauthTokenDeviceCode(w http.ResponseWriter, r *http.Request) {
-	deviceCode := r.FormValue("device_code")
+	r.Body = http.MaxBytesReader(w, r.Body, maxFormBodyBytes)
 
+	deviceCode := r.FormValue("device_code")
 	if deviceCode == "" {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_request", "")
 
@@ -76,40 +79,14 @@ func (h *handlers) oauthTokenDeviceCode(w http.ResponseWriter, r *http.Request) 
 
 	hash := devicecodes.HashDeviceCode(deviceCode)
 
-	row, err := devicecodes.LookupByDeviceCodeHash(r.Context(), hash)
-	switch {
-	case errors.Is(err, devicecodes.ErrNotFound):
-		writeOAuthError(w, http.StatusBadRequest, "expired_token", "")
-
-		return
-	case errors.Is(err, devicecodes.ErrExpired):
-		_ = devicecodes.DeleteByID(r.Context(), row.ID)
-
-		h.pollGuard.Forget(string(hash))
-		writeOAuthError(w, http.StatusBadRequest, "expired_token", "")
-
-		return
-	case errors.Is(err, devicecodes.ErrAlreadyDenied):
-		_ = devicecodes.DeleteByID(r.Context(), row.ID)
-
-		h.pollGuard.Forget(string(hash))
-		writeOAuthError(w, http.StatusBadRequest, "access_denied", "")
-
-		return
-	case err != nil:
-		h.serverError(w, "looking up device code", err)
-
+	row, ok := h.lookupDeviceCode(w, r, hash)
+	if !ok {
 		return
 	}
 
-	if ok, _ := h.pollGuard.Allow(string(hash)); !ok {
-		h.pollGuard.Bump(string(hash))
-		writeOAuthError(w, http.StatusBadRequest, "slow_down", "")
-
+	if blocked := h.guardDevicePoll(w, hash); blocked {
 		return
 	}
-
-	h.pollGuard.Recorded(string(hash))
 
 	if row.ApprovedAt == nil {
 		writeOAuthError(w, http.StatusBadRequest, "authorization_pending", "")
@@ -117,7 +94,67 @@ func (h *handlers) oauthTokenDeviceCode(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	plain, tok, redeemErr := devicecodes.RedeemTx(r.Context(), row.ID)
+	h.completeDeviceToken(w, r, row.ID, hash)
+}
+
+// lookupDeviceCode loads the device-code row, translating not-found / expired /
+// denied states into the appropriate OAuth error response. ok is false when a
+// response has already been written.
+func (h *handlers) lookupDeviceCode(
+	w http.ResponseWriter, r *http.Request, hash []byte,
+) (devicecodes.DeviceCode, bool) {
+	row, err := devicecodes.LookupByDeviceCodeHash(r.Context(), hash)
+	switch {
+	case errors.Is(err, devicecodes.ErrNotFound):
+		writeOAuthError(w, http.StatusBadRequest, "expired_token", "")
+
+		return row, false
+	case errors.Is(err, devicecodes.ErrExpired):
+		h.deleteDeviceCode(r, row.ID, hash)
+		writeOAuthError(w, http.StatusBadRequest, "expired_token", "")
+
+		return row, false
+	case errors.Is(err, devicecodes.ErrAlreadyDenied):
+		h.deleteDeviceCode(r, row.ID, hash)
+		writeOAuthError(w, http.StatusBadRequest, "access_denied", "")
+
+		return row, false
+	case err != nil:
+		h.serverError(w, "looking up device code", err)
+
+		return row, false
+	}
+
+	return row, true
+}
+
+// deleteDeviceCode removes a spent device-code row and forgets its poll guard.
+func (h *handlers) deleteDeviceCode(r *http.Request, id uuid.UUID, hash []byte) {
+	if delErr := devicecodes.DeleteByID(r.Context(), id); delErr != nil {
+		slog.WarnContext(r.Context(), "deleting device code", "error", delErr)
+	}
+
+	h.pollGuard.Forget(string(hash))
+}
+
+// guardDevicePoll enforces the polling interval. It returns true (and writes a
+// slow_down response) when the caller is polling too fast.
+func (h *handlers) guardDevicePoll(w http.ResponseWriter, hash []byte) bool {
+	if ok, _ := h.pollGuard.Allow(string(hash)); !ok {
+		h.pollGuard.Bump(string(hash))
+		writeOAuthError(w, http.StatusBadRequest, "slow_down", "")
+
+		return true
+	}
+
+	h.pollGuard.Recorded(string(hash))
+
+	return false
+}
+
+// completeDeviceToken redeems an approved device code and returns the access token.
+func (h *handlers) completeDeviceToken(w http.ResponseWriter, r *http.Request, rowID uuid.UUID, hash []byte) {
+	plain, tok, redeemErr := devicecodes.RedeemTx(r.Context(), rowID)
 	if redeemErr != nil {
 		switch {
 		case errors.Is(redeemErr, devicecodes.ErrExpired):
@@ -142,7 +179,7 @@ func (h *handlers) oauthTokenDeviceCode(w http.ResponseWriter, r *http.Request) 
 		"user_id", tok.UserID,
 	)
 
-	writeJSON(w, http.StatusOK, tokenSuccess{
+	writeJSON(w, tokenSuccess{
 		AccessToken: plain,
 		TokenType:   "bearer",
 	})

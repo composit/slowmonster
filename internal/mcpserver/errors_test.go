@@ -1,12 +1,17 @@
-package mcpserver
+package mcpserver_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/mcpserver"
 )
+
+var errRandomPlain = errors.New("random plain error")
 
 func TestGRPCStatusToMCPError(t *testing.T) {
 	t.Parallel()
@@ -24,14 +29,14 @@ func TestGRPCStatusToMCPError(t *testing.T) {
 		{"Unauthenticated", status.Error(codes.Unauthenticated, "expired"), "unauthenticated", "expired"},
 		{"PermissionDenied", status.Error(codes.PermissionDenied, "scope missing"), "permission_denied", "scope missing"},
 		{"Internal", status.Error(codes.Internal, "db down"), "internal", "db down"},
-		{"non-grpc", errors.New("random plain error"), "internal", "random plain error"},
+		{"non-grpc", errRandomPlain, "internal", "random plain error"},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			got := GRPCStatusToMCPError(tc.in)
+			got := mcpserver.GRPCStatusToMCPError(tc.in)
 			if tc.in == nil {
 				if got != nil {
 					t.Fatalf("nil input must produce nil output, got %v", got)
@@ -44,7 +49,7 @@ func TestGRPCStatusToMCPError(t *testing.T) {
 				t.Fatalf("non-nil input must produce non-nil output")
 			}
 
-			var mcpErr *Error
+			var mcpErr *mcpserver.Error
 			if !errors.As(got, &mcpErr) {
 				t.Fatalf("returned error is not *Error: %T", got)
 			}
@@ -53,23 +58,9 @@ func TestGRPCStatusToMCPError(t *testing.T) {
 				t.Fatalf("code = %q, want %q", mcpErr.Code, tc.wantCode)
 			}
 
-			if tc.wantMatch != "" && !contains(mcpErr.Message, tc.wantMatch) {
+			if tc.wantMatch != "" && !strings.Contains(mcpErr.Message, tc.wantMatch) {
 				t.Fatalf("message %q did not contain %q", mcpErr.Message, tc.wantMatch)
 			}
 		})
 	}
-}
-
-func contains(s, sub string) bool {
-	return len(s) >= len(sub) && (s == sub || (len(s) > 0 && (indexOf(s, sub) >= 0)))
-}
-
-func indexOf(s, sub string) int {
-	for i := 0; i+len(sub) <= len(s); i++ {
-		if s[i:i+len(sub)] == sub {
-			return i
-		}
-	}
-
-	return -1
 }

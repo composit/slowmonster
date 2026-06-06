@@ -26,8 +26,8 @@ func (s *Server) GetAmounts(q *AmountQuery, stream AmountServ_GetAmountsServer) 
 		return fmt.Errorf("getting amounts by user ID: %w", err)
 	}
 
-	for _, n := range a {
-		if sendErr := stream.Send(amountToA(&n)); sendErr != nil {
+	for i := range a {
+		if sendErr := stream.Send(amountToA(&a[i])); sendErr != nil {
 			return fmt.Errorf("sending amount: %w", sendErr)
 		}
 	}

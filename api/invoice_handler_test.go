@@ -29,7 +29,7 @@ func TestInvoiceToProtoCopiesAllFields(t *testing.T) {
 		},
 	}
 
-	got := invoiceToProto(in)
+	got := invoiceToProto(&in)
 
 	if got.GetTicketId() != parentID.String() {
 		t.Errorf("ticket id: got %q want %q", got.GetTicketId(), parentID.String())
@@ -73,7 +73,7 @@ func TestInvoiceToProtoEmptyLinesYieldsEmptySlice(t *testing.T) {
 		TicketDescription: "x",
 	}
 
-	got := invoiceToProto(in)
+	got := invoiceToProto(&in)
 	if got.GetLines() == nil {
 		t.Fatal("lines: got nil, want empty non-nil slice")
 	}

@@ -9,12 +9,10 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/reports"
 )
 
-func TestRenderMarkdownAllCombinations(t *testing.T) {
-	t.Parallel()
-
+func allCombinationsReport() *api.ExecutedReport {
 	generated := time.Date(2026, 4, 28, 14, 30, 0, 0, time.UTC)
 
-	exec := &api.ExecutedReport{
+	return &api.ExecutedReport{
 		Name:        "weekly-review",
 		GeneratedAt: generated.UnixNano(),
 		Entries: []*api.ExecutedEntry{
@@ -56,8 +54,12 @@ func TestRenderMarkdownAllCombinations(t *testing.T) {
 			},
 		},
 	}
+}
 
-	got := string(reports.RenderMarkdown(exec, time.UTC))
+func TestRenderMarkdownAllCombinations(t *testing.T) {
+	t.Parallel()
+
+	got := string(reports.RenderMarkdown(allCombinationsReport(), time.UTC))
 
 	wantSubstrings := []string{
 		"# weekly-review",

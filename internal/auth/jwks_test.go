@@ -10,7 +10,7 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/internal/auth"
 )
 
-func TestJWKS_SingleECP521Key(t *testing.T) {
+func TestJWKS_SingleECP521Key(t *testing.T) { //nolint:cyclop // sequential field-by-field JWK assertions
 	t.Parallel()
 
 	priv, err := ecdsa.GenerateKey(elliptic.P521(), rand.Reader)
@@ -69,8 +69,15 @@ func TestJWKS_KidStableForSameKey(t *testing.T) {
 		t.Fatalf("genkey: %v", err)
 	}
 
-	_, kid1, _ := auth.JWKS(&priv.PublicKey)
-	_, kid2, _ := auth.JWKS(&priv.PublicKey)
+	_, kid1, err := auth.JWKS(&priv.PublicKey)
+	if err != nil {
+		t.Fatalf("JWKS (first): %v", err)
+	}
+
+	_, kid2, err := auth.JWKS(&priv.PublicKey)
+	if err != nil {
+		t.Fatalf("JWKS (second): %v", err)
+	}
 
 	if kid1 != kid2 {
 		t.Fatalf("kid not stable: %q vs %q", kid1, kid2)

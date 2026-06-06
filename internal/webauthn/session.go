@@ -10,6 +10,9 @@ import (
 	"github.com/google/uuid"
 )
 
+// sessionIDBytes is the number of random bytes in a session ID.
+const sessionIDBytes = 16
+
 // Entry is what we stash between begin and finish.
 type Entry struct {
 	expiresAt time.Time
@@ -37,7 +40,7 @@ func NewSessions(ttl time.Duration) *Sessions {
 		stop:    make(chan struct{}),
 	}
 
-	sweepEvery := min(2*ttl, time.Minute)
+	sweepEvery := min(2*ttl, time.Minute) //nolint:mnd // sweep at twice the TTL, capped at one minute
 
 	go s.sweep(sweepEvery)
 
@@ -105,7 +108,7 @@ func (s *Sessions) sweep(interval time.Duration) {
 }
 
 func newSessionID() string {
-	buf := make([]byte, 16)
+	buf := make([]byte, sessionIDBytes)
 	if _, err := rand.Read(buf); err != nil {
 		panic(err)
 	}

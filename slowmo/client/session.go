@@ -124,9 +124,7 @@ func (s *Session) UnaryInterceptor(
 }
 
 // StreamInterceptor adds request metadata to the streaming request.
-//
-//nolint:ireturn // required by gRPC streamer interface
-func (s *Session) StreamInterceptor(
+func (s *Session) StreamInterceptor( //nolint:ireturn // required by the grpc.Streamer interface
 	ctx context.Context,
 	desc *grpc.StreamDesc,
 	cc *grpc.ClientConn,
@@ -139,7 +137,12 @@ func (s *Session) StreamInterceptor(
 
 func expandHome(path string) (string, error) {
 	if path == "~" {
-		return os.UserHomeDir()
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", fmt.Errorf("failed to get home dir: %w", err)
+		}
+
+		return home, nil
 	}
 
 	if strings.HasPrefix(path, "~/") {

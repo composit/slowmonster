@@ -1,8 +1,10 @@
-package recovery
+package recovery_test
 
 import (
 	"testing"
 	"time"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/recovery"
 )
 
 func TestLimiter_AllowsBelowThreshold(t *testing.T) {
@@ -10,7 +12,7 @@ func TestLimiter_AllowsBelowThreshold(t *testing.T) {
 
 	now := time.Unix(1_000_000, 0)
 	clock := func() time.Time { return now }
-	l := NewLimiter(clock)
+	l := recovery.NewLimiter(clock)
 
 	for i := range 4 {
 		if !l.Allow("alice") {
@@ -30,7 +32,7 @@ func TestLimiter_BlocksAtThreshold(t *testing.T) {
 
 	now := time.Unix(1_000_000, 0)
 	clock := func() time.Time { return now }
-	l := NewLimiter(clock)
+	l := recovery.NewLimiter(clock)
 
 	for i := range 5 {
 		if !l.Allow("alice") {
@@ -51,7 +53,7 @@ func TestLimiter_ClearsOldFailuresOutsideWindow(t *testing.T) {
 	now := time.Unix(1_000_000, 0)
 	cur := now
 	clock := func() time.Time { return cur }
-	l := NewLimiter(clock)
+	l := recovery.NewLimiter(clock)
 
 	for range 5 {
 		_ = l.Allow("alice")
@@ -75,7 +77,7 @@ func TestLimiter_PerUsername(t *testing.T) {
 
 	now := time.Unix(1_000_000, 0)
 	clock := func() time.Time { return now }
-	l := NewLimiter(clock)
+	l := recovery.NewLimiter(clock)
 
 	for range 5 {
 		_ = l.Allow("alice")
@@ -97,7 +99,7 @@ func TestLimiter_OldFailuresOutsideSlidingWindowDontCount(t *testing.T) {
 	now := time.Unix(1_000_000, 0)
 	cur := now
 	clock := func() time.Time { return cur }
-	l := NewLimiter(clock)
+	l := recovery.NewLimiter(clock)
 
 	// Four failures right now.
 	for range 4 {
@@ -122,7 +124,7 @@ func TestLimiter_RecordSuccessClearsState(t *testing.T) {
 
 	now := time.Unix(1_000_000, 0)
 	clock := func() time.Time { return now }
-	l := NewLimiter(clock)
+	l := recovery.NewLimiter(clock)
 
 	for range 4 {
 		_ = l.Allow("alice")

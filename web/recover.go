@@ -16,6 +16,7 @@ func (h *handlers) recoverPage(w http.ResponseWriter, r *http.Request) {
 const recoverGenericError = "Invalid recovery code or username."
 
 func (h *handlers) recoverSubmit(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxFormBodyBytes)
 	username := r.FormValue("username")
 	code := r.FormValue("code")
 

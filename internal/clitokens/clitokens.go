@@ -35,12 +35,12 @@ const TokenPrefix = "slm_"
 
 const tokenRandomBytes = 32
 
-var tokenEncoding = base32.StdEncoding.WithPadding(base32.NoPadding)
-
 // Generate returns a fresh token plaintext and its SHA-256 hash. The hash
 // is what should be stored; the plaintext is returned to the CLI exactly
 // once and never persisted.
-func Generate() (string, []byte, error) {
+func Generate() (string, []byte, error) { //nolint:gocritic // unnamedResult: (plaintext, hash, error) result types are self-evident
+	tokenEncoding := base32.StdEncoding.WithPadding(base32.NoPadding)
+
 	buf := make([]byte, tokenRandomBytes)
 	if _, err := rand.Read(buf); err != nil {
 		return "", nil, fmt.Errorf("clitokens: rand: %w", err)

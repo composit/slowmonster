@@ -1,6 +1,7 @@
 package tickets
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"sort"
@@ -9,6 +10,18 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
 )
+
+// Errors returned while matching edited child entries against existing children.
+var (
+	// ErrNoMatchingChild is returned when a short ID matches no existing child.
+	ErrNoMatchingChild = errors.New("no existing child matches short ID")
+	// ErrAmbiguousShortID is returned when a short ID matches multiple children
+	// and the description does not disambiguate them.
+	ErrAmbiguousShortID = errors.New("ambiguous short ID")
+)
+
+// midpointDivisor halves the gap between two neighboring order values.
+const midpointDivisor = 2.0
 
 var childShortIDRe = regexp.MustCompile(`^([0-9a-f]{8}): (.+)$`)
 
@@ -38,7 +51,7 @@ func matchChild(shortID, desc string, children []ChildInfo, alreadyMatched map[s
 	}
 
 	if len(candidates) == 0 {
-		return ChildInfo{}, fmt.Errorf("no existing child matches short ID %q", shortID)
+		return ChildInfo{}, fmt.Errorf("%w: %q", ErrNoMatchingChild, shortID)
 	}
 
 	if len(candidates) == 1 {
@@ -51,7 +64,7 @@ func matchChild(shortID, desc string, children []ChildInfo, alreadyMatched map[s
 		}
 	}
 
-	return ChildInfo{}, fmt.Errorf("ambiguous short ID %q with description %q: no exact match", shortID, desc)
+	return ChildInfo{}, fmt.Errorf("%w: %q with description %q has no exact match", ErrAmbiguousShortID, shortID, desc)
 }
 
 // CalculateOrderValues computes optimal order values for a list of items,
@@ -167,29 +180,12 @@ func longestNonDecreasingSubseq(seq []seqEntry) []int {
 }
 
 func orderBetween(items []OrderItem, i int, inPlace []bool) float64 {
-	var prevOrder, nextOrder *float64
-
-	for j := i - 1; j >= 0; j-- {
-		if inPlace[j] || items[j].Changed {
-			o := items[j].NewOrder
-			prevOrder = &o
-
-			break
-		}
-	}
-
-	for j := i + 1; j < len(items); j++ {
-		if inPlace[j] {
-			o := *items[j].ExistingOrder
-			nextOrder = &o
-
-			break
-		}
-	}
+	prevOrder := findPrevOrder(items, i, inPlace)
+	nextOrder := findNextOrder(items, i, inPlace)
 
 	switch {
 	case prevOrder != nil && nextOrder != nil:
-		return (*prevOrder + *nextOrder) / 2
+		return (*prevOrder + *nextOrder) / midpointDivisor
 	case prevOrder != nil:
 		return *prevOrder + 1.0
 	case nextOrder != nil:
@@ -197,6 +193,34 @@ func orderBetween(items []OrderItem, i int, inPlace []bool) float64 {
 	default:
 		return float64(i + 1)
 	}
+}
+
+// findPrevOrder returns the order value of the nearest preceding item that is
+// already placed (in place or changed), or nil if there is none.
+func findPrevOrder(items []OrderItem, i int, inPlace []bool) *float64 {
+	for j := i - 1; j >= 0; j-- {
+		if inPlace[j] || items[j].Changed {
+			o := items[j].NewOrder
+
+			return &o
+		}
+	}
+
+	return nil
+}
+
+// findNextOrder returns the existing order value of the nearest following item
+// that stays in place, or nil if there is none.
+func findNextOrder(items []OrderItem, i int, inPlace []bool) *float64 {
+	for j := i + 1; j < len(items); j++ {
+		if inPlace[j] {
+			o := *items[j].ExistingOrder
+
+			return &o
+		}
+	}
+
+	return nil
 }
 
 // FormatChildEntries formats child tickets as "shortID: description" strings.
@@ -245,6 +269,8 @@ func APIChildrenToInfo(tickets []*api.Ticket) []ChildInfo {
 // for existing children or plain text for new children) and builds an ordered
 // list of items with their existing order values. newDescs maps item indices to
 // descriptions for new children that need to be created.
+//
+//nolint:gocritic // unnamedResult: the two result types are distinct and self-describing; named returns are rejected by nonamedreturns
 func BuildOrderedItems(entries []string, existingChildren []ChildInfo) ([]OrderItem, map[int]string) {
 	matched := make(map[string]bool)
 	items := make([]OrderItem, 0, len(entries))

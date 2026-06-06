@@ -9,7 +9,7 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
 
-func TestAToTime(t *testing.T) {
+func TestAToTime(t *testing.T) { //nolint:funlen // exhaustive table-driven test
 	t.Parallel()
 
 	tests := []struct {

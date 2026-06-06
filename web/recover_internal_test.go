@@ -44,7 +44,7 @@ func TestRecoverPage_RendersForm(t *testing.T) {
 
 	h := newTestHandlers(t, time.Now)
 
-	r := httptest.NewRequest(http.MethodGet, "/recover", http.NoBody)
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/recover", http.NoBody)
 	w := httptest.NewRecorder()
 
 	h.recoverPage(w, r)
@@ -68,7 +68,7 @@ func TestRecoverSubmit_EmptyFormShowsGenericError(t *testing.T) {
 	h := newTestHandlers(t, time.Now)
 
 	body := strings.NewReader("username=&code=")
-	r := httptest.NewRequest(http.MethodPost, "/recover", body)
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/recover", body)
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
 	w := httptest.NewRecorder()
@@ -99,7 +99,7 @@ func TestRecoverSubmit_RateLimited(t *testing.T) {
 	}
 
 	body := strings.NewReader("username=alice&code=ABCD-EFGH-JKMN")
-	r := httptest.NewRequest(http.MethodPost, "/recover", body)
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/recover", body)
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
 	w := httptest.NewRecorder()

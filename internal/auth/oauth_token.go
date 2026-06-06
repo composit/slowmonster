@@ -26,6 +26,8 @@ var ErrMissingOAuthInput = errors.New("auth: missing oauth access input field")
 // MintOAuthAccess returns a fresh signed JWT carrying the OAuth-standard
 // iss/sub/aud/scope claims in addition to the existing user_id claim
 // the gRPC interceptor reads.
+//
+//nolint:gocritic // hugeParam: in is passed by value to keep this exported API stable for callers.
 func MintOAuthAccess(ctx context.Context, in OAuthAccessInput) (string, error) {
 	if in.UserID == uuid.Nil || in.Issuer == "" || in.Audience == "" ||
 		in.PrivateKeyFile == "" || in.Lifetime <= 0 {

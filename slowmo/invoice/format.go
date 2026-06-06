@@ -10,6 +10,9 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 )
 
+// tabPadding is the padding added to cells by the invoice table writer.
+const tabPadding = 2
+
 // RenderText writes a human-readable invoice table for inv with timestamps
 // rendered in loc.
 func RenderText(inv *api.Invoice, loc *time.Location) []byte {
@@ -24,7 +27,7 @@ func RenderText(inv *api.Invoice, loc *time.Location) []byte {
 		start.Format("2006-01-02"),
 		endInclusive.Format("2006-01-02"))
 
-	tw := tabwriter.NewWriter(&b, 0, 0, 2, ' ', 0)
+	tw := tabwriter.NewWriter(&b, 0, 0, tabPadding, ' ', 0)
 	fmt.Fprintln(tw, "Description\tHours\tAmount")
 
 	var totalHours, totalAmount float64
@@ -39,7 +42,7 @@ func RenderText(inv *api.Invoice, loc *time.Location) []byte {
 
 	fmt.Fprintf(tw, "TOTAL\t%.2f\t%.2f\n", totalHours, totalAmount)
 
-	_ = tw.Flush() // tabwriter writes to bytes.Buffer; cannot fail.
+	_ = tw.Flush() //nolint:errcheck // tabwriter writes to an in-memory bytes.Buffer; cannot fail
 
 	return b.Bytes()
 }

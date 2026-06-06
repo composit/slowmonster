@@ -86,36 +86,15 @@ func RotateRefreshToken(ctx context.Context, plain, clientID string) (RefreshTok
 
 	defer func() { _ = tx.Rollback(ctx) }() //nolint:errcheck // rollback after commit is a no-op
 
-	rows, err := tx.Query(ctx,
-		`DELETE FROM oauth_refresh_tokens WHERE token_hash = @token_hash AND client_id = @client_id
-		 RETURNING id, client_id, user_id, scope, resource, expires_at`,
-		pgx.NamedArgs{"token_hash": hash[:], "client_id": clientID})
+	old, err := deleteRefreshTokenTx(ctx, tx, hash[:], clientID)
 	if err != nil {
-		return RefreshToken{}, "", fmt.Errorf("oauth.RotateRefreshToken: delete: %w", err)
-	}
-
-	old, err := pgx.CollectOneRow(rows, func(r pgx.CollectableRow) (RefreshToken, error) {
-		var rt RefreshToken
-		if scanErr := r.Scan(
-			&rt.ID, &rt.ClientID, &rt.UserID, &rt.Scope, &rt.Resource, &rt.ExpiresAt,
-		); scanErr != nil {
-			return RefreshToken{}, scanErr
-		}
-
-		return rt, nil
-	})
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return RefreshToken{}, "", ErrRefreshTokenNotFound
-		}
-
-		return RefreshToken{}, "", fmt.Errorf("oauth.RotateRefreshToken: collect: %w", err)
+		return RefreshToken{}, "", err
 	}
 
 	if time.Now().After(old.ExpiresAt) {
 		// commit anyway so the dead row stays deleted
-		if err := tx.Commit(ctx); err != nil {
-			return RefreshToken{}, "", fmt.Errorf("oauth.RotateRefreshToken: commit (expired): %w", err)
+		if commitErr := tx.Commit(ctx); commitErr != nil {
+			return RefreshToken{}, "", fmt.Errorf("oauth.RotateRefreshToken: commit (expired): %w", commitErr)
 		}
 
 		return RefreshToken{}, "", ErrRefreshTokenExpired
@@ -161,6 +140,39 @@ func RotateRefreshToken(ctx context.Context, plain, clientID string) (RefreshTok
 	}, newPlain, nil
 }
 
+// deleteRefreshTokenTx deletes the refresh-token row matching (hash, clientID)
+// within tx and returns its persisted shape, or ErrRefreshTokenNotFound.
+func deleteRefreshTokenTx(ctx context.Context, tx pgx.Tx, hash []byte, clientID string) (RefreshToken, error) {
+	rows, err := tx.Query(ctx,
+		`DELETE FROM oauth_refresh_tokens WHERE token_hash = @token_hash AND client_id = @client_id
+		 RETURNING id, client_id, user_id, scope, resource, expires_at`,
+		pgx.NamedArgs{"token_hash": hash, "client_id": clientID})
+	if err != nil {
+		return RefreshToken{}, fmt.Errorf("oauth.RotateRefreshToken: delete: %w", err)
+	}
+
+	rt, err := pgx.CollectOneRow(rows, func(r pgx.CollectableRow) (RefreshToken, error) {
+		var rt RefreshToken
+		if scanErr := r.Scan(
+			&rt.ID, &rt.ClientID, &rt.UserID, &rt.Scope, &rt.Resource, &rt.ExpiresAt,
+		); scanErr != nil {
+			return RefreshToken{}, fmt.Errorf("scan refresh token: %w", scanErr)
+		}
+
+		return rt, nil
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return RefreshToken{}, ErrRefreshTokenNotFound
+		}
+
+		return RefreshToken{}, fmt.Errorf("oauth.RotateRefreshToken: collect: %w", err)
+	}
+
+	return rt, nil
+}
+
+//nolint:gocritic // unnamedResult: (plaintext, hash, error) results are self-evident
 func generateRefreshToken() (string, []byte, error) {
 	buf := make([]byte, refreshTokenRandomBytes)
 	if _, err := rand.Read(buf); err != nil {

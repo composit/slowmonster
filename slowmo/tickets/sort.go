@@ -47,26 +47,30 @@ func SortForDisplay(tix []*api.Ticket, now time.Time) {
 //   - Priority 2: explicit priority=2 or start_time <= now
 //   - Priority N (N>=3): explicit priority=N
 //   - Unprioritized: everything else (hasPriority=false)
-func apiEffectivePriority(t *api.Ticket, now, oneWeek time.Time) (priority int64, hasPriority bool) {
-	if t.Priority != nil && t.GetPriority() == 1 {
-		return 1, true
-	}
-
-	if t.DueDate != nil && !time.Unix(0, t.GetDueDate()).After(oneWeek) {
-		return 1, true
-	}
-
-	if t.Priority != nil && t.GetPriority() == 2 {
-		return 2, true
-	}
-
-	if t.StartTime != nil && !time.Unix(0, t.GetStartTime()).After(now) {
-		return 2, true
-	}
-
-	if t.Priority != nil && t.GetPriority() >= 3 {
+func apiEffectivePriority(t *api.Ticket, now, oneWeek time.Time) (int64, bool) {
+	switch {
+	case hasPriorityValue(t, priorityOne) || dueWithin(t, oneWeek):
+		return priorityOne, true
+	case hasPriorityValue(t, priorityTwo) || startedBy(t, now):
+		return priorityTwo, true
+	case t.Priority != nil && t.GetPriority() >= priorityThree:
 		return t.GetPriority(), true
+	default:
+		return 0, false
 	}
+}
 
-	return 0, false
+// hasPriorityValue reports whether the ticket has an explicit priority of p.
+func hasPriorityValue(t *api.Ticket, p int64) bool {
+	return t.Priority != nil && t.GetPriority() == p
+}
+
+// dueWithin reports whether the ticket is due on or before deadline.
+func dueWithin(t *api.Ticket, deadline time.Time) bool {
+	return t.DueDate != nil && !time.Unix(0, t.GetDueDate()).After(deadline)
+}
+
+// startedBy reports whether the ticket's start time is on or before now.
+func startedBy(t *api.Ticket, now time.Time) bool {
+	return t.StartTime != nil && !time.Unix(0, t.GetStartTime()).After(now)
 }

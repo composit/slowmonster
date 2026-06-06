@@ -38,5 +38,8 @@ func (h *handlers) oauthJWKS(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "public, max-age=300")
-	_, _ = w.Write(body)
+
+	if _, err := w.Write(body); err != nil {
+		slog.ErrorContext(r.Context(), "oauth jwks write", "error", err)
+	}
 }

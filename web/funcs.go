@@ -19,6 +19,14 @@ const dateInputLayout = "2006-01-02"
 // dateTimeInputLayout matches the value format of <input type="datetime-local">.
 const dateTimeInputLayout = "2006-01-02T15:04"
 
+// dictPairSize is the number of arguments consumed per key/value pair by the
+// "dict" template helper.
+const dictPairSize = 2
+
+// shortIDLength is the number of trailing characters retained by the "shortID"
+// template helper.
+const shortIDLength = 8
+
 // templateFuncs is registered at parse time. The four format funcs here are
 // stubs returning empty strings — they exist so templates parse outside of a
 // request. Per-request rendering shadows them via timezoneAwareFuncs.
@@ -27,13 +35,13 @@ func templateFuncs() template.FuncMap {
 
 	return template.FuncMap{
 		"dict": func(values ...any) map[string]any {
-			if len(values)%2 != 0 {
+			if len(values)%dictPairSize != 0 {
 				return nil
 			}
 
-			m := make(map[string]any, len(values)/2)
+			m := make(map[string]any, len(values)/dictPairSize)
 
-			for i := 0; i < len(values); i += 2 {
+			for i := 0; i < len(values); i += dictPairSize {
 				key, ok := values[i].(string)
 				if !ok {
 					continue
@@ -56,8 +64,8 @@ func templateFuncs() template.FuncMap {
 			return *s
 		},
 		"shortID": func(id string) string {
-			if len(id) >= 8 {
-				return id[len(id)-8:]
+			if len(id) >= shortIDLength {
+				return id[len(id)-shortIDLength:]
 			}
 
 			return id

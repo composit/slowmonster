@@ -1,16 +1,18 @@
-package clitokens
+package clitokens_test
 
 import (
 	"bytes"
 	"crypto/sha256"
 	"strings"
 	"testing"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/clitokens"
 )
 
 func TestGenerate_PrefixAndShape(t *testing.T) {
 	t.Parallel()
 
-	tok, hash, err := Generate()
+	tok, hash, err := clitokens.Generate()
 	if err != nil {
 		t.Fatalf("Generate: %v", err)
 	}
@@ -39,7 +41,7 @@ func TestGenerate_Unique(t *testing.T) {
 	seen := make(map[string]struct{}, 100)
 
 	for i := range 100 {
-		tok, _, err := Generate()
+		tok, _, err := clitokens.Generate()
 		if err != nil {
 			t.Fatalf("Generate: %v", err)
 		}
@@ -55,7 +57,7 @@ func TestGenerate_Unique(t *testing.T) {
 func TestGenerate_AlphabetIsLowercaseBase32(t *testing.T) {
 	t.Parallel()
 
-	tok, _, err := Generate()
+	tok, _, err := clitokens.Generate()
 	if err != nil {
 		t.Fatalf("Generate: %v", err)
 	}

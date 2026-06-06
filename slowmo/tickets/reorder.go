@@ -21,6 +21,13 @@ const (
 	unprioritizedHeader = "# Unprioritized"
 )
 
+// Effective priority levels used when grouping tickets for display and reorder.
+const (
+	priorityOne   int64 = 1
+	priorityTwo   int64 = 2
+	priorityThree int64 = 3
+)
+
 // ticketGroup holds a section header label and the tickets in that group.
 type ticketGroup struct {
 	Priority *int64 // nil for unprioritized
@@ -99,7 +106,16 @@ func groupTickets(tickets []*api.Ticket, now time.Time) []ticketGroup {
 	assigned := make(map[string]bool, len(tickets))
 	oneWeek := now.Add(7 * 24 * time.Hour)
 
-	// Group 1: priority=1 + due within next week
+	group1 := assignGroup1(tickets, assigned, oneWeek)
+	group2 := assignGroup2(tickets, assigned, now)
+	higherGroups := assignHigherGroups(tickets, assigned)
+	unprioritized := remainingTickets(tickets, assigned)
+
+	return assembleGroups(group1, group2, higherGroups, unprioritized)
+}
+
+// assignGroup1 collects priority-1 tickets plus tickets due within the next week.
+func assignGroup1(tickets []*api.Ticket, assigned map[string]bool, oneWeek time.Time) []*api.Ticket {
 	var group1 []*api.Ticket
 
 	for _, t := range tickets {
@@ -107,7 +123,7 @@ func groupTickets(tickets []*api.Ticket, now time.Time) []ticketGroup {
 			continue
 		}
 
-		if t.Priority != nil && t.GetPriority() == 1 {
+		if t.Priority != nil && t.GetPriority() == priorityOne {
 			group1 = append(group1, t)
 			assigned[t.GetId()] = true
 		}
@@ -127,7 +143,11 @@ func groupTickets(tickets []*api.Ticket, now time.Time) []ticketGroup {
 		}
 	}
 
-	// Group 2: priority=2 + start_time <= now
+	return group1
+}
+
+// assignGroup2 collects priority-2 tickets plus tickets already started.
+func assignGroup2(tickets []*api.Ticket, assigned map[string]bool, now time.Time) []*api.Ticket {
 	var group2 []*api.Ticket
 
 	for _, t := range tickets {
@@ -135,7 +155,7 @@ func groupTickets(tickets []*api.Ticket, now time.Time) []ticketGroup {
 			continue
 		}
 
-		if t.Priority != nil && t.GetPriority() == 2 {
+		if t.Priority != nil && t.GetPriority() == priorityTwo {
 			group2 = append(group2, t)
 			assigned[t.GetId()] = true
 		}
@@ -155,7 +175,12 @@ func groupTickets(tickets []*api.Ticket, now time.Time) []ticketGroup {
 		}
 	}
 
-	// Collect remaining priority levels >= 3
+	return group2
+}
+
+// assignHigherGroups collects the remaining explicitly-prioritized tickets at
+// priority levels >= 3, keyed by their priority.
+func assignHigherGroups(tickets []*api.Ticket, assigned map[string]bool) map[int64][]*api.Ticket {
 	maxPriority := int64(0)
 	for _, t := range tickets {
 		if t.Priority != nil && t.GetPriority() > maxPriority {
@@ -165,7 +190,7 @@ func groupTickets(tickets []*api.Ticket, now time.Time) []ticketGroup {
 
 	higherGroups := make(map[int64][]*api.Ticket)
 
-	for p := int64(3); p <= maxPriority; p++ {
+	for p := priorityThree; p <= maxPriority; p++ {
 		for _, t := range tickets {
 			if assigned[t.GetId()] {
 				continue
@@ -178,7 +203,11 @@ func groupTickets(tickets []*api.Ticket, now time.Time) []ticketGroup {
 		}
 	}
 
-	// Unprioritized: everything left
+	return higherGroups
+}
+
+// remainingTickets returns the tickets that were not assigned to any group.
+func remainingTickets(tickets []*api.Ticket, assigned map[string]bool) []*api.Ticket {
 	var unprioritized []*api.Ticket
 
 	for _, t := range tickets {
@@ -187,18 +216,22 @@ func groupTickets(tickets []*api.Ticket, now time.Time) []ticketGroup {
 		}
 	}
 
-	// Assemble groups, skipping empty ones
+	return unprioritized
+}
+
+// assembleGroups builds the ordered, non-empty list of ticket groups.
+func assembleGroups(group1, group2 []*api.Ticket, higherGroups map[int64][]*api.Ticket, unprioritized []*api.Ticket) []ticketGroup {
 	var groups []ticketGroup
 
 	if len(group1) > 0 {
-		p := int64(1)
+		p := priorityOne
 
 		SortByOrder(group1)
 		groups = append(groups, ticketGroup{Priority: &p, Tickets: group1})
 	}
 
 	if len(group2) > 0 {
-		p := int64(2)
+		p := priorityTwo
 
 		SortByOrder(group2)
 		groups = append(groups, ticketGroup{Priority: &p, Tickets: group2})
@@ -339,12 +372,15 @@ func parseSectionedContent(content string, validIDs map[string]bool) ([]client.T
 		// are not added to orders — they will be in clearIDs
 	}
 
-	// Find cleared IDs: tickets in the valid set that weren't seen at all,
-	// plus tickets in the unprioritized section
+	return orders, collectClearIDs(validIDs, seenIDs, orders), nil
+}
+
+// collectClearIDs returns the IDs whose priority should be cleared: tickets in
+// the valid set that were never seen, plus tickets that were seen only in the
+// unprioritized section (and so have no entry in orders).
+func collectClearIDs(validIDs, seenIDs map[string]bool, orders []client.TicketOrder) []string {
 	clearIDs := findMissingIDs(validIDs, seenIDs)
 
-	// Also clear tickets that were seen but in the unprioritized section
-	// (they have seenIDs[id]=true but no entry in orders)
 	orderedSet := make(map[string]bool, len(orders))
 	for _, o := range orders {
 		orderedSet[o.TicketID] = true
@@ -356,7 +392,7 @@ func parseSectionedContent(content string, validIDs map[string]bool) ([]client.T
 		}
 	}
 
-	return orders, clearIDs, nil
+	return clearIDs
 }
 
 func parsePriorityHeader(line string) (int64, error) {
@@ -365,13 +401,13 @@ func parsePriorityHeader(line string) (int64, error) {
 
 	var p int64
 	if _, err := fmt.Sscanf(numStr, "%d", &p); err != nil {
-		return 0, err
+		return 0, fmt.Errorf("parsing priority header %q: %w", line, err)
 	}
 
 	return p, nil
 }
 
-func findMissingIDs(allIDs map[string]bool, seenIDs map[string]bool) []string {
+func findMissingIDs(allIDs, seenIDs map[string]bool) []string {
 	var missing []string
 
 	for id := range allIDs {

@@ -15,6 +15,28 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/testhelper"
 )
 
+func encodeJSON(t *testing.T, w http.ResponseWriter, v any) {
+	t.Helper()
+
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		t.Errorf("encode response: %v", err)
+	}
+}
+
+// writeDeviceCode writes the standard device-code response used by most tests.
+func writeDeviceCode(t *testing.T, w http.ResponseWriter) {
+	t.Helper()
+
+	encodeJSON(t, w, map[string]any{
+		"device_code":               "slm_dc_test",
+		"user_code":                 "ABCD-EFGH",
+		"verification_uri":          "http://example/activate",
+		"verification_uri_complete": "http://example/activate?code=ABCD-EFGH",
+		"expires_in":                600,
+		"interval":                  0, // make the poll loop fire fast
+	})
+}
+
 func TestDeviceCodeLogin_HappyPath(t *testing.T) {
 	t.Parallel()
 
@@ -23,26 +45,19 @@ func TestDeviceCodeLogin_HappyPath(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/oauth/device/code", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{
-			"device_code":               "slm_dc_test",
-			"user_code":                 "ABCD-EFGH",
-			"verification_uri":          "http://example/activate",
-			"verification_uri_complete": "http://example/activate?code=ABCD-EFGH",
-			"expires_in":                600,
-			"interval":                  0, // make the poll loop fire fast
-		})
+		writeDeviceCode(t, w)
 	})
 
 	mux.HandleFunc("/oauth/token", func(w http.ResponseWriter, _ *http.Request) {
 		n := polls.Add(1)
 		if n < 2 {
 			w.WriteHeader(http.StatusBadRequest)
-			_ = json.NewEncoder(w).Encode(map[string]string{"error": "authorization_pending"})
+			encodeJSON(t, w, map[string]string{"error": "authorization_pending"})
 
 			return
 		}
 
-		_ = json.NewEncoder(w).Encode(map[string]string{
+		encodeJSON(t, w, map[string]string{
 			"access_token": "slm_thisisreal",
 			"token_type":   "bearer",
 		})
@@ -56,7 +71,7 @@ func TestDeviceCodeLogin_HappyPath(t *testing.T) {
 
 	u := testhelper.NewReturner()
 
-	err := auth.DeviceCodeLogin(auth.DeviceCodeConfig{
+	err := auth.DeviceCodeLogin(t.Context(), auth.DeviceCodeConfig{
 		BaseURL:     srv.URL,
 		ClientName:  "test-client",
 		TokenFile:   tokenFile,
@@ -67,7 +82,7 @@ func TestDeviceCodeLogin_HappyPath(t *testing.T) {
 		t.Fatalf("DeviceCodeLogin: %v", err)
 	}
 
-	b, readErr := os.ReadFile(tokenFile)
+	b, readErr := os.ReadFile(tokenFile) //nolint:gosec // path built from test temp dir
 	if readErr != nil {
 		t.Fatalf("read token: %v", readErr)
 	}
@@ -82,19 +97,12 @@ func TestDeviceCodeLogin_AccessDenied(t *testing.T) {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/oauth/device/code", func(w http.ResponseWriter, _ *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]any{
-			"device_code":               "slm_dc_test",
-			"user_code":                 "ABCD-EFGH",
-			"verification_uri":          "http://example/activate",
-			"verification_uri_complete": "http://example/activate?code=ABCD-EFGH",
-			"expires_in":                600,
-			"interval":                  0,
-		})
+		writeDeviceCode(t, w)
 	})
 
 	mux.HandleFunc("/oauth/token", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
-		_ = json.NewEncoder(w).Encode(map[string]string{"error": "access_denied"})
+		encodeJSON(t, w, map[string]string{"error": "access_denied"})
 	})
 
 	srv := httptest.NewServer(mux)
@@ -105,7 +113,7 @@ func TestDeviceCodeLogin_AccessDenied(t *testing.T) {
 
 	u := testhelper.NewReturner()
 
-	err := auth.DeviceCodeLogin(auth.DeviceCodeConfig{
+	err := auth.DeviceCodeLogin(t.Context(), auth.DeviceCodeConfig{
 		BaseURL:     srv.URL,
 		ClientName:  "test-client",
 		TokenFile:   tokenFile,
@@ -126,7 +134,7 @@ func TestDeviceCodeLogin_PathOnlyURIResolvedAgainstBaseURL(t *testing.T) {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/oauth/device/code", func(w http.ResponseWriter, _ *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]any{
+		encodeJSON(t, w, map[string]any{
 			"device_code":               "slm_dc_test",
 			"user_code":                 "ABCD-EFGH",
 			"verification_uri":          "/activate",
@@ -137,7 +145,7 @@ func TestDeviceCodeLogin_PathOnlyURIResolvedAgainstBaseURL(t *testing.T) {
 	})
 
 	mux.HandleFunc("/oauth/token", func(w http.ResponseWriter, _ *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]string{
+		encodeJSON(t, w, map[string]string{
 			"access_token": "slm_thisisreal",
 			"token_type":   "bearer",
 		})
@@ -153,7 +161,7 @@ func TestDeviceCodeLogin_PathOnlyURIResolvedAgainstBaseURL(t *testing.T) {
 
 	u := testhelper.NewReturner()
 
-	err := auth.DeviceCodeLogin(auth.DeviceCodeConfig{
+	err := auth.DeviceCodeLogin(t.Context(), auth.DeviceCodeConfig{
 		BaseURL:    srv.URL,
 		ClientName: "test-client",
 		TokenFile:  tokenFile,
@@ -191,14 +199,7 @@ func TestDeviceCodeLogin_SlowDownBumps(t *testing.T) {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/oauth/device/code", func(w http.ResponseWriter, _ *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]any{
-			"device_code":               "slm_dc_test",
-			"user_code":                 "ABCD-EFGH",
-			"verification_uri":          "http://example/activate",
-			"verification_uri_complete": "http://example/activate?code=ABCD-EFGH",
-			"expires_in":                600,
-			"interval":                  0,
-		})
+		writeDeviceCode(t, w)
 	})
 
 	mux.HandleFunc("/oauth/token", func(w http.ResponseWriter, _ *http.Request) {
@@ -206,9 +207,9 @@ func TestDeviceCodeLogin_SlowDownBumps(t *testing.T) {
 		switch idx {
 		case 1:
 			w.WriteHeader(http.StatusBadRequest)
-			_ = json.NewEncoder(w).Encode(map[string]string{"error": "slow_down"})
+			encodeJSON(t, w, map[string]string{"error": "slow_down"})
 		default:
-			_ = json.NewEncoder(w).Encode(map[string]string{
+			encodeJSON(t, w, map[string]string{ //nolint:gosec // test token, not a real credential
 				"access_token": "slm_after_slow",
 				"token_type":   "bearer",
 			})
@@ -223,7 +224,7 @@ func TestDeviceCodeLogin_SlowDownBumps(t *testing.T) {
 
 	var sleeps []time.Duration
 
-	err := auth.DeviceCodeLogin(auth.DeviceCodeConfig{
+	err := auth.DeviceCodeLogin(t.Context(), auth.DeviceCodeConfig{
 		BaseURL:     srv.URL,
 		ClientName:  "test-client",
 		TokenFile:   tokenFile,

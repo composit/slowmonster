@@ -1,8 +1,10 @@
-package devicecodes
+package devicecodes_test
 
 import (
 	"testing"
 	"time"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/devicecodes"
 )
 
 func TestPollGuard_FirstPollAllowed(t *testing.T) {
@@ -10,7 +12,7 @@ func TestPollGuard_FirstPollAllowed(t *testing.T) {
 
 	now := time.Unix(1_000_000, 0)
 	clk := func() time.Time { return now }
-	g := NewPollGuard(5*time.Second, clk)
+	g := devicecodes.NewPollGuard(5*time.Second, clk)
 
 	ok, _ := g.Allow("hash-a")
 	if !ok {
@@ -23,7 +25,7 @@ func TestPollGuard_SecondPollWithinIntervalDenied(t *testing.T) {
 
 	now := time.Unix(1_000_000, 0)
 	clk := func() time.Time { return now }
-	g := NewPollGuard(5*time.Second, clk)
+	g := devicecodes.NewPollGuard(5*time.Second, clk)
 
 	if ok, _ := g.Allow("hash-a"); !ok {
 		t.Fatal("first poll should be allowed")
@@ -48,7 +50,7 @@ func TestPollGuard_AllowedAfterInterval(t *testing.T) {
 
 	now := time.Unix(1_000_000, 0)
 	clk := func() time.Time { return now }
-	g := NewPollGuard(5*time.Second, clk)
+	g := devicecodes.NewPollGuard(5*time.Second, clk)
 
 	_, _ = g.Allow("hash-a")
 	g.Recorded("hash-a")
@@ -65,7 +67,7 @@ func TestPollGuard_BumpAddsToInterval(t *testing.T) {
 
 	now := time.Unix(1_000_000, 0)
 	clk := func() time.Time { return now }
-	g := NewPollGuard(5*time.Second, clk)
+	g := devicecodes.NewPollGuard(5*time.Second, clk)
 
 	_, _ = g.Allow("hash-a")
 	g.Recorded("hash-a")
@@ -84,7 +86,7 @@ func TestPollGuard_PerDeviceIsolation(t *testing.T) {
 
 	now := time.Unix(1_000_000, 0)
 	clk := func() time.Time { return now }
-	g := NewPollGuard(5*time.Second, clk)
+	g := devicecodes.NewPollGuard(5*time.Second, clk)
 
 	_, _ = g.Allow("hash-a")
 	g.Recorded("hash-a")

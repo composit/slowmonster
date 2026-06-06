@@ -8,7 +8,6 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 )
 
-//go:fix inline
 func f64Ptr(f float64) *float64 {
 	return new(f)
 }
@@ -28,7 +27,7 @@ func TestSortForDisplay(t *testing.T) {
 		{Id: "ddd", Description: "Started", StartTime: &yesterday},
 		{Id: "ccc", Description: "Priority 2", Priority: int64Ptr(2)},
 		{Id: "bbb", Description: "Due soon", DueDate: &threeDays},
-		{Id: "aaa", Description: "Priority 1", Priority: int64Ptr(1)},
+		{Id: idAAA, Description: "Priority 1", Priority: int64Ptr(1)},
 	}
 
 	tickets.SortForDisplay(tix, now)
@@ -38,7 +37,7 @@ func TestSortForDisplay(t *testing.T) {
 	// Group 2 (effective priority 2): ccc (priority=2), ddd (started)
 	// Group 3: eee (priority=3)
 	// Unprioritized: fff, ggg (sorted by ID)
-	expected := []string{"aaa", "bbb", "ccc", "ddd", "eee", "fff", "ggg"}
+	expected := []string{idAAA, "bbb", "ccc", "ddd", "eee", "fff", "ggg"}
 
 	for i, tt := range tix {
 		if tt.GetId() != expected[i] {
@@ -54,13 +53,13 @@ func TestSortForDisplayOrderWithinGroup(t *testing.T) {
 
 	tix := []*api.Ticket{
 		{Id: "ccc", Description: "Third", Priority: int64Ptr(1), Order: f64Ptr(3)},
-		{Id: "aaa", Description: "First", Priority: int64Ptr(1), Order: f64Ptr(1)},
+		{Id: idAAA, Description: "First", Priority: int64Ptr(1), Order: f64Ptr(1)},
 		{Id: "bbb", Description: "Second", Priority: int64Ptr(1), Order: f64Ptr(2)},
 	}
 
 	tickets.SortForDisplay(tix, now)
 
-	expected := []string{"aaa", "bbb", "ccc"}
+	expected := []string{idAAA, "bbb", "ccc"}
 	for i, tt := range tix {
 		if tt.GetId() != expected[i] {
 			t.Errorf("position %d: got %s, want %s", i, tt.GetId(), expected[i])
@@ -77,12 +76,12 @@ func TestSortForDisplayDueDateOverridesPriority(t *testing.T) {
 	// priority=5 but due soon -> effective priority 1, should sort before priority=2
 	tix := []*api.Ticket{
 		{Id: "bbb", Description: "Priority 2", Priority: int64Ptr(2)},
-		{Id: "aaa", Description: "P5 due soon", Priority: int64Ptr(5), DueDate: &threeDays},
+		{Id: idAAA, Description: "P5 due soon", Priority: int64Ptr(5), DueDate: &threeDays},
 	}
 
 	tickets.SortForDisplay(tix, now)
 
-	if tix[0].GetId() != "aaa" {
+	if tix[0].GetId() != idAAA {
 		t.Errorf("expected P5 with due date to sort first, got %s", tix[0].GetId())
 	}
 }
@@ -96,12 +95,12 @@ func TestSortForDisplayStartTimePromotesToPriority2(t *testing.T) {
 	// no explicit priority but started -> effective priority 2, before priority 3
 	tix := []*api.Ticket{
 		{Id: "bbb", Description: "Priority 3", Priority: int64Ptr(3)},
-		{Id: "aaa", Description: "Started", StartTime: &yesterday},
+		{Id: idAAA, Description: "Started", StartTime: &yesterday},
 	}
 
 	tickets.SortForDisplay(tix, now)
 
-	if tix[0].GetId() != "aaa" {
+	if tix[0].GetId() != idAAA {
 		t.Errorf("expected started ticket to sort first, got %s", tix[0].GetId())
 	}
 }
@@ -113,12 +112,12 @@ func TestSortForDisplayOrderedBeforeUnordered(t *testing.T) {
 
 	tix := []*api.Ticket{
 		{Id: "bbb", Description: "No order", Priority: int64Ptr(1)},
-		{Id: "aaa", Description: "Has order", Priority: int64Ptr(1), Order: f64Ptr(5)},
+		{Id: idAAA, Description: "Has order", Priority: int64Ptr(1), Order: f64Ptr(5)},
 	}
 
 	tickets.SortForDisplay(tix, now)
 
-	if tix[0].GetId() != "aaa" {
+	if tix[0].GetId() != idAAA {
 		t.Errorf("expected ordered ticket first, got %s", tix[0].GetId())
 	}
 }

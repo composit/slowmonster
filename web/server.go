@@ -3,6 +3,7 @@ package web
 
 import (
 	"context"
+	"crypto/ecdsa"
 	"embed"
 	"fmt"
 	"html/template"
@@ -10,6 +11,8 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
+
+	"github.com/go-webauthn/webauthn/webauthn"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/devicecodes"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/oauth"
@@ -24,6 +27,15 @@ var templateFS embed.FS
 var staticFS embed.FS
 
 const readHeaderTimeout = 10 * time.Second
+
+// maxFormBodyBytes caps request bodies parsed as form data, guarding against
+// memory exhaustion from oversized submissions. Forms in this app are tiny;
+// 1 MiB is generous headroom.
+const maxFormBodyBytes = 1 << 20
+
+// pollGuardMaxIdle is how long an idle poll-guard entry is retained before the
+// background sweeper drops it.
+const pollGuardMaxIdle = 15 * time.Minute
 
 // Config holds configuration for the web server.
 type Config struct {
@@ -40,6 +52,8 @@ type Config struct {
 }
 
 // NewServer creates a configured HTTP server.
+//
+//nolint:gocritic // hugeParam: NewServer is the exported entrypoint; its Config-by-value signature is part of the stable API.
 func NewServer(port int, cfg Config) (*http.Server, error) {
 	tmpl, err := template.New("").Funcs(templateFuncs()).ParseFS(templateFS, "templates/*.html")
 	if err != nil {
@@ -60,9 +74,33 @@ func NewServer(port int, cfg Config) (*http.Server, error) {
 		return nil, fmt.Errorf("configuring webauthn: %w", err)
 	}
 
-	sessions := internalwa.NewSessions(5 * time.Minute)
-	recoveryLimiter := recovery.NewLimiter(time.Now)
+	h := newHandlers(&cfg, tmpl, publicKey, wa)
 
+	mux := http.NewServeMux()
+
+	staticSub, err := fs.Sub(staticFS, "static")
+	if err != nil {
+		return nil, fmt.Errorf("creating static sub-filesystem: %w", err)
+	}
+
+	registerRoutes(mux, h, staticSub)
+
+	loggedMux := requestLogger(csrfMiddleware(mux))
+
+	server := &http.Server{
+		Addr:              fmt.Sprintf(":%d", port),
+		Handler:           loggedMux,
+		ReadHeaderTimeout: readHeaderTimeout,
+	}
+
+	slog.Info("HTTP server configured", "port", port)
+
+	return server, nil
+}
+
+// newHandlers assembles the handlers struct and its supporting session,
+// rate-limit, and poll-guard state, starting the poll-guard sweeper.
+func newHandlers(cfg *Config, tmpl *template.Template, publicKey *ecdsa.PublicKey, wa *webauthn.WebAuthn) *handlers {
 	pollIntervalSeconds := cfg.PollIntervalSeconds
 	if pollIntervalSeconds <= 0 {
 		pollIntervalSeconds = 5
@@ -72,23 +110,22 @@ func NewServer(port int, cfg Config) (*http.Server, error) {
 		time.Duration(pollIntervalSeconds)*time.Second,
 		time.Now,
 	)
-	userCodeLockout := devicecodes.NewUserCodeLockout(time.Now)
 
-	// Background sweep of the poll-guard map; drops entries idle >15min.
-	pollGuard.StartSweeper(context.Background(), time.Minute, 15*time.Minute)
+	// Background sweep of the poll-guard map; drops entries idle past pollGuardMaxIdle.
+	pollGuard.StartSweeper(context.Background(), time.Minute, pollGuardMaxIdle)
 
 	h := &handlers{
 		tmpl:                tmpl,
 		publicKey:           publicKey,
 		wa:                  wa,
-		sessions:            sessions,
-		recoveryLimiter:     recoveryLimiter,
+		sessions:            internalwa.NewSessions(waSessionTTL),
+		recoveryLimiter:     recovery.NewLimiter(time.Now),
 		privateKeyFile:      cfg.PrivateKeyFile,
 		cookiesSecure:       cfg.CookiesSecure,
 		publicHTTPBaseURL:   cfg.PublicHTTPBaseURL,
 		pollIntervalSeconds: pollIntervalSeconds,
 		pollGuard:           pollGuard,
-		userCodeLockout:     userCodeLockout,
+		userCodeLockout:     devicecodes.NewUserCodeLockout(time.Now),
 	}
 
 	h.issuer = oauth.Issuer{
@@ -97,25 +134,32 @@ func NewServer(port int, cfg Config) (*http.Server, error) {
 		ScopesSupported: cfg.OAuthScopes,
 	}
 
-	mux := http.NewServeMux()
+	return h
+}
 
-	// Static files
-	staticSub, err := fs.Sub(staticFS, "static")
-	if err != nil {
-		return nil, fmt.Errorf("creating static sub-filesystem: %w", err)
-	}
-
+// registerRoutes wires every HTTP route onto mux.
+func registerRoutes(mux *http.ServeMux, h *handlers, staticSub fs.FS) {
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.FS(staticSub))))
 
-	// Auth routes (no auth middleware)
+	registerAuthRoutes(mux, h)
+	registerTicketRoutes(mux, h)
+	registerPasskeyRoutes(mux, h)
+	registerRecoveryRoutes(mux, h)
+	registerOAuthRoutes(mux, h)
+}
+
+// registerAuthRoutes wires login/logout and the health check (no auth).
+func registerAuthRoutes(mux *http.ServeMux, h *handlers) {
 	mux.HandleFunc("GET /login", h.loginPage)
 	mux.HandleFunc("POST /login", h.loginSubmit)
 	mux.HandleFunc("POST /logout", h.logout)
 
-	// Health check (no auth — for load balancer probes)
+	// Health check (no auth — for load balancer probes).
 	mux.HandleFunc("GET /healthz", h.healthz)
+}
 
-	// Protected routes
+// registerTicketRoutes wires the authenticated ticket/time/amount/report routes.
+func registerTicketRoutes(mux *http.ServeMux, h *handlers) {
 	mux.Handle("GET /", h.requireAuth(http.HandlerFunc(h.rootTickets)))
 	mux.Handle("GET /tickets/new", h.requireAuth(http.HandlerFunc(h.newTicketForm)))
 	mux.Handle("POST /tickets", h.requireAuth(http.HandlerFunc(h.createTicket)))
@@ -138,52 +182,48 @@ func NewServer(port int, cfg Config) (*http.Server, error) {
 	mux.Handle("GET /reports/{name}", h.requireAuth(http.HandlerFunc(h.reportDetail)))
 	mux.Handle("GET /priority", h.requireAuth(http.HandlerFunc(h.prioritiesIndex)))
 	mux.Handle("GET /priority/{n}", h.requireAuth(http.HandlerFunc(h.priorityPage)))
+}
 
-	// Passkeys
+// registerPasskeyRoutes wires passkey management and sign-in routes.
+func registerPasskeyRoutes(mux *http.ServeMux, h *handlers) {
 	mux.Handle("GET /passkeys", h.requireAuth(http.HandlerFunc(h.passkeysPage)))
 	mux.Handle("POST /passkeys/register/begin", h.requireAuth(http.HandlerFunc(h.passkeyRegisterBegin)))
 	mux.Handle("POST /passkeys/register/finish", h.requireAuth(http.HandlerFunc(h.passkeyRegisterFinish)))
 	mux.Handle("POST /passkeys/{id}/delete", h.requireAuth(http.HandlerFunc(h.passkeyDelete)))
 
-	// Passkey sign-in (no auth — the ceremony itself authenticates)
+	// Passkey sign-in (no auth — the ceremony itself authenticates).
 	mux.HandleFunc("POST /passkeys/login/begin", h.passkeyLoginBegin)
 	mux.HandleFunc("POST /passkeys/login/finish", h.passkeyLoginFinish)
+}
 
-	// Recovery codes (authenticated management)
+// registerRecoveryRoutes wires recovery-code management and account recovery.
+func registerRecoveryRoutes(mux *http.ServeMux, h *handlers) {
 	mux.Handle("GET /recovery-codes/setup", h.requireAuth(http.HandlerFunc(h.recoveryCodesSetup)))
 	mux.Handle("GET /recovery-codes", h.requireAuth(http.HandlerFunc(h.recoveryCodesStatus)))
 	mux.Handle("POST /recovery-codes/regenerate", h.requireAuth(http.HandlerFunc(h.recoveryCodesRegenerate)))
 
-	// Account recovery (no auth — the code itself authenticates)
+	// Account recovery (no auth — the code itself authenticates).
 	mux.HandleFunc("GET /recover", h.recoverPage)
 	mux.HandleFunc("POST /recover", h.recoverSubmit)
+}
 
-	// OAuth device authorization grant (no auth — CLI flow)
+// registerOAuthRoutes wires the OAuth device grant, token, AS metadata,
+// authorize/consent, and device-activation routes.
+func registerOAuthRoutes(mux *http.ServeMux, h *handlers) {
+	// OAuth device authorization grant (no auth — CLI flow).
 	mux.HandleFunc("POST /oauth/device/code", h.oauthDeviceCode)
 	mux.HandleFunc("POST /oauth/token", h.oauthToken)
 
-	// OAuth 2.1 AS endpoints
+	// OAuth 2.1 AS endpoints.
 	mux.HandleFunc("GET /.well-known/oauth-authorization-server", h.oauthDiscovery)
 	mux.HandleFunc("GET /oauth/jwks", h.oauthJWKS)
 	mux.HandleFunc("POST /oauth/register", h.oauthRegister)
 
-	// OAuth authorize + consent (requires login)
+	// OAuth authorize + consent (requires login).
 	mux.Handle("GET /oauth/authorize", h.requireAuth(http.HandlerFunc(h.oauthAuthorize)))
 	mux.Handle("POST /oauth/authorize/consent", h.requireAuth(http.HandlerFunc(h.oauthAuthorizeConsent)))
 
-	// Device activation (authenticated; user approves a CLI sign-in)
+	// Device activation (authenticated; user approves a CLI sign-in).
 	mux.Handle("GET /activate", h.requireAuth(http.HandlerFunc(h.activatePage)))
 	mux.Handle("POST /activate", h.requireAuth(http.HandlerFunc(h.activateSubmit)))
-
-	loggedMux := requestLogger(csrfMiddleware(mux))
-
-	server := &http.Server{
-		Addr:              fmt.Sprintf(":%d", port),
-		Handler:           loggedMux,
-		ReadHeaderTimeout: readHeaderTimeout,
-	}
-
-	slog.Info("HTTP server configured", "port", port)
-
-	return server, nil
 }

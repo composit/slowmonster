@@ -1,8 +1,10 @@
-package devicecodes
+package devicecodes_test
 
 import (
 	"testing"
 	"time"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/devicecodes"
 )
 
 func TestUserCodeLockout_BelowThreshold(t *testing.T) {
@@ -10,7 +12,7 @@ func TestUserCodeLockout_BelowThreshold(t *testing.T) {
 
 	now := time.Unix(1_000_000, 0)
 	clk := func() time.Time { return now }
-	l := NewUserCodeLockout(clk)
+	l := devicecodes.NewUserCodeLockout(clk)
 
 	for i := range 4 {
 		if !l.Allow("ABCDEFGH") {
@@ -30,7 +32,7 @@ func TestUserCodeLockout_BlocksAtThreshold(t *testing.T) {
 
 	now := time.Unix(1_000_000, 0)
 	clk := func() time.Time { return now }
-	l := NewUserCodeLockout(clk)
+	l := devicecodes.NewUserCodeLockout(clk)
 
 	for range 5 {
 		_ = l.Allow("ABCDEFGH")
@@ -48,7 +50,7 @@ func TestUserCodeLockout_ClearsAfterLockout(t *testing.T) {
 	now := time.Unix(1_000_000, 0)
 	cur := now
 	clk := func() time.Time { return cur }
-	l := NewUserCodeLockout(clk)
+	l := devicecodes.NewUserCodeLockout(clk)
 
 	for range 5 {
 		_ = l.Allow("ABCDEFGH")
@@ -67,7 +69,7 @@ func TestUserCodeLockout_PerCode(t *testing.T) {
 
 	now := time.Unix(1_000_000, 0)
 	clk := func() time.Time { return now }
-	l := NewUserCodeLockout(clk)
+	l := devicecodes.NewUserCodeLockout(clk)
 
 	for range 5 {
 		_ = l.Allow("ABCDEFGH")

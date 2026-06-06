@@ -1,14 +1,16 @@
-package oauth
+package oauth_test
 
 import (
 	"encoding/json"
 	"testing"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/oauth"
 )
 
 func TestAuthorizationServerMetadata_RequiredFields(t *testing.T) {
 	t.Parallel()
 
-	meta := BuildMetadata(MetadataInput{
+	meta := oauth.BuildMetadata(oauth.MetadataInput{
 		Issuer:          "https://slowmonster.test/",
 		BaseURL:         "https://slowmonster.test",
 		ScopesSupported: []string{"slowmo.read", "slowmo.write"},
@@ -24,6 +26,15 @@ func TestAuthorizationServerMetadata_RequiredFields(t *testing.T) {
 		t.Fatalf("unmarshal: %v", err)
 	}
 
+	checkRequiredFields(t, parsed)
+	checkChallengeMethods(t, parsed)
+	checkGrantTypes(t, parsed)
+	checkEndpoints(t, parsed)
+}
+
+func checkRequiredFields(t *testing.T, parsed map[string]any) {
+	t.Helper()
+
 	required := []string{
 		"issuer", "authorization_endpoint", "token_endpoint",
 		"jwks_uri", "registration_endpoint",
@@ -36,24 +47,43 @@ func TestAuthorizationServerMetadata_RequiredFields(t *testing.T) {
 			t.Errorf("missing required field %q", k)
 		}
 	}
+}
+
+func checkChallengeMethods(t *testing.T, parsed map[string]any) {
+	t.Helper()
 
 	// Must advertise S256 only (MCP requires PKCE S256).
-	methods, _ := parsed["code_challenge_methods_supported"].([]any)
-	if len(methods) != 1 || methods[0] != "S256" {
-		t.Errorf("code_challenge_methods_supported = %v, want [S256]", methods)
+	methods, ok := parsed["code_challenge_methods_supported"].([]any)
+	if !ok || len(methods) != 1 || methods[0] != "S256" {
+		t.Errorf("code_challenge_methods_supported = %v, want [S256]", parsed["code_challenge_methods_supported"])
 	}
+}
+
+func checkGrantTypes(t *testing.T, parsed map[string]any) {
+	t.Helper()
 
 	// Must advertise both authorization_code and refresh_token.
-	grants, _ := parsed["grant_types_supported"].([]any)
+	grants, ok := parsed["grant_types_supported"].([]any)
+	if !ok {
+		t.Fatalf("grant_types_supported missing or wrong type: %v", parsed["grant_types_supported"])
+	}
 
 	gset := map[string]bool{}
+
 	for _, g := range grants {
-		gset[g.(string)] = true
+		s, isStr := g.(string)
+		if isStr {
+			gset[s] = true
+		}
 	}
 
 	if !gset["authorization_code"] || !gset["refresh_token"] {
 		t.Errorf("grant_types_supported missing required values: %v", grants)
 	}
+}
+
+func checkEndpoints(t *testing.T, parsed map[string]any) {
+	t.Helper()
 
 	if parsed["issuer"] != "https://slowmonster.test/" {
 		t.Errorf("issuer = %v", parsed["issuer"])

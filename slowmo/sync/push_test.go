@@ -1,4 +1,4 @@
-package sync
+package sync //nolint:testpackage // tests need access to package internals
 
 import (
 	"testing"

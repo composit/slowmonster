@@ -13,6 +13,8 @@ var (
 	ErrAlreadyApproved = errors.New("device code already approved")
 	// ErrAlreadyDenied is returned when the device code has already been denied.
 	ErrAlreadyDenied = errors.New("device code already denied")
+	// ErrNotApproved is returned when a device code is redeemed before approval.
+	ErrNotApproved = errors.New("device code not yet approved")
 	// ErrPolledTooFast is returned by the poll guard when /oauth/token is
 	// hit again before the enforced interval has elapsed.
 	ErrPolledTooFast = errors.New("polled too fast")

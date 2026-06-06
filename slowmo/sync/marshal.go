@@ -14,6 +14,28 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 )
 
+const (
+	// yamlIndent is the indentation width used when encoding FileTickets.
+	yamlIndent = 2
+
+	recurrenceDay   = "day"
+	recurrenceWeek  = "week"
+	recurrenceMonth = "month"
+	recurrenceYear  = "year"
+)
+
+// Validation errors returned by ParseFileTicket / validateFileTicket.
+var (
+	ErrEmptyDescription      = errors.New("description must not be empty")
+	ErrDaysInWeekRange       = errors.New("days_in_week must be between 0 and 7")
+	ErrDueDateBeforeStart    = errors.New("due_date must be strictly after start_time")
+	ErrEmptyChildTicket      = errors.New("child ticket entries must not be empty")
+	ErrRecurrencePairing     = errors.New("recurrence_count and recurrence_unit must be set together")
+	ErrRecurrenceCountMin    = errors.New("recurrence_count must be at least 1")
+	ErrRecurrenceUnitInvalid = errors.New("recurrence_unit must be one of: day, week, month, year")
+	ErrRecurrenceNeedsAnchor = errors.New("a recurring ticket requires start_time or due_date")
+)
+
 // FileTicket is the YAML representation of a ticket stored on the filesystem.
 type FileTicket struct {
 	Priority        *int64                   `yaml:"priority"`
@@ -46,7 +68,7 @@ func MarshalFileTicket(t *api.Ticket, children []*api.Ticket, times []*api.Time,
 	var buf bytes.Buffer
 
 	enc := yaml.NewEncoder(&buf)
-	enc.SetIndent(2)
+	enc.SetIndent(yamlIndent)
 
 	if err := enc.Encode(ft); err != nil {
 		return nil, fmt.Errorf("marshaling file ticket: %w", err)
@@ -203,13 +225,25 @@ func apiAmountsToInternal(apiAmounts []*api.Amount) []tickets.Amount {
 
 func validateFileTicket(ft *FileTicket, loc *time.Location) error {
 	if strings.TrimSpace(ft.Description) == "" {
-		return errors.New("description must not be empty")
+		return ErrEmptyDescription
 	}
 
 	if ft.DaysInWeek < 0 || ft.DaysInWeek > 7 {
-		return errors.New("days_in_week must be between 0 and 7")
+		return ErrDaysInWeekRange
 	}
 
+	if err := validateFileTicketTimes(ft, loc); err != nil {
+		return err
+	}
+
+	if err := validateFileRecurrence(ft); err != nil {
+		return err
+	}
+
+	return validateChildEntries(ft)
+}
+
+func validateFileTicketTimes(ft *FileTicket, loc *time.Location) error {
 	timeFields := []struct {
 		value string
 		name  string
@@ -230,22 +264,31 @@ func validateFileTicket(ft *FileTicket, loc *time.Location) error {
 		}
 	}
 
-	if ft.StartTime != "" && ft.DueDate != "" {
-		st, _ := time.ParseInLocation(display.EditFormat, ft.StartTime, loc)
-		dd, _ := time.ParseInLocation(display.EditFormat, ft.DueDate, loc)
-
-		if !dd.After(st) {
-			return errors.New("due_date must be strictly after start_time")
-		}
+	if ft.StartTime == "" || ft.DueDate == "" {
+		return nil
 	}
 
-	if err := validateFileRecurrence(ft); err != nil {
-		return err
+	st, err := time.ParseInLocation(display.EditFormat, ft.StartTime, loc)
+	if err != nil {
+		return fmt.Errorf("invalid start_time %q: %w", ft.StartTime, err)
 	}
 
+	dd, err := time.ParseInLocation(display.EditFormat, ft.DueDate, loc)
+	if err != nil {
+		return fmt.Errorf("invalid due_date %q: %w", ft.DueDate, err)
+	}
+
+	if !dd.After(st) {
+		return ErrDueDateBeforeStart
+	}
+
+	return nil
+}
+
+func validateChildEntries(ft *FileTicket) error {
 	for _, entry := range ft.ChildTickets {
 		if !IsChildPath(ChildPathFromEntry(entry)) && strings.TrimSpace(entry) == "" {
-			return errors.New("child ticket entries must not be empty")
+			return ErrEmptyChildTicket
 		}
 	}
 
@@ -257,7 +300,7 @@ func validateFileRecurrence(ft *FileTicket) error {
 	hasUnit := ft.RecurrenceUnit != ""
 
 	if hasCount != hasUnit {
-		return errors.New("recurrence_count and recurrence_unit must be set together")
+		return ErrRecurrencePairing
 	}
 
 	if !hasCount {
@@ -265,17 +308,17 @@ func validateFileRecurrence(ft *FileTicket) error {
 	}
 
 	if *ft.RecurrenceCount < 1 {
-		return errors.New("recurrence_count must be at least 1")
+		return ErrRecurrenceCountMin
 	}
 
 	switch ft.RecurrenceUnit {
-	case "day", "week", "month", "year":
+	case recurrenceDay, recurrenceWeek, recurrenceMonth, recurrenceYear:
 	default:
-		return errors.New("recurrence_unit must be one of: day, week, month, year")
+		return ErrRecurrenceUnitInvalid
 	}
 
 	if ft.StartTime == "" && ft.DueDate == "" {
-		return errors.New("a recurring ticket requires start_time or due_date")
+		return ErrRecurrenceNeedsAnchor
 	}
 
 	return nil

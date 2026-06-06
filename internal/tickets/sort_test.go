@@ -7,7 +7,7 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
 
-func TestEffectivePriority(t *testing.T) {
+func TestEffectivePriority(t *testing.T) { //nolint:funlen // exhaustive table-driven test
 	t.Parallel()
 
 	now := time.Date(2026, 5, 5, 12, 0, 0, 0, time.UTC)

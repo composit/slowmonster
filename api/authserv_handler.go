@@ -51,14 +51,16 @@ func (s *Server) Whoami(ctx context.Context, _ *Empty) (*WhoamiResponse, error) 
 		}
 
 		for i := range toks {
-			if toks[i].ID == tokenID {
-				resp.CurrentTokenId = toks[i].ID.String()
-				resp.CurrentTokenName = toks[i].Name
-				resp.CurrentTokenCreatedAt = toks[i].CreatedAt.UnixNano()
-				resp.CurrentTokenLastUsedAt = toks[i].LastUsedAt.UnixNano()
-
-				break
+			if toks[i].ID != tokenID {
+				continue
 			}
+
+			resp.CurrentTokenId = toks[i].ID.String()
+			resp.CurrentTokenName = toks[i].Name
+			resp.CurrentTokenCreatedAt = toks[i].CreatedAt.UnixNano()
+			resp.CurrentTokenLastUsedAt = toks[i].LastUsedAt.UnixNano()
+
+			break
 		}
 	}
 
@@ -112,32 +114,48 @@ func (s *Server) RevokeToken(ctx context.Context, req *RevokeTokenRequest) (*Emp
 	case idStr == "" && name == "":
 		return nil, status.Errorf(codes.InvalidArgument, "id or name is required")
 	case idStr != "":
-		id, parseErr := uuid.Parse(idStr)
-		if parseErr != nil {
-			return nil, status.Errorf(codes.InvalidArgument, "bad token id: %s", parseErr)
-		}
-
-		if revErr := clitokens.RevokeByID(ctx, userID, id); revErr != nil {
-			if errors.Is(revErr, clitokens.ErrTokenNotFound) {
-				return nil, status.Errorf(codes.NotFound, "token not found")
-			}
-
-			return nil, fmt.Errorf("revoking token by id: %w", revErr)
+		if err := revokeTokenByID(ctx, userID, idStr); err != nil {
+			return nil, err
 		}
 	default:
-		if revErr := clitokens.RevokeByName(ctx, userID, name); revErr != nil {
-			switch {
-			case errors.Is(revErr, clitokens.ErrTokenNotFound):
-				return nil, status.Errorf(codes.NotFound, "token not found")
-			case errors.Is(revErr, clitokens.ErrAmbiguousName):
-				return nil, status.Errorf(codes.FailedPrecondition, "multiple tokens share that name; specify by id")
-			}
-
-			return nil, fmt.Errorf("revoking token by name: %w", revErr)
+		if err := revokeTokenByName(ctx, userID, name); err != nil {
+			return nil, err
 		}
 	}
 
 	return &Empty{}, nil
+}
+
+func revokeTokenByID(ctx context.Context, userID uuid.UUID, idStr string) error {
+	id, err := uuid.Parse(idStr)
+	if err != nil {
+		return status.Errorf(codes.InvalidArgument, "bad token id: %s", err)
+	}
+
+	if err := clitokens.RevokeByID(ctx, userID, id); err != nil {
+		if errors.Is(err, clitokens.ErrTokenNotFound) {
+			return status.Errorf(codes.NotFound, "token not found")
+		}
+
+		return fmt.Errorf("revoking token by id: %w", err)
+	}
+
+	return nil
+}
+
+func revokeTokenByName(ctx context.Context, userID uuid.UUID, name string) error {
+	if err := clitokens.RevokeByName(ctx, userID, name); err != nil {
+		switch {
+		case errors.Is(err, clitokens.ErrTokenNotFound):
+			return status.Errorf(codes.NotFound, "token not found")
+		case errors.Is(err, clitokens.ErrAmbiguousName):
+			return status.Errorf(codes.FailedPrecondition, "multiple tokens share that name; specify by id")
+		}
+
+		return fmt.Errorf("revoking token by name: %w", err)
+	}
+
+	return nil
 }
 
 // RevokeCurrentToken revokes the token authenticating this request.

@@ -36,38 +36,53 @@ type oauthError struct {
 func writeOAuthError(w http.ResponseWriter, status int, code, desc string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(oauthError{Code: code, Description: desc})
+
+	if err := json.NewEncoder(w).Encode(oauthError{Code: code, Description: desc}); err != nil {
+		slog.Error("encoding oauth error response", "error", err)
+	}
 }
 
-func (h *handlers) oauthRegister(w http.ResponseWriter, r *http.Request) {
+// decodeRegisterRequest validates the request method, content type, and body.
+// ok is false when an error response has already been written.
+func decodeRegisterRequest(w http.ResponseWriter, r *http.Request) (registerRequest, bool) {
+	var in registerRequest
+
 	if r.Method != http.MethodPost {
 		writeOAuthError(w, http.StatusMethodNotAllowed, "invalid_request", "POST required")
 
-		return
+		return in, false
 	}
 
 	if ct := r.Header.Get("Content-Type"); ct != "application/json" && ct != "application/json; charset=utf-8" {
 		writeOAuthError(w, http.StatusUnsupportedMediaType, "invalid_request", "Content-Type must be application/json")
 
-		return
+		return in, false
 	}
 
-	var in registerRequest
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_client_metadata", "malformed JSON")
 
-		return
+		return in, false
 	}
 
 	if in.ClientName == "" {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_client_metadata", "client_name required")
 
-		return
+		return in, false
 	}
 
 	if len(in.RedirectURIs) == 0 {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_redirect_uri", "redirect_uris required")
 
+		return in, false
+	}
+
+	return in, true
+}
+
+func (h *handlers) oauthRegister(w http.ResponseWriter, r *http.Request) {
+	in, ok := decodeRegisterRequest(w, r)
+	if !ok {
 		return
 	}
 
@@ -105,6 +120,7 @@ func (h *handlers) oauthRegister(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 
+	//nolint:gosec // G117: client_secret is intentionally returned per RFC 7591 dynamic client registration.
 	if err := json.NewEncoder(w).Encode(resp); err != nil {
 		slog.ErrorContext(r.Context(), "oauth register encode", "error", err)
 	}

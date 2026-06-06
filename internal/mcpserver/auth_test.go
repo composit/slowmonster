@@ -1,4 +1,4 @@
-package mcpserver
+package mcpserver_test
 
 import (
 	"context"
@@ -20,6 +20,7 @@ import (
 	"google.golang.org/grpc/metadata"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/auth"
+	"git.sr.ht/~mr_mattr/slowmonster/internal/mcpserver"
 )
 
 // jwksTestServer spins up an httptest.Server that publishes a JWKS for the
@@ -34,12 +35,15 @@ func jwksTestServer(t *testing.T, pub *ecdsa.PublicKey) *httptest.Server {
 
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write(body)
+
+		if _, werr := w.Write(body); werr != nil {
+			t.Errorf("write jwks: %v", werr)
+		}
 	}))
 }
 
 // mintFor returns a freshly signed token for the given audience/scope.
-func mintFor(t *testing.T, privPath string, iss, aud, scope string) string {
+func mintFor(t *testing.T, privPath, iss, aud, scope string) string {
 	t.Helper()
 
 	tok, err := auth.MintOAuthAccess(t.Context(), auth.OAuthAccessInput{
@@ -88,7 +92,7 @@ func TestValidator_GoldenPath(t *testing.T) {
 
 	privPath := writePKCS8(t, priv)
 
-	v := NewValidator(ValidatorConfig{
+	v := mcpserver.NewValidator(mcpserver.ValidatorConfig{
 		ExpectedIssuer:   "https://as.test/",
 		ExpectedAudience: "https://mcp.test/",
 		JWKSURL:          jwks.URL,
@@ -131,7 +135,7 @@ func TestValidator_WrongAudience(t *testing.T) {
 
 	privPath := writePKCS8(t, priv)
 
-	v := NewValidator(ValidatorConfig{
+	v := mcpserver.NewValidator(mcpserver.ValidatorConfig{
 		ExpectedIssuer:   "https://as.test/",
 		ExpectedAudience: "https://mcp.test/",
 		JWKSURL:          jwks.URL,
@@ -164,7 +168,7 @@ func TestValidator_WrongSigner(t *testing.T) {
 
 	privPath := writePKCS8(t, keyB)
 
-	v := NewValidator(ValidatorConfig{
+	v := mcpserver.NewValidator(mcpserver.ValidatorConfig{
 		ExpectedIssuer:   "https://as.test/",
 		ExpectedAudience: "https://mcp.test/",
 		JWKSURL:          jwks.URL,
@@ -180,7 +184,7 @@ func TestValidator_WrongSigner(t *testing.T) {
 func TestForwardBearerUnary_AttachesToken(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.WithValue(t.Context(), bearerKey, "tok-abc")
+	ctx := mcpserver.ContextWithBearer(t.Context(), "tok-abc")
 
 	var captured metadata.MD
 
@@ -191,7 +195,7 @@ func TestForwardBearerUnary_AttachesToken(t *testing.T) {
 		return nil
 	}
 
-	if err := forwardBearerUnary(ctx, "/foo/Bar", nil, nil, nil, invoker); err != nil {
+	if err := mcpserver.ForwardBearerUnary(ctx, "/foo/Bar", nil, nil, nil, invoker); err != nil {
 		t.Fatalf("forwardBearerUnary: %v", err)
 	}
 
@@ -216,7 +220,7 @@ func TestForwardBearerUnary_NoTokenInContext(t *testing.T) {
 		return nil
 	}
 
-	if err := forwardBearerUnary(t.Context(), "/foo/Bar", nil, nil, nil, invoker); err != nil {
+	if err := mcpserver.ForwardBearerUnary(t.Context(), "/foo/Bar", nil, nil, nil, invoker); err != nil {
 		t.Fatalf("forwardBearerUnary: %v", err)
 	}
 

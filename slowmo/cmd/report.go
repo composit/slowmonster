@@ -68,7 +68,7 @@ func newReportDeleteCmd() *cobra.Command {
 }
 
 func runCreateReport(tickets client.TicketClient, u ui.Interactor, rc client.ReportClient) error {
-	name, err := promptReportName(u)
+	name, entries, err := buildReportDefinition(tickets, u)
 	if err != nil {
 		if errors.Is(err, ui.ErrSelectionCanceled) {
 			return nil
@@ -77,52 +77,9 @@ func runCreateReport(tickets client.TicketClient, u ui.Interactor, rc client.Rep
 		return err
 	}
 
-	var entries []*api.ReportEntry
-
-	for {
-		entry, errEntry := promptReportEntry(tickets, u)
-		if errors.Is(errEntry, ui.ErrSelectionCanceled) {
-			return nil
-		}
-
-		if errEntry != nil {
-			return errEntry
-		}
-
-		entries = append(entries, entry)
-
-		more, errMore := promptYesNo(u, "Add another entry? [y/N]: ", false)
-		if errMore != nil {
-			if errors.Is(errMore, ui.ErrSelectionCanceled) {
-				return nil
-			}
-
-			return errMore
-		}
-
-		if !more {
-			break
-		}
-	}
-
-	if len(entries) == 0 {
-		u.Displayln("No entries; nothing to save.")
-
-		return nil
-	}
-
-	confirm, err := promptYesNo(u, fmt.Sprintf("Save report %q with %d entries? [Y/n]: ", name, len(entries)), true)
-	if err != nil {
-		if errors.Is(err, ui.ErrSelectionCanceled) {
-			return nil
-		}
-
-		return err
-	}
-
-	if !confirm {
-		u.Displayln("Canceled.")
-
+	// A nil entries slice means the user declined to save (no entries or
+	// canceled at the confirmation prompt).
+	if entries == nil {
 		return nil
 	}
 
@@ -133,6 +90,64 @@ func runCreateReport(tickets client.TicketClient, u ui.Interactor, rc client.Rep
 	u.Displayf("Created %q with %d entries.\n", name, len(entries))
 
 	return nil
+}
+
+// buildReportDefinition gathers a report name and its entries, confirming the
+// save with the user. It returns nil entries (and nil error) when there is
+// nothing to save. ui.ErrSelectionCanceled is propagated for the caller.
+func buildReportDefinition(tickets client.TicketClient, u ui.Interactor) (string, []*api.ReportEntry, error) {
+	name, err := promptReportName(u)
+	if err != nil {
+		return "", nil, err
+	}
+
+	entries, err := collectReportEntries(tickets, u)
+	if err != nil {
+		return "", nil, err
+	}
+
+	if len(entries) == 0 {
+		u.Displayln("No entries; nothing to save.")
+
+		return "", nil, nil
+	}
+
+	confirm, err := promptYesNo(u, fmt.Sprintf("Save report %q with %d entries? [Y/n]: ", name, len(entries)), true)
+	if err != nil {
+		return "", nil, err
+	}
+
+	if !confirm {
+		u.Displayln("Canceled.")
+
+		return "", nil, nil
+	}
+
+	return name, entries, nil
+}
+
+// collectReportEntries prompts for report entries until the user declines to
+// add another. ui.ErrSelectionCanceled is propagated to the caller.
+func collectReportEntries(tickets client.TicketClient, u ui.Interactor) ([]*api.ReportEntry, error) {
+	var entries []*api.ReportEntry
+
+	for {
+		entry, err := promptReportEntry(tickets, u)
+		if err != nil {
+			return nil, err
+		}
+
+		entries = append(entries, entry)
+
+		more, err := promptYesNo(u, "Add another entry? [y/N]: ", false)
+		if err != nil {
+			return nil, err
+		}
+
+		if !more {
+			return entries, nil
+		}
+	}
 }
 
 func runListReports(rc client.ReportClient, u ui.Interactor) error {
@@ -259,7 +274,7 @@ func promptPeriodWeeks(u ui.Interactor) (int32, error) {
 			continue
 		}
 
-		return int32(n), nil
+		return int32(n), nil //nolint:gosec // period in weeks is a small positive value
 	}
 }
 

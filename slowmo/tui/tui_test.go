@@ -10,12 +10,26 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tui"
 )
 
+const parentOneID = "parent-1"
+
+// asModel asserts that m is a tui.Model and returns it, failing the test otherwise.
+func asModel(t *testing.T, m tea.Model) tui.Model {
+	t.Helper()
+
+	model, ok := m.(tui.Model)
+	if !ok {
+		t.Fatalf("expected tui.Model, got %T", m)
+	}
+
+	return model
+}
+
 func TestTopLevelTickets(t *testing.T) {
 	t.Parallel()
 
-	parentID := "parent-1"
+	parentID := parentOneID
 	tickets := []*api.Ticket{
-		{Id: "parent-1", Description: "Top level"},
+		{Id: parentOneID, Description: "Top level"},
 		{Id: "child-1", Description: "Child", ParentId: &parentID},
 	}
 
@@ -26,7 +40,7 @@ func TestTopLevelTickets(t *testing.T) {
 		t.Fatalf("expected 1 top-level ticket, got %d", len(visible))
 	}
 
-	if visible[0].GetId() != "parent-1" {
+	if visible[0].GetId() != parentOneID {
 		t.Errorf("expected parent-1, got %s", visible[0].GetId())
 	}
 }
@@ -34,9 +48,9 @@ func TestTopLevelTickets(t *testing.T) {
 func TestDrillIntoChildren(t *testing.T) {
 	t.Parallel()
 
-	parentID := "parent-1"
+	parentID := parentOneID
 	tickets := []*api.Ticket{
-		{Id: "parent-1", Description: "Top level"},
+		{Id: parentOneID, Description: "Top level"},
 		{Id: "child-1", Description: "Child one", ParentId: &parentID},
 		{Id: "child-2", Description: "Child two", ParentId: &parentID},
 	}
@@ -45,7 +59,7 @@ func TestDrillIntoChildren(t *testing.T) {
 
 	// Press enter to drill into children of parent-1
 	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	m = updated.(tui.Model)
+	m = asModel(t, updated)
 
 	visible := m.VisibleTickets()
 	if len(visible) != 2 {
@@ -60,9 +74,9 @@ func TestDrillIntoChildren(t *testing.T) {
 func TestGoBack(t *testing.T) {
 	t.Parallel()
 
-	parentID := "parent-1"
+	parentID := parentOneID
 	tickets := []*api.Ticket{
-		{Id: "parent-1", Description: "Top level"},
+		{Id: parentOneID, Description: "Top level"},
 		{Id: "child-1", Description: "Child", ParentId: &parentID},
 	}
 
@@ -70,11 +84,11 @@ func TestGoBack(t *testing.T) {
 
 	// Drill in
 	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	m = updated.(tui.Model)
+	m = asModel(t, updated)
 
 	// Go back
 	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyCtrlO})
-	m = updated.(tui.Model)
+	m = asModel(t, updated)
 
 	visible := m.VisibleTickets()
 	if len(visible) != 1 {
@@ -96,6 +110,10 @@ func TestVisibleTicketsSortedByOrder(t *testing.T) {
 	visible := m.VisibleTickets()
 
 	want := []string{"t-a", "t-b", "t-c"}
+	if len(visible) != len(want) {
+		t.Fatalf("expected %d visible tickets, got %d", len(want), len(visible))
+	}
+
 	for i, id := range want {
 		if visible[i].GetId() != id {
 			t.Errorf("position %d: expected %s, got %s", i, id, visible[i].GetId())
@@ -113,7 +131,11 @@ func TestVisibleTicketsNilOrderSortLast(t *testing.T) {
 	}
 
 	m := tui.NewModel(tickets, nil, nil)
+
 	visible := m.VisibleTickets()
+	if len(visible) < 2 {
+		t.Fatalf("expected 2 visible tickets, got %d", len(visible))
+	}
 
 	if visible[0].GetId() != "t-a" {
 		t.Errorf("expected ordered ticket first, got %s", visible[0].GetId())
@@ -136,19 +158,24 @@ func TestCursorBounds(t *testing.T) {
 
 	// Move up at top should stay at 0
 	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyUp})
-	m = updated.(tui.Model)
+	m = asModel(t, updated)
 
-	if vis := m.VisibleTickets(); vis[0].GetId() != "t-1" {
+	vis := m.VisibleTickets()
+	if len(vis) == 0 {
+		t.Fatal("expected at least one visible ticket")
+	}
+
+	if vis[0].GetId() != "t-1" {
 		t.Error("cursor should stay at first item")
 	}
 
 	// Move down
 	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'j'}})
-	m = updated.(tui.Model)
+	m = asModel(t, updated)
 
 	// Move down again at bottom should stay
 	updated, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'j'}})
-	m = updated.(tui.Model)
+	m = asModel(t, updated)
 
 	view := m.View()
 	if !strings.Contains(view, "> Second") {

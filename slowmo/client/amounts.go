@@ -1,4 +1,4 @@
-package client
+package client //nolint:dupl // amounts and times are parallel per-resource client wrappers; sharing would obscure each API
 
 import (
 	"context"

@@ -47,7 +47,7 @@ type AuthzCode struct {
 }
 
 // IssueAuthzCode generates a plaintext code, inserts the hash, and returns the plaintext.
-func IssueAuthzCode(ctx context.Context, in AuthzCodeInput) (string, error) {
+func IssueAuthzCode(ctx context.Context, in AuthzCodeInput) (string, error) { //nolint:gocritic // in is part of the exported API; keep value parameter
 	plain, hash, err := generateAuthzCode()
 	if err != nil {
 		return "", fmt.Errorf("oauth.IssueAuthzCode: gen: %w", err)
@@ -109,7 +109,7 @@ func RedeemAuthzCode(ctx context.Context, plain string) (AuthzCode, error) {
 			&ac.ID, &ac.ClientID, &ac.UserID, &ac.RedirectURI,
 			&ac.CodeChallenge, &ac.Scope, &ac.Resource, &ac.ExpiresAt,
 		); scanErr != nil {
-			return AuthzCode{}, scanErr
+			return AuthzCode{}, fmt.Errorf("scan authz code: %w", scanErr)
 		}
 
 		return ac, nil
@@ -129,6 +129,7 @@ func RedeemAuthzCode(ctx context.Context, plain string) (AuthzCode, error) {
 	return row, nil
 }
 
+//nolint:gocritic // unnamedResult: (plaintext, hash, error) results are self-evident
 func generateAuthzCode() (string, []byte, error) {
 	buf := make([]byte, authzCodeRandomBytes)
 	if _, err := rand.Read(buf); err != nil {

@@ -46,7 +46,7 @@ func (h *handlers) prioritiesIndex(w http.ResponseWriter, r *http.Request) {
 }
 
 // priorityPage renders a flat list of all open tickets at effective priority N.
-func (h *handlers) priorityPage(w http.ResponseWriter, r *http.Request) { //nolint:cyclop // sequential fetch-and-filter naturally accretes branches
+func (h *handlers) priorityPage(w http.ResponseWriter, r *http.Request) {
 	userID := userIDFromRequest(r)
 
 	level, err := strconv.ParseInt(r.PathValue("n"), 10, 64)
@@ -63,19 +63,7 @@ func (h *handlers) priorityPage(w http.ResponseWriter, r *http.Request) { //noli
 		return
 	}
 
-	open := filterOpen(all)
-
-	now := time.Now()
-	oneWeek := now.Add(7 * 24 * time.Hour)
-
-	matches := make([]tickets.Ticket, 0)
-
-	for i := range open {
-		p, has := tickets.EffectivePriority(&open[i], now, oneWeek)
-		if has && p == level {
-			matches = append(matches, open[i])
-		}
-	}
+	matches := matchingPriorityTickets(filterOpen(all), level, time.Now())
 
 	ids := make([]uuid.UUID, 0, len(matches))
 	for i := range matches {
@@ -89,10 +77,40 @@ func (h *handlers) priorityPage(w http.ResponseWriter, r *http.Request) { //noli
 		return
 	}
 
+	rows := buildPriorityRows(matches, ancestorsByID)
+	sortPriorityRows(rows)
+
+	h.render(w, r, "priority_page.html", pageData{
+		Title:         "Priority",
+		PriorityLevel: level,
+		PriorityRows:  rows,
+	})
+}
+
+// matchingPriorityTickets returns the open tickets whose effective priority
+// equals level.
+func matchingPriorityTickets(open []tickets.Ticket, level int64, now time.Time) []tickets.Ticket {
+	oneWeek := now.Add(7 * 24 * time.Hour)
+
+	matches := make([]tickets.Ticket, 0)
+
+	for i := range open {
+		p, has := tickets.EffectivePriority(&open[i], now, oneWeek)
+		if has && p == level {
+			matches = append(matches, open[i])
+		}
+	}
+
+	return matches
+}
+
+// buildPriorityRows pairs each matched ticket with its ancestor chain reversed
+// to root → parent order for breadcrumb display.
+func buildPriorityRows(matches []tickets.Ticket, ancestorsByID map[uuid.UUID][]tickets.Ticket) []priorityRow {
 	rows := make([]priorityRow, 0, len(matches))
+
 	for i := range matches {
-		// GetAncestorsForMany returns parent → root; reverse to root → parent
-		// for display.
+		// GetAncestorsForMany returns parent → root; reverse to root → parent.
 		anc := ancestorsByID[matches[i].ID]
 		reversed := make([]tickets.Ticket, len(anc))
 
@@ -103,13 +121,7 @@ func (h *handlers) priorityPage(w http.ResponseWriter, r *http.Request) { //noli
 		rows = append(rows, priorityRow{Ticket: matches[i], Ancestors: reversed})
 	}
 
-	sortPriorityRows(rows)
-
-	h.render(w, r, "priority_page.html", pageData{
-		Title:         "Priority",
-		PriorityLevel: level,
-		PriorityRows:  rows,
-	})
+	return rows
 }
 
 // bucketByPriority groups tickets by effective priority and returns the

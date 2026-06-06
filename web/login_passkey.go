@@ -1,10 +1,11 @@
 package web
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
-	"time"
 
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/google/uuid"
@@ -14,7 +15,7 @@ import (
 	internalwa "git.sr.ht/~mr_mattr/slowmonster/internal/webauthn"
 )
 
-func (h *handlers) passkeyLoginBegin(w http.ResponseWriter, r *http.Request) {
+func (h *handlers) passkeyLoginBegin(w http.ResponseWriter, _ *http.Request) {
 	options, sessionData, err := h.wa.BeginDiscoverableLogin()
 	if err != nil {
 		h.serverError(w, "begin discoverable login", err)
@@ -33,13 +34,28 @@ func (h *handlers) passkeyLoginBegin(w http.ResponseWriter, r *http.Request) {
 		HttpOnly: true,
 		SameSite: http.SameSiteStrictMode,
 		Secure:   h.cookiesSecure,
-		MaxAge:   int((5 * time.Minute).Seconds()),
+		MaxAge:   int(waSessionTTL.Seconds()),
 	})
 
-	writeJSON(w, http.StatusOK, options)
+	writeJSON(w, options)
+}
+
+// loginResolution captures the user resolved by the discoverable-login
+// userHandle callback so the caller knows who to mint a session for after
+// FinishDiscoverableLogin returns.
+type loginResolution struct {
+	userID uuid.UUID
+	// credentialDBID is the internal/credentials row ID of the asserted
+	// credential (NOT the WebAuthn credential_id bytes).
+	credentialDBID uuid.UUID
+	// signCount is the value before this assertion; used to detect counter
+	// regression when go-webauthn does not.
+	signCount int64
 }
 
 func (h *handlers) passkeyLoginFinish(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
 	cookie, err := r.Cookie(waSessionCookie)
 	if err != nil {
 		http.Error(w, "missing session cookie", http.StatusBadRequest)
@@ -49,62 +65,17 @@ func (h *handlers) passkeyLoginFinish(w http.ResponseWriter, r *http.Request) {
 
 	entry, err := h.sessions.Take(cookie.Value)
 	if err != nil {
-		slog.WarnContext(r.Context(), "webauthn login session take failed", "error", err)
+		slog.WarnContext(ctx, "webauthn login session take failed", "error", err)
 		http.Error(w, "session not found or expired", http.StatusBadRequest)
 
 		return
 	}
 
-	// resolvedUserID captures the user resolved by the userHandle
-	// callback so we know who to mint a session for after
-	// FinishDiscoverableLogin returns.
-	var resolvedUserID uuid.UUID
+	var res loginResolution
 
-	// resolvedCredentialDBID is the internal/credentials row ID of the
-	// asserted credential (NOT the WebAuthn credential_id bytes).
-	var resolvedCredentialDBID uuid.UUID
-
-	// storedSignCount is the value before this assertion; used to
-	// detect counter regression when go-webauthn does not.
-	var storedSignCount int64
-
-	handler := func(rawID, userHandle []byte) (webauthn.User, error) {
-		userID, parseErr := uuid.FromBytes(userHandle)
-		if parseErr != nil {
-			return nil, errors.New("invalid user handle")
-		}
-
-		cred, lookupErr := credentials.LookupByCredentialID(r.Context(), rawID)
-		if lookupErr != nil {
-			return nil, lookupErr
-		}
-
-		if cred.UserID != userID {
-			return nil, credentials.ErrNotOwned
-		}
-
-		user, userErr := auth.GetUserByID(r.Context(), userID)
-		if userErr != nil {
-			return nil, userErr
-		}
-
-		creds, listErr := credentials.List(r.Context(), userID)
-		if listErr != nil {
-			return nil, listErr
-		}
-
-		resolvedUserID = userID
-		resolvedCredentialDBID = cred.ID
-		storedSignCount = cred.SignCount
-
-		waUser := internalwa.NewUser(user.ID, user.Username, creds)
-
-		return waUser, nil
-	}
-
-	cred, err := h.wa.FinishDiscoverableLogin(handler, *entry.Data, r)
+	cred, err := h.wa.FinishDiscoverableLogin(discoverableLoginHandler(ctx, &res), *entry.Data, r)
 	if err != nil {
-		slog.WarnContext(r.Context(), "webauthn finish login", "error", err)
+		slog.WarnContext(ctx, "webauthn finish login", "error", err)
 		http.Error(w, "sign-in verification failed", http.StatusUnauthorized)
 
 		return
@@ -112,31 +83,19 @@ func (h *handlers) passkeyLoginFinish(w http.ResponseWriter, r *http.Request) {
 
 	newCount := int64(cred.Authenticator.SignCount)
 
-	if cred.Authenticator.CloneWarning || (newCount != 0 && newCount <= storedSignCount) {
-		if markErr := credentials.MarkCloned(r.Context(), resolvedCredentialDBID); markErr != nil {
-			slog.ErrorContext(r.Context(), "marking cloned", "credential_id", resolvedCredentialDBID, "error", markErr)
-		}
-
-		slog.ErrorContext(
-			r.Context(), "passkey clone detected",
-			"event", "passkey_clone",
-			"user_id", resolvedUserID,
-			"credential_id", resolvedCredentialDBID,
-			"stored_sign_count", storedSignCount,
-			"asserted_sign_count", newCount,
-		)
-		http.Error(w, "credential clone detected; use recovery code", http.StatusUnauthorized)
+	if cred.Authenticator.CloneWarning || (newCount != 0 && newCount <= res.signCount) {
+		h.handleCloneDetected(ctx, w, &res, newCount)
 
 		return
 	}
 
-	if err := credentials.AdvanceSignCount(r.Context(), resolvedCredentialDBID, newCount); err != nil {
-		h.serverError(w, "advancing sign_count", err)
+	if advErr := credentials.AdvanceSignCount(ctx, res.credentialDBID, newCount); advErr != nil {
+		h.serverError(w, "advancing sign_count", advErr)
 
 		return
 	}
 
-	session, err := auth.MintSession(r.Context(), resolvedUserID, h.privateKeyFile)
+	session, err := auth.MintSession(ctx, res.userID, h.privateKeyFile)
 	if err != nil {
 		h.serverError(w, "minting session", err)
 
@@ -146,12 +105,70 @@ func (h *handlers) passkeyLoginFinish(w http.ResponseWriter, r *http.Request) {
 	h.setSessionCookie(w, session.Token)
 
 	slog.InfoContext(
-		r.Context(), "passkey sign-in",
+		ctx, "passkey sign-in",
 		"event", "passkey_signin",
-		"user_id", resolvedUserID,
-		"credential_id", resolvedCredentialDBID,
+		"user_id", res.userID,
+		"credential_id", res.credentialDBID,
 	)
 
 	redirect := safeNext(r.URL.Query().Get("next"))
-	writeJSON(w, http.StatusOK, map[string]string{"redirect": redirect})
+	writeJSON(w, map[string]string{"redirect": redirect})
+}
+
+// discoverableLoginHandler returns the WebAuthn userHandle resolver, recording
+// the resolved identity into res for the caller.
+func discoverableLoginHandler(
+	ctx context.Context, res *loginResolution,
+) func(rawID, userHandle []byte) (webauthn.User, error) {
+	return func(rawID, userHandle []byte) (webauthn.User, error) {
+		userID, parseErr := uuid.FromBytes(userHandle)
+		if parseErr != nil {
+			return nil, errors.New("invalid user handle") //nolint:err113 // simple validation error
+		}
+
+		cred, lookupErr := credentials.LookupByCredentialID(ctx, rawID)
+		if lookupErr != nil {
+			return nil, fmt.Errorf("looking up credential: %w", lookupErr)
+		}
+
+		if cred.UserID != userID {
+			return nil, credentials.ErrNotOwned
+		}
+
+		user, userErr := auth.GetUserByID(ctx, userID)
+		if userErr != nil {
+			return nil, fmt.Errorf("loading user: %w", userErr)
+		}
+
+		creds, listErr := credentials.List(ctx, userID)
+		if listErr != nil {
+			return nil, fmt.Errorf("listing credentials: %w", listErr)
+		}
+
+		res.userID = userID
+		res.credentialDBID = cred.ID
+		res.signCount = cred.SignCount
+
+		return internalwa.NewUser(user.ID, user.Username, creds), nil
+	}
+}
+
+// handleCloneDetected marks the asserted credential as cloned, logs the event,
+// and writes an error response instructing the user to use a recovery code.
+func (h *handlers) handleCloneDetected(
+	ctx context.Context, w http.ResponseWriter, res *loginResolution, assertedCount int64,
+) {
+	if markErr := credentials.MarkCloned(ctx, res.credentialDBID); markErr != nil {
+		slog.ErrorContext(ctx, "marking cloned", "credential_id", res.credentialDBID, "error", markErr)
+	}
+
+	slog.ErrorContext(
+		ctx, "passkey clone detected",
+		"event", "passkey_clone",
+		"user_id", res.userID,
+		"credential_id", res.credentialDBID,
+		"stored_sign_count", res.signCount,
+		"asserted_sign_count", assertedCount,
+	)
+	http.Error(w, "credential clone detected; use recovery code", http.StatusUnauthorized)
 }

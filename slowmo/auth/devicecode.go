@@ -20,7 +20,6 @@ import (
 // http.DefaultClient); tests inject fakes for OpenBrowser and Sleep so
 // they don't block.
 type DeviceCodeConfig struct {
-	Ctx         context.Context
 	Client      *http.Client
 	OpenBrowser func(string) error
 	Sleep       func(time.Duration)
@@ -44,10 +43,23 @@ type tokenResp struct {
 	Error       string `json:"error"`
 }
 
-const grantTypeDeviceCode = "urn:ietf:params:oauth:grant-type:device_code"
+const (
+	grantTypeDeviceCode = "urn:ietf:params:oauth:grant-type:device_code"
+
+	// slowDownBump is added to the poll interval on an OAuth "slow_down" response.
+	slowDownBump = 5 * time.Second
+)
+
+// Device-code flow errors.
+var (
+	ErrDeviceApprovalDenied = errors.New("device approval denied")
+	ErrDeviceCodeExpired    = errors.New("device code expired before approval")
+	ErrDeviceCodeTimedOut   = errors.New("device code flow timed out")
+	ErrNilOAuthResponse     = errors.New("nil response from oauth endpoint")
+)
 
 // DeviceCodeLogin runs the full RFC 8628 flow.
-func DeviceCodeLogin(cfg DeviceCodeConfig, u ui.Interactor) error {
+func DeviceCodeLogin(ctx context.Context, cfg DeviceCodeConfig, u ui.Interactor) error {
 	if cfg.Client == nil {
 		cfg.Client = http.DefaultClient
 	}
@@ -60,11 +72,7 @@ func DeviceCodeLogin(cfg DeviceCodeConfig, u ui.Interactor) error {
 		cfg.Sleep = time.Sleep
 	}
 
-	if cfg.Ctx == nil {
-		cfg.Ctx = context.Background()
-	}
-
-	dc, err := requestDeviceCode(cfg)
+	dc, err := requestDeviceCode(ctx, cfg)
 	if err != nil {
 		return err
 	}
@@ -75,12 +83,16 @@ func DeviceCodeLogin(cfg DeviceCodeConfig, u ui.Interactor) error {
 	u.Displayf("Visit %s to log in.\n", verifyURIComplete)
 	u.Displayf("(Or enter the code manually at %s — code: %s)\n", verifyURI, dc.UserCode)
 
-	_ = cfg.OpenBrowser(verifyURIComplete)
+	_ = cfg.OpenBrowser(verifyURIComplete) //nolint:errcheck // best-effort browser launch
 
 	u.Displayln("Waiting for approval...")
 
-	interval := time.Duration(dc.Interval) * time.Second
+	return pollForToken(ctx, cfg, dc, u)
+}
 
+// pollForToken polls the token endpoint until approval, denial, or expiry.
+func pollForToken(ctx context.Context, cfg DeviceCodeConfig, dc *deviceCodeResp, u ui.Interactor) error {
+	interval := time.Duration(dc.Interval) * time.Second
 	deadline := time.Now().Add(time.Duration(dc.ExpiresIn) * time.Second)
 
 	for time.Now().Before(deadline) {
@@ -88,36 +100,51 @@ func DeviceCodeLogin(cfg DeviceCodeConfig, u ui.Interactor) error {
 			cfg.Sleep(interval)
 		}
 
-		tr, pollErr := pollToken(cfg, dc.DeviceCode)
+		tr, pollErr := pollToken(ctx, cfg, dc.DeviceCode)
 		if pollErr != nil {
 			return pollErr
 		}
 
-		if tr.AccessToken != "" {
-			if writeErr := writeToken(cfg.TokenFile, tr.AccessToken); writeErr != nil {
-				return fmt.Errorf("writing token: %w", writeErr)
-			}
-
-			u.Displayf("Token saved to %s.\n", cfg.TokenFile)
-
-			return nil
+		done, err := processPollResult(cfg, tr, &interval, u)
+		if err != nil {
+			return err
 		}
 
-		switch tr.Error {
-		case "authorization_pending":
-			// keep polling
-		case "slow_down":
-			interval += 5 * time.Second
-		case "access_denied":
-			return errors.New("device approval denied")
-		case "expired_token":
-			return errors.New("device code expired before approval")
-		default:
-			return fmt.Errorf("oauth token error: %s", tr.Error) //nolint:err113 // upstream error string
+		if done {
+			return nil
 		}
 	}
 
-	return errors.New("device code flow timed out")
+	return ErrDeviceCodeTimedOut
+}
+
+// processPollResult interprets a single token-endpoint response. It returns
+// done=true once a token has been written, or an error on terminal failures.
+func processPollResult(cfg DeviceCodeConfig, tr *tokenResp, interval *time.Duration, u ui.Interactor) (bool, error) {
+	if tr.AccessToken != "" {
+		if writeErr := writeToken(cfg.TokenFile, tr.AccessToken); writeErr != nil {
+			return false, fmt.Errorf("writing token: %w", writeErr)
+		}
+
+		u.Displayf("Token saved to %s.\n", cfg.TokenFile)
+
+		return true, nil
+	}
+
+	switch tr.Error {
+	case "authorization_pending":
+		// keep polling
+	case "slow_down":
+		*interval += slowDownBump
+	case "access_denied":
+		return false, ErrDeviceApprovalDenied
+	case "expired_token":
+		return false, ErrDeviceCodeExpired
+	default:
+		return false, fmt.Errorf("oauth token error: %s", tr.Error) //nolint:err113 // upstream error string
+	}
+
+	return false, nil
 }
 
 // absoluteURL resolves ref against base so a server that returns just a
@@ -134,10 +161,13 @@ func absoluteURL(base, ref string) string {
 	return b.ResolveReference(r).String()
 }
 
-func requestDeviceCode(cfg DeviceCodeConfig) (*deviceCodeResp, error) {
-	body, _ := json.Marshal(map[string]string{"client_name": cfg.ClientName})
+func requestDeviceCode(ctx context.Context, cfg DeviceCodeConfig) (*deviceCodeResp, error) {
+	body, err := json.Marshal(map[string]string{"client_name": cfg.ClientName})
+	if err != nil {
+		return nil, fmt.Errorf("marshaling device code request: %w", err)
+	}
 
-	req, err := http.NewRequestWithContext(cfg.Ctx, http.MethodPost,
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
 		cfg.BaseURL+"/oauth/device/code", bytes.NewReader(body))
 	if err != nil {
 		return nil, fmt.Errorf("device code request: %w", err)
@@ -151,12 +181,12 @@ func requestDeviceCode(cfg DeviceCodeConfig) (*deviceCodeResp, error) {
 	}
 
 	if resp == nil {
-		return nil, errors.New("device code POST: nil response")
+		return nil, fmt.Errorf("device code POST: %w", ErrNilOAuthResponse)
 	}
 
 	defer func() {
 		if cerr := resp.Body.Close(); cerr != nil {
-			slog.WarnContext(cfg.Ctx, "closing oauth response body", "error", cerr)
+			slog.WarnContext(ctx, "closing oauth response body", "error", cerr)
 		}
 	}()
 
@@ -177,13 +207,13 @@ func requestDeviceCode(cfg DeviceCodeConfig) (*deviceCodeResp, error) {
 	return &dc, nil
 }
 
-func pollToken(cfg DeviceCodeConfig, deviceCode string) (*tokenResp, error) {
+func pollToken(ctx context.Context, cfg DeviceCodeConfig, deviceCode string) (*tokenResp, error) {
 	form := url.Values{}
 	form.Set("grant_type", grantTypeDeviceCode)
 	form.Set("device_code", deviceCode)
 	body := []byte(form.Encode())
 
-	req, err := http.NewRequestWithContext(cfg.Ctx, http.MethodPost,
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
 		cfg.BaseURL+"/oauth/token", bytes.NewReader(body))
 	if err != nil {
 		return nil, fmt.Errorf("token request: %w", err)
@@ -197,12 +227,12 @@ func pollToken(cfg DeviceCodeConfig, deviceCode string) (*tokenResp, error) {
 	}
 
 	if resp == nil {
-		return nil, errors.New("token POST: nil response")
+		return nil, fmt.Errorf("token POST: %w", ErrNilOAuthResponse)
 	}
 
 	defer func() {
 		if cerr := resp.Body.Close(); cerr != nil {
-			slog.WarnContext(cfg.Ctx, "closing oauth response body", "error", cerr)
+			slog.WarnContext(ctx, "closing oauth response body", "error", cerr)
 		}
 	}()
 

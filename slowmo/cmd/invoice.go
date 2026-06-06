@@ -15,6 +15,13 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
 )
 
+const (
+	minInvoiceYear = 1900
+	maxInvoiceYear = 2200
+	monthMin       = 1
+	monthMax       = 12
+)
+
 func newInvoiceCmd() *cobra.Command {
 	var (
 		ticketID string
@@ -40,45 +47,15 @@ func newInvoiceCmd() *cobra.Command {
 }
 
 func runInvoice(tc client.TicketClient, u ui.Interactor, ic client.InvoiceClient, ticketID string, year, month int) error {
-	if ticketID == "" {
-		picked, err := pickTicket(tc, u)
-		if err != nil {
-			if errors.Is(err, ui.ErrSelectionCanceled) {
-				return nil
-			}
-
-			return err
+	if err := gatherInvoiceInputs(tc, u, &ticketID, &year, &month); err != nil {
+		if errors.Is(err, ui.ErrSelectionCanceled) {
+			return nil
 		}
 
-		ticketID = picked
+		return err
 	}
 
-	if year == 0 {
-		y, err := promptInt(u, "Year: ", 1900, 2200)
-		if err != nil {
-			if errors.Is(err, ui.ErrSelectionCanceled) {
-				return nil
-			}
-
-			return err
-		}
-
-		year = y
-	}
-
-	if month == 0 {
-		m, err := promptInt(u, "Month (1-12): ", 1, 12)
-		if err != nil {
-			if errors.Is(err, ui.ErrSelectionCanceled) {
-				return nil
-			}
-
-			return err
-		}
-
-		month = m
-	}
-
+	//nolint:gosec // year and month are calendar values well within int32 range
 	inv, err := ic.GenerateInvoice(ticketID, int32(year), int32(month))
 	if err != nil {
 		return fmt.Errorf("generating invoice: %w", err)
@@ -86,6 +63,40 @@ func runInvoice(tc client.TicketClient, u ui.Interactor, ic client.InvoiceClient
 
 	if _, err := os.Stdout.Write(invoice.RenderText(inv, u.Location())); err != nil {
 		return fmt.Errorf("writing invoice: %w", err)
+	}
+
+	return nil
+}
+
+// gatherInvoiceInputs prompts for any missing ticket/year/month values, updating
+// them in place. A ui.ErrSelectionCanceled is propagated so the caller can treat
+// it as a no-op.
+func gatherInvoiceInputs(tc client.TicketClient, u ui.Interactor, ticketID *string, year, month *int) error {
+	if *ticketID == "" {
+		picked, err := pickTicket(tc, u)
+		if err != nil {
+			return err
+		}
+
+		*ticketID = picked
+	}
+
+	if *year == 0 {
+		y, err := promptInt(u, "Year: ", minInvoiceYear, maxInvoiceYear)
+		if err != nil {
+			return err
+		}
+
+		*year = y
+	}
+
+	if *month == 0 {
+		m, err := promptInt(u, "Month (1-12): ", monthMin, monthMax)
+		if err != nil {
+			return err
+		}
+
+		*month = m
 	}
 
 	return nil

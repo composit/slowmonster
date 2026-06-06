@@ -12,12 +12,13 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
 
-func mustLoc(t *testing.T, name string) *time.Location {
+// nyLoc loads the America/New_York location used by the timezone-formatting tests.
+func nyLoc(t *testing.T) *time.Location {
 	t.Helper()
 
-	loc, err := time.LoadLocation(name)
+	loc, err := time.LoadLocation("America/New_York")
 	if err != nil {
-		t.Fatalf("LoadLocation(%q): %v", name, err)
+		t.Fatalf("LoadLocation: %v", err)
 	}
 
 	return loc
@@ -35,7 +36,7 @@ func TestTimezoneAwareFormatDateTime(t *testing.T) {
 		want string
 	}{
 		{"UTC formats in UTC", time.UTC, "Apr 29, 2026 6:00 PM"},
-		{"NY formats in EDT", mustLoc(t, "America/New_York"), "Apr 29, 2026 2:00 PM"},
+		{"NY formats in EDT", nyLoc(t), "Apr 29, 2026 2:00 PM"},
 	}
 
 	for _, tc := range tests {
@@ -81,7 +82,7 @@ func TestTimezoneAwareFormatDateInputUsesLocalCalendarDay(t *testing.T) {
 	// formatDateInput must reflect the user's calendar day, not UTC's.
 	instant := time.Date(2026, 4, 30, 3, 0, 0, 0, time.UTC)
 
-	funcs := timezoneAwareFuncs(mustLoc(t, "America/New_York"))
+	funcs := timezoneAwareFuncs(nyLoc(t))
 
 	fn, ok := funcs["formatDateInput"].(func(*time.Time) string)
 	if !ok {
@@ -106,7 +107,7 @@ func TestRenderWithLocAppliesUserTimezone(t *testing.T) {
 		want string
 	}{
 		{"UTC formats in UTC", time.UTC, "Apr 29, 2026 6:00 PM"},
-		{"NY formats in EDT", mustLoc(t, "America/New_York"), "Apr 29, 2026 2:00 PM"},
+		{"NY formats in EDT", nyLoc(t), "Apr 29, 2026 2:00 PM"},
 	}
 
 	for _, tc := range tests {
@@ -149,6 +150,8 @@ func TestRenderWithLocAutoDetectScriptToggle(t *testing.T) {
 		{name: "auto-detect omitted when set", isSet: true, want: "MANUAL"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
 			rr := httptest.NewRecorder()
 			h.renderWithLoc(rr, "x", pageData{}, time.UTC, tc.isSet)
 

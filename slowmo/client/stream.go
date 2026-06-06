@@ -2,6 +2,7 @@ package client
 
 import (
 	"errors"
+	"fmt"
 	"io"
 )
 
@@ -16,7 +17,7 @@ func collectStream[T any](stream interface{ Recv() (T, error) }) ([]T, error) {
 		}
 
 		if err != nil {
-			return items, err
+			return items, fmt.Errorf("receiving from stream: %w", err)
 		}
 
 		items = append(items, item)

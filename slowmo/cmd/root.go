@@ -45,23 +45,7 @@ func NewRootCmd() *cobra.Command {
 		Long: `A tracker of the following:
   * times
   * things`,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			app := appFromCmd(cmd)
-
-			allTickets, err := app.Client.GetTickets()
-			if err != nil {
-				return fmt.Errorf("fetching tickets: %w", err)
-			}
-
-			m := tui.NewModel(allTickets, app.Client, app.UI)
-
-			p := tea.NewProgram(m)
-			if _, err := p.Run(); err != nil {
-				return fmt.Errorf("TUI error: %w", err)
-			}
-
-			return nil
-		},
+		RunE: runRootTUI,
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
 			app, err := initApp(cmd.Context(), cfgFile, verbose)
 			if err != nil {
@@ -72,15 +56,7 @@ func NewRootCmd() *cobra.Command {
 
 			return nil
 		},
-		PersistentPostRunE: func(cmd *cobra.Command, _ []string) error {
-			app := appFromCmd(cmd)
-
-			if err := app.Client.CloseConn(); err != nil {
-				return fmt.Errorf("error closing connection: %w", err)
-			}
-
-			return nil
-		},
+		PersistentPostRunE: closeAppConn,
 	}
 
 	cmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default is $XDG_CONFIG_HOME/slowmo/config.yaml)")
@@ -107,6 +83,36 @@ func NewRootCmd() *cobra.Command {
 	)
 
 	return cmd
+}
+
+// runRootTUI launches the interactive ticket TUI for the bare `slowmo` command.
+func runRootTUI(cmd *cobra.Command, _ []string) error {
+	app := appFromCmd(cmd)
+
+	allTickets, err := app.Client.GetTickets()
+	if err != nil {
+		return fmt.Errorf("fetching tickets: %w", err)
+	}
+
+	m := tui.NewModel(allTickets, app.Client, app.UI)
+
+	p := tea.NewProgram(m)
+	if _, err := p.Run(); err != nil {
+		return fmt.Errorf("TUI error: %w", err)
+	}
+
+	return nil
+}
+
+// closeAppConn tears down the gRPC connection after a command completes.
+func closeAppConn(cmd *cobra.Command, _ []string) error {
+	app := appFromCmd(cmd)
+
+	if err := app.Client.CloseConn(); err != nil {
+		return fmt.Errorf("error closing connection: %w", err)
+	}
+
+	return nil
 }
 
 // Execute runs the root command.

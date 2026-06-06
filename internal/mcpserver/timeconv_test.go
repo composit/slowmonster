@@ -1,8 +1,10 @@
-package mcpserver
+package mcpserver_test
 
 import (
 	"testing"
 	"time"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/mcpserver"
 )
 
 func TestParseRFC3339(t *testing.T) {
@@ -25,7 +27,7 @@ func TestParseRFC3339(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			got, err := parseRFC3339(tc.in)
+			got, err := mcpserver.ParseRFC3339(tc.in)
 			if tc.wantErr {
 				if err == nil {
 					t.Fatalf("expected error, got %d", got)
@@ -50,12 +52,12 @@ func TestFormatUnixNano(t *testing.T) {
 
 	ns := time.Date(2026, 6, 3, 8, 0, 0, 0, time.UTC).UnixNano()
 
-	got := formatUnixNano(ns)
+	got := mcpserver.FormatUnixNano(ns)
 	if got != "2026-06-03T08:00:00Z" {
 		t.Fatalf("got %q want %q", got, "2026-06-03T08:00:00Z")
 	}
 
-	if formatUnixNano(0) != "" {
+	if mcpserver.FormatUnixNano(0) != "" {
 		t.Fatalf("zero should map to empty string")
 	}
 }

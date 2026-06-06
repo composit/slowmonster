@@ -9,7 +9,7 @@ import (
 
 const (
 	csrfCookieName = "csrf_token"
-	csrfHeaderName = "X-CSRF-Token"
+	csrfHeaderName = "X-Csrf-Token"
 	csrfFormField  = "_csrf"
 	csrfTokenBytes = 32
 )

@@ -14,7 +14,7 @@ type protectedResourceMetadata struct {
 }
 
 // resourceMetaHandler serves the RFC 9728 metadata document.
-func resourceMetaHandler(cfg Config) http.HandlerFunc {
+func resourceMetaHandler(cfg *Config) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		doc := protectedResourceMetadata{
 			Resource:               cfg.PublicURL,

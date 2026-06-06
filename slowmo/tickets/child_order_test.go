@@ -1,24 +1,21 @@
-package tickets
+package tickets_test
 
 import (
 	"testing"
-)
 
-//go:fix inline
-func float64Ptr(f float64) *float64 {
-	return new(f)
-}
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
+)
 
 func TestCalculateOrderValuesFirstTime(t *testing.T) {
 	t.Parallel()
 
-	items := []OrderItem{
+	items := []tickets.OrderItem{
 		{ID: "a", ExistingOrder: nil},
 		{ID: "b", ExistingOrder: nil},
 		{ID: "c", ExistingOrder: nil},
 	}
 
-	result := CalculateOrderValues(items)
+	result := tickets.CalculateOrderValues(items)
 
 	expected := []float64{1.0, 2.0, 3.0}
 	for i, r := range result {
@@ -31,13 +28,13 @@ func TestCalculateOrderValuesFirstTime(t *testing.T) {
 func TestCalculateOrderValuesNoChange(t *testing.T) {
 	t.Parallel()
 
-	items := []OrderItem{
+	items := []tickets.OrderItem{
 		{ID: "a", ExistingOrder: new(1.0)},
 		{ID: "b", ExistingOrder: new(2.0)},
 		{ID: "c", ExistingOrder: new(3.0)},
 	}
 
-	result := CalculateOrderValues(items)
+	result := tickets.CalculateOrderValues(items)
 
 	for _, r := range result {
 		if r.Changed {
@@ -50,13 +47,13 @@ func TestCalculateOrderValuesInsertBetween(t *testing.T) {
 	t.Parallel()
 
 	// Move item c between a and b
-	items := []OrderItem{
+	items := []tickets.OrderItem{
 		{ID: "a", ExistingOrder: new(1.0)},
 		{ID: "c", ExistingOrder: new(3.0)},
 		{ID: "b", ExistingOrder: new(2.0)},
 	}
 
-	result := CalculateOrderValues(items)
+	result := tickets.CalculateOrderValues(items)
 
 	if result[0].Changed {
 		t.Errorf("item a should not have changed")
@@ -74,13 +71,13 @@ func TestCalculateOrderValuesInsertBetween(t *testing.T) {
 func TestCalculateOrderValuesInsertAtStart(t *testing.T) {
 	t.Parallel()
 
-	items := []OrderItem{
+	items := []tickets.OrderItem{
 		{ID: "c", ExistingOrder: new(3.0)},
 		{ID: "a", ExistingOrder: new(1.0)},
 		{ID: "b", ExistingOrder: new(2.0)},
 	}
 
-	result := CalculateOrderValues(items)
+	result := tickets.CalculateOrderValues(items)
 
 	if !result[0].Changed || result[0].NewOrder != 0.0 {
 		t.Errorf("item c: expected changed=true, order=0.0, got changed=%v, order=%f", result[0].Changed, result[0].NewOrder)
@@ -98,13 +95,13 @@ func TestCalculateOrderValuesInsertAtStart(t *testing.T) {
 func TestCalculateOrderValuesInsertAtEnd(t *testing.T) {
 	t.Parallel()
 
-	items := []OrderItem{
+	items := []tickets.OrderItem{
 		{ID: "b", ExistingOrder: new(2.0)},
 		{ID: "c", ExistingOrder: new(3.0)},
 		{ID: "a", ExistingOrder: new(1.0)},
 	}
 
-	result := CalculateOrderValues(items)
+	result := tickets.CalculateOrderValues(items)
 
 	if result[0].Changed {
 		t.Errorf("item b should not have changed")
@@ -122,13 +119,13 @@ func TestCalculateOrderValuesInsertAtEnd(t *testing.T) {
 func TestCalculateOrderValuesNewItemBetween(t *testing.T) {
 	t.Parallel()
 
-	items := []OrderItem{
+	items := []tickets.OrderItem{
 		{ID: "a", ExistingOrder: new(1.0)},
 		{ID: "new", ExistingOrder: nil},
 		{ID: "b", ExistingOrder: new(2.0)},
 	}
 
-	result := CalculateOrderValues(items)
+	result := tickets.CalculateOrderValues(items)
 
 	if result[0].Changed {
 		t.Errorf("item a should not have changed")
@@ -146,12 +143,12 @@ func TestCalculateOrderValuesNewItemBetween(t *testing.T) {
 func TestFormatChildEntries(t *testing.T) {
 	t.Parallel()
 
-	children := []ChildInfo{
+	children := []tickets.ChildInfo{
 		{ID: "019632ab-1234-7000-8000-000000000001", Description: "Fix login bug", Order: new(1.0)},
 		{ID: "019632ab-5678-7000-8000-000000000002", Description: "Add caching", Order: new(2.0)},
 	}
 
-	entries := FormatChildEntries(children)
+	entries := tickets.FormatChildEntries(children)
 
 	if len(entries) != 2 {
 		t.Fatalf("expected 2 entries, got %d", len(entries))

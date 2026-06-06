@@ -39,32 +39,48 @@ func SortForDisplay(tix []Ticket, now time.Time) {
 	})
 }
 
+// Priority group levels used by EffectivePriority.
+const (
+	priorityOne           int64 = 1
+	priorityTwo           int64 = 2
+	explicitPriorityFloor int64 = 3
+)
+
 // EffectivePriority computes the display priority for an internal ticket,
 // mirroring the groupTickets logic from the CLI reorder session:
 //   - Priority 1: explicit priority=1 or due within 7 days
 //   - Priority 2: explicit priority=2 or start_time <= now
 //   - Priority N (N>=3): explicit priority=N
 //   - Unprioritized: everything else (hasPriority=false)
-func EffectivePriority(t *Ticket, now, oneWeek time.Time) (priority int64, hasPriority bool) {
-	if t.Priority != nil && *t.Priority == 1 {
-		return 1, true
-	}
-
-	if t.DueDate != nil && !t.DueDate.After(oneWeek) {
-		return 1, true
-	}
-
-	if t.Priority != nil && *t.Priority == 2 {
-		return 2, true
-	}
-
-	if t.StartTime != nil && !t.StartTime.After(now) {
-		return 2, true
-	}
-
-	if t.Priority != nil && *t.Priority >= 3 {
+func EffectivePriority(t *Ticket, now, oneWeek time.Time) (int64, bool) {
+	switch {
+	case isPriorityOne(t, oneWeek):
+		return priorityOne, true
+	case isPriorityTwo(t, now):
+		return priorityTwo, true
+	case t.Priority != nil && *t.Priority >= explicitPriorityFloor:
 		return *t.Priority, true
+	default:
+		return 0, false
+	}
+}
+
+// isPriorityOne reports whether the ticket belongs to the highest display group:
+// explicit priority 1, or a due date within the lookahead window.
+func isPriorityOne(t *Ticket, oneWeek time.Time) bool {
+	if t.Priority != nil && *t.Priority == priorityOne {
+		return true
 	}
 
-	return 0, false
+	return t.DueDate != nil && !t.DueDate.After(oneWeek)
+}
+
+// isPriorityTwo reports whether the ticket belongs to the second display group:
+// explicit priority 2, or a start time that has already passed.
+func isPriorityTwo(t *Ticket, now time.Time) bool {
+	if t.Priority != nil && *t.Priority == priorityTwo {
+		return true
+	}
+
+	return t.StartTime != nil && !t.StartTime.After(now)
 }

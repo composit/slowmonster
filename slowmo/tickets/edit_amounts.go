@@ -64,13 +64,15 @@ func submitAmountCreates(c client.AmountClient, wg *sync.WaitGroup, ec chan<- er
 		go func(a Amount) {
 			defer wg.Done()
 
-			if err := c.CreateAmount(amountToA(a)); err != nil {
+			if err := c.CreateAmount(amountToA(&a)); err != nil {
 				ec <- fmt.Errorf("failed creating amount of %g for ticket %s at %v: %w", a.Amount, a.TicketID, a.AmountedAt, err)
 			}
 		}(a)
 	}
 }
 
+// SubmitAmountUpdatesAsync sends amount updates concurrently, reporting any
+// failures on ec and tracking outstanding work on wg.
 func SubmitAmountUpdatesAsync(c client.AmountClient, wg *sync.WaitGroup, ec chan<- error, updates []Amount) {
 	for _, a := range updates {
 		wg.Add(1)
@@ -78,7 +80,7 @@ func SubmitAmountUpdatesAsync(c client.AmountClient, wg *sync.WaitGroup, ec chan
 		go func(a Amount) {
 			defer wg.Done()
 
-			if err := c.UpdateAmount(amountToA(a)); err != nil {
+			if err := c.UpdateAmount(amountToA(&a)); err != nil {
 				ec <- fmt.Errorf("failed updating amount %s: %w", a.ID, err)
 			}
 		}(a)
@@ -92,13 +94,15 @@ func submitAmountDeletes(c client.AmountClient, wg *sync.WaitGroup, ec chan<- er
 		go func(a Amount) {
 			defer wg.Done()
 
-			if err := c.DeleteAmount(amountToA(a)); err != nil {
+			if err := c.DeleteAmount(amountToA(&a)); err != nil {
 				ec <- fmt.Errorf("failed deleting amount %s: %w", a.ID, err)
 			}
 		}(a)
 	}
 }
 
+// SubmitAmountUpdates applies the creates, updates, and deletes in d, returning
+// a combined error if any individual operation fails.
 func SubmitAmountUpdates(c client.AmountClient, d AmountDiff) error {
 	//nolint:godox // known improvement
 	// TODO combine all this into one call
@@ -221,12 +225,16 @@ func lineToAmount(line string, loc *time.Location) (Amount, error) {
 	return a, nil
 }
 
+// AmountDiff holds the creates, updates, and deletes computed from comparing
+// original and edited amount entries.
 type AmountDiff struct {
 	Creates []Amount
 	Updates []Amount
 	Deletes []Amount
 }
 
+// DiffAmounts compares the original amounts oa with the new amounts na and
+// returns the creates, updates, and deletes needed to reconcile them.
 func DiffAmounts(oa, na []Amount) AmountDiff {
 	ad := AmountDiff{
 		Deletes: findAmountDeletes(oa, na),
@@ -236,7 +244,7 @@ OUTER:
 	for _, n := range na {
 		for _, o := range oa {
 			if n.ID == o.ID {
-				if amountUpdated(n, o) {
+				if amountUpdated(&n, &o) {
 					ad.Updates = append(ad.Updates, n)
 				}
 
@@ -251,7 +259,7 @@ OUTER:
 }
 
 // amountUpdated compares only the fields that a user is allowed to update
-func amountUpdated(t1, t2 Amount) bool {
+func amountUpdated(t1, t2 *Amount) bool {
 	same := t1.Amount == t2.Amount &&
 		compareTimes(&t1.AmountedAt, &t2.AmountedAt)
 
@@ -275,6 +283,7 @@ OUTER:
 	return d
 }
 
+// DisplayAmountDiff prints a human-readable summary of the amount diff to the user.
 func DisplayAmountDiff(u ui.Interactor, ad AmountDiff) {
 	if len(ad.Creates)+len(ad.Updates)+len(ad.Deletes) == 0 {
 		return

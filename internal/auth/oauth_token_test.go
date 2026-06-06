@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"encoding/pem"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -18,7 +19,7 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/internal/auth"
 )
 
-func TestMintOAuthAccess_ClaimsAndSignature(t *testing.T) {
+func TestMintOAuthAccess_ClaimsAndSignature(t *testing.T) { //nolint:cyclop // sequential claim-by-claim assertions
 	t.Parallel()
 
 	priv, err := ecdsa.GenerateKey(elliptic.P521(), rand.Reader)
@@ -29,7 +30,7 @@ func TestMintOAuthAccess_ClaimsAndSignature(t *testing.T) {
 	dir := t.TempDir()
 
 	privPath := filepath.Join(dir, "private.pem")
-	if err := writePKCS8(privPath, priv); err != nil {
+	if err = writePKCS8(privPath, priv); err != nil {
 		t.Fatalf("write key: %v", err)
 	}
 
@@ -47,7 +48,7 @@ func TestMintOAuthAccess_ClaimsAndSignature(t *testing.T) {
 		t.Fatalf("MintOAuthAccess: %v", err)
 	}
 
-	tok, err := jwt.Parse(tokenStr, func(t *jwt.Token) (any, error) {
+	tok, err := jwt.Parse(tokenStr, func(_ *jwt.Token) (any, error) {
 		return &priv.PublicKey, nil
 	})
 	if err != nil {
@@ -81,12 +82,16 @@ func TestMintOAuthAccess_ClaimsAndSignature(t *testing.T) {
 }
 
 func writePKCS8(path string, priv *ecdsa.PrivateKey) error {
-	bytes, err := x509.MarshalPKCS8PrivateKey(priv)
+	der, err := x509.MarshalPKCS8PrivateKey(priv)
 	if err != nil {
-		return err
+		return fmt.Errorf("marshal pkcs8: %w", err)
 	}
 
-	pemBytes := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: bytes})
+	pemBytes := pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der})
 
-	return os.WriteFile(path, pemBytes, 0o600)
+	if err := os.WriteFile(path, pemBytes, 0o600); err != nil {
+		return fmt.Errorf("write key file: %w", err)
+	}
+
+	return nil
 }

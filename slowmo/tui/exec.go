@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"io"
 
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
@@ -17,7 +18,11 @@ type notesExec struct {
 }
 
 func (e notesExec) Run() error {
-	return tickets.EditNotes(e.client, e.ui, e.id)
+	if err := tickets.EditNotes(e.client, e.ui, e.id); err != nil {
+		return fmt.Errorf("editing notes: %w", err)
+	}
+
+	return nil
 }
 
 func (e notesExec) SetStdin(r io.Reader)  { _ = r }

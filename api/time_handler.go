@@ -24,8 +24,8 @@ func (s *Server) GetTimes(q *TimeQuery, stream TimeServ_GetTimesServer) error {
 		return fmt.Errorf("getting times by user ID: %w", err)
 	}
 
-	for _, n := range t {
-		if sendErr := stream.Send(timeToA(&n)); sendErr != nil {
+	for i := range t {
+		if sendErr := stream.Send(timeToA(&t[i])); sendErr != nil {
 			return fmt.Errorf("sending time: %w", sendErr)
 		}
 	}

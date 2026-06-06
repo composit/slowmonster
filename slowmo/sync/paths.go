@@ -13,6 +13,10 @@ const (
 	ticketsDir    = "slowmo/tickets"
 	reportsSubdir = "reports"
 	shortIDLen    = 8
+
+	// dirPerm and filePerm are the permissions used for the local sync tree.
+	dirPerm  os.FileMode = 0o700
+	filePerm os.FileMode = 0o600
 )
 
 // ResolveDataDir returns override if non-empty, otherwise falls back to DataDir.
@@ -42,7 +46,12 @@ func DataDir() (string, error) {
 
 func expandHome(path string) (string, error) {
 	if path == "~" {
-		return os.UserHomeDir()
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", fmt.Errorf("failed to get home dir: %w", err)
+		}
+
+		return home, nil
 	}
 
 	if strings.HasPrefix(path, "~/") {

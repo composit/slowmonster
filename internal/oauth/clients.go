@@ -39,9 +39,16 @@ const (
 
 	clientIDRandomBytes     = 16
 	clientSecretRandomBytes = 32
+
+	// authMethodNone is the token_endpoint_auth_method for public clients.
+	authMethodNone = "none"
 )
 
-var clientEncoding = base32.StdEncoding.WithPadding(base32.NoPadding)
+var (
+	errNameRequired          = errors.New("oauth.Register: name required")
+	errRedirectURIRequired   = errors.New("oauth.Register: at least one redirect_uri required")
+	errUnsupportedAuthMethod = errors.New("oauth.Register: unsupported token_endpoint_auth_method")
+)
 
 // Registration is the input to Register. RedirectURIs and Name are required;
 // GrantTypes defaults to ["authorization_code", "refresh_token"] when empty;
@@ -55,24 +62,31 @@ type Registration struct {
 	GrantTypes              []string
 }
 
-// Register inserts a new client and returns the persisted row plus the
-// plaintext secret (only for confidential clients; empty for public).
-func Register(ctx context.Context, in Registration) (Client, string, error) {
+// normalizedRegistration holds the validated, defaulted registration inputs.
+type normalizedRegistration struct {
+	method     string
+	scope      string
+	grantTypes []string
+}
+
+// normalizeRegistration validates a Registration and fills in the method,
+// grant types, and scope defaults.
+func normalizeRegistration(in *Registration) (normalizedRegistration, error) {
 	if in.Name == "" {
-		return Client{}, "", errors.New("oauth.Register: name required")
+		return normalizedRegistration{}, errNameRequired
 	}
 
 	if len(in.RedirectURIs) == 0 {
-		return Client{}, "", errors.New("oauth.Register: at least one redirect_uri required")
+		return normalizedRegistration{}, errRedirectURIRequired
 	}
 
 	method := in.TokenEndpointAuthMethod
 	if method == "" {
-		method = "none"
+		method = authMethodNone
 	}
 
-	if method != "none" && method != "client_secret_basic" && method != "client_secret_post" {
-		return Client{}, "", fmt.Errorf("oauth.Register: unsupported token_endpoint_auth_method %q", method)
+	if method != authMethodNone && method != "client_secret_basic" && method != "client_secret_post" {
+		return normalizedRegistration{}, fmt.Errorf("%w %q", errUnsupportedAuthMethod, method)
 	}
 
 	grantTypes := in.GrantTypes
@@ -85,6 +99,17 @@ func Register(ctx context.Context, in Registration) (Client, string, error) {
 		scope = "slowmo.read slowmo.write"
 	}
 
+	return normalizedRegistration{method: method, grantTypes: grantTypes, scope: scope}, nil
+}
+
+// Register inserts a new client and returns the persisted row plus the
+// plaintext secret (only for confidential clients; empty for public).
+func Register(ctx context.Context, in Registration) (Client, string, error) { //nolint:gocritic // in is part of the exported API; keep value parameter
+	norm, err := normalizeRegistration(&in)
+	if err != nil {
+		return Client{}, "", err
+	}
+
 	clientID, err := generateClientID()
 	if err != nil {
 		return Client{}, "", fmt.Errorf("oauth.Register: gen client id: %w", err)
@@ -95,7 +120,7 @@ func Register(ctx context.Context, in Registration) (Client, string, error) {
 		secretHash  []byte
 	)
 
-	if method != "none" {
+	if norm.method != authMethodNone {
 		secretPlain, secretHash, err = generateClientSecret()
 		if err != nil {
 			return Client{}, "", fmt.Errorf("oauth.Register: gen client secret: %w", err)
@@ -109,9 +134,9 @@ func Register(ctx context.Context, in Registration) (Client, string, error) {
 		ClientSecretHash:        secretHash,
 		Name:                    in.Name,
 		RedirectURIs:            in.RedirectURIs,
-		TokenEndpointAuthMethod: method,
-		GrantTypes:              grantTypes,
-		Scope:                   scope,
+		TokenEndpointAuthMethod: norm.method,
+		GrantTypes:              norm.grantTypes,
+		Scope:                   norm.scope,
 	}
 
 	err = database.Pool.QueryRow(ctx,
@@ -127,9 +152,9 @@ func Register(ctx context.Context, in Registration) (Client, string, error) {
 			"client_secret_hash": secretHash,
 			"name":               in.Name,
 			"redirect_uris":      in.RedirectURIs,
-			"method":             method,
-			"grant_types":        grantTypes,
-			"scope":              scope,
+			"method":             norm.method,
+			"grant_types":        norm.grantTypes,
+			"scope":              norm.scope,
 		},
 	).Scan(&row.CreatedAt)
 	if err != nil {
@@ -164,7 +189,7 @@ func LookupByID(ctx context.Context, clientID string) (Client, error) {
 
 // ValidateRedirectURI reports whether uri is in the client's registered set
 // (exact string match per RFC 6749 §3.1.2).
-func (c Client) ValidateRedirectURI(uri string) error {
+func (c Client) ValidateRedirectURI(uri string) error { //nolint:gocritic // value receiver is part of the exported API
 	if slices.Contains(c.RedirectURIs, uri) {
 		return nil
 	}
@@ -174,8 +199,8 @@ func (c Client) ValidateRedirectURI(uri string) error {
 
 // VerifyClientSecret reports whether the supplied plaintext matches the
 // stored hash. Returns false on public clients.
-func (c Client) VerifyClientSecret(plain string) bool {
-	if c.TokenEndpointAuthMethod == "none" || len(c.ClientSecretHash) == 0 {
+func (c Client) VerifyClientSecret(plain string) bool { //nolint:gocritic // value receiver is part of the exported API
+	if c.TokenEndpointAuthMethod == authMethodNone || len(c.ClientSecretHash) == 0 {
 		return false
 	}
 
@@ -190,16 +215,20 @@ func generateClientID() (string, error) {
 		return "", fmt.Errorf("rand: %w", err)
 	}
 
-	return ClientIDPrefix + strings.ToLower(clientEncoding.EncodeToString(buf)), nil
+	enc := base32.StdEncoding.WithPadding(base32.NoPadding)
+
+	return ClientIDPrefix + strings.ToLower(enc.EncodeToString(buf)), nil
 }
 
+//nolint:gocritic // unnamedResult: (plaintext, hash, error) results are self-evident
 func generateClientSecret() (string, []byte, error) {
 	buf := make([]byte, clientSecretRandomBytes)
 	if _, err := rand.Read(buf); err != nil {
 		return "", nil, fmt.Errorf("rand: %w", err)
 	}
 
-	plain := ClientSecretPrefix + strings.ToLower(clientEncoding.EncodeToString(buf))
+	enc := base32.StdEncoding.WithPadding(base32.NoPadding)
+	plain := ClientSecretPrefix + strings.ToLower(enc.EncodeToString(buf))
 	sum := sha256.Sum256([]byte(plain))
 
 	return plain, sum[:], nil

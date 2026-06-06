@@ -288,15 +288,8 @@ func UpdateTicket(ctx context.Context, userID uuid.UUID, ticket *Ticket) (*Ticke
 	newTicket := mergeTicket(&oldTicket, ticket)
 	newTicket.UserID = userID
 
-	if newTicket.ParentID != nil {
-		isCycle, cycleErr := isAncestor(ctx, newTicket.ID, *newTicket.ParentID)
-		if cycleErr != nil {
-			return &Ticket{}, fmt.Errorf("checking for cycles: %w", cycleErr)
-		}
-
-		if isCycle {
-			return &Ticket{}, ErrCycleDetected
-		}
+	if cycleErr := checkNoCycle(ctx, newTicket); cycleErr != nil {
+		return &Ticket{}, cycleErr
 	}
 
 	applyAnchorLifecycle(&originalOld, newTicket)
@@ -305,48 +298,90 @@ func UpdateTicket(ctx context.Context, userID uuid.UUID, ticket *Ticket) (*Ticke
 		applyRecurrence(newTicket, time.Now())
 	}
 
-	if originalOld.ClosedAt == nil && newTicket.ClosedAt != nil {
-		hasOpen, descErr := hasUnclosedDescendant(ctx, userID, newTicket.ID)
-		if descErr != nil {
-			return &Ticket{}, fmt.Errorf("checking descendants on close: %w", descErr)
-		}
-
-		if hasOpen {
-			return &Ticket{}, ErrUnclosedDescendants
-		}
+	if closeErr := checkClosable(ctx, userID, &originalOld, newTicket); closeErr != nil {
+		return &Ticket{}, closeErr
 	}
 
-	if err := validateTicket(newTicket); err != nil {
-		return &Ticket{}, fmt.Errorf("invalid ticket: %w", err)
+	if validErr := validateTicket(newTicket); validErr != nil {
+		return &Ticket{}, fmt.Errorf("invalid ticket: %w", validErr)
 	}
 
-	err = database.Pool.QueryRow(ctx,
-		`UPDATE tickets SET description = @description, notes = @notes, closed_at = @closed_at, completed_at = @completed_at, days_in_week = @days_in_week, priority = @priority, "order" = @order, parent_id = @parent_id, start_time = @start_time, due_date = @due_date, recurrence_count = @recurrence_count, recurrence_unit = @recurrence_unit, start_time_anchor = @start_time_anchor, due_date_anchor = @due_date_anchor WHERE user_id = @user_id AND id = @id RETURNING updated_at`,
-		pgx.NamedArgs{
-			"description":       newTicket.Description,
-			"notes":             newTicket.Notes,
-			"closed_at":         newTicket.ClosedAt,
-			"completed_at":      newTicket.CompletedAt,
-			"days_in_week":      newTicket.DaysInWeek,
-			"priority":          newTicket.Priority,
-			"order":             newTicket.Order,
-			"parent_id":         newTicket.ParentID,
-			"start_time":        newTicket.StartTime,
-			"due_date":          newTicket.DueDate,
-			"recurrence_count":  newTicket.RecurrenceCount,
-			"recurrence_unit":   newTicket.RecurrenceUnit,
-			"start_time_anchor": newTicket.StartTimeAnchor,
-			"due_date_anchor":   newTicket.DueDateAnchor,
-			"user_id":           newTicket.UserID,
-			"id":                newTicket.ID,
-		}).Scan(&newTicket.UpdatedAt)
-	if err != nil {
-		return &Ticket{}, fmt.Errorf("failed to update ticket record: %w", err)
+	if persistErr := persistTicketUpdate(ctx, newTicket); persistErr != nil {
+		return &Ticket{}, persistErr
 	}
 
 	slog.DebugContext(ctx, "ticket updated", "id", newTicket.ID)
 
 	return newTicket, nil
+}
+
+// persistTicketUpdate writes the merged ticket fields to the database and
+// refreshes the ticket's updated_at timestamp in place.
+func persistTicketUpdate(ctx context.Context, t *Ticket) error {
+	err := database.Pool.QueryRow(ctx,
+		`UPDATE tickets SET description = @description, notes = @notes, closed_at = @closed_at, completed_at = @completed_at, days_in_week = @days_in_week, priority = @priority, "order" = @order, parent_id = @parent_id, start_time = @start_time, due_date = @due_date, recurrence_count = @recurrence_count, recurrence_unit = @recurrence_unit, start_time_anchor = @start_time_anchor, due_date_anchor = @due_date_anchor WHERE user_id = @user_id AND id = @id RETURNING updated_at`,
+		pgx.NamedArgs{
+			"description":       t.Description,
+			"notes":             t.Notes,
+			"closed_at":         t.ClosedAt,
+			"completed_at":      t.CompletedAt,
+			"days_in_week":      t.DaysInWeek,
+			"priority":          t.Priority,
+			"order":             t.Order,
+			"parent_id":         t.ParentID,
+			"start_time":        t.StartTime,
+			"due_date":          t.DueDate,
+			"recurrence_count":  t.RecurrenceCount,
+			"recurrence_unit":   t.RecurrenceUnit,
+			"start_time_anchor": t.StartTimeAnchor,
+			"due_date_anchor":   t.DueDateAnchor,
+			"user_id":           t.UserID,
+			"id":                t.ID,
+		}).Scan(&t.UpdatedAt)
+	if err != nil {
+		return fmt.Errorf("failed to update ticket record: %w", err)
+	}
+
+	return nil
+}
+
+// checkNoCycle returns ErrCycleDetected if setting the ticket's parent would
+// create a cycle in the ticket hierarchy.
+func checkNoCycle(ctx context.Context, t *Ticket) error {
+	if t.ParentID == nil {
+		return nil
+	}
+
+	isCycle, err := isAncestor(ctx, t.ID, *t.ParentID)
+	if err != nil {
+		return fmt.Errorf("checking for cycles: %w", err)
+	}
+
+	if isCycle {
+		return ErrCycleDetected
+	}
+
+	return nil
+}
+
+// checkClosable returns ErrUnclosedDescendants if the update closes a ticket
+// that still has unclosed descendants. It is a no-op unless the update
+// transitions the ticket from open to closed.
+func checkClosable(ctx context.Context, userID uuid.UUID, old, updated *Ticket) error {
+	if old.ClosedAt != nil || updated.ClosedAt == nil {
+		return nil
+	}
+
+	hasOpen, err := hasUnclosedDescendant(ctx, userID, updated.ID)
+	if err != nil {
+		return fmt.Errorf("checking descendants on close: %w", err)
+	}
+
+	if hasOpen {
+		return ErrUnclosedDescendants
+	}
+
+	return nil
 }
 
 func mergeTicket(old, updated *Ticket) *Ticket {

@@ -17,7 +17,7 @@ import (
 func TestParseFormDateTime(t *testing.T) {
 	t.Parallel()
 
-	ny := mustLoc(t, "America/New_York")
+	ny := nyLoc(t)
 
 	tests := []struct {
 		loc     *time.Location
@@ -112,7 +112,7 @@ func TestSetTimezoneInvalidReturns400(t *testing.T) {
 	t.Parallel()
 
 	h := &handlers{}
-	req := httptest.NewRequest(http.MethodPost, "/settings/timezone",
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/settings/timezone",
 		strings.NewReader("timezone=Mars/Olympus_Mons"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
@@ -154,7 +154,7 @@ func TestHealthz(t *testing.T) {
 
 	h := &handlers{}
 
-	req := httptest.NewRequest(http.MethodGet, "/healthz", http.NoBody)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/healthz", http.NoBody)
 	w := httptest.NewRecorder()
 
 	h.healthz(w, req)

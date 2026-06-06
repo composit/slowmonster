@@ -35,29 +35,39 @@ func validateTicket(t *Ticket) error {
 	}
 
 	if hasCount {
-		if *t.RecurrenceCount < 1 {
-			return ErrRecurrenceNonPositive
-		}
-
-		if !isValidRecurrenceUnit(*t.RecurrenceUnit) {
-			return ErrRecurrenceUnitInvalid
-		}
-
-		if t.StartTime == nil && t.DueDate == nil {
-			return ErrRecurrenceNeedsAnchor
-		}
-
-		if t.StartTime != nil && t.StartTimeAnchor == nil {
-			return ErrAnchorMissing
-		}
-
-		if t.DueDate != nil && t.DueDateAnchor == nil {
-			return ErrAnchorMissing
+		if err := validateRecurrence(t); err != nil {
+			return err
 		}
 	}
 
 	if t.StartTime != nil && t.DueDate != nil && !t.DueDate.After(*t.StartTime) {
 		return ErrDueBeforeStart
+	}
+
+	return nil
+}
+
+// validateRecurrence checks the recurrence-specific invariants. It must only
+// be called when RecurrenceCount and RecurrenceUnit are both set.
+func validateRecurrence(t *Ticket) error {
+	if *t.RecurrenceCount < 1 {
+		return ErrRecurrenceNonPositive
+	}
+
+	if !isValidRecurrenceUnit(*t.RecurrenceUnit) {
+		return ErrRecurrenceUnitInvalid
+	}
+
+	if t.StartTime == nil && t.DueDate == nil {
+		return ErrRecurrenceNeedsAnchor
+	}
+
+	if t.StartTime != nil && t.StartTimeAnchor == nil {
+		return ErrAnchorMissing
+	}
+
+	if t.DueDate != nil && t.DueDateAnchor == nil {
+		return ErrAnchorMissing
 	}
 
 	return nil

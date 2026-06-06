@@ -79,7 +79,7 @@ type pageData struct {
 }
 
 func userIDFromRequest(r *http.Request) uuid.UUID {
-	return r.Context().Value(keys.UserID{}).(uuid.UUID) //nolint:forcetypeassert // guaranteed by auth middleware
+	return r.Context().Value(keys.UserID{}).(uuid.UUID) //nolint:forcetypeassert,errcheck // guaranteed by auth middleware
 }
 
 // safeNext returns a path-only redirect target if it is a same-origin
@@ -101,11 +101,11 @@ func safeNext(next string) string {
 // the auth middleware. Callers in protected routes can rely on it being
 // non-nil; callers in unauthenticated routes (login) must not call this.
 func locFromRequest(r *http.Request) *time.Location {
-	return r.Context().Value(keys.Timezone{}).(*time.Location) //nolint:forcetypeassert // guaranteed by auth middleware
+	return r.Context().Value(keys.Timezone{}).(*time.Location) //nolint:forcetypeassert,errcheck // guaranteed by auth middleware
 }
 
 func isHTMX(r *http.Request) bool {
-	return r.Header.Get("HX-Request") == "true"
+	return r.Header.Get("Hx-Request") == "true"
 }
 
 // completedControlRequest reports whether a /tickets/{id}/complete toggle was
@@ -126,12 +126,14 @@ func (h *handlers) loginPage(w http.ResponseWriter, r *http.Request) {
 
 // loginSubmit processes the login form.
 func (h *handlers) loginSubmit(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxFormBodyBytes)
 	username := r.FormValue("username")
 	password := r.FormValue("password")
 	next := r.FormValue("next")
 
 	session, err := auth.Login(r.Context(), username, password, h.privateKeyFile)
 	if err != nil {
+		//nolint:gosec // G706: structured slog attributes are escaped by the handler, not interpolated into the message.
 		slog.Warn("login failed", "username", username, "error", err)
 		h.render(w, r, "login.html", pageData{Title: "Login", Error: "Invalid username or password", Next: next})
 
@@ -234,52 +236,61 @@ func (h *handlers) newTicketForm(w http.ResponseWriter, r *http.Request) {
 	h.render(w, r, "ticket_form.html", pageData{Title: "New Ticket", ParentID: parentID})
 }
 
-// createTicket handles the ticket creation form submission.
-func (h *handlers) createTicket(w http.ResponseWriter, r *http.Request) { //nolint:cyclop // form parsing naturally accretes branches
-	userID := userIDFromRequest(r)
+// applyTicketFormValues populates ticket fields from the request form. It caps
+// the request body to guard against oversized submissions and returns a
+// validation error for malformed recurrence input.
+func applyTicketFormValues(w http.ResponseWriter, r *http.Request, ticket *tickets.Ticket, loc *time.Location) error {
+	r.Body = http.MaxBytesReader(w, r.Body, maxFormBodyBytes)
 
-	loc := locFromRequest(r)
-
-	ticket := &tickets.Ticket{
-		Description: r.FormValue("description"),
-		Notes:       r.FormValue("notes"),
-		StartTime:   parseFormDateTime(r.FormValue("start_time"), loc),
-		DueDate:     parseFormDateTime(r.FormValue("due_date"), loc),
-	}
+	ticket.Description = r.FormValue("description")
+	ticket.Notes = r.FormValue("notes")
+	ticket.StartTime = parseFormDateTime(r.FormValue("start_time"), loc)
+	ticket.DueDate = parseFormDateTime(r.FormValue("due_date"), loc)
 
 	if priStr := r.FormValue("priority"); priStr != "" {
 		var pri int64
-		if _, err := fmt.Sscanf(priStr, "%d", &pri); err == nil {
+		if _, scanErr := fmt.Sscanf(priStr, "%d", &pri); scanErr == nil {
 			ticket.Priority = &pri
 		}
 	}
 
 	if daysStr := r.FormValue("days_in_week"); daysStr != "" {
 		var days float32
-		if _, err := fmt.Sscanf(daysStr, "%f", &days); err == nil {
+		if _, scanErr := fmt.Sscanf(daysStr, "%f", &days); scanErr == nil {
 			ticket.DaysInWeek = days
 		}
 	}
 
 	count, unit, recErr := parseRecurrence(r)
 	if recErr != nil {
-		http.Error(w, recErr.Error(), http.StatusBadRequest)
-
-		return
+		return recErr
 	}
 
 	ticket.RecurrenceCount = count
 	ticket.RecurrenceUnit = unit
 
 	if parentStr := r.FormValue("parent_id"); parentStr != "" {
-		pid, err := uuid.Parse(parentStr)
-		if err == nil {
+		if pid, parseErr := uuid.Parse(parentStr); parseErr == nil {
 			ticket.ParentID = &pid
 		}
 	}
 
-	_, err := tickets.CreateTicket(r.Context(), userID, ticket)
-	if err != nil {
+	return nil
+}
+
+// createTicket handles the ticket creation form submission.
+func (h *handlers) createTicket(w http.ResponseWriter, r *http.Request) {
+	userID := userIDFromRequest(r)
+	loc := locFromRequest(r)
+
+	ticket := &tickets.Ticket{}
+	if err := applyTicketFormValues(w, r, ticket, loc); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+
+		return
+	}
+
+	if _, err := tickets.CreateTicket(r.Context(), userID, ticket); err != nil {
 		h.serverError(w, "creating ticket", err)
 
 		return
@@ -291,7 +302,7 @@ func (h *handlers) createTicket(w http.ResponseWriter, r *http.Request) { //noli
 	}
 
 	if isHTMX(r) {
-		w.Header().Set("HX-Redirect", redirectTo)
+		w.Header().Set("Hx-Redirect", redirectTo)
 
 		return
 	}
@@ -353,6 +364,8 @@ func (h *handlers) editTicketForm(w http.ResponseWriter, r *http.Request) {
 
 // updateTicket handles the edit ticket form submission.
 func (h *handlers) updateTicket(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxFormBodyBytes)
+
 	userID := userIDFromRequest(r)
 
 	ticketID, err := uuid.Parse(r.PathValue("id"))
@@ -364,43 +377,11 @@ func (h *handlers) updateTicket(w http.ResponseWriter, r *http.Request) {
 
 	loc := locFromRequest(r)
 
-	ticket := &tickets.Ticket{
-		ID:          ticketID,
-		Description: r.FormValue("description"),
-		Notes:       r.FormValue("notes"),
-		StartTime:   parseFormDateTime(r.FormValue("start_time"), loc),
-		DueDate:     parseFormDateTime(r.FormValue("due_date"), loc),
-	}
-
-	if priStr := r.FormValue("priority"); priStr != "" {
-		var pri int64
-		if _, err := fmt.Sscanf(priStr, "%d", &pri); err == nil {
-			ticket.Priority = &pri
-		}
-	}
-
-	if daysStr := r.FormValue("days_in_week"); daysStr != "" {
-		var days float32
-		if _, err := fmt.Sscanf(daysStr, "%f", &days); err == nil {
-			ticket.DaysInWeek = days
-		}
-	}
-
-	count, unit, recErr := parseRecurrence(r)
-	if recErr != nil {
-		http.Error(w, recErr.Error(), http.StatusBadRequest)
+	ticket := &tickets.Ticket{ID: ticketID}
+	if applyErr := applyTicketFormValues(w, r, ticket, loc); applyErr != nil {
+		http.Error(w, applyErr.Error(), http.StatusBadRequest)
 
 		return
-	}
-
-	ticket.RecurrenceCount = count
-	ticket.RecurrenceUnit = unit
-
-	if parentStr := r.FormValue("parent_id"); parentStr != "" {
-		pid, err := uuid.Parse(parentStr)
-		if err == nil {
-			ticket.ParentID = &pid
-		}
 	}
 
 	if r.FormValue("closed") == "true" {
@@ -408,9 +389,8 @@ func (h *handlers) updateTicket(w http.ResponseWriter, r *http.Request) {
 		ticket.ClosedAt = &now
 	}
 
-	_, err = tickets.UpdateTicket(r.Context(), userID, ticket)
-	if err != nil {
-		h.serverError(w, "updating ticket", err)
+	if _, updErr := tickets.UpdateTicket(r.Context(), userID, ticket); updErr != nil {
+		h.serverError(w, "updating ticket", updErr)
 
 		return
 	}
@@ -418,7 +398,7 @@ func (h *handlers) updateTicket(w http.ResponseWriter, r *http.Request) {
 	redirectTo := "/tickets/" + ticketID.String()
 
 	if isHTMX(r) {
-		w.Header().Set("HX-Redirect", redirectTo)
+		w.Header().Set("Hx-Redirect", redirectTo)
 
 		return
 	}
@@ -560,26 +540,7 @@ func (h *handlers) stopTimer(w http.ResponseWriter, r *http.Request) {
 
 	running := getRunningTime(r, userID, ticketID)
 	if running == nil {
-		if isHTMX(r) {
-			if r.Header.Get("HX-Target") == "running-banner" {
-				h.render(w, r, "running_banner", pageData{})
-
-				return
-			}
-
-			ticket, ticketErr := tickets.GetTicketByID(r.Context(), userID, ticketID)
-			if ticketErr != nil {
-				h.serverError(w, "fetching ticket", ticketErr)
-
-				return
-			}
-
-			h.render(w, r, "timer_controls.html", pageData{Ticket: ticket})
-
-			return
-		}
-
-		http.Redirect(w, r, "/tickets/"+ticketID.String(), http.StatusSeeOther)
+		h.renderTimerControls(w, r, userID, ticketID, "fetching ticket")
 
 		return
 	}
@@ -587,33 +548,41 @@ func (h *handlers) stopTimer(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 	running.EndedAt = &now
 
-	_, err = tickets.UpdateTime(r.Context(), userID, running)
-	if err != nil {
-		h.serverError(w, "stopping timer", err)
+	if _, updErr := tickets.UpdateTime(r.Context(), userID, running); updErr != nil {
+		h.serverError(w, "stopping timer", updErr)
 
 		return
 	}
 
-	if isHTMX(r) {
-		if r.Header.Get("HX-Target") == "running-banner" {
-			h.render(w, r, "running_banner", pageData{})
+	h.renderTimerControls(w, r, userID, ticketID, "fetching ticket after timer stop")
+}
 
-			return
-		}
-
-		ticket, ticketErr := tickets.GetTicketByID(r.Context(), userID, ticketID)
-		if ticketErr != nil {
-			h.serverError(w, "fetching ticket after timer stop", ticketErr)
-
-			return
-		}
-
-		h.render(w, r, "timer_controls.html", pageData{Ticket: ticket})
+// renderTimerControls writes the appropriate timer response: for HTMX requests
+// it renders the running-banner or timer-controls fragment; otherwise it 303s
+// back to the ticket page. fetchAction names the operation for error logging.
+func (h *handlers) renderTimerControls(
+	w http.ResponseWriter, r *http.Request, userID, ticketID uuid.UUID, fetchAction string,
+) {
+	if !isHTMX(r) {
+		http.Redirect(w, r, "/tickets/"+ticketID.String(), http.StatusSeeOther)
 
 		return
 	}
 
-	http.Redirect(w, r, "/tickets/"+ticketID.String(), http.StatusSeeOther)
+	if r.Header.Get("Hx-Target") == "running-banner" {
+		h.render(w, r, "running_banner", pageData{})
+
+		return
+	}
+
+	ticket, ticketErr := tickets.GetTicketByID(r.Context(), userID, ticketID)
+	if ticketErr != nil {
+		h.serverError(w, fetchAction, ticketErr)
+
+		return
+	}
+
+	h.render(w, r, "timer_controls.html", pageData{Ticket: ticket})
 }
 
 // reorderTickets accepts a JSON body with an ordered list of ticket IDs
@@ -652,17 +621,18 @@ func (h *handlers) reorderTickets(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+//nolint:gocritic // hugeParam: pageData is passed by value so render can augment its own copy (CSRFToken, RunningTimers) without mutating callers.
 func (h *handlers) render(w http.ResponseWriter, r *http.Request, name string, data pageData) {
 	if data.CSRFToken == "" {
 		data.CSRFToken = h.ensureCSRFTokenForReq(w, r)
 	}
 
-	loc, _ := r.Context().Value(keys.Timezone{}).(*time.Location)
-	if loc == nil {
+	loc, ok := r.Context().Value(keys.Timezone{}).(*time.Location)
+	if !ok || loc == nil {
 		loc = time.UTC
 	}
 
-	isSet, _ := r.Context().Value(keys.TimezoneIsSet{}).(bool)
+	isSet, _ := r.Context().Value(keys.TimezoneIsSet{}).(bool) //nolint:errcheck // comma-ok: an absent flag correctly defaults to false
 
 	if userID, ok := r.Context().Value(keys.UserID{}).(uuid.UUID); ok {
 		data.RunningTimers = loadRunningTimers(r.Context(), userID)
@@ -674,6 +644,8 @@ func (h *handlers) render(w http.ResponseWriter, r *http.Request, name string, d
 // renderWithLoc renders name with the supplied loc and TimezoneIsSet flag,
 // bypassing the request context. Used by setTimezone to render the freshly
 // updated footer (the middleware-loaded loc is stale by the time we save).
+//
+//nolint:gocritic // hugeParam: pageData is passed by value to mirror render and keep callers passing literals.
 func (h *handlers) renderWithLoc(w http.ResponseWriter, name string, data pageData, loc *time.Location, isSet bool) {
 	data.TimezoneName = loc.String()
 	data.TimezoneIsSet = isSet
@@ -791,6 +763,7 @@ func loadRunningTimers(ctx context.Context, userID uuid.UUID) []tickets.Time {
 		OmitEnded: true,
 	})
 	if err != nil {
+		//nolint:gosec // G706: structured slog attributes are escaped by the handler, not interpolated into the message.
 		slog.Warn("loading running timers", "user_id", userID, "error", err)
 
 		return nil
@@ -829,9 +802,9 @@ func amountedAtOrZero(a *tickets.Amount) time.Time {
 func filterOpen(tix []tickets.Ticket) []tickets.Ticket {
 	var open []tickets.Ticket
 
-	for _, t := range tix {
-		if t.ClosedAt == nil {
-			open = append(open, t)
+	for i := range tix {
+		if tix[i].ClosedAt == nil {
+			open = append(open, tix[i])
 		}
 	}
 
@@ -850,7 +823,7 @@ func (h *handlers) createTime(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if _, err := tickets.GetTicketByID(r.Context(), userID, ticketID); err != nil {
+	if _, getErr := tickets.GetTicketByID(r.Context(), userID, ticketID); getErr != nil {
 		http.NotFound(w, r)
 
 		return
@@ -875,6 +848,8 @@ func (h *handlers) createTime(w http.ResponseWriter, r *http.Request) {
 // updateTime saves changes to started_at and ended_at on a time record.
 // Returns the updated row HTML.
 func (h *handlers) updateTime(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxFormBodyBytes)
+
 	userID := userIDFromRequest(r)
 
 	timeID, err := uuid.Parse(r.PathValue("id"))
@@ -958,7 +933,7 @@ func (h *handlers) createAmount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if _, err := tickets.GetTicketByID(r.Context(), userID, ticketID); err != nil {
+	if _, getErr := tickets.GetTicketByID(r.Context(), userID, ticketID); getErr != nil {
 		http.NotFound(w, r)
 
 		return
@@ -984,6 +959,8 @@ func (h *handlers) createAmount(w http.ResponseWriter, r *http.Request) {
 // updateAmount saves changes to amount and amounted_at on an amount record.
 // Returns the updated row HTML.
 func (h *handlers) updateAmount(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxFormBodyBytes)
+
 	userID := userIDFromRequest(r)
 
 	amountID, err := uuid.Parse(r.PathValue("id"))
@@ -1058,6 +1035,7 @@ func (h *handlers) deleteAmount(w http.ResponseWriter, r *http.Request) {
 // setTimezone validates the submitted IANA name, persists it on the user, and
 // re-renders the footer (HTMX) or 303s back to the referer (non-HTMX).
 func (h *handlers) setTimezone(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxFormBodyBytes)
 	userID := userIDFromRequest(r)
 	name := strings.TrimSpace(r.FormValue("timezone"))
 
@@ -1097,5 +1075,8 @@ func (h *handlers) setTimezone(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) healthz(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write([]byte("ok\n"))
+
+	if _, err := w.Write([]byte("ok\n")); err != nil {
+		slog.Error("healthz write", "error", err)
+	}
 }

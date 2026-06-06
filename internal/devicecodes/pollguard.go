@@ -6,6 +6,10 @@ import (
 	"time"
 )
 
+// slowDownIncrement is added to a key's enforced poll interval on each
+// slow_down response, per RFC 8628 §3.5.
+const slowDownIncrement = 5 * time.Second
+
 // PollGuard is an in-memory per-device_code poll-rate gate. Single
 // instance only by design.
 type PollGuard struct {
@@ -74,7 +78,7 @@ func (g *PollGuard) Bump(key string) {
 	defer g.mu.Unlock()
 
 	e := g.entries[key]
-	e.extra += 5 * time.Second
+	e.extra += slowDownIncrement
 	g.entries[key] = e
 }
 

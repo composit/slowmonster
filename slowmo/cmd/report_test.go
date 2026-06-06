@@ -10,6 +10,10 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/testhelper"
 )
 
+const testTicketID = "00000000-0000-0000-0000-000011111111"
+
+var errTestBoom = errors.New("boom")
+
 type fakeReportAndTicketClient struct {
 	listErr       error
 	deleteErr     error
@@ -61,9 +65,9 @@ func (f *fakeReportAndTicketClient) RunReports() ([]*api.ExecutedReport, error) 
 func TestRunCreateReportHappyPath(t *testing.T) {
 	t.Parallel()
 
-	ticketID := "00000000-0000-0000-0000-000011111111"
+	ticketID := testTicketID
 
-	client := &fakeReportAndTicketClient{
+	fake := &fakeReportAndTicketClient{
 		tickets: []*api.Ticket{
 			{Id: ticketID, Description: "Test ticket"},
 		},
@@ -75,23 +79,23 @@ func TestRunCreateReportHappyPath(t *testing.T) {
 	u.SetReadQueue("weekly", "t", "t", "4", "100", "n", "y")
 	u.SetSelect(ticketID+" - Test ticket", nil)
 
-	if err := runCreateReport(client, u, client); err != nil {
+	if err := runCreateReport(fake, u, fake); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	if client.createCall == nil {
+	if fake.createCall == nil {
 		t.Fatal("CreateReport not called")
 	}
 
-	if client.createCall.name != "weekly" {
-		t.Errorf("name: got %q want %q", client.createCall.name, "weekly")
+	if fake.createCall.name != "weekly" {
+		t.Errorf("name: got %q want %q", fake.createCall.name, "weekly")
 	}
 
-	if len(client.createCall.entries) != 1 {
-		t.Fatalf("entries: got %d want 1", len(client.createCall.entries))
+	if len(fake.createCall.entries) != 1 {
+		t.Fatalf("entries: got %d want 1", len(fake.createCall.entries))
 	}
 
-	got := client.createCall.entries[0]
+	got := fake.createCall.entries[0]
 	if got.GetTicketId() != ticketID {
 		t.Errorf("ticket id: got %q want %q", got.GetTicketId(), ticketID)
 	}
@@ -108,9 +112,9 @@ func TestRunCreateReportHappyPath(t *testing.T) {
 func TestRunCreateReportRejectsBadName(t *testing.T) {
 	t.Parallel()
 
-	ticketID := "00000000-0000-0000-0000-000011111111"
+	ticketID := testTicketID
 
-	client := &fakeReportAndTicketClient{
+	fake := &fakeReportAndTicketClient{
 		tickets:       []*api.Ticket{{Id: ticketID, Description: "Test"}},
 		createReturns: &api.Report{Name: "ok"},
 	}
@@ -120,12 +124,12 @@ func TestRunCreateReportRejectsBadName(t *testing.T) {
 	u.SetReadQueue("Bad Name", "ok-name", "t", "t", "1", "1", "n", "y")
 	u.SetSelect(ticketID+" - Test", nil)
 
-	if err := runCreateReport(client, u, client); err != nil {
+	if err := runCreateReport(fake, u, fake); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	if client.createCall == nil || client.createCall.name != "ok-name" {
-		t.Errorf("expected name 'ok-name', got call %+v", client.createCall)
+	if fake.createCall == nil || fake.createCall.name != "ok-name" {
+		t.Errorf("expected name 'ok-name', got call %+v", fake.createCall)
 	}
 
 	if !strings.Contains(u.Output(), "name must match") {
@@ -136,9 +140,9 @@ func TestRunCreateReportRejectsBadName(t *testing.T) {
 func TestRunCreateReportRejectsBadGoal(t *testing.T) {
 	t.Parallel()
 
-	ticketID := "00000000-0000-0000-0000-000011111111"
+	ticketID := testTicketID
 
-	client := &fakeReportAndTicketClient{
+	fake := &fakeReportAndTicketClient{
 		tickets:       []*api.Ticket{{Id: ticketID, Description: "Test"}},
 		createReturns: &api.Report{Name: "n"},
 	}
@@ -148,12 +152,12 @@ func TestRunCreateReportRejectsBadGoal(t *testing.T) {
 	u.SetReadQueue("n", "t", "t", "1", "abc", "1.5", "n", "y")
 	u.SetSelect(ticketID+" - Test", nil)
 
-	if err := runCreateReport(client, u, client); err != nil {
+	if err := runCreateReport(fake, u, fake); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	if client.createCall.entries[0].GetGoal() != 1.5 {
-		t.Errorf("goal: got %v want 1.5", client.createCall.entries[0].GetGoal())
+	if fake.createCall.entries[0].GetGoal() != 1.5 {
+		t.Errorf("goal: got %v want 1.5", fake.createCall.entries[0].GetGoal())
 	}
 
 	if !strings.Contains(u.Output(), "invalid number") {
@@ -164,7 +168,7 @@ func TestRunCreateReportRejectsBadGoal(t *testing.T) {
 func TestRunListReports(t *testing.T) {
 	t.Parallel()
 
-	client := &fakeReportAndTicketClient{
+	fake := &fakeReportAndTicketClient{
 		listResponse: []*api.Report{
 			{Name: "weekly", Entries: []*api.ReportEntry{{}, {}, {}}},
 			{Name: "quarterly", Entries: []*api.ReportEntry{{}, {}}},
@@ -173,7 +177,7 @@ func TestRunListReports(t *testing.T) {
 
 	u := testhelper.NewReturner()
 
-	if err := runListReports(client, u); err != nil {
+	if err := runListReports(fake, u); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
@@ -186,47 +190,47 @@ func TestRunListReports(t *testing.T) {
 func TestRunDeleteReportConfirms(t *testing.T) {
 	t.Parallel()
 
-	client := &fakeReportAndTicketClient{}
+	fake := &fakeReportAndTicketClient{}
 
 	u := testhelper.NewReturner()
 	u.SetReadQueue("y")
 
-	if err := runDeleteReport(client, u, "weekly"); err != nil {
+	if err := runDeleteReport(fake, u, "weekly"); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	if client.deleted != "weekly" {
-		t.Errorf("deleted: got %q want %q", client.deleted, "weekly")
+	if fake.deleted != "weekly" {
+		t.Errorf("deleted: got %q want %q", fake.deleted, "weekly")
 	}
 }
 
 func TestRunDeleteReportCancels(t *testing.T) {
 	t.Parallel()
 
-	client := &fakeReportAndTicketClient{}
+	fake := &fakeReportAndTicketClient{}
 
 	u := testhelper.NewReturner()
 	u.SetReadQueue("n")
 
-	if err := runDeleteReport(client, u, "weekly"); err != nil {
+	if err := runDeleteReport(fake, u, "weekly"); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	if client.deleted != "" {
-		t.Errorf("expected no delete, got %q", client.deleted)
+	if fake.deleted != "" {
+		t.Errorf("expected no delete, got %q", fake.deleted)
 	}
 }
 
 func TestRunDeleteReportPropagatesError(t *testing.T) {
 	t.Parallel()
 
-	wantErr := errors.New("boom")
-	client := &fakeReportAndTicketClient{deleteErr: wantErr}
+	wantErr := errTestBoom
+	fake := &fakeReportAndTicketClient{deleteErr: wantErr}
 
 	u := testhelper.NewReturner()
 	u.SetReadQueue("y")
 
-	err := runDeleteReport(client, u, "weekly")
+	err := runDeleteReport(fake, u, "weekly")
 	if !errors.Is(err, wantErr) {
 		t.Errorf("got %v, want errors.Is(%v)", err, wantErr)
 	}

@@ -1,6 +1,10 @@
-package oauth
+package oauth_test
 
-import "testing"
+import (
+	"testing"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/oauth"
+)
 
 func TestScopeContains(t *testing.T) {
 	t.Parallel()
@@ -24,7 +28,7 @@ func TestScopeContains(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			got := ScopeContains(tc.granted, tc.requested)
+			got := oauth.ScopeContains(tc.granted, tc.requested)
 			if got != tc.wantSubset {
 				t.Fatalf("ScopeContains(%q, %q) = %v, want %v", tc.granted, tc.requested, got, tc.wantSubset)
 			}

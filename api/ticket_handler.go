@@ -32,8 +32,8 @@ func (s *Server) GetTickets(_ *TicketQuery, stream TicketServ_GetTicketsServer) 
 		return fmt.Errorf("getting tickets by user ID: %w", err)
 	}
 
-	for _, n := range t {
-		if sendErr := stream.Send(ticketToA(&n)); sendErr != nil {
+	for i := range t {
+		if sendErr := stream.Send(ticketToA(&t[i])); sendErr != nil {
 			return fmt.Errorf("sending ticket: %w", sendErr)
 		}
 	}

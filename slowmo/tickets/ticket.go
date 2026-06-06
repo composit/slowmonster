@@ -29,7 +29,7 @@ type Ticket struct {
 }
 
 // Create adds a new ticket to the user's list of tickets
-func Create(c client.TicketClient, u ui.Interactor, description string, parentID string) error {
+func Create(c client.TicketClient, u ui.Interactor, description, parentID string) error {
 	if description == "" {
 		var err error
 
@@ -79,7 +79,8 @@ func ListTickets(c client.TicketClient, u ui.Interactor) error {
 		tickets = append(tickets, AToTicket(a))
 	}
 
-	for _, t := range tickets {
+	for i := range tickets {
+		t := &tickets[i]
 		if t.ParentID != nil {
 			u.Displayf("%s - %s [child of %s]\n", t.ID, t.Description, *t.ParentID)
 		} else {
@@ -90,6 +91,7 @@ func ListTickets(c client.TicketClient, u ui.Interactor) error {
 	return nil
 }
 
+// AToTicket converts an API ticket into the domain Ticket type.
 func AToTicket(a *api.Ticket) Ticket {
 	t := Ticket{
 		ID:              a.GetId(),

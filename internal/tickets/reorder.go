@@ -123,8 +123,8 @@ func SetTicketOrders(ctx context.Context, userID uuid.UUID, ids []uuid.UUID) err
 
 	defer tx.Rollback(ctx) //nolint:errcheck // rollback on committed tx is a no-op
 
-	if err := validateTicketOwnership(ctx, tx, userID, ids); err != nil {
-		return err
+	if ownErr := validateTicketOwnership(ctx, tx, userID, ids); ownErr != nil {
+		return ownErr
 	}
 
 	orders := make([]int64, len(ids))

@@ -3,6 +3,7 @@ package web
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
@@ -32,6 +33,8 @@ func (h *handlers) oauthToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	r.Body = http.MaxBytesReader(w, r.Body, maxFormBodyBytes)
+
 	if err := r.ParseForm(); err != nil {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_request", "form parse")
 
@@ -50,7 +53,31 @@ func (h *handlers) oauthToken(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// authenticateClient looks up the client and verifies its secret (unless the
+// client is registered with auth method "none"). ok is false when an error
+// response has already been written.
+func (h *handlers) authenticateClient(
+	w http.ResponseWriter, r *http.Request, clientID, clientSecret string,
+) bool {
+	client, err := oauth.LookupByID(r.Context(), clientID)
+	if err != nil {
+		writeOAuthError(w, http.StatusBadRequest, "invalid_client", "unknown client_id")
+
+		return false
+	}
+
+	if client.TokenEndpointAuthMethod != "none" && !client.VerifyClientSecret(clientSecret) {
+		writeOAuthError(w, http.StatusUnauthorized, "invalid_client", "client authentication failed")
+
+		return false
+	}
+
+	return true
+}
+
 func (h *handlers) oauthTokenAuthCode(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxFormBodyBytes)
+
 	codePlain := r.FormValue("code")
 	clientID := r.FormValue("client_id")
 	redirectURI := r.FormValue("redirect_uri")
@@ -63,19 +90,24 @@ func (h *handlers) oauthTokenAuthCode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	client, err := oauth.LookupByID(r.Context(), clientID)
-	if err != nil {
-		writeOAuthError(w, http.StatusBadRequest, "invalid_client", "unknown client_id")
-
+	if !h.authenticateClient(w, r, clientID, clientSecret) {
 		return
 	}
 
-	if client.TokenEndpointAuthMethod != "none" && !client.VerifyClientSecret(clientSecret) {
-		writeOAuthError(w, http.StatusUnauthorized, "invalid_client", "client authentication failed")
-
+	code, ok := h.redeemAuthCode(w, r, codePlain, clientID, redirectURI, verifier)
+	if !ok {
 		return
 	}
 
+	h.issueTokenPair(w, r, code.UserID, clientID, code.Scope, code.Resource)
+}
+
+// redeemAuthCode redeems the authorization code and verifies it matches the
+// presented client, redirect URI, and PKCE verifier. ok is false when an error
+// response has already been written.
+func (h *handlers) redeemAuthCode(
+	w http.ResponseWriter, r *http.Request, codePlain, clientID, redirectURI, verifier string,
+) (oauth.AuthzCode, bool) {
 	code, err := oauth.RedeemAuthzCode(r.Context(), codePlain)
 	if err != nil {
 		switch {
@@ -86,25 +118,27 @@ func (h *handlers) oauthTokenAuthCode(w http.ResponseWriter, r *http.Request) {
 			writeOAuthError(w, http.StatusInternalServerError, "server_error", "redeem failed")
 		}
 
-		return
+		return code, false
 	}
 
 	if code.ClientID != clientID || code.RedirectURI != redirectURI {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_grant", "code does not match client/redirect")
 
-		return
+		return code, false
 	}
 
 	if !oauth.VerifyS256(verifier, code.CodeChallenge) {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_grant", "PKCE verification failed")
 
-		return
+		return code, false
 	}
 
-	h.issueTokenPair(w, r, code.UserID, clientID, code.Scope, code.Resource)
+	return code, true
 }
 
 func (h *handlers) oauthTokenRefresh(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxFormBodyBytes)
+
 	rtPlain := r.FormValue("refresh_token")
 	clientID := r.FormValue("client_id")
 	clientSecret := r.FormValue("client_secret")
@@ -115,16 +149,7 @@ func (h *handlers) oauthTokenRefresh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	client, err := oauth.LookupByID(r.Context(), clientID)
-	if err != nil {
-		writeOAuthError(w, http.StatusBadRequest, "invalid_client", "unknown client_id")
-
-		return
-	}
-
-	if client.TokenEndpointAuthMethod != "none" && !client.VerifyClientSecret(clientSecret) {
-		writeOAuthError(w, http.StatusUnauthorized, "invalid_client", "client authentication failed")
-
+	if !h.authenticateClient(w, r, clientID, clientSecret) {
 		return
 	}
 
@@ -192,7 +217,7 @@ func (h *handlers) issueTokenPair(w http.ResponseWriter, r *http.Request, userID
 }
 
 func (h *handlers) mintAccess(r *http.Request, userID uuid.UUID, scope, audience string) (string, error) {
-	return auth.MintOAuthAccess(r.Context(), auth.OAuthAccessInput{
+	token, err := auth.MintOAuthAccess(r.Context(), auth.OAuthAccessInput{
 		UserID:         userID,
 		Issuer:         h.issuer.URL,
 		Audience:       audience,
@@ -200,11 +225,20 @@ func (h *handlers) mintAccess(r *http.Request, userID uuid.UUID, scope, audience
 		Lifetime:       accessTokenLifetime,
 		PrivateKeyFile: h.privateKeyFile,
 	})
+	if err != nil {
+		return "", fmt.Errorf("minting oauth access token: %w", err)
+	}
+
+	return token, nil
 }
 
 func writeTokenResponse(w http.ResponseWriter, resp tokenResponse) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Pragma", "no-cache")
-	_ = json.NewEncoder(w).Encode(resp)
+
+	//nolint:gosec // G117: access/refresh tokens are the intended payload of the OAuth token endpoint response.
+	if err := json.NewEncoder(w).Encode(resp); err != nil {
+		slog.Error("encoding token response", "error", err)
+	}
 }

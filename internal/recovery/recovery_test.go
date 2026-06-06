@@ -1,21 +1,23 @@
-package recovery
+package recovery_test
 
 import (
 	"strings"
 	"testing"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/recovery"
 )
 
 func TestGenerateCodeFormat(t *testing.T) {
 	t.Parallel()
 
 	for range 20 {
-		code, err := generateCode()
+		code, err := recovery.GenerateCode()
 		if err != nil {
 			t.Fatalf("generateCode: %v", err)
 		}
 
-		if len(code) != codeLength+2 {
-			t.Fatalf("code length %d, want %d (got %q)", len(code), codeLength+2, code)
+		if len(code) != recovery.CodeLength+2 {
+			t.Fatalf("code length %d, want %d (got %q)", len(code), recovery.CodeLength+2, code)
 		}
 
 		if code[4] != '-' || code[9] != '-' {
@@ -27,7 +29,7 @@ func TestGenerateCodeFormat(t *testing.T) {
 				continue
 			}
 
-			if !strings.ContainsRune(codeAlphabet, r) {
+			if !strings.ContainsRune(recovery.CodeAlphabet, r) {
 				t.Fatalf("char %q not in alphabet (code %q)", r, code)
 			}
 		}
@@ -37,13 +39,13 @@ func TestGenerateCodeFormat(t *testing.T) {
 func TestGenerateBatchUnique(t *testing.T) {
 	t.Parallel()
 
-	codes, err := GenerateBatch()
+	codes, err := recovery.GenerateBatch()
 	if err != nil {
 		t.Fatalf("GenerateBatch: %v", err)
 	}
 
-	if len(codes) != batchSize {
-		t.Fatalf("batch size %d, want %d", len(codes), batchSize)
+	if len(codes) != recovery.BatchSize {
+		t.Fatalf("batch size %d, want %d", len(codes), recovery.BatchSize)
 	}
 
 	seen := make(map[string]struct{})
@@ -71,9 +73,9 @@ func TestNormalizeCode(t *testing.T) {
 	}
 
 	for _, tc := range tests {
-		got := normalizeCode(tc.in)
+		got := recovery.NormalizeCode(tc.in)
 		if got != tc.want {
-			t.Fatalf("normalizeCode(%q) = %q, want %q", tc.in, got, tc.want)
+			t.Fatalf("recovery.NormalizeCode(%q) = %q, want %q", tc.in, got, tc.want)
 		}
 	}
 }
@@ -82,7 +84,7 @@ func TestAlphabetExcludesAmbiguous(t *testing.T) {
 	t.Parallel()
 
 	for _, ch := range "01ILO" {
-		if strings.ContainsRune(codeAlphabet, ch) {
+		if strings.ContainsRune(recovery.CodeAlphabet, ch) {
 			t.Fatalf("alphabet must exclude %q", ch)
 		}
 	}

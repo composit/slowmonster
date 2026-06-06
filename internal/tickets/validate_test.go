@@ -1,12 +1,14 @@
-package tickets
+package tickets_test
 
 import (
 	"errors"
 	"testing"
 	"time"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
 
-func TestValidateTicket(t *testing.T) {
+func TestValidateTicket(t *testing.T) { //nolint:funlen // exhaustive table-driven test
 	t.Parallel()
 
 	now := time.Date(2025, time.January, 1, 0, 0, 0, 0, time.UTC)
@@ -18,73 +20,73 @@ func TestValidateTicket(t *testing.T) {
 	tests := []struct {
 		wantErr error
 		name    string
-		ticket  Ticket
+		ticket  tickets.Ticket
 	}{
 		{
 			name:    "no recurrence is fine",
-			ticket:  Ticket{Description: "ok"},
+			ticket:  tickets.Ticket{Description: "ok"},
 			wantErr: nil,
 		},
 		{
 			name: "recurrence count without unit is incomplete",
-			ticket: Ticket{
+			ticket: tickets.Ticket{
 				Description:     "x",
 				RecurrenceCount: int64p(3),
 				StartTime:       &now,
 			},
-			wantErr: ErrRecurrenceIncomplete,
+			wantErr: tickets.ErrRecurrenceIncomplete,
 		},
 		{
 			name: "recurrence unit without count is incomplete",
-			ticket: Ticket{
+			ticket: tickets.Ticket{
 				Description:    "x",
 				RecurrenceUnit: strp("week"),
 				StartTime:      &now,
 			},
-			wantErr: ErrRecurrenceIncomplete,
+			wantErr: tickets.ErrRecurrenceIncomplete,
 		},
 		{
 			name: "recurrence count zero is non-positive",
-			ticket: Ticket{
+			ticket: tickets.Ticket{
 				Description:     "x",
 				RecurrenceCount: int64p(0),
 				RecurrenceUnit:  strp("day"),
 				StartTime:       &now,
 			},
-			wantErr: ErrRecurrenceNonPositive,
+			wantErr: tickets.ErrRecurrenceNonPositive,
 		},
 		{
 			name: "recurrence count negative is non-positive",
-			ticket: Ticket{
+			ticket: tickets.Ticket{
 				Description:     "x",
 				RecurrenceCount: int64p(-1),
 				RecurrenceUnit:  strp("day"),
 				StartTime:       &now,
 			},
-			wantErr: ErrRecurrenceNonPositive,
+			wantErr: tickets.ErrRecurrenceNonPositive,
 		},
 		{
 			name: "recurrence unit not in enum",
-			ticket: Ticket{
+			ticket: tickets.Ticket{
 				Description:     "x",
 				RecurrenceCount: int64p(1),
 				RecurrenceUnit:  strp("fortnight"),
 				StartTime:       &now,
 			},
-			wantErr: ErrRecurrenceUnitInvalid,
+			wantErr: tickets.ErrRecurrenceUnitInvalid,
 		},
 		{
 			name: "recurrence with no anchor",
-			ticket: Ticket{
+			ticket: tickets.Ticket{
 				Description:     "x",
 				RecurrenceCount: int64p(1),
 				RecurrenceUnit:  strp("day"),
 			},
-			wantErr: ErrRecurrenceNeedsAnchor,
+			wantErr: tickets.ErrRecurrenceNeedsAnchor,
 		},
 		{
 			name: "recurrence with start_time only is fine",
-			ticket: Ticket{
+			ticket: tickets.Ticket{
 				Description:     "x",
 				RecurrenceCount: int64p(1),
 				RecurrenceUnit:  strp("day"),
@@ -95,7 +97,7 @@ func TestValidateTicket(t *testing.T) {
 		},
 		{
 			name: "recurrence with due_date only is fine",
-			ticket: Ticket{
+			ticket: tickets.Ticket{
 				Description:     "x",
 				RecurrenceCount: int64p(1),
 				RecurrenceUnit:  strp("day"),
@@ -106,7 +108,7 @@ func TestValidateTicket(t *testing.T) {
 		},
 		{
 			name: "recurrence with month unit and start_time is fine",
-			ticket: Ticket{
+			ticket: tickets.Ticket{
 				Description:     "x",
 				RecurrenceCount: int64p(1),
 				RecurrenceUnit:  strp("month"),
@@ -117,7 +119,7 @@ func TestValidateTicket(t *testing.T) {
 		},
 		{
 			name: "recurrence with week unit and start_time is fine",
-			ticket: Ticket{
+			ticket: tickets.Ticket{
 				Description:     "x",
 				RecurrenceCount: int64p(2),
 				RecurrenceUnit:  strp("week"),
@@ -128,7 +130,7 @@ func TestValidateTicket(t *testing.T) {
 		},
 		{
 			name: "recurrence with year unit and due_date is fine",
-			ticket: Ticket{
+			ticket: tickets.Ticket{
 				Description:     "x",
 				RecurrenceCount: int64p(1),
 				RecurrenceUnit:  strp("year"),
@@ -139,43 +141,43 @@ func TestValidateTicket(t *testing.T) {
 		},
 		{
 			name: "due_date before start_time fails",
-			ticket: Ticket{
+			ticket: tickets.Ticket{
 				Description: "x",
 				StartTime:   &later,
 				DueDate:     &now,
 			},
-			wantErr: ErrDueBeforeStart,
+			wantErr: tickets.ErrDueBeforeStart,
 		},
 		{
 			name: "due_date equal to start_time fails (must be strictly after)",
-			ticket: Ticket{
+			ticket: tickets.Ticket{
 				Description: "x",
 				StartTime:   &now,
 				DueDate:     &now,
 			},
-			wantErr: ErrDueBeforeStart,
+			wantErr: tickets.ErrDueBeforeStart,
 		},
 		{
 			name: "recurrence + start_time without start_time_anchor fails",
-			ticket: Ticket{
+			ticket: tickets.Ticket{
 				Description:     "x",
 				RecurrenceCount: int64p(1),
 				RecurrenceUnit:  strp("day"),
 				StartTime:       &now,
 				// StartTimeAnchor missing — bug
 			},
-			wantErr: ErrAnchorMissing,
+			wantErr: tickets.ErrAnchorMissing,
 		},
 		{
 			name: "recurrence + due_date without due_date_anchor fails",
-			ticket: Ticket{
+			ticket: tickets.Ticket{
 				Description:     "x",
 				RecurrenceCount: int64p(1),
 				RecurrenceUnit:  strp("day"),
 				DueDate:         &now,
 				// DueDateAnchor missing — bug
 			},
-			wantErr: ErrAnchorMissing,
+			wantErr: tickets.ErrAnchorMissing,
 		},
 	}
 
@@ -183,7 +185,7 @@ func TestValidateTicket(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			err := validateTicket(&tc.ticket)
+			err := tickets.ValidateTicketFields(&tc.ticket)
 			if !errors.Is(err, tc.wantErr) {
 				t.Errorf("got %v, want %v", err, tc.wantErr)
 			}

@@ -337,7 +337,7 @@ func TestInterceptor_OpaqueTokenDispatched(t *testing.T) {
 
 	i := &Interceptor{PublicKeyFile: "/nonexistent/test.pub"}
 
-	md := metadata.New(map[string]string{"token": "slm_fakebutprefixedright"})
+	md := metadata.New(map[string]string{"token": "slm_fakebutprefixedright"}) //nolint:gosec // G101: test-only fake token, not a real credential
 	ctx := metadata.NewIncomingContext(context.Background(), md)
 
 	_, err := i.authenticate(ctx)
@@ -357,7 +357,7 @@ func TestInterceptor_JWTPathStillUsedForNonOpaqueTokens(t *testing.T) {
 
 	i := &Interceptor{PublicKeyFile: "/nonexistent/test.pub"}
 
-	md := metadata.New(map[string]string{"token": "not.a.real.jwt"})
+	md := metadata.New(map[string]string{"token": "not.a.real.jwt"}) //nolint:gosec // G101: test-only fake token, not a real credential
 	ctx := metadata.NewIncomingContext(context.Background(), md)
 
 	_, err := i.authenticate(ctx)

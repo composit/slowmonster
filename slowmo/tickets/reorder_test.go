@@ -11,7 +11,8 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 )
 
-//go:fix inline
+const idAAA = "aaa"
+
 func int64Ptr(i int64) *int64 {
 	return new(i)
 }
@@ -21,7 +22,7 @@ func TestReorderHappyPath(t *testing.T) {
 
 	c := &TestTicketClient{
 		Tickets: []*api.Ticket{
-			{Id: "aaa", Description: "First", Priority: int64Ptr(1)},
+			{Id: idAAA, Description: "First", Priority: int64Ptr(1)},
 			{Id: "bbb", Description: "Second", Priority: int64Ptr(2)},
 			{Id: "ccc", Description: "Third", Priority: int64Ptr(3)},
 		},
@@ -42,7 +43,7 @@ func TestReorderHappyPath(t *testing.T) {
 	expected := []client.TicketOrder{
 		{TicketID: "ccc", Priority: 1, Order: 1},
 		{TicketID: "bbb", Priority: 1, Order: 2},
-		{TicketID: "aaa", Priority: 1, Order: 3},
+		{TicketID: idAAA, Priority: 1, Order: 3},
 	}
 	for i, o := range c.ReorderedOrders {
 		if o != expected[i] {
@@ -60,7 +61,7 @@ func TestReorderPreservesSections(t *testing.T) {
 
 	c := &TestTicketClient{
 		Tickets: []*api.Ticket{
-			{Id: "aaa", Description: "First", Priority: int64Ptr(1)},
+			{Id: idAAA, Description: "First", Priority: int64Ptr(1)},
 			{Id: "bbb", Description: "Second", Priority: int64Ptr(2)},
 			{Id: "ccc", Description: "Third", Priority: int64Ptr(3)},
 		},
@@ -87,7 +88,7 @@ func TestReorderMovesBetweenSections(t *testing.T) {
 
 	c := &TestTicketClient{
 		Tickets: []*api.Ticket{
-			{Id: "aaa", Description: "First", Priority: int64Ptr(1)},
+			{Id: idAAA, Description: "First", Priority: int64Ptr(1)},
 			{Id: "bbb", Description: "Second", Priority: int64Ptr(2)},
 			{Id: "ccc", Description: "Third", Priority: int64Ptr(3)},
 		},
@@ -108,7 +109,7 @@ func TestReorderMovesBetweenSections(t *testing.T) {
 	expected := []client.TicketOrder{
 		{TicketID: "ccc", Priority: 1, Order: 1},
 		{TicketID: "bbb", Priority: 2, Order: 2},
-		{TicketID: "aaa", Priority: 3, Order: 3},
+		{TicketID: idAAA, Priority: 3, Order: 3},
 	}
 	for i, o := range c.ReorderedOrders {
 		if o != expected[i] {
@@ -122,7 +123,7 @@ func TestReorderRemoveTicketClearsPriority(t *testing.T) {
 
 	c := &TestTicketClient{
 		Tickets: []*api.Ticket{
-			{Id: "aaa", Description: "First", Priority: int64Ptr(1)},
+			{Id: idAAA, Description: "First", Priority: int64Ptr(1)},
 			{Id: "bbb", Description: "Second", Priority: int64Ptr(2)},
 			{Id: "ccc", Description: "Third", Priority: int64Ptr(3)},
 		},
@@ -140,7 +141,7 @@ func TestReorderRemoveTicketClearsPriority(t *testing.T) {
 		t.Fatalf("expected 2 reordered orders, got %d", len(c.ReorderedOrders))
 	}
 
-	if c.ReorderedOrders[0].TicketID != "aaa" || c.ReorderedOrders[1].TicketID != "ccc" {
+	if c.ReorderedOrders[0].TicketID != idAAA || c.ReorderedOrders[1].TicketID != "ccc" {
 		t.Errorf("unexpected order: %+v", c.ReorderedOrders)
 	}
 
@@ -158,7 +159,7 @@ func TestReorderNoChanges(t *testing.T) {
 
 	c := &TestTicketClient{
 		Tickets: []*api.Ticket{
-			{Id: "aaa", Description: "First", Priority: int64Ptr(1)},
+			{Id: idAAA, Description: "First", Priority: int64Ptr(1)},
 			{Id: "bbb", Description: "Second", Priority: int64Ptr(2)},
 		},
 	}
@@ -182,7 +183,7 @@ func TestReorderEmptyEditorClearsAll(t *testing.T) {
 
 	c := &TestTicketClient{
 		Tickets: []*api.Ticket{
-			{Id: "aaa", Description: "First", Priority: int64Ptr(1)},
+			{Id: idAAA, Description: "First", Priority: int64Ptr(1)},
 			{Id: "bbb", Description: "Second", Priority: int64Ptr(2)},
 		},
 	}
@@ -209,7 +210,7 @@ func TestReorderUnknownIDRejected(t *testing.T) {
 
 	c := &TestTicketClient{
 		Tickets: []*api.Ticket{
-			{Id: "aaa", Description: "First", Priority: int64Ptr(1)},
+			{Id: idAAA, Description: "First", Priority: int64Ptr(1)},
 		},
 	}
 	u := testhelper.NewReturner()
@@ -236,7 +237,7 @@ func TestReorderClosedTicketsExcluded(t *testing.T) {
 	closedAt := int64(1743400000000000000)
 	c := &TestTicketClient{
 		Tickets: []*api.Ticket{
-			{Id: "aaa", Description: "Open", Priority: int64Ptr(1)},
+			{Id: idAAA, Description: "Open", Priority: int64Ptr(1)},
 			{Id: "bbb", Description: "Closed", ClosedAt: &closedAt},
 		},
 	}
@@ -256,7 +257,7 @@ func TestReorderNoOpenTickets(t *testing.T) {
 	closedAt := int64(1743400000000000000)
 	c := &TestTicketClient{
 		Tickets: []*api.Ticket{
-			{Id: "aaa", Description: "Closed", ClosedAt: &closedAt},
+			{Id: idAAA, Description: "Closed", ClosedAt: &closedAt},
 		},
 	}
 	u := testhelper.NewReturner()
@@ -274,7 +275,7 @@ func TestReorderDueDateWithinWeekGoesToPriority1(t *testing.T) {
 
 	c := &TestTicketClient{
 		Tickets: []*api.Ticket{
-			{Id: "aaa", Description: "No priority but due soon", DueDate: &threeDays},
+			{Id: idAAA, Description: "No priority but due soon", DueDate: &threeDays},
 			{Id: "bbb", Description: "Priority 3 ticket", Priority: int64Ptr(3)},
 		},
 	}
@@ -296,7 +297,7 @@ func TestReorderDueDateWithinWeekGoesToPriority1(t *testing.T) {
 		t.Errorf("expected first ticket priority=1, got %d", c.ReorderedOrders[0].Priority)
 	}
 
-	if c.ReorderedOrders[0].TicketID != "aaa" {
+	if c.ReorderedOrders[0].TicketID != idAAA {
 		t.Errorf("expected first ticket to be aaa, got %s", c.ReorderedOrders[0].TicketID)
 	}
 
@@ -313,7 +314,7 @@ func TestReorderStartTimeBeforeNowGoesToPriority2(t *testing.T) {
 
 	c := &TestTicketClient{
 		Tickets: []*api.Ticket{
-			{Id: "aaa", Description: "Already started", StartTime: &yesterday},
+			{Id: idAAA, Description: "Already started", StartTime: &yesterday},
 			{Id: "bbb", Description: "Priority 3 ticket", Priority: int64Ptr(3)},
 		},
 	}
@@ -334,7 +335,7 @@ func TestReorderStartTimeBeforeNowGoesToPriority2(t *testing.T) {
 		t.Errorf("expected first ticket priority=2, got %d", c.ReorderedOrders[0].Priority)
 	}
 
-	if c.ReorderedOrders[0].TicketID != "aaa" {
+	if c.ReorderedOrders[0].TicketID != idAAA {
 		t.Errorf("expected first ticket to be aaa, got %s", c.ReorderedOrders[0].TicketID)
 	}
 }
@@ -350,7 +351,7 @@ func TestReorderDueDateOverridesHigherPriority(t *testing.T) {
 	// then user moves it to Priority 2 to trigger change detection
 	c := &TestTicketClient{
 		Tickets: []*api.Ticket{
-			{Id: "aaa", Description: "Due soon with priority 5", Priority: int64Ptr(5), DueDate: &threeDays},
+			{Id: idAAA, Description: "Due soon with priority 5", Priority: int64Ptr(5), DueDate: &threeDays},
 		},
 	}
 	u := testhelper.NewReturner()
@@ -379,7 +380,7 @@ func TestReorderUnprioritizedSection(t *testing.T) {
 
 	c := &TestTicketClient{
 		Tickets: []*api.Ticket{
-			{Id: "aaa", Description: "Has priority", Priority: int64Ptr(1)},
+			{Id: idAAA, Description: "Has priority", Priority: int64Ptr(1)},
 			{Id: "bbb", Description: "No priority"},
 		},
 	}
@@ -407,7 +408,7 @@ func TestReorderOrderIsGlobalAcrossSections(t *testing.T) {
 
 	c := &TestTicketClient{
 		Tickets: []*api.Ticket{
-			{Id: "aaa", Description: "First", Priority: int64Ptr(1)},
+			{Id: idAAA, Description: "First", Priority: int64Ptr(1)},
 			{Id: "bbb", Description: "Second", Priority: int64Ptr(1)},
 			{Id: "ccc", Description: "Third", Priority: int64Ptr(2)},
 			{Id: "ddd", Description: "Fourth", Priority: int64Ptr(2)},
@@ -454,7 +455,7 @@ func TestReorderGroupingWithMixedConditions(t *testing.T) {
 
 	c := &TestTicketClient{
 		Tickets: []*api.Ticket{
-			{Id: "aaa", Description: "Priority 1", Priority: int64Ptr(1)},
+			{Id: idAAA, Description: "Priority 1", Priority: int64Ptr(1)},
 			{Id: "bbb", Description: "Due soon", DueDate: &threeDays},
 			{Id: "ccc", Description: "Priority 2", Priority: int64Ptr(2)},
 			{Id: "ddd", Description: "Started", StartTime: &yesterday},
@@ -492,7 +493,7 @@ func TestReorderPriority1TicketWithDueDateNotDuplicated(t *testing.T) {
 	// Ticket has both priority=1 AND due within week — should appear once in Priority 1
 	c := &TestTicketClient{
 		Tickets: []*api.Ticket{
-			{Id: "aaa", Description: "P1 and due soon", Priority: int64Ptr(1), DueDate: &threeDays},
+			{Id: idAAA, Description: "P1 and due soon", Priority: int64Ptr(1), DueDate: &threeDays},
 		},
 	}
 	u := testhelper.NewReturner()

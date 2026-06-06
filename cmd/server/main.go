@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/http"
 	"os"
 
 	"github.com/spf13/viper"
@@ -20,6 +21,9 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/internal/logging"
 	"git.sr.ht/~mr_mattr/slowmonster/web"
 )
+
+// defaultHTTPPort is the default port for the HTTP web frontend.
+const defaultHTTPPort = 8080
 
 func main() {
 	ctx := context.Background()
@@ -81,6 +85,34 @@ func serve(ctx context.Context, grpcPort, httpPort int, privateKeyFile, publicKe
 		return fmt.Errorf("error listening on port %d: %w", grpcPort, err)
 	}
 
+	grpcServer := newGRPCServer(privateKeyFile, publicKeyFile)
+
+	//nolint:contextcheck // web.NewServer manages its own lifecycle; its signature is owned by the web package.
+	httpServer, err := web.NewServer(httpPort, web.Config{
+		PublicKeyFile:       publicKeyFile,
+		PrivateKeyFile:      privateKeyFile,
+		CookiesSecure:       cookiesSecure,
+		RPDisplayName:       rpDisplayName,
+		RPID:                rpID,
+		RPOrigins:           rpOrigins,
+		PublicHTTPBaseURL:   viper.GetString("public_http_base_url"),
+		PollIntervalSeconds: viper.GetInt("poll_interval_seconds"),
+		IssuerURL:           viper.GetString("oauth.issuer"),
+		OAuthScopes:         viper.GetStringSlice("oauth.scopes_supported"),
+	})
+	if err != nil {
+		return fmt.Errorf("creating HTTP server: %w", err)
+	}
+
+	if err := runServers(ctx, grpcServer, lis, httpServer); err != nil {
+		return fmt.Errorf("server group: %w", err)
+	}
+
+	return nil
+}
+
+// newGRPCServer builds the gRPC server with all services and the health check registered.
+func newGRPCServer(privateKeyFile, publicKeyFile string) *grpc.Server {
 	s := api.Server{
 		PrivateKeyFile: privateKeyFile,
 		Auth:           api.RealAuth{},
@@ -108,22 +140,11 @@ func serve(ctx context.Context, grpcPort, httpPort int, privateKeyFile, publicKe
 	healthpb.RegisterHealthServer(grpcServer, healthSrv)
 	healthSrv.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
 
-	httpServer, err := web.NewServer(httpPort, web.Config{
-		PublicKeyFile:       publicKeyFile,
-		PrivateKeyFile:      privateKeyFile,
-		CookiesSecure:       cookiesSecure,
-		RPDisplayName:       rpDisplayName,
-		RPID:                rpID,
-		RPOrigins:           rpOrigins,
-		PublicHTTPBaseURL:   viper.GetString("public_http_base_url"),
-		PollIntervalSeconds: viper.GetInt("poll_interval_seconds"),
-		IssuerURL:           viper.GetString("oauth.issuer"),
-		OAuthScopes:         viper.GetStringSlice("oauth.scopes_supported"),
-	})
-	if err != nil {
-		return fmt.Errorf("creating HTTP server: %w", err)
-	}
+	return grpcServer
+}
 
+// runServers runs the gRPC and HTTP servers until the context is canceled, then shuts them down.
+func runServers(ctx context.Context, grpcServer *grpc.Server, lis net.Listener, httpServer *http.Server) error {
 	g, gctx := errgroup.WithContext(ctx)
 
 	g.Go(func() error {
@@ -151,10 +172,18 @@ func serve(ctx context.Context, grpcPort, httpPort int, privateKeyFile, publicKe
 		slog.InfoContext(ctx, "shutting down servers")
 		grpcServer.GracefulStop()
 
-		return httpServer.Shutdown(context.Background())
+		if errShutdown := httpServer.Shutdown(context.WithoutCancel(ctx)); errShutdown != nil {
+			return fmt.Errorf("shutting down HTTP server: %w", errShutdown)
+		}
+
+		return nil
 	})
 
-	return g.Wait()
+	if err := g.Wait(); err != nil {
+		return fmt.Errorf("waiting for servers: %w", err)
+	}
+
+	return nil
 }
 
 func dbConfig(ctx context.Context) (*database.Config, error) {
@@ -184,7 +213,7 @@ func getConfig(ctx context.Context) error {
 		configHome = home + "/.config"
 	}
 
-	viper.SetDefault("http_port", 8080)
+	viper.SetDefault("http_port", defaultHTTPPort)
 	viper.SetDefault("private_key_file", configHome+"/slowmonster/keys/private.pem")
 	viper.SetDefault("public_key_file", configHome+"/slowmonster/keys/public.pem")
 

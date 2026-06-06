@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -11,6 +12,9 @@ import (
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
 )
+
+// ErrUserNotFound is returned when an update affects no user rows.
+var ErrUserNotFound = errors.New("user not found")
 
 // User represents a single system user.
 type User struct {
@@ -68,7 +72,7 @@ func UpdateUserTimezone(ctx context.Context, id uuid.UUID, timezone string) erro
 	}
 
 	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("updating user timezone: no rows affected for id %s", id)
+		return fmt.Errorf("updating user timezone for id %s: %w", id, ErrUserNotFound)
 	}
 
 	return nil

@@ -38,6 +38,9 @@ var (
 	ErrMissingUserID = errors.New("missing user ID in token")
 )
 
+// bumpLastUsedTimeout bounds the background update of a CLI token's last_used_at.
+const bumpLastUsedTimeout = 2 * time.Second
+
 //nolint:gochecknoglobals // noAuth defines routes that skip authentication, needed at package level
 var noAuth = []string{
 	"/api.SessionServ/Create",
@@ -226,11 +229,13 @@ func (i *Interceptor) authenticateOpaque(ctx context.Context, raw string) (conte
 	}
 
 	go func() {
-		bumpCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		// Derive from the request context to keep its values (e.g. request_id)
+		// but drop cancellation, since the bump outlives the request.
+		bumpCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), bumpLastUsedTimeout)
 		defer cancel()
 
 		if bumpErr := clitokens.AdvanceLastUsed(bumpCtx, tok.ID); bumpErr != nil {
-			slog.Warn("advancing cli token last_used_at", "cli_token_id", tok.ID, "error", bumpErr)
+			slog.WarnContext(bumpCtx, "advancing cli token last_used_at", "cli_token_id", tok.ID, "error", bumpErr)
 		}
 	}()
 

@@ -22,7 +22,7 @@ const (
 // month in loc. If loc is nil it falls back to time.UTC. Year must be within
 // [1900, 2200] and month must be in [1, 12], otherwise the corresponding
 // sentinel error is returned.
-func MonthRange(loc *time.Location, year int, month time.Month) (time.Time, time.Time, error) {
+func MonthRange(loc *time.Location, year int, month time.Month) (time.Time, time.Time, error) { //nolint:gocritic // unnamedResult: (start, end, error) result types are self-evident
 	if loc == nil {
 		loc = time.UTC
 	}

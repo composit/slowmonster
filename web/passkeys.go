@@ -50,33 +50,70 @@ func (h *handlers) passkeysPage(w http.ResponseWriter, r *http.Request) {
 
 const waSessionCookie = "wa_session"
 
-func writeJSON(w http.ResponseWriter, status int, body any) {
+// waSessionTTL bounds how long a pending WebAuthn ceremony session is valid.
+const waSessionTTL = 5 * time.Minute
+
+func writeJSON(w http.ResponseWriter, body any) {
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
+	w.WriteHeader(http.StatusOK)
 
 	if err := json.NewEncoder(w).Encode(body); err != nil {
 		slog.Warn("encoding json response", "error", err)
 	}
 }
 
+// buildExclusions converts stored credentials into WebAuthn exclusion
+// descriptors so already-registered authenticators are not re-enrolled.
+func buildExclusions(creds []credentials.Credential) []protocol.CredentialDescriptor {
+	exclusions := make([]protocol.CredentialDescriptor, 0, len(creds))
+
+	for i := range creds {
+		c := &creds[i]
+
+		transports := make([]protocol.AuthenticatorTransport, 0, len(c.Transports))
+		for _, t := range c.Transports {
+			transports = append(transports, protocol.AuthenticatorTransport(t))
+		}
+
+		exclusions = append(exclusions, protocol.CredentialDescriptor{
+			Type:         protocol.PublicKeyCredentialType,
+			CredentialID: protocol.URLEncodedBase64(c.CredentialID),
+			Transport:    transports,
+		})
+	}
+
+	return exclusions
+}
+
 type registerBeginRequest struct {
 	Name string `json:"name"`
+}
+
+// decodeRegisterName decodes and validates the credential name from the
+// registration request body. ok is false when an error response was written.
+func decodeRegisterName(w http.ResponseWriter, r *http.Request) (string, bool) {
+	var body registerBeginRequest
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		http.Error(w, "invalid request body", http.StatusBadRequest)
+
+		return "", false
+	}
+
+	name := strings.TrimSpace(body.Name)
+	if name == "" || len(name) > maxTokenNameLen {
+		http.Error(w, "name required (max 64 chars)", http.StatusBadRequest)
+
+		return "", false
+	}
+
+	return name, true
 }
 
 func (h *handlers) passkeyRegisterBegin(w http.ResponseWriter, r *http.Request) {
 	userID := userIDFromRequest(r)
 
-	var body registerBeginRequest
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
-
-		return
-	}
-
-	body.Name = strings.TrimSpace(body.Name)
-	if body.Name == "" || len(body.Name) > 64 {
-		http.Error(w, "name required (max 64 chars)", http.StatusBadRequest)
-
+	name, ok := decodeRegisterName(w, r)
+	if !ok {
 		return
 	}
 
@@ -96,19 +133,7 @@ func (h *handlers) passkeyRegisterBegin(w http.ResponseWriter, r *http.Request) 
 
 	waUser := internalwa.NewUser(user.ID, user.Username, creds)
 
-	exclusions := make([]protocol.CredentialDescriptor, 0, len(creds))
-	for _, c := range creds {
-		transports := make([]protocol.AuthenticatorTransport, 0, len(c.Transports))
-		for _, t := range c.Transports {
-			transports = append(transports, protocol.AuthenticatorTransport(t))
-		}
-
-		exclusions = append(exclusions, protocol.CredentialDescriptor{
-			Type:         protocol.PublicKeyCredentialType,
-			CredentialID: protocol.URLEncodedBase64(c.CredentialID),
-			Transport:    transports,
-		})
-	}
+	exclusions := buildExclusions(creds)
 
 	options, sessionData, err := h.wa.BeginRegistration(
 		waUser,
@@ -126,7 +151,7 @@ func (h *handlers) passkeyRegisterBegin(w http.ResponseWriter, r *http.Request) 
 
 	sessID := h.sessions.Put(internalwa.Entry{
 		UserID: userID,
-		Name:   body.Name,
+		Name:   name,
 		Data:   sessionData,
 	})
 
@@ -137,10 +162,10 @@ func (h *handlers) passkeyRegisterBegin(w http.ResponseWriter, r *http.Request) 
 		HttpOnly: true,
 		SameSite: http.SameSiteStrictMode,
 		Secure:   h.cookiesSecure,
-		MaxAge:   int((5 * time.Minute).Seconds()),
+		MaxAge:   int(waSessionTTL.Seconds()),
 	})
 
-	writeJSON(w, http.StatusOK, options)
+	writeJSON(w, options)
 }
 
 func (h *handlers) passkeyRegisterFinish(w http.ResponseWriter, r *http.Request) {
@@ -203,7 +228,7 @@ func (h *handlers) passkeyRegisterFinish(w http.ResponseWriter, r *http.Request)
 		redirect = "/recovery-codes/setup"
 	}
 
-	writeJSON(w, http.StatusOK, map[string]string{"redirect": redirect})
+	writeJSON(w, map[string]string{"redirect": redirect})
 }
 
 func (h *handlers) passkeyDelete(w http.ResponseWriter, r *http.Request) {

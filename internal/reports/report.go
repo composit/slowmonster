@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
@@ -13,6 +14,9 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
+
+// uniqueViolationCode is the PostgreSQL SQLSTATE for a unique constraint violation.
+const uniqueViolationCode = "23505"
 
 // ErrNotFound is returned when a report cannot be found for the given user/name.
 var ErrNotFound = errors.New("report not found")
@@ -24,6 +28,9 @@ var ErrTicketNotOwned = errors.New("ticket not owned by user")
 // ErrDuplicateName is returned when Create is called with a name that already
 // exists for the user.
 var ErrDuplicateName = errors.New("report with this name already exists")
+
+// ErrNoEntries is returned when Create is called with no entries.
+var ErrNoEntries = errors.New("report must have at least one entry")
 
 // Report is a named collection of entries owned by one user.
 type Report struct {
@@ -55,7 +62,7 @@ type Entry struct {
 // by userID returns ErrTicketNotOwned.
 func Create(ctx context.Context, userID uuid.UUID, name string, entries []Entry) (*Report, error) {
 	if len(entries) == 0 {
-		return nil, errors.New("report must have at least one entry")
+		return nil, ErrNoEntries
 	}
 
 	if err := checkTicketOwnership(ctx, userID, entries); err != nil {
@@ -67,10 +74,34 @@ func Create(ctx context.Context, userID uuid.UUID, name string, entries []Entry)
 		return nil, fmt.Errorf("begin tx: %w", err)
 	}
 
-	defer func() { _ = tx.Rollback(ctx) }()
+	defer func() {
+		if rbErr := tx.Rollback(ctx); rbErr != nil && !errors.Is(rbErr, pgx.ErrTxClosed) {
+			slog.WarnContext(ctx, "reports: rollback failed", "error", rbErr)
+		}
+	}()
 
 	reportID := uuid.Must(uuid.NewV7())
 
+	r, err := insertReportRow(ctx, tx, reportID, userID, name)
+	if err != nil {
+		return nil, err
+	}
+
+	r.Entries, err = insertEntries(ctx, tx, reportID, entries)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit: %w", err)
+	}
+
+	return &r, nil
+}
+
+// insertReportRow inserts the reports row, translating a unique-name conflict
+// into ErrDuplicateName.
+func insertReportRow(ctx context.Context, tx pgx.Tx, reportID, userID uuid.UUID, name string) (Report, error) {
 	row := tx.QueryRow(ctx,
 		`INSERT INTO reports (id, user_id, name) VALUES (@id, @user_id, @name)
 		RETURNING id, user_id, name, created_at, updated_at`,
@@ -79,16 +110,23 @@ func Create(ctx context.Context, userID uuid.UUID, name string, entries []Entry)
 	var r Report
 	if err := row.Scan(&r.ID, &r.UserID, &r.Name, &r.CreatedAt, &r.UpdatedAt); err != nil {
 		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			return nil, fmt.Errorf("%w: %q", ErrDuplicateName, name)
+		if errors.As(err, &pgErr) && pgErr.Code == uniqueViolationCode {
+			return Report{}, fmt.Errorf("%w: %q", ErrDuplicateName, name)
 		}
 
-		return nil, fmt.Errorf("inserting report: %w", err)
+		return Report{}, fmt.Errorf("inserting report: %w", err)
 	}
 
-	r.Entries = make([]Entry, 0, len(entries))
+	return r, nil
+}
 
-	for i, e := range entries {
+// insertEntries inserts each report entry within the given transaction,
+// returning the inserted rows in order.
+func insertEntries(ctx context.Context, tx pgx.Tx, reportID uuid.UUID, entries []Entry) ([]Entry, error) {
+	out := make([]Entry, 0, len(entries))
+
+	for i := range entries {
+		e := &entries[i]
 		entryID := uuid.Must(uuid.NewV7())
 
 		entryRow := tx.QueryRow(ctx,
@@ -113,14 +151,10 @@ func Create(ctx context.Context, userID uuid.UUID, name string, entries []Entry)
 			return nil, fmt.Errorf("inserting entry %d: %w", i, err)
 		}
 
-		r.Entries = append(r.Entries, inserted)
+		out = append(out, inserted)
 	}
 
-	if err := tx.Commit(ctx); err != nil {
-		return nil, fmt.Errorf("commit: %w", err)
-	}
-
-	return &r, nil
+	return out, nil
 }
 
 // List returns all reports for a user, alphabetically by name, with entries
@@ -201,15 +235,16 @@ func entriesForReport(ctx context.Context, reportID uuid.UUID) ([]Entry, error) 
 func checkTicketOwnership(ctx context.Context, userID uuid.UUID, entries []Entry) error {
 	seen := make(map[uuid.UUID]bool, len(entries))
 
-	for _, e := range entries {
-		if seen[e.TicketID] {
+	for i := range entries {
+		ticketID := entries[i].TicketID
+		if seen[ticketID] {
 			continue
 		}
 
-		seen[e.TicketID] = true
+		seen[ticketID] = true
 
-		if _, err := tickets.GetTicketByID(ctx, userID, e.TicketID); err != nil {
-			return fmt.Errorf("%w: %s", ErrTicketNotOwned, e.TicketID)
+		if _, err := tickets.GetTicketByID(ctx, userID, ticketID); err != nil {
+			return fmt.Errorf("%w: %s", ErrTicketNotOwned, ticketID)
 		}
 	}
 

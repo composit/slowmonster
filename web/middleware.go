@@ -59,6 +59,7 @@ func (h *handlers) requireAuth(next http.Handler) http.Handler {
 
 		user, err := auth.GetUserByID(r.Context(), userID)
 		if err != nil {
+			//nolint:gosec // G706: structured slog attributes are escaped by the handler, not interpolated into the message.
 			slog.Error("loading user", "user_id", userID, "error", err)
 			http.Error(w, "Something went wrong", http.StatusInternalServerError)
 
@@ -110,7 +111,7 @@ func (h *handlers) validateToken(tokenStr string) (uuid.UUID, error) {
 }
 
 func parsePublicKey(filename string) (*ecdsa.PublicKey, error) {
-	pemData, err := os.ReadFile(filename)
+	pemData, err := os.ReadFile(filename) //nolint:gosec // G304: public key path comes from trusted server config.
 	if err != nil {
 		return nil, fmt.Errorf("reading public key: %w", err)
 	}
@@ -158,6 +159,7 @@ func (h *handlers) clearSessionCookie(w http.ResponseWriter) {
 
 func requestLogger(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		//nolint:gosec // G706: structured slog attributes are escaped by the handler, not interpolated into the message.
 		slog.Info("http request", "method", r.Method, "path", r.URL.Path)
 		next.ServeHTTP(w, r)
 	})

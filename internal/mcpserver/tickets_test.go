@@ -1,4 +1,4 @@
-package mcpserver
+package mcpserver_test
 
 import (
 	"context"
@@ -9,19 +9,21 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
+	"git.sr.ht/~mr_mattr/slowmonster/internal/mcpserver"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
 )
 
-//go:fix inline
 func i64(v int64) *int64 { return new(v) }
 
 // TestRegisterTicketTools_SchemaGen ensures the ticket tools (whose output
 // types changed to TicketListItem) still register without the go-sdk panicking
 // during output-schema generation.
 func TestRegisterTicketTools_SchemaGen(t *testing.T) {
+	t.Parallel()
+
 	s := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "v0"}, nil)
-	getSession := func(context.Context) (*client.Session, error) { return nil, nil }
-	registerTicketTools(s, getSession) // panics if a schema fails to generate
+	getSession := func(context.Context) (*client.Session, error) { return &client.Session{}, nil }
+	mcpserver.RegisterTicketTools(s, getSession) // panics if a schema fails to generate
 }
 
 // sampleTickets returns a small fixture spanning priorities and visibility
@@ -39,7 +41,9 @@ func sampleTickets() []*api.Ticket {
 }
 
 func TestFilterTickets_PriorityFilter(t *testing.T) {
-	got := filterTickets(sampleTickets(), false, false, i64(1))
+	t.Parallel()
+
+	got := mcpserver.FilterTickets(sampleTickets(), false, false, i64(1))
 	// Only open+uncompleted p1 tickets: p1a, p1b. closed/done excluded by default.
 	if len(got) != 2 {
 		t.Fatalf("want 2 priority-1 tickets, got %d: %+v", len(got), got)
@@ -53,7 +57,9 @@ func TestFilterTickets_PriorityFilter(t *testing.T) {
 }
 
 func TestFilterTickets_NoPriorityFilterReturnsAllVisible(t *testing.T) {
-	got := filterTickets(sampleTickets(), false, false, nil)
+	t.Parallel()
+
+	got := mcpserver.FilterTickets(sampleTickets(), false, false, nil)
 	// p1a, p2, p1b, noprio (closed + done excluded).
 	if len(got) != 4 {
 		t.Fatalf("want 4 visible tickets, got %d", len(got))
@@ -61,19 +67,23 @@ func TestFilterTickets_NoPriorityFilterReturnsAllVisible(t *testing.T) {
 }
 
 func TestFilterTickets_VisibilityRules(t *testing.T) {
-	withClosed := filterTickets(sampleTickets(), false, true, nil)
+	t.Parallel()
+
+	withClosed := mcpserver.FilterTickets(sampleTickets(), false, true, nil)
 	if len(withClosed) != 5 {
 		t.Errorf("include_closed: want 5, got %d", len(withClosed))
 	}
 
-	withDone := filterTickets(sampleTickets(), true, false, nil)
+	withDone := mcpserver.FilterTickets(sampleTickets(), true, false, nil)
 	if len(withDone) != 5 {
 		t.Errorf("include_completed: want 5, got %d", len(withDone))
 	}
 }
 
 func TestListItem_OmitsNotes(t *testing.T) {
-	items := filterTickets(sampleTickets(), false, false, i64(1))
+	t.Parallel()
+
+	items := mcpserver.FilterTickets(sampleTickets(), false, false, i64(1))
 
 	b, err := json.Marshal(items[0])
 	if err != nil {
@@ -89,9 +99,11 @@ func TestListItem_OmitsNotes(t *testing.T) {
 // block must carry per-ticket data (ids, priorities, descriptions), not a bare
 // count — so MCP clients that surface only Content (e.g. Claude.ai) see it.
 func TestFormatTicketList(t *testing.T) {
-	items := filterTickets(sampleTickets(), false, false, nil)
+	t.Parallel()
 
-	out := formatTicketList(items)
+	items := mcpserver.FilterTickets(sampleTickets(), false, false, nil)
+
+	out := mcpserver.FormatTicketList(items)
 	for _, want := range []string{"p1a", "first p1", "P1", "p2", "a p2", "P2", "no priority", "P-"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("formatted list missing %q\n---\n%s", want, out)
@@ -104,7 +116,9 @@ func TestFormatTicketList(t *testing.T) {
 }
 
 func TestFormatTicketList_Empty(t *testing.T) {
-	if got := formatTicketList(nil); !strings.Contains(got, "0") {
+	t.Parallel()
+
+	if got := mcpserver.FormatTicketList(nil); !strings.Contains(got, "0") {
 		t.Errorf("empty list should report 0, got %q", got)
 	}
 }
@@ -112,9 +126,11 @@ func TestFormatTicketList_Empty(t *testing.T) {
 // TestFormatTicketDetail verifies get_ticket's Content carries the full ticket
 // including notes (the one place notes are still surfaced).
 func TestFormatTicketDetail(t *testing.T) {
-	d := ticketToDTO(&api.Ticket{Id: "abc", Description: "a thing", Priority: i64(3), Notes: "the full body", CreatedAt: 1, UpdatedAt: 1})
+	t.Parallel()
 
-	out := formatTicketDetail(d)
+	d := mcpserver.TicketToDTO(&api.Ticket{Id: "abc", Description: "a thing", Priority: i64(3), Notes: "the full body", CreatedAt: 1, UpdatedAt: 1})
+
+	out := mcpserver.FormatTicketDetail(&d)
 	for _, want := range []string{"abc", "a thing", "the full body"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("detail missing %q\n---\n%s", want, out)

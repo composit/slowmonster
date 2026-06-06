@@ -56,7 +56,7 @@ func LookupGrant(ctx context.Context, userID uuid.UUID, clientID string) (Grant,
 	row, err := pgx.CollectOneRow(rows, func(r pgx.CollectableRow) (Grant, error) {
 		var g Grant
 		if scanErr := r.Scan(&g.UserID, &g.ClientID, &g.Scope); scanErr != nil {
-			return Grant{}, scanErr
+			return Grant{}, fmt.Errorf("scan grant: %w", scanErr)
 		}
 
 		return g, nil
@@ -81,8 +81,10 @@ func ScopeContains(granted, requested string) bool {
 		return true
 	}
 
-	gset := make(map[string]struct{}, 4)
-	for _, g := range scopeTokens(granted) {
+	grantedTokens := scopeTokens(granted)
+	gset := make(map[string]struct{}, len(grantedTokens))
+
+	for _, g := range grantedTokens {
 		gset[g] = struct{}{}
 	}
 

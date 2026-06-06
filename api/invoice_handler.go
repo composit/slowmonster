@@ -35,10 +35,10 @@ func (s *Server) GenerateInvoice(ctx context.Context, req *GenerateInvoiceReques
 		return nil, fmt.Errorf("generating invoice: %w", err)
 	}
 
-	return invoiceToProto(inv), nil
+	return invoiceToProto(&inv), nil
 }
 
-func invoiceToProto(inv invoice.Invoice) *Invoice {
+func invoiceToProto(inv *invoice.Invoice) *Invoice {
 	out := &Invoice{
 		TicketId:          inv.TicketID.String(),
 		TicketDescription: inv.TicketDescription,

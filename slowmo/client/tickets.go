@@ -9,6 +9,10 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 )
 
+// ErrDeleteTicketUnimplemented is returned by DeleteTicketCtx because the
+// upstream gRPC API has no DeleteTicket method.
+var ErrDeleteTicketUnimplemented = errors.New("DeleteTicket is not implemented in the slowmonster server")
+
 // TicketOrder holds the priority and order to assign to a single ticket during reorder.
 type TicketOrder struct {
 	TicketID string
@@ -93,7 +97,7 @@ func (s *Session) ReorderTicketsCtx(ctx context.Context, orders []TicketOrder, c
 // upstream gRPC API has no DeleteTicket method, so this returns an
 // unimplemented error that the MCP tool surfaces honestly.
 func (s *Session) DeleteTicketCtx(_ context.Context, _ *api.Ticket) error {
-	return errors.New("DeleteTicket is not implemented in the slowmonster server")
+	return ErrDeleteTicketUnimplemented
 }
 
 // CreateTicket calls the API to create an amount

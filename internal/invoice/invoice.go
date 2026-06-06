@@ -99,8 +99,8 @@ func Generate(ctx context.Context, userID, parentTicketID uuid.UUID, year int, m
 	}
 
 	childIDs := make([]uuid.UUID, len(children))
-	for i, c := range children {
-		childIDs[i] = c.ID
+	for i := range children {
+		childIDs[i] = children[i].ID
 	}
 
 	totals, err := tickets.GetTotals(ctx, userID, childIDs, start, end, "total")

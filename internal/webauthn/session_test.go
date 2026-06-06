@@ -1,4 +1,4 @@
-package webauthn
+package webauthn_test
 
 import (
 	"errors"
@@ -7,18 +7,20 @@ import (
 
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/google/uuid"
+
+	wa "git.sr.ht/~mr_mattr/slowmonster/internal/webauthn"
 )
 
 func TestSessionStorePutGet(t *testing.T) {
 	t.Parallel()
 
-	s := NewSessions(time.Minute)
+	s := wa.NewSessions(time.Minute)
 	defer s.Stop()
 
 	uid := uuid.Must(uuid.NewV7())
 	data := &webauthn.SessionData{Challenge: "abc"}
 
-	id := s.Put(Entry{UserID: uid, Name: "MacBook", Data: data})
+	id := s.Put(wa.Entry{UserID: uid, Name: "MacBook", Data: data})
 
 	got, err := s.Take(id)
 	if err != nil {
@@ -41,45 +43,45 @@ func TestSessionStorePutGet(t *testing.T) {
 func TestSessionStoreTakeIsOneShot(t *testing.T) {
 	t.Parallel()
 
-	s := NewSessions(time.Minute)
+	s := wa.NewSessions(time.Minute)
 	defer s.Stop()
 
-	id := s.Put(Entry{Data: &webauthn.SessionData{}})
+	id := s.Put(wa.Entry{Data: &webauthn.SessionData{}})
 
 	if _, err := s.Take(id); err != nil {
 		t.Fatalf("first Take should succeed: %v", err)
 	}
 
 	_, err := s.Take(id)
-	if !errors.Is(err, ErrSessionNotFound) {
-		t.Fatalf("second Take should be ErrSessionNotFound, got %v", err)
+	if !errors.Is(err, wa.ErrSessionNotFound) {
+		t.Fatalf("second Take should be wa.ErrSessionNotFound, got %v", err)
 	}
 }
 
 func TestSessionStoreUnknownID(t *testing.T) {
 	t.Parallel()
 
-	s := NewSessions(time.Minute)
+	s := wa.NewSessions(time.Minute)
 	defer s.Stop()
 
 	_, err := s.Take("not-a-real-id")
-	if !errors.Is(err, ErrSessionNotFound) {
-		t.Fatalf("Take unknown ID: got %v want ErrSessionNotFound", err)
+	if !errors.Is(err, wa.ErrSessionNotFound) {
+		t.Fatalf("Take unknown ID: got %v want wa.ErrSessionNotFound", err)
 	}
 }
 
 func TestSessionStoreTTLExpiry(t *testing.T) {
 	t.Parallel()
 
-	s := NewSessions(20 * time.Millisecond)
+	s := wa.NewSessions(20 * time.Millisecond)
 	defer s.Stop()
 
-	id := s.Put(Entry{Data: &webauthn.SessionData{}})
+	id := s.Put(wa.Entry{Data: &webauthn.SessionData{}})
 
 	time.Sleep(50 * time.Millisecond)
 
 	_, err := s.Take(id)
-	if !errors.Is(err, ErrSessionExpired) && !errors.Is(err, ErrSessionNotFound) {
-		t.Fatalf("expired Take: got %v want ErrSessionExpired or ErrSessionNotFound (after sweep)", err)
+	if !errors.Is(err, wa.ErrSessionExpired) && !errors.Is(err, wa.ErrSessionNotFound) {
+		t.Fatalf("expired Take: got %v want wa.ErrSessionExpired or wa.ErrSessionNotFound (after sweep)", err)
 	}
 }

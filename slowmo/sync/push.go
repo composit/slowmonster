@@ -2,6 +2,7 @@ package sync
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -13,6 +14,15 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
+)
+
+// Push errors reported when local state is out of sync with the server.
+var (
+	ErrUnknownTicket          = errors.New("unknown ticket")
+	ErrUnknownParentTicket    = errors.New("unknown parent ticket")
+	ErrTicketGone             = errors.New("no longer exists on server")
+	ErrTicketConflict         = errors.New("has been updated on the server since last pull; run 'slowmo sync pull' first")
+	ErrTicketMissingAfterPush = errors.New("not found after push")
 )
 
 // PushClient combines the client interfaces needed for pushing.
@@ -44,11 +54,9 @@ func doPush(c PushClient, absPath string, loc *time.Location, dataDirOverride st
 		return fmt.Errorf("resolving data directory: %w", err)
 	}
 
-	// Extract short ID from path.
 	ticketDir := filepath.Dir(absPath)
 	shortID := ShortIDFromPath(ticketDir)
 
-	// Load state.
 	state, err := LoadState(baseDir)
 	if err != nil {
 		return fmt.Errorf("loading state: %w", err)
@@ -56,32 +64,72 @@ func doPush(c PushClient, absPath string, loc *time.Location, dataDirOverride st
 
 	fullID := state.FullID(shortID)
 	if fullID == "" {
-		return fmt.Errorf("unknown ticket %s: run 'slowmo sync pull' first", shortID)
+		return fmt.Errorf("%w %s: run 'slowmo sync pull' first", ErrUnknownTicket, shortID)
 	}
 
-	// Read and parse the local ticket.slowmo.yaml.
-	data, err := os.ReadFile(absPath)
+	ft, notesContent, err := loadLocalTicket(absPath, ticketDir, loc)
 	if err != nil {
-		return fmt.Errorf("reading ticket file: %w", err)
+		return err
+	}
+
+	allTickets, err := checkServerState(c, fullID, shortID, state)
+	if err != nil {
+		return err
+	}
+
+	parentFullID, err := resolveParentFullID(baseDir, absPath, state)
+	if err != nil {
+		return err
+	}
+
+	updated := FileTicketToAPI(&ft, fullID, parentFullID, loc)
+	updated.Notes = string(notesContent)
+
+	if err := c.UpdateTicket(updated); err != nil {
+		return fmt.Errorf("updating ticket: %w", err)
+	}
+
+	slog.Info("ticket updated", "id", shortID)
+
+	if err := pushChildChanges(c, &ft, fullID, allTickets, state, loc); err != nil {
+		return fmt.Errorf("updating children: %w", err)
+	}
+
+	if err := pushTimeAndAmountChanges(c, &ft, fullID, loc); err != nil {
+		return err
+	}
+
+	return refreshAfterPush(c, absPath, ticketDir, baseDir, fullID, shortID, state, loc)
+}
+
+// loadLocalTicket reads and parses the local ticket.slowmo.yaml plus its notes file.
+func loadLocalTicket(absPath, ticketDir string, loc *time.Location) (FileTicket, []byte, error) {
+	data, err := os.ReadFile(absPath) //nolint:gosec // path derived from the user's local sync tree
+	if err != nil {
+		return FileTicket{}, nil, fmt.Errorf("reading ticket file: %w", err)
 	}
 
 	ft, err := ParseFileTicket(data, loc)
 	if err != nil {
-		return fmt.Errorf("parsing ticket file: %w", err)
+		return FileTicket{}, nil, fmt.Errorf("parsing ticket file: %w", err)
 	}
 
-	// Read notes.slowmo.md content.
 	notesPath := filepath.Join(ticketDir, "notes.slowmo.md")
 
-	notesContent, err := os.ReadFile(notesPath)
+	notesContent, err := os.ReadFile(notesPath) //nolint:gosec // path derived from the user's local sync tree
 	if err != nil && !os.IsNotExist(err) {
-		return fmt.Errorf("reading notes file: %w", err)
+		return FileTicket{}, nil, fmt.Errorf("reading notes file: %w", err)
 	}
 
-	// Fetch current ticket from server for conflict check and diffing.
+	return ft, notesContent, nil
+}
+
+// checkServerState fetches all tickets and verifies the target ticket still
+// exists and has not been modified on the server since the last pull.
+func checkServerState(c PushClient, fullID, shortID string, state *State) ([]*api.Ticket, error) {
 	allTickets, err := c.GetTickets()
 	if err != nil {
-		return fmt.Errorf("fetching tickets: %w", err)
+		return nil, fmt.Errorf("fetching tickets: %w", err)
 	}
 
 	var serverTicket *api.Ticket
@@ -95,57 +143,90 @@ func doPush(c PushClient, absPath string, loc *time.Location, dataDirOverride st
 	}
 
 	if serverTicket == nil {
-		return fmt.Errorf("ticket %s no longer exists on server", shortID)
+		return nil, fmt.Errorf("ticket %s %w", shortID, ErrTicketGone)
 	}
 
-	// Conflict check.
 	storedState, ok := state.Tickets[shortID]
 	if ok && serverTicket.GetUpdatedAt() > storedState.UpdatedAt {
-		return fmt.Errorf("ticket %s has been updated on the server since last pull; run 'slowmo sync pull' first", shortID)
+		return nil, fmt.Errorf("ticket %s %w", shortID, ErrTicketConflict)
 	}
 
-	// Resolve parent ID from directory structure.
+	return allTickets, nil
+}
+
+// resolveParentFullID maps the parent directory's short ID to a full ticket ID.
+// It returns a nil pointer (and nil error) when the ticket is at the root level.
+func resolveParentFullID(baseDir, absPath string, state *State) (*string, error) {
 	parentShortID := ParentShortIDFromPath(baseDir, absPath)
-
-	var parentFullID *string
-
-	if parentShortID != "" {
-		pid := state.FullID(parentShortID)
-		if pid == "" {
-			return fmt.Errorf("unknown parent ticket %s: run 'slowmo sync pull' first", parentShortID)
-		}
-
-		parentFullID = &pid
+	if parentShortID == "" {
+		return nil, nil //nolint:nilnil // root-level tickets legitimately have no parent
 	}
 
-	// Build API ticket from local state.
-	updated := FileTicketToAPI(&ft, fullID, parentFullID, loc)
-	updated.Notes = string(notesContent)
-
-	// Update the ticket.
-	if err := c.UpdateTicket(updated); err != nil {
-		return fmt.Errorf("updating ticket: %w", err)
+	pid := state.FullID(parentShortID)
+	if pid == "" {
+		return nil, fmt.Errorf("%w %s: run 'slowmo sync pull' first", ErrUnknownParentTicket, parentShortID)
 	}
 
-	slog.Info("ticket updated", "id", shortID)
+	return &pid, nil
+}
 
-	// Handle child ticket ordering and creation.
-	if err := pushChildChanges(c, &ft, fullID, allTickets, state, loc); err != nil {
-		return fmt.Errorf("updating children: %w", err)
-	}
-
-	// Handle time and amount changes.
-	if err := pushTimeAndAmountChanges(c, &ft, fullID, loc); err != nil {
-		return err
-	}
-
-	// Refresh local files from server to reflect changes (e.g. new child IDs,
-	// server-assigned times/amounts IDs).
+// refreshAfterPush re-reads the server's canonical state, rewrites the local
+// ticket file, materializes any newly created children, and saves sync state.
+func refreshAfterPush(
+	c PushClient,
+	absPath, ticketDir, baseDir, fullID, shortID string,
+	state *State,
+	loc *time.Location,
+) error {
 	refreshed, err := c.GetTickets()
 	if err != nil {
 		return fmt.Errorf("re-fetching tickets after push: %w", err)
 	}
 
+	refreshedTicket, children := splitRefreshedTickets(refreshed, fullID)
+	if refreshedTicket == nil {
+		return fmt.Errorf("ticket %s %w", shortID, ErrTicketMissingAfterPush)
+	}
+
+	tickets.SortByOrder(children)
+
+	refreshedTimes, err := c.GetTimes(&api.TimeQuery{TicketIds: []string{fullID}})
+	if err != nil {
+		return fmt.Errorf("re-fetching times after push: %w", err)
+	}
+
+	refreshedAmounts, err := c.GetAmounts(&api.AmountQuery{TicketIds: []string{fullID}})
+	if err != nil {
+		return fmt.Errorf("re-fetching amounts after push: %w", err)
+	}
+
+	refreshedData, err := MarshalFileTicket(refreshedTicket, children, refreshedTimes, refreshedAmounts, loc)
+	if err != nil {
+		return fmt.Errorf("marshaling refreshed ticket: %w", err)
+	}
+
+	if err := os.WriteFile(absPath, refreshedData, filePerm); err != nil {
+		return fmt.Errorf("rewriting ticket file: %w", err)
+	}
+
+	if err := writeNewChildFiles(ticketDir, children, state, loc); err != nil {
+		return err
+	}
+
+	state.SetTicket(shortID, fullID, refreshedTicket.GetUpdatedAt())
+
+	if err := state.Save(baseDir); err != nil {
+		return fmt.Errorf("saving state: %w", err)
+	}
+
+	return nil
+}
+
+// splitRefreshedTickets locates the freshly pushed ticket and collects its
+// direct children from the server's response.
+//
+//nolint:gocritic // unnamedResult: (ticket, children) result types are self-evident
+func splitRefreshedTickets(refreshed []*api.Ticket, fullID string) (*api.Ticket, []*api.Ticket) {
 	var refreshedTicket *api.Ticket
 
 	var children []*api.Ticket
@@ -160,40 +241,18 @@ func doPush(c PushClient, absPath string, loc *time.Location, dataDirOverride st
 		}
 	}
 
-	if refreshedTicket == nil {
-		return fmt.Errorf("ticket %s not found after push", shortID)
-	}
+	return refreshedTicket, children
+}
 
-	tickets.SortByOrder(children)
-
-	// Fetch updated times and amounts for the ticket.
-	refreshedTimes, err := c.GetTimes(&api.TimeQuery{TicketIds: []string{fullID}})
-	if err != nil {
-		return fmt.Errorf("re-fetching times after push: %w", err)
-	}
-
-	refreshedAmounts, err := c.GetAmounts(&api.AmountQuery{TicketIds: []string{fullID}})
-	if err != nil {
-		return fmt.Errorf("re-fetching amounts after push: %w", err)
-	}
-
-	// Rewrite the ticket file with server-canonical data.
-	refreshedData, err := MarshalFileTicket(refreshedTicket, children, refreshedTimes, refreshedAmounts, loc)
-	if err != nil {
-		return fmt.Errorf("marshaling refreshed ticket: %w", err)
-	}
-
-	if err := os.WriteFile(absPath, refreshedData, 0o600); err != nil {
-		return fmt.Errorf("rewriting ticket file: %w", err)
-	}
-
-	// Create local directories and files for newly created children.
+// writeNewChildFiles creates local directories and files for children that were
+// newly created on the server during this push, and records them in state.
+func writeNewChildFiles(ticketDir string, children []*api.Ticket, state *State, loc *time.Location) error {
 	for _, child := range children {
 		childShortID := ShortID(child.GetId())
 		childDir := filepath.Join(ticketDir, childShortID)
 
 		if _, statErr := os.Stat(childDir); os.IsNotExist(statErr) {
-			if err := os.MkdirAll(childDir, 0o700); err != nil {
+			if err := os.MkdirAll(childDir, dirPerm); err != nil {
 				return fmt.Errorf("creating child directory %s: %w", childShortID, err)
 			}
 
@@ -202,11 +261,11 @@ func doPush(c PushClient, absPath string, loc *time.Location, dataDirOverride st
 				return fmt.Errorf("marshaling new child %s: %w", childShortID, err)
 			}
 
-			if err := os.WriteFile(TicketYAMLPath(childDir), childData, 0o600); err != nil {
+			if err := os.WriteFile(TicketYAMLPath(childDir), childData, filePerm); err != nil {
 				return fmt.Errorf("writing child ticket file %s: %w", childShortID, err)
 			}
 
-			if err := os.WriteFile(NotesPath(childDir), []byte(child.GetNotes()), 0o600); err != nil {
+			if err := os.WriteFile(NotesPath(childDir), []byte(child.GetNotes()), filePerm); err != nil {
 				return fmt.Errorf("writing child notes file %s: %w", childShortID, err)
 			}
 
@@ -216,16 +275,10 @@ func doPush(c PushClient, absPath string, loc *time.Location, dataDirOverride st
 		state.SetTicket(childShortID, child.GetId(), child.GetUpdatedAt())
 	}
 
-	state.SetTicket(shortID, fullID, refreshedTicket.GetUpdatedAt())
-
-	if err := state.Save(baseDir); err != nil {
-		return fmt.Errorf("saving state: %w", err)
-	}
-
 	return nil
 }
 
-func pushChildChanges(c PushClient, ft *FileTicket, ticketID string, allTickets []*api.Ticket, state *State, loc *time.Location) error {
+func pushChildChanges(c PushClient, ft *FileTicket, ticketID string, allTickets []*api.Ticket, state *State, _ *time.Location) error {
 	// allChildren includes closed children so that path entries referencing a
 	// child closed since the last pull still resolve to a real description.
 	// existingChildren (open only) is what BuildOrderedItems matches against, so
@@ -235,39 +288,7 @@ func pushChildChanges(c PushClient, ft *FileTicket, ticketID string, allTickets 
 	serverChildren := filterOpenAPI(allServerChildren)
 	existingChildren := tickets.APIChildrenToInfo(serverChildren)
 
-	// Convert child_tickets entries to the "shortID: description" format that
-	// BuildOrderedItems expects.  File-path entries (e.g.
-	// "./abcd1234/ticket.slowmo.yaml - Do something") are converted; plain-text
-	// entries are kept as-is (new child descriptions).
-	entries := make([]string, 0, len(ft.ChildTickets))
-
-	for _, entry := range ft.ChildTickets {
-		path := ChildPathFromEntry(entry)
-		if IsChildPath(path) {
-			childShortID := ShortIDFromChildPath(path)
-			childFullID := state.FullID(childShortID)
-
-			if childFullID == "" {
-				slog.Warn("unknown child ticket, skipping", "shortID", childShortID)
-
-				continue
-			}
-
-			var desc string
-
-			for _, c := range allChildren {
-				if c.ID == childFullID {
-					desc = c.Description
-
-					break
-				}
-			}
-
-			entries = append(entries, fmt.Sprintf("%s: %s", childShortID, desc))
-		} else {
-			entries = append(entries, entry)
-		}
-	}
+	entries := buildChildEntries(ft, allChildren, state)
 
 	// Compute ordering and identify new children.
 	items, newDescs := tickets.BuildOrderedItems(entries, existingChildren)
@@ -308,9 +329,49 @@ func pushChildChanges(c PushClient, ft *FileTicket, ticketID string, allTickets 
 	return nil
 }
 
-func filterOpenAPI(tickets []*api.Ticket) []*api.Ticket {
-	open := make([]*api.Ticket, 0, len(tickets))
-	for _, t := range tickets {
+// buildChildEntries converts child_tickets entries into the "shortID: description"
+// format that BuildOrderedItems expects. File-path entries (e.g.
+// "./abcd1234/ticket.slowmo.yaml - Do something") are resolved to their server
+// description; plain-text entries are kept as-is (new child descriptions).
+func buildChildEntries(ft *FileTicket, allChildren []tickets.ChildInfo, state *State) []string {
+	entries := make([]string, 0, len(ft.ChildTickets))
+
+	for _, entry := range ft.ChildTickets {
+		path := ChildPathFromEntry(entry)
+		if !IsChildPath(path) {
+			entries = append(entries, entry)
+
+			continue
+		}
+
+		childShortID := ShortIDFromChildPath(path)
+
+		childFullID := state.FullID(childShortID)
+		if childFullID == "" {
+			slog.Warn("unknown child ticket, skipping", "shortID", childShortID)
+
+			continue
+		}
+
+		entries = append(entries, fmt.Sprintf("%s: %s", childShortID, childDescription(allChildren, childFullID)))
+	}
+
+	return entries
+}
+
+func childDescription(allChildren []tickets.ChildInfo, childFullID string) string {
+	for _, c := range allChildren {
+		if c.ID == childFullID {
+			return c.Description
+		}
+	}
+
+	return ""
+}
+
+func filterOpenAPI(all []*api.Ticket) []*api.Ticket {
+	open := make([]*api.Ticket, 0, len(all))
+	for _, t := range all {
 		if t.ClosedAt == nil {
 			open = append(open, t)
 		}
@@ -332,15 +393,8 @@ func pushTimeAndAmountChanges(c PushClient, ft *FileTicket, ticketID string, loc
 	}
 
 	// Convert server data to internal types.
-	origTimes := make([]tickets.Time, 0, len(serverTimes))
-	for _, t := range serverTimes {
-		origTimes = append(origTimes, tickets.AToTime(t))
-	}
-
-	origAmounts := make([]tickets.Amount, 0, len(serverAmounts))
-	for _, a := range serverAmounts {
-		origAmounts = append(origAmounts, tickets.AToAmount(a))
-	}
+	origTimes := apiTimesToInternal(serverTimes)
+	origAmounts := apiAmountsToInternal(serverAmounts)
 
 	// Convert local editable entries to internal types.
 	newTimes, err := tickets.ConvertEditableTimes(ft.Times, ticketID, loc)
@@ -388,8 +442,8 @@ func pushTimeAndAmountChanges(c PushClient, ft *FileTicket, ticketID string, loc
 // writeSyncErrors reads the ticket YAML file, sets the sync_errors field, and
 // writes it back. The existing last_synced value is preserved since the sync
 // failed. Best-effort: errors here are silently ignored.
-func writeSyncErrors(yamlPath string, pushErr error, loc *time.Location) {
-	data, err := os.ReadFile(yamlPath)
+func writeSyncErrors(yamlPath string, pushErr error, _ *time.Location) {
+	data, err := os.ReadFile(yamlPath) //nolint:gosec // path derived from the user's local sync tree
 	if err != nil {
 		return
 	}
@@ -406,11 +460,11 @@ func writeSyncErrors(yamlPath string, pushErr error, loc *time.Location) {
 	var buf bytes.Buffer
 
 	enc := yaml.NewEncoder(&buf)
-	enc.SetIndent(2)
+	enc.SetIndent(yamlIndent)
 
 	if err := enc.Encode(ft); err != nil {
 		return
 	}
 
-	_ = os.WriteFile(yamlPath, buf.Bytes(), 0o600)
+	_ = os.WriteFile(yamlPath, buf.Bytes(), filePerm) //nolint:errcheck // best-effort: recording sync errors is non-critical
 }

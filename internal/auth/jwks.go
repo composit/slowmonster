@@ -9,6 +9,18 @@ import (
 	"fmt"
 )
 
+var (
+	// ErrNilPublicKey is returned when a nil public key is passed to JWKS.
+	ErrNilPublicKey = errors.New("nil public key")
+	// ErrNotP521 is returned when the public key is not on the P-521 curve.
+	ErrNotP521 = errors.New("expected P-521 curve")
+	// ErrUnexpectedKeyLength is returned when the encoded public key has an unexpected length.
+	ErrUnexpectedKeyLength = errors.New("unexpected key length")
+)
+
+// p521BitSize is the bit size of the P-521 elliptic curve.
+const p521BitSize = 521
+
 type jwk struct {
 	Kty string `json:"kty"`
 	Crv string `json:"crv"`
@@ -25,13 +37,13 @@ type jwks struct {
 
 // JWKS renders a single-key JWKS for the given P-521 public key. Returns
 // the JSON body, the deterministic kid (sha256 over X||Y, base64url-no-pad), and any error.
-func JWKS(pub *ecdsa.PublicKey) ([]byte, string, error) {
+func JWKS(pub *ecdsa.PublicKey) ([]byte, string, error) { //nolint:gocritic // unnamedResult: (body, kid, error) result types are self-evident
 	if pub == nil || pub.Curve == nil {
-		return nil, "", errors.New("auth.JWKS: nil public key")
+		return nil, "", fmt.Errorf("auth.JWKS: %w", ErrNilPublicKey)
 	}
 
-	if pub.Curve.Params().BitSize != 521 {
-		return nil, "", fmt.Errorf("auth.JWKS: expected P-521, got %d-bit curve", pub.Curve.Params().BitSize)
+	if pub.Curve.Params().BitSize != p521BitSize {
+		return nil, "", fmt.Errorf("auth.JWKS: %w: got %d-bit curve", ErrNotP521, pub.Curve.Params().BitSize)
 	}
 
 	// Convert to crypto/ecdh to extract coordinates without using the
@@ -45,7 +57,7 @@ func JWKS(pub *ecdsa.PublicKey) ([]byte, string, error) {
 
 	raw := ecdhPub.Bytes() // 1 + 66 + 66 = 133 bytes for P-521
 	if len(raw) != 133 {   //nolint:mnd // P-521 uncompressed point is always 133 bytes
-		return nil, "", fmt.Errorf("auth.JWKS: unexpected key length %d", len(raw))
+		return nil, "", fmt.Errorf("auth.JWKS: %w: %d", ErrUnexpectedKeyLength, len(raw))
 	}
 
 	xb := raw[1:67]

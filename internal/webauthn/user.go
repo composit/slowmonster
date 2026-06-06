@@ -22,7 +22,11 @@ func NewUser(id uuid.UUID, username string, creds []credentials.Credential) User
 
 // WebAuthnID returns the user handle. We use the UUID's raw bytes.
 func (u User) WebAuthnID() []byte {
-	b, _ := u.id.MarshalBinary()
+	b, err := u.id.MarshalBinary()
+	if err != nil {
+		// uuid.MarshalBinary never errors; return nil on the impossible path.
+		return nil
+	}
 
 	return b
 }
@@ -43,12 +47,15 @@ func (u User) WebAuthnDisplayName() string {
 func (u User) WebAuthnCredentials() []webauthn.Credential {
 	out := make([]webauthn.Credential, 0, len(u.credentials))
 
-	for _, c := range u.credentials {
+	for i := range u.credentials {
+		c := &u.credentials[i]
+
 		var aaguid []byte
 
 		if c.AAGUID != nil {
-			b, _ := c.AAGUID.MarshalBinary()
-			aaguid = b
+			if b, err := c.AAGUID.MarshalBinary(); err == nil {
+				aaguid = b
+			}
 		}
 
 		out = append(out, webauthn.Credential{

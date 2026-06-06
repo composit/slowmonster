@@ -7,9 +7,6 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/internal/timezones"
 )
 
-//go:fix inline
-func strPtr(s string) *string { return new(s) }
-
 func TestLoad(t *testing.T) {
 	t.Parallel()
 

@@ -7,6 +7,7 @@ import (
 	"encoding/base32"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math/big"
 	"strings"
 	"time"
@@ -43,9 +44,9 @@ const userCodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 const deviceCodeRandomBytes = 32
 
-var deviceCodeEncoding = base32.StdEncoding.WithPadding(base32.NoPadding)
+func generateDeviceCode() (string, []byte, error) { //nolint:gocritic // unnamedResult: (plaintext, hash, error) result types are self-evident
+	deviceCodeEncoding := base32.StdEncoding.WithPadding(base32.NoPadding)
 
-func generateDeviceCode() (string, []byte, error) {
 	buf := make([]byte, deviceCodeRandomBytes)
 	if _, err := rand.Read(buf); err != nil {
 		return "", nil, fmt.Errorf("devicecodes: rand: %w", err)
@@ -106,7 +107,7 @@ func FormatUserCode(code string) string {
 		return code
 	}
 
-	half := UserCodeLength / 2
+	half := UserCodeLength / 2 //nolint:mnd // split the code into two equal halves
 
 	return code[:half] + "-" + code[half:]
 }
@@ -340,11 +341,40 @@ func RedeemTx(ctx context.Context, id uuid.UUID) (plain string, tokenRow clitoke
 	}
 
 	defer func() {
-		if err != nil {
-			_ = tx.Rollback(ctx)
+		if err == nil {
+			return
+		}
+
+		if rbErr := tx.Rollback(ctx); rbErr != nil && !errors.Is(rbErr, pgx.ErrTxClosed) {
+			slog.WarnContext(ctx, "devicecodes: redeem rollback failed", "error", rbErr)
 		}
 	}()
 
+	row, readErr := readDeviceCodeForUpdate(ctx, tx, id)
+	if readErr != nil {
+		return "", clitokens.Token{}, readErr
+	}
+
+	if valErr := validateRedeemable(&row); valErr != nil {
+		return "", clitokens.Token{}, valErr
+	}
+
+	plain, tokenRow, err = issueToken(ctx, tx, &row)
+	if err != nil {
+		return "", clitokens.Token{}, err
+	}
+
+	if commitErr := tx.Commit(ctx); commitErr != nil {
+		err = fmt.Errorf("devicecodes: tx commit: %w", commitErr)
+
+		return "", clitokens.Token{}, err
+	}
+
+	return plain, tokenRow, nil
+}
+
+// readDeviceCodeForUpdate locks and reads the device_codes row for redemption.
+func readDeviceCodeForUpdate(ctx context.Context, tx pgx.Tx, id uuid.UUID) (DeviceCode, error) {
 	var row DeviceCode
 
 	queryErr := tx.QueryRow(
@@ -359,24 +389,34 @@ func RedeemTx(ctx context.Context, id uuid.UUID) (plain string, tokenRow clitoke
 	)
 	if queryErr != nil {
 		if errors.Is(queryErr, pgx.ErrNoRows) {
-			return "", clitokens.Token{}, ErrNotFound
+			return DeviceCode{}, ErrNotFound
 		}
 
-		return "", clitokens.Token{}, fmt.Errorf("devicecodes: tx select: %w", queryErr)
+		return DeviceCode{}, fmt.Errorf("devicecodes: tx select: %w", queryErr)
 	}
 
+	return row, nil
+}
+
+// validateRedeemable reports whether a locked device_codes row may be redeemed.
+func validateRedeemable(row *DeviceCode) error {
 	switch {
 	case row.ExpiresAt.Before(time.Now()):
-		return "", clitokens.Token{}, ErrExpired
+		return ErrExpired
 	case row.DeniedAt != nil:
-		return "", clitokens.Token{}, ErrAlreadyDenied
+		return ErrAlreadyDenied
 	case row.ApprovedAt == nil || row.ApprovedUserID == nil:
-		return "", clitokens.Token{}, errors.New("devicecodes: row not yet approved") //nolint:err113 // local sentinel
+		return ErrNotApproved
 	}
 
+	return nil
+}
+
+// issueToken mints a CLI token for an approved device code and deletes the device_codes row.
+func issueToken(ctx context.Context, tx pgx.Tx, row *DeviceCode) (string, clitokens.Token, error) {
 	plain, hash, genErr := clitokens.Generate()
 	if genErr != nil {
-		return "", clitokens.Token{}, genErr
+		return "", clitokens.Token{}, fmt.Errorf("devicecodes: generate token: %w", genErr)
 	}
 
 	tokenName := ""
@@ -386,7 +426,7 @@ func RedeemTx(ctx context.Context, id uuid.UUID) (plain string, tokenRow clitoke
 
 	newID := uuid.Must(uuid.NewV7())
 
-	tokenRow = clitokens.Token{
+	tokenRow := clitokens.Token{
 		ID:        newID,
 		UserID:    *row.ApprovedUserID,
 		TokenHash: hash,
@@ -411,13 +451,9 @@ func RedeemTx(ctx context.Context, id uuid.UUID) (plain string, tokenRow clitoke
 	if _, delErr := tx.Exec(
 		ctx,
 		`DELETE FROM device_codes WHERE id = @id`,
-		pgx.NamedArgs{"id": id},
+		pgx.NamedArgs{"id": row.ID},
 	); delErr != nil {
 		return "", clitokens.Token{}, fmt.Errorf("devicecodes: tx delete: %w", delErr)
-	}
-
-	if commitErr := tx.Commit(ctx); commitErr != nil {
-		return "", clitokens.Token{}, fmt.Errorf("devicecodes: tx commit: %w", commitErr)
 	}
 
 	return plain, tokenRow, nil

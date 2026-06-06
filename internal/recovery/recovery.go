@@ -4,7 +4,9 @@ package recovery
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
+	"log/slog"
 	"math/big"
 	"strings"
 	"time"
@@ -98,7 +100,11 @@ func Persist(ctx context.Context, userID uuid.UUID) ([]string, error) {
 		return nil, fmt.Errorf("recovery: begin tx: %w", err)
 	}
 
-	defer func() { _ = tx.Rollback(ctx) }()
+	defer func() {
+		if rbErr := tx.Rollback(ctx); rbErr != nil && !errors.Is(rbErr, pgx.ErrTxClosed) {
+			slog.WarnContext(ctx, "recovery: rollback failed", "error", rbErr)
+		}
+	}()
 
 	if _, err := tx.Exec(
 		ctx,

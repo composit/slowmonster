@@ -39,7 +39,7 @@ func BuildMetadata(in MetadataInput) AuthorizationServerMetadata {
 		GrantTypesSupported:               []string{"authorization_code", "refresh_token"},
 		CodeChallengeMethodsSupported:     []string{"S256"},
 		ScopesSupported:                   in.ScopesSupported,
-		TokenEndpointAuthMethodsSupported: []string{"none", "client_secret_post"},
+		TokenEndpointAuthMethodsSupported: []string{authMethodNone, "client_secret_post"},
 	}
 }
 

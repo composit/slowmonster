@@ -1,4 +1,4 @@
-package sync
+package sync //nolint:testpackage // tests need access to package internals
 
 import (
 	"strings"
@@ -11,6 +11,8 @@ import (
 )
 
 func TestResolveNowFields(t *testing.T) {
+	t.Parallel()
+
 	loc := time.UTC
 	before := time.Now().In(loc)
 
@@ -63,6 +65,8 @@ func TestResolveNowFields(t *testing.T) {
 }
 
 func TestParseFileTicketResolvesNow(t *testing.T) {
+	t.Parallel()
+
 	loc := time.UTC
 
 	yaml := `
@@ -88,7 +92,19 @@ days_in_week: 5
 	}
 }
 
+func assertNoAnchorKeys(t *testing.T, out []byte) {
+	t.Helper()
+
+	for _, key := range []string{"start_time_anchor", "due_date_anchor"} {
+		if strings.Contains(string(out), key) {
+			t.Errorf("anchor key %q leaked into YAML output:\n%s", key, string(out))
+		}
+	}
+}
+
 func TestFileTicketRecurrenceRoundTrip(t *testing.T) {
+	t.Parallel()
+
 	loc := time.UTC
 
 	count := int64(2)
@@ -99,7 +115,7 @@ func TestFileTicketRecurrenceRoundTrip(t *testing.T) {
 		Description:     "rent",
 		StartTime:       &t1,
 		RecurrenceCount: &count,
-		RecurrenceUnit:  new("month"),
+		RecurrenceUnit:  new(recurrenceMonth),
 		StartTimeAnchor: &t1,
 	}
 
@@ -109,8 +125,8 @@ func TestFileTicketRecurrenceRoundTrip(t *testing.T) {
 		t.Errorf("RecurrenceCount: got %v, want 2", ft.RecurrenceCount)
 	}
 
-	if ft.RecurrenceUnit != "month" {
-		t.Errorf("RecurrenceUnit: got %q, want %q", ft.RecurrenceUnit, "month")
+	if ft.RecurrenceUnit != recurrenceMonth {
+		t.Errorf("RecurrenceUnit: got %q, want %q", ft.RecurrenceUnit, recurrenceMonth)
 	}
 
 	// Anchors must NOT be marshaled into FileTicket — server-owned.
@@ -119,11 +135,7 @@ func TestFileTicketRecurrenceRoundTrip(t *testing.T) {
 		t.Fatalf("MarshalFileTicket: %v", err)
 	}
 
-	for _, key := range []string{"start_time_anchor", "due_date_anchor"} {
-		if strings.Contains(string(out), key) {
-			t.Errorf("anchor key %q leaked into YAML output:\n%s", key, string(out))
-		}
-	}
+	assertNoAnchorKeys(t, out)
 
 	// Round-trip back into an api.Ticket.
 	roundTrip := FileTicketToAPI(&ft, apiT.GetId(), nil, loc)
@@ -132,28 +144,27 @@ func TestFileTicketRecurrenceRoundTrip(t *testing.T) {
 		t.Errorf("round-trip RecurrenceCount: got %v, want 2", roundTrip.RecurrenceCount)
 	}
 
-	if roundTrip.RecurrenceUnit == nil || roundTrip.GetRecurrenceUnit() != "month" {
+	if roundTrip.RecurrenceUnit == nil || roundTrip.GetRecurrenceUnit() != recurrenceMonth {
 		t.Errorf("round-trip RecurrenceUnit: got %v, want \"month\"", roundTrip.RecurrenceUnit)
 	}
 }
 
-func TestValidateFileRecurrence(t *testing.T) {
-	loc := time.UTC
+type recurrenceCase struct {
+	name    string
+	ft      FileTicket
+	wantErr bool
+}
 
+func recurrenceValidationCases() []recurrenceCase {
+	return append(recurrenceInvalidCases(), recurrenceValidCases()...)
+}
+
+func recurrenceInvalidCases() []recurrenceCase {
 	count := int64(1)
 	zero := int64(0)
-	t1 := time.Date(2025, time.January, 1, 0, 0, 0, 0, loc).Format(display.EditFormat)
+	t1 := time.Date(2025, time.January, 1, 0, 0, 0, 0, time.UTC).Format(display.EditFormat)
 
-	tests := []struct {
-		name    string
-		ft      FileTicket
-		wantErr bool
-	}{
-		{
-			name:    "no recurrence is fine",
-			ft:      FileTicket{Description: "ok"},
-			wantErr: false,
-		},
+	return []recurrenceCase{
 		{
 			name: "recurrence count without unit fails",
 			ft: FileTicket{
@@ -201,6 +212,19 @@ func TestValidateFileRecurrence(t *testing.T) {
 			},
 			wantErr: true,
 		},
+	}
+}
+
+func recurrenceValidCases() []recurrenceCase {
+	count := int64(1)
+	t1 := time.Date(2025, time.January, 1, 0, 0, 0, 0, time.UTC).Format(display.EditFormat)
+
+	return []recurrenceCase{
+		{
+			name:    "no recurrence is fine",
+			ft:      FileTicket{Description: "ok"},
+			wantErr: false,
+		},
 		{
 			name: "valid recurrence with start_time passes",
 			ft: FileTicket{
@@ -212,9 +236,17 @@ func TestValidateFileRecurrence(t *testing.T) {
 			wantErr: false,
 		},
 	}
+}
 
-	for _, tc := range tests {
+func TestValidateFileRecurrence(t *testing.T) {
+	t.Parallel()
+
+	loc := time.UTC
+
+	for _, tc := range recurrenceValidationCases() {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
 			err := validateFileTicket(&tc.ft, loc)
 			if (err != nil) != tc.wantErr {
 				t.Errorf("got err=%v, wantErr=%v", err, tc.wantErr)
@@ -222,6 +254,3 @@ func TestValidateFileRecurrence(t *testing.T) {
 		})
 	}
 }
-
-//go:fix inline
-func strPtr(s string) *string { return new(s) }

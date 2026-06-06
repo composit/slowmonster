@@ -10,6 +10,11 @@ const (
 	recurrenceUnitYear  = "year"
 )
 
+const (
+	daysPerWeek   = 7
+	monthsPerYear = 12
+)
+
 // advance returns anchor shifted forward by n full intervals, where each
 // interval is `count` of the given unit. Day and week use exact arithmetic.
 // Month and year use sticky day-of-month clamping (see addMonthsClamped /
@@ -21,7 +26,7 @@ func advance(anchor time.Time, n, count int64, unit string) time.Time {
 	case recurrenceUnitDay:
 		return anchor.AddDate(0, 0, steps)
 	case recurrenceUnitWeek:
-		return anchor.AddDate(0, 0, 7*steps)
+		return anchor.AddDate(0, 0, daysPerWeek*steps)
 	case recurrenceUnitMonth:
 		return addMonthsClamped(anchor, steps)
 	case recurrenceUnitYear:
@@ -42,8 +47,8 @@ func advance(anchor time.Time, n, count int64, unit string) time.Time {
 func addMonthsClamped(t time.Time, months int) time.Time {
 	year, month, day := t.Date()
 	totalMonth := int(month) - 1 + months
-	newYear := year + totalMonth/12
-	newMonth := time.Month(totalMonth%12 + 1)
+	newYear := year + totalMonth/monthsPerYear
+	newMonth := time.Month(totalMonth%monthsPerYear + 1)
 
 	// Day 0 of (newMonth+1) is the last day of newMonth.
 	lastDay := time.Date(newYear, newMonth+1, 0, 0, 0, 0, 0, t.Location()).Day()
@@ -107,19 +112,21 @@ func applyAnchorLifecycle(old, merged *Ticket) {
 
 	// Recurrence active in both old and merged. Re-anchor on retarget; else
 	// preserve the existing anchors.
-	if merged.StartTime == nil {
+	switch {
+	case merged.StartTime == nil:
 		merged.StartTimeAnchor = nil
-	} else if !timeEqualPtr(old.StartTime, merged.StartTime) {
+	case !timeEqualPtr(old.StartTime, merged.StartTime):
 		merged.StartTimeAnchor = clonePtr(merged.StartTime)
-	} else {
+	default:
 		merged.StartTimeAnchor = clonePtr(old.StartTimeAnchor)
 	}
 
-	if merged.DueDate == nil {
+	switch {
+	case merged.DueDate == nil:
 		merged.DueDateAnchor = nil
-	} else if !timeEqualPtr(old.DueDate, merged.DueDate) {
+	case !timeEqualPtr(old.DueDate, merged.DueDate):
 		merged.DueDateAnchor = clonePtr(merged.DueDate)
-	} else {
+	default:
 		merged.DueDateAnchor = clonePtr(old.DueDateAnchor)
 	}
 }

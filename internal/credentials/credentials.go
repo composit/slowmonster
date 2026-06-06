@@ -22,6 +22,9 @@ var (
 	ErrNotOwned = errors.New("credential not owned by user")
 )
 
+// aaguidLen is the byte length of a WebAuthn AAGUID (a raw UUID).
+const aaguidLen = 16
+
 // Credential is the persistent shape of a passkey.
 type Credential struct {
 	CreatedAt      time.Time  `db:"created_at"`
@@ -66,7 +69,7 @@ func Insert(ctx context.Context, userID uuid.UUID, name string, c *webauthn.Cred
 
 	var aaguid *uuid.UUID
 
-	if len(c.Authenticator.AAGUID) == 16 {
+	if len(c.Authenticator.AAGUID) == aaguidLen {
 		parsed, parseErr := uuid.FromBytes(c.Authenticator.AAGUID)
 		if parseErr == nil && parsed != uuid.Nil {
 			aaguid = &parsed

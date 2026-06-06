@@ -1,16 +1,18 @@
-package devicecodes
+package devicecodes_test
 
 import (
 	"bytes"
 	"crypto/sha256"
 	"strings"
 	"testing"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/devicecodes"
 )
 
 func TestGenerateDeviceCode_PrefixAndHash(t *testing.T) {
 	t.Parallel()
 
-	plain, hash, err := generateDeviceCode()
+	plain, hash, err := devicecodes.GenerateDeviceCode()
 	if err != nil {
 		t.Fatalf("generateDeviceCode: %v", err)
 	}
@@ -33,17 +35,17 @@ func TestGenerateUserCode_ShapeAndAlphabet(t *testing.T) {
 	t.Parallel()
 
 	for range 50 {
-		code, err := generateUserCode()
+		code, err := devicecodes.GenerateUserCode()
 		if err != nil {
 			t.Fatalf("generateUserCode: %v", err)
 		}
 
-		if len(code) != UserCodeLength {
-			t.Fatalf("len=%d want %d (%q)", len(code), UserCodeLength, code)
+		if len(code) != devicecodes.UserCodeLength {
+			t.Fatalf("len=%d want %d (%q)", len(code), devicecodes.UserCodeLength, code)
 		}
 
 		for _, r := range code {
-			if !strings.ContainsRune(userCodeAlphabet, r) {
+			if !strings.ContainsRune(devicecodes.UserCodeAlphabet, r) {
 				t.Fatalf("code has out-of-alphabet rune %q in %q", r, code)
 			}
 		}
@@ -56,15 +58,15 @@ func TestNormalizeUserCode(t *testing.T) {
 	cases := map[string]string{
 		"abcd-efgh":   "ABCDEFGH",
 		"ABCD-EFGH":   "ABCDEFGH",
-		" abcd efgh ": "ABCDEFGH",
+		" abcd efgh ": "ABCDEFGH", //nolint:gocritic // mapKey: surrounding spaces are the test input being normalized
 		"a-b-c-d":     "ABCD",
 		"":            "",
 	}
 
 	for in, want := range cases {
-		got := NormalizeUserCode(in)
+		got := devicecodes.NormalizeUserCode(in)
 		if got != want {
-			t.Fatalf("NormalizeUserCode(%q) = %q, want %q", in, got, want)
+			t.Fatalf("devicecodes.NormalizeUserCode(%q) = %q, want %q", in, got, want)
 		}
 	}
 }
@@ -72,11 +74,11 @@ func TestNormalizeUserCode(t *testing.T) {
 func TestFormatUserCode(t *testing.T) {
 	t.Parallel()
 
-	if got := FormatUserCode("ABCDEFGH"); got != "ABCD-EFGH" {
-		t.Fatalf("FormatUserCode(ABCDEFGH) = %q, want ABCD-EFGH", got)
+	if got := devicecodes.FormatUserCode("ABCDEFGH"); got != "ABCD-EFGH" {
+		t.Fatalf("devicecodes.FormatUserCode(ABCDEFGH) = %q, want ABCD-EFGH", got)
 	}
 
-	if got := FormatUserCode("ABCD"); got != "ABCD" {
-		t.Fatalf("FormatUserCode(ABCD) = %q, want ABCD", got)
+	if got := devicecodes.FormatUserCode("ABCD"); got != "ABCD" {
+		t.Fatalf("devicecodes.FormatUserCode(ABCD) = %q, want ABCD", got)
 	}
 }

@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -16,19 +17,27 @@ import (
 func main() {
 	slog.SetDefault(slog.New(logging.NewContextHandler(slog.NewTextHandler(os.Stdout, nil))))
 
+	if err := run(); err != nil {
+		os.Exit(1)
+	}
+}
+
+func run() error {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
 	cfg, err := mcpserver.Load()
 	if err != nil {
 		slog.ErrorContext(ctx, "config load", "error", err)
-		os.Exit(1)
+
+		return fmt.Errorf("config load: %w", err)
 	}
 
 	srv, err := mcpserver.New(cfg)
 	if err != nil {
 		slog.ErrorContext(ctx, "server init", "error", err)
-		os.Exit(1)
+
+		return fmt.Errorf("server init: %w", err)
 	}
 
 	errCh := make(chan error, 1)
@@ -47,4 +56,6 @@ func main() {
 	if err := srv.Stop(context.Background()); err != nil && !errors.Is(err, context.Canceled) {
 		slog.ErrorContext(ctx, "shutdown error", "error", err)
 	}
+
+	return nil
 }

@@ -19,12 +19,12 @@ func (s *Server) CreateReport(ctx context.Context, req *CreateReportRequest) (*R
 		return nil, fmt.Errorf("getting user ID: %w", err)
 	}
 
-	if err := reports.ValidateName(req.GetName()); err != nil {
+	if err = reports.ValidateName(req.GetName()); err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "%v", err)
 	}
 
 	if len(req.GetEntries()) == 0 {
-		return nil, status.Error(codes.InvalidArgument, "report must have at least one entry")
+		return nil, status.Errorf(codes.InvalidArgument, "report must have at least one entry")
 	}
 
 	entries := make([]reports.Entry, 0, len(req.GetEntries()))
@@ -117,15 +117,15 @@ func protoEntryToInternal(p *ReportEntry) (reports.Entry, error) {
 	}
 
 	if err := reports.ValidateMetric(p.GetMetric()); err != nil {
-		return reports.Entry{}, err
+		return reports.Entry{}, fmt.Errorf("validating metric: %w", err)
 	}
 
 	if err := reports.ValidateStyle(p.GetStyle()); err != nil {
-		return reports.Entry{}, err
+		return reports.Entry{}, fmt.Errorf("validating style: %w", err)
 	}
 
 	if err := reports.ValidatePeriodWeeks(p.GetPeriodWeeks()); err != nil {
-		return reports.Entry{}, err
+		return reports.Entry{}, fmt.Errorf("validating period weeks: %w", err)
 	}
 
 	return reports.Entry{
@@ -144,7 +144,8 @@ func reportToProto(r *reports.Report) *Report {
 		Entries: make([]*ReportEntry, 0, len(r.Entries)),
 	}
 
-	for _, e := range r.Entries {
+	for i := range r.Entries {
+		e := &r.Entries[i]
 		out.Entries = append(out.Entries, &ReportEntry{
 			Id:          e.ID.String(),
 			TicketId:    e.TicketID.String(),

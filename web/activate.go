@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/google/uuid"
+
 	"git.sr.ht/~mr_mattr/slowmonster/internal/devicecodes"
 )
 
@@ -19,7 +21,16 @@ func (h *handlers) activatePage(w http.ResponseWriter, r *http.Request) {
 
 const activateGenericError = "Code is invalid or expired."
 
+const (
+	approveDecision = "approve"
+	denyDecision    = "deny"
+)
+
+// maxTokenNameLen bounds the user-supplied token label.
+const maxTokenNameLen = 64
+
 func (h *handlers) activateSubmit(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxFormBodyBytes)
 	step := r.FormValue("step")
 	userCode := devicecodes.NormalizeUserCode(r.FormValue("user_code"))
 
@@ -73,9 +84,15 @@ func (h *handlers) activateLookup(w http.ResponseWriter, r *http.Request, userCo
 		return
 	}
 
+	h.userCodeLockout.RecordSuccess(userCode)
+	h.activateConfirm(w, r, &row, userCode)
+}
+
+// activateConfirm renders the confirmation page for a looked-up device code, or
+// an "already handled" notice when it has already been approved or denied.
+func (h *handlers) activateConfirm(w http.ResponseWriter, r *http.Request, row *devicecodes.DeviceCode, userCode string) {
 	if row.ApprovedAt != nil || row.DeniedAt != nil {
 		// User_code already decided; nothing to confirm.
-		h.userCodeLockout.RecordSuccess(userCode)
 		h.render(w, r, "activate_done.html", pageData{
 			Title:  "Activate device",
 			Banner: "This code has already been handled.",
@@ -84,17 +101,13 @@ func (h *handlers) activateLookup(w http.ResponseWriter, r *http.Request, userCo
 		return
 	}
 
-	clientName := ""
-	if row.ClientName != nil {
-		clientName = *row.ClientName
-	}
+	clientName := clientNameOf(row)
 
 	tokenName := clientName
 	if tokenName == "" {
 		tokenName = "cli"
 	}
 
-	h.userCodeLockout.RecordSuccess(userCode)
 	h.render(w, r, "activate_confirm.html", pageData{
 		Title:      "Confirm device",
 		UserCode:   devicecodes.FormatUserCode(userCode),
@@ -104,12 +117,13 @@ func (h *handlers) activateLookup(w http.ResponseWriter, r *http.Request, userCo
 }
 
 func (h *handlers) activateDecide(w http.ResponseWriter, r *http.Request, userCode string) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxFormBodyBytes)
 	userID := userIDFromRequest(r)
 
 	decision := r.FormValue("decision")
 	tokenName := strings.TrimSpace(r.FormValue("token_name"))
 
-	if userCode == "" || (decision != "approve" && decision != "deny") {
+	if userCode == "" || (decision != approveDecision && decision != denyDecision) {
 		http.Error(w, "invalid request", http.StatusBadRequest)
 
 		return
@@ -134,12 +148,28 @@ func (h *handlers) activateDecide(w http.ResponseWriter, r *http.Request, userCo
 		return
 	}
 
-	clientName := ""
-	if row.ClientName != nil {
-		clientName = *row.ClientName
+	if decision == approveDecision {
+		h.activateApprove(w, r, row.ID, userID, userCode, tokenName, clientNameOf(&row))
+
+		return
 	}
 
-	if decision == "approve" && (tokenName == "" || len(tokenName) > 64) {
+	h.activateDeny(w, r, row.ID, userID, userCode)
+}
+
+func clientNameOf(row *devicecodes.DeviceCode) string {
+	if row.ClientName != nil {
+		return *row.ClientName
+	}
+
+	return ""
+}
+
+func (h *handlers) activateApprove(
+	w http.ResponseWriter, r *http.Request,
+	id, userID uuid.UUID, userCode, tokenName, clientName string,
+) {
+	if tokenName == "" || len(tokenName) > maxTokenNameLen {
 		h.render(w, r, "activate_confirm.html", pageData{
 			Title:      "Confirm device",
 			UserCode:   devicecodes.FormatUserCode(userCode),
@@ -151,60 +181,60 @@ func (h *handlers) activateDecide(w http.ResponseWriter, r *http.Request, userCo
 		return
 	}
 
-	switch decision {
-	case "approve":
-		if approveErr := devicecodes.Approve(r.Context(), row.ID, userID, tokenName); approveErr != nil {
-			slog.WarnContext(
-				r.Context(), "activate approve failed",
-				"user_code", userCode,
-				"error", approveErr,
-			)
-			h.render(w, r, "activate_done.html", pageData{
-				Title: "Activate device",
-				Error: "Could not approve this device — it may have just expired.",
-			})
-
-			return
-		}
-
-		slog.InfoContext(
-			r.Context(), "device approved",
-			"event", "device_approve",
+	if approveErr := devicecodes.Approve(r.Context(), id, userID, tokenName); approveErr != nil {
+		slog.WarnContext(
+			r.Context(), "activate approve failed",
 			"user_code", userCode,
-			"user_id", userID,
-			"token_name", tokenName,
+			"error", approveErr,
 		)
-
 		h.render(w, r, "activate_done.html", pageData{
-			Title:  "Activate device",
-			Banner: "Device approved. Return to your CLI — it should complete sign-in within a few seconds.",
+			Title: "Activate device",
+			Error: "Could not approve this device — it may have just expired.",
 		})
 
-	case "deny":
-		if denyErr := devicecodes.Deny(r.Context(), row.ID); denyErr != nil {
-			slog.WarnContext(
-				r.Context(), "activate deny failed",
-				"user_code", userCode,
-				"error", denyErr,
-			)
-			h.render(w, r, "activate_done.html", pageData{
-				Title: "Activate device",
-				Error: "Could not deny this device — it may have just expired.",
-			})
-
-			return
-		}
-
-		slog.InfoContext(
-			r.Context(), "device denied",
-			"event", "device_deny",
-			"user_code", userCode,
-			"user_id", userID,
-		)
-
-		h.render(w, r, "activate_done.html", pageData{
-			Title:  "Activate device",
-			Banner: "Device denied. The CLI will see access_denied on its next poll.",
-		})
+		return
 	}
+
+	slog.InfoContext(
+		r.Context(), "device approved",
+		"event", "device_approve",
+		"user_code", userCode,
+		"user_id", userID,
+		"token_name", tokenName,
+	)
+
+	h.render(w, r, "activate_done.html", pageData{
+		Title:  "Activate device",
+		Banner: "Device approved. Return to your CLI — it should complete sign-in within a few seconds.",
+	})
+}
+
+func (h *handlers) activateDeny(
+	w http.ResponseWriter, r *http.Request, id, userID uuid.UUID, userCode string,
+) {
+	if denyErr := devicecodes.Deny(r.Context(), id); denyErr != nil {
+		slog.WarnContext(
+			r.Context(), "activate deny failed",
+			"user_code", userCode,
+			"error", denyErr,
+		)
+		h.render(w, r, "activate_done.html", pageData{
+			Title: "Activate device",
+			Error: "Could not deny this device — it may have just expired.",
+		})
+
+		return
+	}
+
+	slog.InfoContext(
+		r.Context(), "device denied",
+		"event", "device_deny",
+		"user_code", userCode,
+		"user_id", userID,
+	)
+
+	h.render(w, r, "activate_done.html", pageData{
+		Title:  "Activate device",
+		Banner: "Device denied. The CLI will see access_denied on its next poll.",
+	})
 }

@@ -9,8 +9,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"math/big"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -18,6 +20,25 @@ import (
 	jwt "github.com/dgrijalva/jwt-go"
 	"github.com/google/uuid"
 )
+
+var (
+	errInvalidClaims    = errors.New("invalid claims")
+	errIssuerMismatch   = errors.New("issuer mismatch")
+	errAudienceMismatch = errors.New("audience mismatch")
+	errKidNotInJWKS     = errors.New("kid not in JWKS")
+	errJWKSNilResponse  = errors.New("jwks fetch: nil response")
+	errJWKSStatus       = errors.New("jwks fetch: unexpected status")
+)
+
+// mapString returns the string value at key in m, or "" if absent or not a string.
+func mapString(m map[string]any, key string) string {
+	s, ok := m[key].(string)
+	if !ok {
+		return ""
+	}
+
+	return s
+}
 
 // ValidatorConfig holds the static settings for token validation.
 type ValidatorConfig struct {
@@ -57,21 +78,13 @@ type Claims struct {
 
 // HasScope reports whether the token carries the given scope.
 func (c Claims) HasScope(s string) bool {
-	for _, t := range strings.Fields(c.Scope) {
-		if t == s {
-			return true
-		}
-	}
-
-	return false
+	return slices.Contains(strings.Fields(c.Scope), s)
 }
 
 // Validate verifies signature + iss/aud/exp and returns the parsed Claims.
 func (v *Validator) Validate(ctx context.Context, tokenStr string) (Claims, error) {
-	tok, err := jwt.Parse(tokenStr, func(t *jwt.Token) (interface{}, error) {
-		kid, _ := t.Header["kid"].(string)
-
-		return v.keyForKid(ctx, kid)
+	tok, err := jwt.Parse(tokenStr, func(t *jwt.Token) (any, error) {
+		return v.keyForKid(ctx, mapString(t.Header, "kid"))
 	})
 	if err != nil {
 		return Claims{}, fmt.Errorf("parse token: %w", err)
@@ -79,27 +92,23 @@ func (v *Validator) Validate(ctx context.Context, tokenStr string) (Claims, erro
 
 	claims, ok := tok.Claims.(jwt.MapClaims)
 	if !ok || !tok.Valid {
-		return Claims{}, errors.New("invalid claims")
+		return Claims{}, errInvalidClaims
 	}
 
-	if iss, _ := claims["iss"].(string); iss != v.cfg.ExpectedIssuer {
-		return Claims{}, fmt.Errorf("issuer mismatch: %q", iss)
+	if iss := mapString(claims, "iss"); iss != v.cfg.ExpectedIssuer {
+		return Claims{}, fmt.Errorf("%w: %q", errIssuerMismatch, iss)
 	}
 
-	if aud, _ := claims["aud"].(string); aud != v.cfg.ExpectedAudience {
-		return Claims{}, fmt.Errorf("audience mismatch: %q", aud)
+	if aud := mapString(claims, "aud"); aud != v.cfg.ExpectedAudience {
+		return Claims{}, fmt.Errorf("%w: %q", errAudienceMismatch, aud)
 	}
 
-	userIDStr, _ := claims["user_id"].(string)
-
-	uid, err := uuid.Parse(userIDStr)
+	uid, err := uuid.Parse(mapString(claims, "user_id"))
 	if err != nil {
 		return Claims{}, fmt.Errorf("user_id parse: %w", err)
 	}
 
-	scope, _ := claims["scope"].(string)
-
-	return Claims{UserID: uid, Scope: scope}, nil
+	return Claims{UserID: uid, Scope: mapString(claims, "scope")}, nil
 }
 
 func (v *Validator) keyForKid(ctx context.Context, kid string) (*ecdsa.PublicKey, error) {
@@ -132,7 +141,7 @@ func (v *Validator) keyForKid(ctx context.Context, kid string) (*ecdsa.PublicKey
 		}
 	}
 
-	return nil, fmt.Errorf("kid %q not in JWKS", kid)
+	return nil, fmt.Errorf("%w: kid %q", errKidNotInJWKS, kid)
 }
 
 type jwkRaw struct {
@@ -159,10 +168,14 @@ func (v *Validator) refreshJWKS(ctx context.Context) error {
 	}
 
 	if resp == nil {
-		return errors.New("jwks fetch: nil response")
+		return errJWKSNilResponse
 	}
 
-	defer func() { _ = resp.Body.Close() }()
+	defer func() {
+		if cerr := resp.Body.Close(); cerr != nil {
+			slog.WarnContext(ctx, "jwks: close response body", "error", cerr)
+		}
+	}()
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
@@ -170,15 +183,31 @@ func (v *Validator) refreshJWKS(ctx context.Context) error {
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("jwks status %d: %s", resp.StatusCode, body)
+		return fmt.Errorf("%w: status %d: %s", errJWKSStatus, resp.StatusCode, body)
 	}
 
 	var raw jwksRaw
-	if err := json.Unmarshal(body, &raw); err != nil {
+	if err = json.Unmarshal(body, &raw); err != nil {
 		return fmt.Errorf("jwks decode: %w", err)
 	}
 
+	next, err := decodeJWKSKeys(raw)
+	if err != nil {
+		return err
+	}
+
+	v.mu.Lock()
+	v.keys = next
+	v.fetchedAt = time.Now()
+	v.mu.Unlock()
+
+	return nil
+}
+
+// decodeJWKSKeys parses the EC P-521 keys from a JWKS document, keyed by kid.
+func decodeJWKSKeys(raw jwksRaw) (map[string]*ecdsa.PublicKey, error) {
 	next := make(map[string]*ecdsa.PublicKey, len(raw.Keys))
+
 	for _, k := range raw.Keys {
 		if k.Kty != "EC" || k.Crv != "P-521" {
 			continue
@@ -186,12 +215,12 @@ func (v *Validator) refreshJWKS(ctx context.Context) error {
 
 		xb, err := base64.RawURLEncoding.DecodeString(k.X)
 		if err != nil {
-			return fmt.Errorf("jwks x decode: %w", err)
+			return nil, fmt.Errorf("jwks x decode: %w", err)
 		}
 
 		yb, err := base64.RawURLEncoding.DecodeString(k.Y)
 		if err != nil {
-			return fmt.Errorf("jwks y decode: %w", err)
+			return nil, fmt.Errorf("jwks y decode: %w", err)
 		}
 
 		next[k.Kid] = &ecdsa.PublicKey{
@@ -201,10 +230,5 @@ func (v *Validator) refreshJWKS(ctx context.Context) error {
 		}
 	}
 
-	v.mu.Lock()
-	v.keys = next
-	v.fetchedAt = time.Now()
-	v.mu.Unlock()
-
-	return nil
+	return next, nil
 }

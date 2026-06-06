@@ -16,13 +16,13 @@ const (
 // Unknown metric/style combinations return "".
 func FormatValue(metric, style string, value float64) string {
 	switch {
-	case metric == "time" && style == "total":
+	case metric == metricTime && style == styleTotal:
 		return formatHoursMinutes(value)
-	case metric == "time" && style == "average":
+	case metric == metricTime && style == styleAverage:
 		return formatHoursMinutes(value) + "/day"
-	case metric == "amount" && style == "total":
+	case metric == metricAmount && style == styleTotal:
 		return fmt.Sprintf("%.2f", value)
-	case metric == "amount" && style == "average":
+	case metric == metricAmount && style == styleAverage:
 		return fmt.Sprintf("%.2f/day", value)
 	}
 
@@ -32,7 +32,7 @@ func FormatValue(metric, style string, value float64) string {
 // FormatGoal renders a goal using the metric's display rules
 // (time goals as H:MM, amount goals as %.2f).
 func FormatGoal(metric string, goal float64) string {
-	if metric == "time" {
+	if metric == metricTime {
 		return formatHoursMinutes(goal)
 	}
 
@@ -70,13 +70,13 @@ func FormatDelta(metric, style string, value, goal float64) string {
 	}
 
 	switch {
-	case metric == "time" && style == "total":
+	case metric == metricTime && style == styleTotal:
 		return sign + formatHoursMinutes(delta)
-	case metric == "time" && style == "average":
+	case metric == metricTime && style == styleAverage:
 		return sign + formatHoursMinutes(delta) + "/day"
-	case metric == "amount" && style == "total":
+	case metric == metricAmount && style == styleTotal:
 		return fmt.Sprintf("%s%.2f", sign, delta)
-	case metric == "amount" && style == "average":
+	case metric == metricAmount && style == styleAverage:
 		return fmt.Sprintf("%s%.2f/day", sign, delta)
 	}
 

@@ -47,6 +47,7 @@ func findTicketInList(tickets []*api.Ticket, ticketID string) (*api.Ticket, erro
 	return nil, fmt.Errorf("%w: %s", ErrTicketNotFound, ticketID)
 }
 
+// FindChildren returns the tickets whose parent is parentID.
 func FindChildren(tickets []*api.Ticket, parentID string) []*api.Ticket {
 	var children []*api.Ticket
 
@@ -59,6 +60,8 @@ func FindChildren(tickets []*api.Ticket, parentID string) []*api.Ticket {
 	return children
 }
 
+// ConvertEditableTimes converts edited time entries into domain Time values,
+// interpreting their timestamps in loc.
 func ConvertEditableTimes(ets []EditableTime, ticketID string, loc *time.Location) ([]Time, error) {
 	times := make([]Time, 0, len(ets))
 
@@ -86,6 +89,8 @@ func ConvertEditableTimes(ets []EditableTime, ticketID string, loc *time.Locatio
 	return times, nil
 }
 
+// ConvertEditableAmounts converts edited amount entries into domain Amount
+// values, interpreting their timestamps in loc.
 func ConvertEditableAmounts(eas []EditableAmount, ticketID string, loc *time.Location) ([]Amount, error) {
 	amounts := make([]Amount, 0, len(eas))
 
@@ -111,6 +116,8 @@ func ConvertEditableAmounts(eas []EditableAmount, ticketID string, loc *time.Loc
 	return amounts, nil
 }
 
+// TimesToEditable converts domain Time values into their editable YAML
+// representation, formatting timestamps in loc.
 func TimesToEditable(times []Time, loc *time.Location) []EditableTime {
 	et := make([]EditableTime, 0, len(times))
 
@@ -125,6 +132,8 @@ func TimesToEditable(times []Time, loc *time.Location) []EditableTime {
 	return et
 }
 
+// AmountsToEditable converts domain Amount values into their editable YAML
+// representation, formatting timestamps in loc.
 func AmountsToEditable(amounts []Amount, loc *time.Location) []EditableAmount {
 	ea := make([]EditableAmount, 0, len(amounts))
 
@@ -139,14 +148,17 @@ func AmountsToEditable(amounts []Amount, loc *time.Location) []EditableAmount {
 	return ea
 }
 
+// ParseOptionalTime parses s in loc using the edit time format. An empty string
+// yields a nil time and a nil error, representing an absent optional value.
 func ParseOptionalTime(s string, loc *time.Location) (*time.Time, error) {
 	if s == "" {
+		//nolint:nilnil // an empty optional field legitimately has no time and no error
 		return nil, nil
 	}
 
 	t, err := time.ParseInLocation(display.EditFormat, s, loc)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("parsing time %q: %w", s, err)
 	}
 
 	t = t.UTC()
@@ -154,6 +166,8 @@ func ParseOptionalTime(s string, loc *time.Location) (*time.Time, error) {
 	return &t, nil
 }
 
+// OptionalTimeStr formats t in loc using the edit time format, returning an
+// empty string when t is nil or zero.
 func OptionalTimeStr(t *time.Time, loc *time.Location) string {
 	if t == nil || t.IsZero() {
 		return ""

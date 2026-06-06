@@ -7,6 +7,14 @@ import (
 	"regexp"
 )
 
+// Metric and style values accepted in report entries.
+const (
+	metricTime   = "time"
+	metricAmount = "amount"
+	styleTotal   = "total"
+	styleAverage = "average"
+)
+
 // ErrInvalidName is returned when a report name doesn't match the allowed pattern.
 var ErrInvalidName = errors.New("invalid report name")
 
@@ -34,7 +42,7 @@ func ValidateName(name string) error {
 // ValidateMetric returns nil if metric is "time" or "amount".
 func ValidateMetric(metric string) error {
 	switch metric {
-	case "time", "amount":
+	case metricTime, metricAmount:
 		return nil
 	}
 
@@ -44,7 +52,7 @@ func ValidateMetric(metric string) error {
 // ValidateStyle returns nil if style is "total" or "average".
 func ValidateStyle(style string) error {
 	switch style {
-	case "total", "average":
+	case styleTotal, styleAverage:
 		return nil
 	}
 

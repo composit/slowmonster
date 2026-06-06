@@ -143,6 +143,7 @@ func TestAToTicket(t *testing.T) { //nolint:funlen // table-driven test
 	}
 }
 
+//nolint:gocognit,gocyclo,cyclop,funlen // sequential field-by-field assertions; splitting adds no clarity
 func assertTicketFieldsMatch(t *testing.T, result, expected *tickets.Ticket) {
 	t.Helper()
 
@@ -381,6 +382,7 @@ func TestTicketToA(t *testing.T) { //nolint:funlen // table-driven test
 	}
 }
 
+//nolint:gocognit,gocyclo,cyclop,funlen // sequential field-by-field assertions; splitting adds no clarity
 func assertTicketToAFieldsMatch(t *testing.T, result, expected *Ticket) {
 	t.Helper()
 
@@ -621,25 +623,6 @@ func TestTicketHandlerEdgeCases(t *testing.T) {
 	})
 }
 
-//go:fix inline
-func strPtr(s string) *string {
-	return new(s)
-}
-
-//go:fix inline
-func timePtr(t time.Time) *time.Time { return new(t) }
-
-//go:fix inline
-func uuidPtr(u uuid.UUID) *uuid.UUID {
-	return new(u)
-}
-
-//go:fix inline
 func int64Ptr(i int64) *int64 {
 	return new(i)
-}
-
-//go:fix inline
-func float64Ptr(f float64) *float64 {
-	return new(f)
 }

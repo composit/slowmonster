@@ -8,6 +8,13 @@ import (
 	"github.com/spf13/viper"
 )
 
+var (
+	errPublicURLRequired = errors.New("SLOWMCP_PUBLIC_URL is required")
+	errASIssuerRequired  = errors.New("SLOWMCP_AS_ISSUER is required")
+	errGRPCHostRequired  = errors.New("SLOWMCP_GRPC_HOST is required")
+	errGRPCPortRequired  = errors.New("SLOWMCP_GRPC_PORT is required")
+)
+
 // Config holds the runtime configuration for the MCP server.
 type Config struct {
 	Listen          string
@@ -47,19 +54,19 @@ func Load() (Config, error) {
 	}
 
 	if cfg.PublicURL == "/" {
-		return Config{}, errors.New("SLOWMCP_PUBLIC_URL is required")
+		return Config{}, errPublicURLRequired
 	}
 
 	if cfg.ASIssuer == "" {
-		return Config{}, errors.New("SLOWMCP_AS_ISSUER is required")
+		return Config{}, errASIssuerRequired
 	}
 
 	if cfg.GRPCHost == "" {
-		return Config{}, errors.New("SLOWMCP_GRPC_HOST is required")
+		return Config{}, errGRPCHostRequired
 	}
 
 	if cfg.GRPCPort == 0 {
-		return Config{}, errors.New("SLOWMCP_GRPC_PORT is required")
+		return Config{}, errGRPCPortRequired
 	}
 
 	cfg.ASMetadataURL = strings.TrimRight(cfg.ASIssuer, "/") + "/.well-known/oauth-authorization-server"

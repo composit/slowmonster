@@ -30,7 +30,7 @@ const stateFileName = ".state.json"
 func LoadState(baseDir string) (*State, error) {
 	path := filepath.Join(baseDir, stateFileName)
 
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) //nolint:gosec // path built from the configured sync data dir
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return &State{
@@ -60,7 +60,7 @@ func LoadState(baseDir string) (*State, error) {
 
 // Save writes the state to .state.json in the base data directory.
 func (s *State) Save(baseDir string) error {
-	if err := os.MkdirAll(baseDir, 0o700); err != nil {
+	if err := os.MkdirAll(baseDir, dirPerm); err != nil {
 		return fmt.Errorf("creating data directory: %w", err)
 	}
 
@@ -70,7 +70,7 @@ func (s *State) Save(baseDir string) error {
 	}
 
 	path := filepath.Join(baseDir, stateFileName)
-	if err := os.WriteFile(path, data, 0o600); err != nil {
+	if err := os.WriteFile(path, data, filePerm); err != nil {
 		return fmt.Errorf("writing state file: %w", err)
 	}
 

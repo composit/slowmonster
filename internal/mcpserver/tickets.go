@@ -121,7 +121,9 @@ func formatTicketList(items []TicketListItem) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%d tickets\n", len(items))
 
-	for _, it := range items {
+	for i := range items {
+		it := &items[i]
+
 		prio := "P-"
 		if it.Priority != nil {
 			prio = fmt.Sprintf("P%d", *it.Priority)
@@ -135,7 +137,7 @@ func formatTicketList(items []TicketListItem) string {
 
 // formatTicketDetail renders a single ticket (including its full notes) for
 // get_ticket's Content block — the one read path where notes are surfaced.
-func formatTicketDetail(d TicketDTO) string {
+func formatTicketDetail(d *TicketDTO) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s\n", d.Description)
 	fmt.Fprintf(&b, "id: %s\n", d.ID)
@@ -189,36 +191,46 @@ func derefInt64(p *int64) int64 {
 
 // ---- list_tickets ----
 
+// ListTicketsInput is the input for list_tickets.
 type ListTicketsInput struct {
 	Priority         *int64 `json:"priority,omitempty"          jsonschema:"if set, return only tickets whose priority exactly equals this value"`
 	IncludeCompleted bool   `json:"include_completed,omitempty" jsonschema:"include completed tickets"`
 	IncludeClosed    bool   `json:"include_closed,omitempty"    jsonschema:"include closed tickets"`
 }
+
+// ListTicketsOutput is the output for list_tickets.
 type ListTicketsOutput struct {
 	Tickets []TicketListItem `json:"tickets"`
 }
 
 // ---- find_tickets ----
 
+// FindTicketsInput is the input for find_tickets.
 type FindTicketsInput struct {
 	Query string `json:"query" jsonschema:"case-insensitive substring to search in description and notes"`
 	Limit int    `json:"limit,omitempty" jsonschema:"max results (default 10)"`
 }
+
+// FindTicketsOutput is the output for find_tickets.
 type FindTicketsOutput struct {
 	Tickets []TicketListItem `json:"tickets"`
 }
 
 // ---- get_ticket ----
 
+// GetTicketInput is the input for get_ticket.
 type GetTicketInput struct {
 	ID string `json:"id" jsonschema:"ticket UUID"`
 }
+
+// GetTicketOutput is the output for get_ticket.
 type GetTicketOutput struct {
 	Ticket TicketDTO `json:"ticket"`
 }
 
 // ---- create_ticket ----
 
+// CreateTicketInput is the input for create_ticket.
 type CreateTicketInput struct {
 	Priority        *int64  `json:"priority,omitempty"`
 	RecurrenceCount *int64  `json:"recurrence_count,omitempty"`
@@ -232,12 +244,15 @@ type CreateTicketInput struct {
 	DueDateAnchor   string  `json:"due_date_anchor,omitempty"`
 	DaysInWeek      float64 `json:"days_in_week,omitempty"`
 }
+
+// CreateTicketOutput is the output for create_ticket.
 type CreateTicketOutput struct {
 	Ticket TicketDTO `json:"ticket"`
 }
 
 // ---- update_ticket ----
 
+// UpdateTicketInput is the input for update_ticket.
 type UpdateTicketInput struct {
 	Description     *string  `json:"description,omitempty"`
 	ParentID        *string  `json:"parent_id,omitempty"`
@@ -250,18 +265,22 @@ type UpdateTicketInput struct {
 	RecurrenceUnit  *string  `json:"recurrence_unit,omitempty"`
 	ID              string   `json:"id"`
 }
+
+// UpdateTicketOutput is the output for update_ticket.
 type UpdateTicketOutput struct {
 	Ticket TicketDTO `json:"ticket"`
 }
 
 // ---- close_ticket, complete_ticket ----
 
+// SimpleTicketIDInput is the input for tools that act on a ticket by id alone.
 type SimpleTicketIDInput struct {
 	ID string `json:"id"`
 }
 
 // ---- reorder_tickets ----
 
+// ReorderTicketsInput is the input for reorder_tickets.
 type ReorderTicketsInput struct {
 	Orders []struct {
 		TicketID string `json:"ticket_id"`
@@ -270,27 +289,81 @@ type ReorderTicketsInput struct {
 	} `json:"orders"`
 	ClearIDs []string `json:"clear_ids,omitempty"`
 }
+
+// ReorderTicketsOutput is the output for reorder_tickets.
 type ReorderTicketsOutput struct {
 	OK bool `json:"ok"`
 }
 
 // ---- delete_ticket ----
 
+// DeleteTicketInput is the input for delete_ticket.
 type DeleteTicketInput struct {
 	ID string `json:"id"`
 }
+
+// DeleteTicketOutput is the output for delete_ticket.
 type DeleteTicketOutput struct {
 	OK bool `json:"ok"`
 }
 
 // registerTicketTools registers all nine ticket tools.
-func registerTicketTools(s *mcp.Server, getSession func(ctx context.Context) (*client.Session, error)) {
-	// list_tickets
+func registerTicketTools(s *mcp.Server, getSession getSessionFunc) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "list_tickets",
 		Description: "List tickets for the authenticated user. By default returns only open + uncompleted tickets. Pass `priority` to return only tickets at that exact priority (e.g. 1). Notes are omitted from list results to keep them small — fetch a ticket's notes with get_ticket.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ListTicketsInput) (*mcp.CallToolResult, ListTicketsOutput, error) {
+	}, listTicketsHandler(getSession))
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "find_tickets",
+		Description: "Case-insensitive substring match against ticket description + notes. Returns up to `limit` matches (default 10). Notes are omitted from results to keep them small — fetch a match's notes with get_ticket.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+	}, findTicketsHandler(getSession))
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "get_ticket",
+		Description: "Return a single ticket by UUID.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+	}, getTicketHandler(getSession))
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "create_ticket",
+		Description: "Create a new ticket. Returns the created Ticket including server-assigned id, created_at, updated_at.",
+	}, createTicketHandler(getSession))
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "update_ticket",
+		Description: "Partial update of a ticket. Fields not provided are left unchanged on the server.",
+	}, updateTicketHandler(getSession))
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "close_ticket",
+		Description: "Close a ticket by setting closed_at = now. Distinct from delete.",
+		Annotations: &mcp.ToolAnnotations{IdempotentHint: true},
+	}, closeTicketHandler(getSession))
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "complete_ticket",
+		Description: "Mark a ticket completed by setting completed_at = now.",
+		Annotations: &mcp.ToolAnnotations{IdempotentHint: true},
+	}, completeTicketHandler(getSession))
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "reorder_tickets",
+		Description: "Set priority and ordering for a batch of tickets, optionally clearing priorities on others.",
+		Annotations: &mcp.ToolAnnotations{IdempotentHint: true},
+	}, reorderTicketsHandler(getSession))
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "delete_ticket",
+		Description: "Delete a ticket. NOTE: server-side handler is currently unimplemented; this tool will return 'unimplemented' until the upstream RPC lands.",
+		Annotations: &mcp.ToolAnnotations{DestructiveHint: new(true)},
+	}, deleteTicketHandler(getSession))
+}
+
+func listTicketsHandler(getSession getSessionFunc) func(context.Context, *mcp.CallToolRequest, ListTicketsInput) (*mcp.CallToolResult, ListTicketsOutput, error) {
+	return func(ctx context.Context, _ *mcp.CallToolRequest, in ListTicketsInput) (*mcp.CallToolResult, ListTicketsOutput, error) {
 		if err := requireScope(ctx, "slowmo.read"); err != nil {
 			return nil, ListTicketsOutput{}, err
 		}
@@ -308,20 +381,17 @@ func registerTicketTools(s *mcp.Server, getSession func(ctx context.Context) (*c
 		out := ListTicketsOutput{Tickets: filterTickets(tickets, in.IncludeCompleted, in.IncludeClosed, in.Priority)}
 
 		return summaryResult(formatTicketList(out.Tickets)), out, nil
-	})
+	}
+}
 
-	// find_tickets
-	mcp.AddTool(s, &mcp.Tool{
-		Name:        "find_tickets",
-		Description: "Case-insensitive substring match against ticket description + notes. Returns up to `limit` matches (default 10). Notes are omitted from results to keep them small — fetch a match's notes with get_ticket.",
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in FindTicketsInput) (*mcp.CallToolResult, FindTicketsOutput, error) {
+func findTicketsHandler(getSession getSessionFunc) func(context.Context, *mcp.CallToolRequest, FindTicketsInput) (*mcp.CallToolResult, FindTicketsOutput, error) {
+	return func(ctx context.Context, _ *mcp.CallToolRequest, in FindTicketsInput) (*mcp.CallToolResult, FindTicketsOutput, error) {
 		if err := requireScope(ctx, "slowmo.read"); err != nil {
 			return nil, FindTicketsOutput{}, err
 		}
 
 		if in.Limit <= 0 {
-			in.Limit = 10
+			in.Limit = defaultFindLimit
 		}
 
 		sess, err := getSession(ctx)
@@ -347,14 +417,11 @@ func registerTicketTools(s *mcp.Server, getSession func(ctx context.Context) (*c
 		}
 
 		return summaryResult(formatTicketList(out.Tickets)), out, nil
-	})
+	}
+}
 
-	// get_ticket
-	mcp.AddTool(s, &mcp.Tool{
-		Name:        "get_ticket",
-		Description: "Return a single ticket by UUID.",
-		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in GetTicketInput) (*mcp.CallToolResult, GetTicketOutput, error) {
+func getTicketHandler(getSession getSessionFunc) func(context.Context, *mcp.CallToolRequest, GetTicketInput) (*mcp.CallToolResult, GetTicketOutput, error) {
+	return func(ctx context.Context, _ *mcp.CallToolRequest, in GetTicketInput) (*mcp.CallToolResult, GetTicketOutput, error) {
 		if err := requireScope(ctx, "slowmo.read"); err != nil {
 			return nil, GetTicketOutput{}, err
 		}
@@ -373,18 +440,16 @@ func registerTicketTools(s *mcp.Server, getSession func(ctx context.Context) (*c
 			if t.GetId() == in.ID {
 				d := ticketToDTO(t)
 
-				return summaryResult(formatTicketDetail(d)), GetTicketOutput{Ticket: d}, nil
+				return summaryResult(formatTicketDetail(&d)), GetTicketOutput{Ticket: d}, nil
 			}
 		}
 
 		return nil, GetTicketOutput{}, &Error{Code: "not_found", Message: "no ticket with id " + in.ID}
-	})
+	}
+}
 
-	// create_ticket
-	mcp.AddTool(s, &mcp.Tool{
-		Name:        "create_ticket",
-		Description: "Create a new ticket. Returns the created Ticket including server-assigned id, created_at, updated_at.",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in CreateTicketInput) (*mcp.CallToolResult, CreateTicketOutput, error) {
+func createTicketHandler(getSession getSessionFunc) func(context.Context, *mcp.CallToolRequest, CreateTicketInput) (*mcp.CallToolResult, CreateTicketOutput, error) {
+	return func(ctx context.Context, _ *mcp.CallToolRequest, in CreateTicketInput) (*mcp.CallToolResult, CreateTicketOutput, error) {
 		if err := requireScope(ctx, "slowmo.write"); err != nil {
 			return nil, CreateTicketOutput{}, err
 		}
@@ -394,7 +459,7 @@ func registerTicketTools(s *mcp.Server, getSession func(ctx context.Context) (*c
 			return nil, CreateTicketOutput{}, internalErr(err)
 		}
 
-		t, err := buildTicketForCreate(in)
+		t, err := buildTicketForCreate(&in)
 		if err != nil {
 			return nil, CreateTicketOutput{}, &Error{Code: "invalid_input", Message: err.Error()}
 		}
@@ -405,13 +470,11 @@ func registerTicketTools(s *mcp.Server, getSession func(ctx context.Context) (*c
 		}
 
 		return summaryResult("created " + created.GetDescription()), CreateTicketOutput{Ticket: ticketToDTO(created)}, nil
-	})
+	}
+}
 
-	// update_ticket
-	mcp.AddTool(s, &mcp.Tool{
-		Name:        "update_ticket",
-		Description: "Partial update of a ticket. Fields not provided are left unchanged on the server.",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in UpdateTicketInput) (*mcp.CallToolResult, UpdateTicketOutput, error) {
+func updateTicketHandler(getSession getSessionFunc) func(context.Context, *mcp.CallToolRequest, UpdateTicketInput) (*mcp.CallToolResult, UpdateTicketOutput, error) {
+	return func(ctx context.Context, _ *mcp.CallToolRequest, in UpdateTicketInput) (*mcp.CallToolResult, UpdateTicketOutput, error) {
 		if err := requireScope(ctx, "slowmo.write"); err != nil {
 			return nil, UpdateTicketOutput{}, err
 		}
@@ -440,7 +503,7 @@ func registerTicketTools(s *mcp.Server, getSession func(ctx context.Context) (*c
 			return nil, UpdateTicketOutput{}, &Error{Code: "not_found", Message: in.ID}
 		}
 
-		if err := mergeTicketUpdate(existing, in); err != nil {
+		if err = mergeTicketUpdate(existing, &in); err != nil {
 			return nil, UpdateTicketOutput{}, &Error{Code: "invalid_input", Message: err.Error()}
 		}
 
@@ -450,40 +513,31 @@ func registerTicketTools(s *mcp.Server, getSession func(ctx context.Context) (*c
 		}
 
 		return summaryResult("updated " + updated.GetDescription()), UpdateTicketOutput{Ticket: ticketToDTO(updated)}, nil
-	})
+	}
+}
 
-	// close_ticket
-	mcp.AddTool(s, &mcp.Tool{
-		Name:        "close_ticket",
-		Description: "Close a ticket by setting closed_at = now. Distinct from delete.",
-		Annotations: &mcp.ToolAnnotations{IdempotentHint: true},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in SimpleTicketIDInput) (*mcp.CallToolResult, CreateTicketOutput, error) {
+func closeTicketHandler(getSession getSessionFunc) func(context.Context, *mcp.CallToolRequest, SimpleTicketIDInput) (*mcp.CallToolResult, CreateTicketOutput, error) {
+	return func(ctx context.Context, _ *mcp.CallToolRequest, in SimpleTicketIDInput) (*mcp.CallToolResult, CreateTicketOutput, error) {
 		if err := requireScope(ctx, "slowmo.write"); err != nil {
 			return nil, CreateTicketOutput{}, err
 		}
 
 		return setTicketTimestamp(ctx, getSession, in.ID, "closed")
-	})
+	}
+}
 
-	// complete_ticket
-	mcp.AddTool(s, &mcp.Tool{
-		Name:        "complete_ticket",
-		Description: "Mark a ticket completed by setting completed_at = now.",
-		Annotations: &mcp.ToolAnnotations{IdempotentHint: true},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in SimpleTicketIDInput) (*mcp.CallToolResult, CreateTicketOutput, error) {
+func completeTicketHandler(getSession getSessionFunc) func(context.Context, *mcp.CallToolRequest, SimpleTicketIDInput) (*mcp.CallToolResult, CreateTicketOutput, error) {
+	return func(ctx context.Context, _ *mcp.CallToolRequest, in SimpleTicketIDInput) (*mcp.CallToolResult, CreateTicketOutput, error) {
 		if err := requireScope(ctx, "slowmo.write"); err != nil {
 			return nil, CreateTicketOutput{}, err
 		}
 
 		return setTicketTimestamp(ctx, getSession, in.ID, "completed")
-	})
+	}
+}
 
-	// reorder_tickets
-	mcp.AddTool(s, &mcp.Tool{
-		Name:        "reorder_tickets",
-		Description: "Set priority and ordering for a batch of tickets, optionally clearing priorities on others.",
-		Annotations: &mcp.ToolAnnotations{IdempotentHint: true},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ReorderTicketsInput) (*mcp.CallToolResult, ReorderTicketsOutput, error) {
+func reorderTicketsHandler(getSession getSessionFunc) func(context.Context, *mcp.CallToolRequest, ReorderTicketsInput) (*mcp.CallToolResult, ReorderTicketsOutput, error) {
+	return func(ctx context.Context, _ *mcp.CallToolRequest, in ReorderTicketsInput) (*mcp.CallToolResult, ReorderTicketsOutput, error) {
 		if err := requireScope(ctx, "slowmo.write"); err != nil {
 			return nil, ReorderTicketsOutput{}, err
 		}
@@ -503,21 +557,21 @@ func registerTicketTools(s *mcp.Server, getSession func(ctx context.Context) (*c
 		}
 
 		return summaryResult(fmt.Sprintf("reordered %d", len(orders))), ReorderTicketsOutput{OK: true}, nil
-	})
+	}
+}
 
-	// delete_ticket
-	mcp.AddTool(s, &mcp.Tool{
-		Name:        "delete_ticket",
-		Description: "Delete a ticket. NOTE: server-side handler is currently unimplemented; this tool will return 'unimplemented' until the upstream RPC lands.",
-		Annotations: &mcp.ToolAnnotations{DestructiveHint: new(true)},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in DeleteTicketInput) (*mcp.CallToolResult, DeleteTicketOutput, error) {
+func deleteTicketHandler(_ getSessionFunc) func(context.Context, *mcp.CallToolRequest, DeleteTicketInput) (*mcp.CallToolResult, DeleteTicketOutput, error) {
+	return func(ctx context.Context, _ *mcp.CallToolRequest, _ DeleteTicketInput) (*mcp.CallToolResult, DeleteTicketOutput, error) {
 		if err := requireScope(ctx, "slowmo.write"); err != nil {
 			return nil, DeleteTicketOutput{}, err
 		}
 		// Upstream DeleteTicket RPC is not defined; surface it honestly.
 		return nil, DeleteTicketOutput{}, &Error{Code: "unimplemented", Message: "TicketServ.DeleteTicket is not implemented in the slowmonster server"}
-	})
+	}
 }
+
+// defaultFindLimit is the default cap on find_tickets results.
+const defaultFindLimit = 10
 
 func summaryResult(text string) *mcp.CallToolResult {
 	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: text}}}
@@ -541,28 +595,37 @@ func requireScope(ctx context.Context, scope string) error {
 	return nil
 }
 
+// ticketMatchesFilter reports whether t passes the list_tickets visibility and
+// priority filters.
+func ticketMatchesFilter(t *api.Ticket, includeCompleted, includeClosed bool, priority *int64) bool {
+	if !includeClosed && t.ClosedAt != nil && t.GetClosedAt() != 0 {
+		return false
+	}
+
+	if !includeCompleted && t.CompletedAt != nil && t.GetCompletedAt() != 0 {
+		return false
+	}
+
+	if priority != nil && (t.Priority == nil || t.GetPriority() != *priority) {
+		return false
+	}
+
+	return true
+}
+
 func filterTickets(in []*api.Ticket, includeCompleted, includeClosed bool, priority *int64) []TicketListItem {
 	out := make([]TicketListItem, 0, len(in))
+
 	for _, t := range in {
-		if !includeClosed && t.ClosedAt != nil && t.GetClosedAt() != 0 {
-			continue
+		if ticketMatchesFilter(t, includeCompleted, includeClosed, priority) {
+			out = append(out, ticketToListItem(t))
 		}
-
-		if !includeCompleted && t.CompletedAt != nil && t.GetCompletedAt() != 0 {
-			continue
-		}
-
-		if priority != nil && (t.Priority == nil || t.GetPriority() != *priority) {
-			continue
-		}
-
-		out = append(out, ticketToListItem(t))
 	}
 
 	return out
 }
 
-func buildTicketForCreate(in CreateTicketInput) (*api.Ticket, error) {
+func buildTicketForCreate(in *CreateTicketInput) (*api.Ticket, error) {
 	t := &api.Ticket{
 		Description:     in.Description,
 		Notes:           in.Notes,
@@ -604,7 +667,7 @@ func buildTicketForCreate(in CreateTicketInput) (*api.Ticket, error) {
 	return t, nil
 }
 
-func mergeTicketUpdate(existing *api.Ticket, in UpdateTicketInput) error {
+func mergeTicketUpdate(existing *api.Ticket, in *UpdateTicketInput) error {
 	if in.Description != nil {
 		existing.Description = *in.Description
 	}
@@ -635,6 +698,12 @@ func mergeTicketUpdate(existing *api.Ticket, in UpdateTicketInput) error {
 		existing.RecurrenceUnit = &v
 	}
 
+	return applyTicketTimeUpdates(existing, in)
+}
+
+// applyTicketTimeUpdates applies the start_time / due_date timestamp fields
+// from in onto existing. An explicit empty string clears the timestamp.
+func applyTicketTimeUpdates(existing *api.Ticket, in *UpdateTicketInput) error {
 	for _, p := range []struct {
 		s   *string
 		out **int64
@@ -666,7 +735,7 @@ func mergeTicketUpdate(existing *api.Ticket, in UpdateTicketInput) error {
 	return nil
 }
 
-func setTicketTimestamp(ctx context.Context, getSession func(ctx context.Context) (*client.Session, error), id, field string) (*mcp.CallToolResult, CreateTicketOutput, error) {
+func setTicketTimestamp(ctx context.Context, getSession getSessionFunc, id, field string) (*mcp.CallToolResult, CreateTicketOutput, error) {
 	sess, err := getSession(ctx)
 	if err != nil {
 		return nil, CreateTicketOutput{}, internalErr(err)
@@ -710,13 +779,4 @@ func setTicketTimestamp(ctx context.Context, getSession func(ctx context.Context
 	return summaryResult(field + " " + updated.GetDescription()), CreateTicketOutput{Ticket: ticketToDTO(updated)}, nil
 }
 
-func nowNano() int64 { return timeNowNano() }
-
-// timeNowNano is a var so tests can stub it.
-var (
-	timeNowNano = func() int64 { return timeNow().UnixNano() }
-	timeNow     = time.Now
-)
-
-//go:fix inline
-func boolPtr(b bool) *bool { return new(b) }
+func nowNano() int64 { return time.Now().UnixNano() }
