@@ -141,6 +141,58 @@ func TestApplyPrioritiesMapsShortToFull(t *testing.T) {
 	}
 }
 
+func TestApplyPrioritiesRemapsClearIDsToFull(t *testing.T) {
+	t.Parallel()
+
+	baseDir := t.TempDir()
+
+	fullA := "00000000-0000-0000-0000-0000aaaaaaaa"
+	fullB := "00000000-0000-0000-0000-0000bbbbbbbb"
+
+	c := &mockPushClient{tickets: []*api.Ticket{
+		{Id: fullA, Description: "First"},
+		{Id: fullB, Description: "Second"},
+	}}
+
+	// Only aaaaaaaa is prioritized; bbbbbbbb is omitted so it flows into clearIDs.
+	page := "# Priority 1\naaaaaaaa: First\n"
+
+	path := PrioritiesPath(baseDir)
+	if err := os.WriteFile(path, []byte(page), 0o600); err != nil {
+		t.Fatalf("write page: %v", err)
+	}
+
+	if err := Push(c, path, time.UTC, baseDir); err != nil {
+		t.Fatalf("Push: %v", err)
+	}
+
+	wantOrders := []client.TicketOrder{
+		{TicketID: fullA, Priority: 1, Order: 1},
+	}
+
+	if len(c.reorderedOrders) != len(wantOrders) {
+		t.Fatalf("got %d orders, want %d: %+v", len(c.reorderedOrders), len(wantOrders), c.reorderedOrders)
+	}
+
+	for i, o := range c.reorderedOrders {
+		if o != wantOrders[i] {
+			t.Errorf("order %d: got %+v, want %+v", i, o, wantOrders[i])
+		}
+	}
+
+	wantClear := []string{fullB}
+
+	if len(c.clearedIDs) != len(wantClear) {
+		t.Fatalf("got %d clearIDs, want %d: %+v", len(c.clearedIDs), len(wantClear), c.clearedIDs)
+	}
+
+	for i, id := range c.clearedIDs {
+		if id != wantClear[i] {
+			t.Errorf("clearID %d: got %q, want %q (full ID, not short)", i, id, wantClear[i])
+		}
+	}
+}
+
 func TestApplyPrioritiesWritesErrorFileOnUnknownID(t *testing.T) {
 	t.Parallel()
 
