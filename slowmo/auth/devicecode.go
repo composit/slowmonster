@@ -80,7 +80,7 @@ func DeviceCodeLogin(ctx context.Context, cfg DeviceCodeConfig, u ui.Interactor)
 	verifyURI := absoluteURL(cfg.BaseURL, dc.VerificationURI)
 	verifyURIComplete := absoluteURL(cfg.BaseURL, dc.VerificationURIComplete)
 
-	u.Displayf("Visit %s to log in.\n", verifyURIComplete)
+	u.Displayf("To log in with a passkey, visit:\n\n%s\n\n", verifyURIComplete)
 	u.Displayf("(Or enter the code manually at %s — code: %s)\n", verifyURI, dc.UserCode)
 
 	_ = cfg.OpenBrowser(verifyURIComplete) //nolint:errcheck // best-effort browser launch
