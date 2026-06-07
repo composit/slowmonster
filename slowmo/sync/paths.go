@@ -14,6 +14,12 @@ const (
 	reportsSubdir = "reports"
 	shortIDLen    = 8
 
+	// PrioritiesFileName is the editable reorder page written at the data-dir root.
+	PrioritiesFileName = "priorities.md"
+
+	// prioritiesErrorsFileName holds the last apply error for the priorities page.
+	prioritiesErrorsFileName = "priorities.errors.md"
+
 	// dirPerm and filePerm are the permissions used for the local sync tree.
 	dirPerm  os.FileMode = 0o700
 	filePerm os.FileMode = 0o600
@@ -164,4 +170,16 @@ func ShortIDFromChildPath(entry string) string {
 // suitable for use in ticket.slowmo.yaml child_tickets entries.
 func ChildPath(shortID string) string {
 	return fmt.Sprintf("./%s/ticket.slowmo.yaml", shortID)
+}
+
+// PrioritiesPath returns the path to the editable priorities page at the
+// data-dir root.
+func PrioritiesPath(baseDir string) string {
+	return filepath.Join(baseDir, PrioritiesFileName)
+}
+
+// PrioritiesErrorsPath returns the path to the sibling file that records the
+// most recent failure to apply the priorities page.
+func PrioritiesErrorsPath(baseDir string) string {
+	return filepath.Join(baseDir, prioritiesErrorsFileName)
 }
