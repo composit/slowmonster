@@ -68,6 +68,7 @@ document.addEventListener('htmx:configRequest', function(event) {
       var fd = new FormData();
       fd.append('timezone', tz);
       fd.append('auto', '1');
+      fd.append('_csrf', '{{.CSRFToken}}');
       fetch('/settings/timezone', {method: 'POST', body: fd, credentials: 'same-origin'})
         .then(function (r) { if (r.ok) location.reload(); });
     })();

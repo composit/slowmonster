@@ -40,6 +40,7 @@ func TestPageTemplatesEmbedCSRFToken(t *testing.T) {
 
 			// render mints a token and sets it in the Set-Cookie header.
 			var token string
+
 			for _, c := range w.Result().Cookies() {
 				if c.Name == csrfCookieName {
 					token = c.Value
@@ -55,5 +56,44 @@ func TestPageTemplatesEmbedCSRFToken(t *testing.T) {
 				t.Fatalf("%s: page must embed the CSRF token in its head meta tag.\nwant substring: %s\nbody:\n%s", name, want, w.Body.String())
 			}
 		})
+	}
+}
+
+// TestTimezoneAutoDetectIncludesCSRFToken ensures the first-load timezone
+// auto-detection POST carries the CSRF token. Without it, csrfMiddleware
+// rejects the request with 403 and the user's timezone is never saved.
+func TestTimezoneAutoDetectIncludesCSRFToken(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandlers(t, time.Now)
+
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", http.NoBody)
+	w := httptest.NewRecorder()
+
+	// TimezoneIsSet defaults to false (no flag in context), so the auto-detect
+	// script renders.
+	h.render(w, r, "ticket_list_page.html", pageData{})
+
+	var token string
+
+	for _, c := range w.Result().Cookies() {
+		if c.Name == csrfCookieName {
+			token = c.Value
+		}
+	}
+
+	if token == "" {
+		t.Fatal("no csrf cookie was set")
+	}
+
+	body := w.Body.String()
+
+	if !strings.Contains(body, "/settings/timezone") {
+		t.Fatalf("auto-detect script should render when timezone is unset; body:\n%s", body)
+	}
+
+	want := `fd.append('_csrf', '` + token + `')`
+	if !strings.Contains(body, want) {
+		t.Fatalf("timezone auto-detect POST must include the CSRF token.\nwant substring: %s\nbody:\n%s", want, body)
 	}
 }
