@@ -80,11 +80,19 @@ func (h *handlers) priorityPage(w http.ResponseWriter, r *http.Request) {
 	rows := buildPriorityRows(matches, ancestorsByID)
 	sortPriorityRows(rows)
 
-	h.render(w, r, "priority_page.html", pageData{
+	data := pageData{
 		Title:         "Priority",
 		PriorityLevel: level,
 		PriorityRows:  rows,
-	})
+	}
+
+	if isHTMX(r) {
+		h.render(w, r, "priority_partial.html", data)
+
+		return
+	}
+
+	h.render(w, r, "priority_page.html", data)
 }
 
 // matchingPriorityTickets returns the open tickets whose effective priority

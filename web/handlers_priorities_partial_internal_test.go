@@ -1,0 +1,56 @@
+package web
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+// TestPriorityPartial_OmitsNavHeader guards the doubled-header bug: the htmx
+// fragment for a priority level must contain only the priority content, never
+// the site header (navMarker is defined in handlers_reports_internal_test.go).
+func TestPriorityPartial_OmitsNavHeader(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandlers(t, time.Now)
+
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/priority/2", http.NoBody)
+	w := httptest.NewRecorder()
+
+	h.render(w, r, "priority_partial.html", pageData{
+		Title:         "Priority",
+		PriorityLevel: 2,
+	})
+
+	body := w.Body.String()
+	if strings.Contains(body, navMarker) {
+		t.Fatalf("partial unexpectedly contains nav header; got %q", body)
+	}
+
+	if !strings.Contains(body, "Priority 2") {
+		t.Fatalf("partial missing priority heading; got %q", body)
+	}
+}
+
+// TestPriorityPage_SingleNavHeader ensures the full page renders the header
+// exactly once.
+func TestPriorityPage_SingleNavHeader(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandlers(t, time.Now)
+
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/priority/2", http.NoBody)
+	w := httptest.NewRecorder()
+
+	h.render(w, r, "priority_page.html", pageData{
+		Title:         "Priority",
+		PriorityLevel: 2,
+	})
+
+	body := w.Body.String()
+	if n := strings.Count(body, navMarker); n != 1 {
+		t.Fatalf("nav header count=%d want 1; got %q", n, body)
+	}
+}
