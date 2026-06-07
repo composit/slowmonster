@@ -11,9 +11,14 @@
           var ids = Array.from(list.children).map(function (li) {
             return li.dataset.id;
           });
+          var meta = document.querySelector('meta[name="csrf-token"]');
+          var csrfToken = meta ? meta.getAttribute("content") : "";
           fetch("/tickets/reorder", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: {
+              "Content-Type": "application/json",
+              "X-CSRF-Token": csrfToken,
+            },
             body: JSON.stringify({ ids: ids }),
           });
         },
