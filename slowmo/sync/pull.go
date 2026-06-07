@@ -70,6 +70,10 @@ func Pull(c PullClient, loc *time.Location, dataDirOverride string) error {
 		return writeErr
 	}
 
+	if err := writePrioritiesPage(baseDir, allTickets, time.Now()); err != nil {
+		return err
+	}
+
 	return finalizePull(c, baseDir, state, serverShortIDs, loc, len(allTickets))
 }
 
@@ -88,6 +92,23 @@ func writeAllTrees(
 		if err := writeTicketTree(baseDir, t, childrenByParent, timesByTicket, amountsByTicket, state, serverShortIDs, loc); err != nil {
 			return err
 		}
+	}
+
+	return nil
+}
+
+// writePrioritiesPage renders the editable reorder page for the open tickets,
+// identifying each by short ID, and writes it to the data-dir root. It mirrors
+// the page produced by `slowmo reorder`.
+func writePrioritiesPage(baseDir string, allTickets []*api.Ticket, now time.Time) error {
+	content := tickets.BuildReorderPage(
+		tickets.FilterOpen(allTickets),
+		now,
+		func(t *api.Ticket) string { return ShortID(t.GetId()) },
+	)
+
+	if err := os.WriteFile(PrioritiesPath(baseDir), []byte(content), filePerm); err != nil {
+		return fmt.Errorf("writing priorities page: %w", err)
 	}
 
 	return nil

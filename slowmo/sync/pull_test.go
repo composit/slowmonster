@@ -10,6 +10,8 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 )
 
+func int64Ptr(i int64) *int64 { return &i }
+
 func TestWriteReportsCreatesFiles(t *testing.T) {
 	t.Parallel()
 
@@ -117,5 +119,35 @@ func TestWriteReportsRejectsInvalidName(t *testing.T) {
 	// State must not contain the bad name.
 	if _, ok := state.Reports["../escape"]; ok {
 		t.Errorf("state.Reports should not contain malformed name; got %+v", state.Reports)
+	}
+}
+
+func TestWritePrioritiesPage(t *testing.T) {
+	t.Parallel()
+
+	baseDir := t.TempDir()
+	now := time.Date(2026, 6, 7, 12, 0, 0, 0, time.UTC)
+
+	closedAt := int64(1)
+	allTickets := []*api.Ticket{
+		{Id: "00000000-0000-0000-0000-0000aaaaaaaa", Description: "Open one", Priority: int64Ptr(1)},
+		{Id: "00000000-0000-0000-0000-0000cccccccc", Description: "Closed", ClosedAt: &closedAt},
+	}
+
+	if err := writePrioritiesPage(baseDir, allTickets, now); err != nil {
+		t.Fatalf("writePrioritiesPage: %v", err)
+	}
+
+	got, err := os.ReadFile(PrioritiesPath(baseDir)) //nolint:gosec // path built from test temp dir
+	if err != nil {
+		t.Fatalf("expected priorities.md to be written: %v", err)
+	}
+
+	if !strings.Contains(string(got), "aaaaaaaa: Open one") {
+		t.Errorf("expected short-ID line for open ticket; got:\n%s", got)
+	}
+
+	if strings.Contains(string(got), "cccccccc") {
+		t.Errorf("closed ticket must not appear; got:\n%s", got)
 	}
 }
