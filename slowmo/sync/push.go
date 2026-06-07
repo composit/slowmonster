@@ -108,7 +108,7 @@ func writePrioritiesResult(path string, applyErr error) {
 	errPath := PrioritiesErrorsPath(filepath.Dir(path))
 
 	if applyErr != nil {
-		_ = os.WriteFile(errPath, []byte(applyErr.Error()+"\n"), filePerm) //nolint:errcheck,gosec // best-effort error surfacing
+		_ = os.WriteFile(errPath, []byte(applyErr.Error()+"\n"), filePerm) //nolint:errcheck // best-effort error surfacing
 
 		return
 	}

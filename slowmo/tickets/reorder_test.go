@@ -29,6 +29,7 @@ func TestBuildReorderPageShortIDs(t *testing.T) {
 
 	renderShort := func(t *api.Ticket) string {
 		id := t.GetId()
+
 		return id[len(id)-8:]
 	}
 

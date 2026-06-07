@@ -10,7 +10,7 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 )
 
-func int64Ptr(i int64) *int64 { return &i }
+func int64Ptr(i int64) *int64 { return new(i) }
 
 func TestWriteReportsCreatesFiles(t *testing.T) {
 	t.Parallel()
@@ -138,7 +138,7 @@ func TestWritePrioritiesPage(t *testing.T) {
 		t.Fatalf("writePrioritiesPage: %v", err)
 	}
 
-	got, err := os.ReadFile(PrioritiesPath(baseDir)) //nolint:gosec // path built from test temp dir
+	got, err := os.ReadFile(PrioritiesPath(baseDir))
 	if err != nil {
 		t.Fatalf("expected priorities.md to be written: %v", err)
 	}

@@ -2,6 +2,7 @@ package sync //nolint:testpackage // tests need access to package internals
 
 import (
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -170,26 +171,15 @@ func TestApplyPrioritiesRemapsClearIDsToFull(t *testing.T) {
 		{TicketID: fullA, Priority: 1, Order: 1},
 	}
 
-	if len(c.reorderedOrders) != len(wantOrders) {
-		t.Fatalf("got %d orders, want %d: %+v", len(c.reorderedOrders), len(wantOrders), c.reorderedOrders)
+	if !slices.Equal(c.reorderedOrders, wantOrders) {
+		t.Errorf("orders: got %+v, want %+v", c.reorderedOrders, wantOrders)
 	}
 
-	for i, o := range c.reorderedOrders {
-		if o != wantOrders[i] {
-			t.Errorf("order %d: got %+v, want %+v", i, o, wantOrders[i])
-		}
-	}
-
+	// clearedIDs must hold the FULL ID, proving the short->full remap on the clear path.
 	wantClear := []string{fullB}
 
-	if len(c.clearedIDs) != len(wantClear) {
-		t.Fatalf("got %d clearIDs, want %d: %+v", len(c.clearedIDs), len(wantClear), c.clearedIDs)
-	}
-
-	for i, id := range c.clearedIDs {
-		if id != wantClear[i] {
-			t.Errorf("clearID %d: got %q, want %q (full ID, not short)", i, id, wantClear[i])
-		}
+	if !slices.Equal(c.clearedIDs, wantClear) {
+		t.Errorf("clearIDs: got %+v, want %+v (full IDs, not short)", c.clearedIDs, wantClear)
 	}
 }
 
