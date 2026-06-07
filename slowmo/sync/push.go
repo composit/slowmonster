@@ -40,12 +40,80 @@ func Push(c PushClient, yamlPath string, loc *time.Location, dataDirOverride str
 		return fmt.Errorf("resolving absolute path: %w", err)
 	}
 
+	if filepath.Base(absPath) == PrioritiesFileName {
+		applyErr := applyPriorities(c, absPath)
+		writePrioritiesResult(absPath, applyErr)
+
+		return applyErr
+	}
+
 	pushErr := doPush(c, absPath, loc, dataDirOverride)
 	if pushErr != nil {
 		writeSyncErrors(absPath, pushErr, loc)
 	}
 
 	return pushErr
+}
+
+// applyPriorities reads the edited priorities page, resolves its short IDs
+// against the live open-ticket set, and applies the reorder. The page uses the
+// same sectioned format as `slowmo reorder`.
+func applyPriorities(c PushClient, path string) error {
+	content, err := os.ReadFile(path) //nolint:gosec // path is the user's local priorities page
+	if err != nil {
+		return fmt.Errorf("reading priorities page: %w", err)
+	}
+
+	allTickets, err := c.GetTickets()
+	if err != nil {
+		return fmt.Errorf("fetching tickets: %w", err)
+	}
+
+	open := tickets.FilterOpen(allTickets)
+
+	shortToFull := make(map[string]string, len(open))
+	validIDs := make(map[string]bool, len(open))
+
+	for _, t := range open {
+		sid := ShortID(t.GetId())
+		shortToFull[sid] = t.GetId()
+		validIDs[sid] = true
+	}
+
+	orders, clearIDs, err := tickets.ParseReorderPage(string(content), validIDs)
+	if err != nil {
+		return fmt.Errorf("parsing priorities page: %w", err)
+	}
+
+	for i := range orders {
+		orders[i].TicketID = shortToFull[orders[i].TicketID]
+	}
+
+	fullClearIDs := make([]string, len(clearIDs))
+	for i, sid := range clearIDs {
+		fullClearIDs[i] = shortToFull[sid]
+	}
+
+	if err := c.ReorderTickets(orders, fullClearIDs); err != nil {
+		return fmt.Errorf("reordering tickets: %w", err)
+	}
+
+	return nil
+}
+
+// writePrioritiesResult records an apply failure to the sibling error file, or
+// removes a stale error file after a successful apply. Both operations are
+// best-effort: the priorities push runs silently from Vim.
+func writePrioritiesResult(path string, applyErr error) {
+	errPath := PrioritiesErrorsPath(filepath.Dir(path))
+
+	if applyErr != nil {
+		_ = os.WriteFile(errPath, []byte(applyErr.Error()+"\n"), filePerm) //nolint:errcheck,gosec // best-effort error surfacing
+
+		return
+	}
+
+	_ = os.Remove(errPath) //nolint:errcheck // best-effort: nothing to clear if absent
 }
 
 func doPush(c PushClient, absPath string, loc *time.Location, dataDirOverride string) error {

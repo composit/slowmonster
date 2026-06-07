@@ -1,6 +1,7 @@
 package sync //nolint:testpackage // tests need access to package internals
 
 import (
+	"os"
 	"testing"
 	"time"
 
@@ -11,9 +12,13 @@ import (
 type mockPushClient struct {
 	created []*api.Ticket
 	updated []*api.Ticket
+	tickets []*api.Ticket
+
+	reorderedOrders []client.TicketOrder
+	clearedIDs      []string
 }
 
-func (m *mockPushClient) GetTickets() ([]*api.Ticket, error) { return nil, nil }
+func (m *mockPushClient) GetTickets() ([]*api.Ticket, error) { return m.tickets, nil }
 func (m *mockPushClient) CreateTicket(t *api.Ticket) error {
 	m.created = append(m.created, t)
 
@@ -25,8 +30,13 @@ func (m *mockPushClient) UpdateTicket(t *api.Ticket) error {
 
 	return nil
 }
-func (m *mockPushClient) DeleteTicket(*api.Ticket) error                      { return nil }
-func (m *mockPushClient) ReorderTickets([]client.TicketOrder, []string) error { return nil }
+func (m *mockPushClient) DeleteTicket(*api.Ticket) error { return nil }
+func (m *mockPushClient) ReorderTickets(orders []client.TicketOrder, clearIDs []string) error {
+	m.reorderedOrders = orders
+	m.clearedIDs = clearIDs
+
+	return nil
+}
 
 func (m *mockPushClient) GetTimes(*api.TimeQuery) ([]*api.Time, error) { return nil, nil }
 func (m *mockPushClient) CreateTime(*api.Time) error                   { return nil }
@@ -88,5 +98,85 @@ func TestPushChildChangesClosedChildNotResurrected(t *testing.T) {
 
 	if len(c.created) != 0 {
 		t.Errorf("expected no tickets to be created, got %d: %+v", len(c.created), c.created)
+	}
+}
+
+func TestApplyPrioritiesMapsShortToFull(t *testing.T) {
+	t.Parallel()
+
+	baseDir := t.TempDir()
+
+	fullA := "00000000-0000-0000-0000-0000aaaaaaaa"
+	fullB := "00000000-0000-0000-0000-0000bbbbbbbb"
+
+	c := &mockPushClient{tickets: []*api.Ticket{
+		{Id: fullA, Description: "First"},
+		{Id: fullB, Description: "Second"},
+	}}
+
+	page := "# Priority 1\nbbbbbbbb: Second\naaaaaaaa: First\n"
+
+	path := PrioritiesPath(baseDir)
+	if err := os.WriteFile(path, []byte(page), 0o600); err != nil {
+		t.Fatalf("write page: %v", err)
+	}
+
+	if err := Push(c, path, time.UTC, baseDir); err != nil {
+		t.Fatalf("Push: %v", err)
+	}
+
+	want := []client.TicketOrder{
+		{TicketID: fullB, Priority: 1, Order: 1},
+		{TicketID: fullA, Priority: 1, Order: 2},
+	}
+
+	if len(c.reorderedOrders) != len(want) {
+		t.Fatalf("got %d orders, want %d", len(c.reorderedOrders), len(want))
+	}
+
+	for i, o := range c.reorderedOrders {
+		if o != want[i] {
+			t.Errorf("order %d: got %+v, want %+v", i, o, want[i])
+		}
+	}
+}
+
+func TestApplyPrioritiesWritesErrorFileOnUnknownID(t *testing.T) {
+	t.Parallel()
+
+	baseDir := t.TempDir()
+
+	c := &mockPushClient{tickets: []*api.Ticket{
+		{Id: "00000000-0000-0000-0000-0000aaaaaaaa", Description: "First"},
+	}}
+
+	page := "# Priority 1\nzzzzzzzz: Bogus\n"
+
+	path := PrioritiesPath(baseDir)
+	if err := os.WriteFile(path, []byte(page), 0o600); err != nil {
+		t.Fatalf("write page: %v", err)
+	}
+
+	err := Push(c, path, time.UTC, baseDir)
+	if err == nil {
+		t.Fatal("expected error for unknown short ID")
+	}
+
+	if _, statErr := os.Stat(PrioritiesErrorsPath(baseDir)); statErr != nil {
+		t.Errorf("expected priorities.errors.md to be written: %v", statErr)
+	}
+
+	// A subsequent successful apply must remove the error file.
+	good := "# Priority 1\naaaaaaaa: First\n"
+	if writeErr := os.WriteFile(path, []byte(good), 0o600); writeErr != nil {
+		t.Fatalf("rewrite page: %v", writeErr)
+	}
+
+	if pushErr := Push(c, path, time.UTC, baseDir); pushErr != nil {
+		t.Fatalf("Push (good): %v", pushErr)
+	}
+
+	if _, statErr := os.Stat(PrioritiesErrorsPath(baseDir)); !os.IsNotExist(statErr) {
+		t.Errorf("expected priorities.errors.md removed; stat err=%v", statErr)
 	}
 }
