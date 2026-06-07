@@ -47,15 +47,14 @@ func reorderTickets(c client.TicketClient, u ui.Interactor, now time.Time) error
 		return fmt.Errorf("fetching tickets: %w", err)
 	}
 
-	openTickets := filterOpen(allTickets)
+	openTickets := FilterOpen(allTickets)
 	if len(openTickets) == 0 {
 		u.Displayln("No open tickets to reorder.")
 
 		return nil
 	}
 
-	groups := groupTickets(openTickets, now)
-	content := formatGroupedTickets(groups)
+	content := BuildReorderPage(openTickets, now, func(t *api.Ticket) string { return t.GetId() })
 
 	edited, err := u.Edit([]byte(content), ".txt")
 	if err != nil {
@@ -70,7 +69,7 @@ func reorderTickets(c client.TicketClient, u ui.Interactor, now time.Time) error
 
 	openIDs := buildIDSet(openTickets)
 
-	orders, clearIDs, err := parseSectionedContent(string(edited), openIDs)
+	orders, clearIDs, err := ParseReorderPage(string(edited), openIDs)
 	if err != nil {
 		return err
 	}
@@ -84,7 +83,8 @@ func reorderTickets(c client.TicketClient, u ui.Interactor, now time.Time) error
 	return nil
 }
 
-func filterOpen(tickets []*api.Ticket) []*api.Ticket {
+// FilterOpen returns the tickets that have not been closed.
+func FilterOpen(tickets []*api.Ticket) []*api.Ticket {
 	open := make([]*api.Ticket, 0, len(tickets))
 
 	for _, t := range tickets {
@@ -277,8 +277,18 @@ func SortByOrder(tickets []*api.Ticket) {
 	})
 }
 
-// formatGroupedTickets formats ticket groups with section headers.
-func formatGroupedTickets(groups []ticketGroup) string {
+// BuildReorderPage groups open tickets into priority sections and renders the
+// editable reorder page. renderID controls how each ticket is identified on its
+// line: the editor flow passes the full UUID; the sync flow passes the short ID.
+func BuildReorderPage(tickets []*api.Ticket, now time.Time, renderID func(*api.Ticket) string) string {
+	groups := groupTickets(tickets, now)
+
+	return formatGroupedTickets(groups, renderID)
+}
+
+// formatGroupedTickets formats ticket groups with section headers, identifying
+// each ticket with renderID.
+func formatGroupedTickets(groups []ticketGroup, renderID func(*api.Ticket) string) string {
 	var b strings.Builder
 
 	for i, g := range groups {
@@ -293,7 +303,7 @@ func formatGroupedTickets(groups []ticketGroup) string {
 		}
 
 		for _, t := range g.Tickets {
-			fmt.Fprintf(&b, "%s: %s\n", t.GetId(), t.GetDescription())
+			fmt.Fprintf(&b, "%s: %s\n", renderID(t), t.GetDescription())
 		}
 	}
 
@@ -310,10 +320,12 @@ func buildIDSet(tickets []*api.Ticket) map[string]bool {
 	return ids
 }
 
-// parseSectionedContent parses edited content with section headers.
-// Returns ticket orders (with priority from section and overall order)
-// and IDs of tickets that were removed (to be cleared).
-func parseSectionedContent(content string, validIDs map[string]bool) ([]client.TicketOrder, []string, error) {
+// ParseReorderPage parses edited reorder-page content with section headers.
+// Returns ticket orders (with priority from section and overall order) and the
+// IDs of tickets that were removed (to be cleared). The IDs in the result are
+// whatever identifier appeared in the content (full UUID or short ID); callers
+// using short IDs are responsible for mapping them back to full IDs.
+func ParseReorderPage(content string, validIDs map[string]bool) ([]client.TicketOrder, []string, error) {
 	lines := strings.Split(strings.TrimRight(content, "\n"), "\n")
 
 	var (

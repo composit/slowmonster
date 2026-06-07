@@ -17,6 +17,29 @@ func int64Ptr(i int64) *int64 {
 	return new(i)
 }
 
+func TestBuildReorderPageShortIDs(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 6, 7, 12, 0, 0, 0, time.UTC)
+
+	openTickets := []*api.Ticket{
+		{Id: "00000000-0000-0000-0000-0000aaaaaaaa", Description: "First", Priority: int64Ptr(1)},
+		{Id: "00000000-0000-0000-0000-0000bbbbbbbb", Description: "Second", Priority: int64Ptr(2)},
+	}
+
+	renderShort := func(t *api.Ticket) string {
+		id := t.GetId()
+		return id[len(id)-8:]
+	}
+
+	got := tickets.BuildReorderPage(openTickets, now, renderShort)
+
+	want := "# Priority 1\naaaaaaaa: First\n\n# Priority 2\nbbbbbbbb: Second\n"
+	if got != want {
+		t.Errorf("BuildReorderPage:\n got: %q\nwant: %q", got, want)
+	}
+}
+
 func TestReorderHappyPath(t *testing.T) {
 	t.Parallel()
 
