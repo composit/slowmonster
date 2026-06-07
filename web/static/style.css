@@ -114,26 +114,39 @@ main {
 .button.danger:hover { background: var(--color-danger-hover); }
 .button.small { padding: 0.3rem 0.7rem; font-size: 0.8rem; }
 
-/* Ticket list */
-.ticket-list {
+/* Ticket list (and the report/priority lists that share its row style) */
+.ticket-list,
+.priority-list,
+.priorities-list,
+.reports-list {
   list-style: none;
   padding: 0;
   margin: 0;
 }
 
-.ticket-list li {
+.ticket-list li,
+.priority-list li,
+.priorities-list li,
+.reports-list li {
   border-bottom: 1px solid var(--color-border);
+  padding: 0 0.5rem;
 }
 
-.ticket-list li:first-child {
+.ticket-list li:first-child,
+.priority-list li:first-child,
+.priorities-list li:first-child,
+.reports-list li:first-child {
   border-top: 1px solid var(--color-border);
 }
 
-.ticket-list li {
+/* Index lists lay their row out horizontally (name link + trailing count);
+   .priority-list stays block-flow so its ancestor path can stack above the link. */
+.ticket-list li,
+.priorities-list li,
+.reports-list li {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0 0.5rem;
 }
 
 /* Drag handle */
@@ -165,7 +178,13 @@ main {
   accent-color: var(--color-primary);
 }
 
-.ticket-list a {
+/* Row links share the ticket-row look across all four lists.
+   .priority-list uses a child combinator so the rule targets only the row's
+   main link, not the inline anchors inside its .ancestor-path. */
+.ticket-list a,
+.priority-list > li > a,
+.priorities-list a,
+.reports-list a {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -176,7 +195,10 @@ main {
   min-width: 0;
 }
 
-.ticket-list a:hover {
+.ticket-list a:hover,
+.priority-list > li > a:hover,
+.priorities-list a:hover,
+.reports-list a:hover {
   background: var(--color-badge);
 }
 
@@ -305,6 +327,37 @@ main {
 
 .breadcrumbs [aria-current] {
   color: var(--color-text);
+}
+
+/* Ancestor path on the priority detail rows — same inline-nav idiom as breadcrumbs */
+.ancestor-path {
+  font-size: 0.875rem;
+  color: var(--color-muted);
+  padding-top: 0.5rem;
+}
+
+.ancestor-path a {
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+.ancestor-path a:hover {
+  text-decoration: underline;
+}
+
+/* Report table ticket links — can't be full rows, so just de-blue them */
+.report-table a {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.report-table a:hover {
+  text-decoration: underline;
+}
+
+/* Muted secondary text (row counts, "Generated" timestamps) */
+.muted {
+  color: var(--color-muted);
 }
 
 /* Forms */
