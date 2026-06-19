@@ -46,15 +46,15 @@ type handlers struct {
 }
 
 type pageData struct {
-	Time              *tickets.Time
+	ChildCounts       map[uuid.UUID]int
 	Ticket            *tickets.Ticket
 	Executed          *reports.Executed
 	Report            *reports.Report
 	RunningTime       *tickets.Time
 	Amount            *tickets.Amount
-	Error             string
-	CSRFToken         string
+	Time              *tickets.Time
 	Next              string
+	CSRFToken         string
 	TokenName         string
 	ClientName        string
 	ParentID          string
@@ -62,8 +62,8 @@ type pageData struct {
 	TimezoneName      string
 	Title             string
 	Banner            string
+	Error             string
 	Amounts           []tickets.Amount
-	PriorityLevels    []priorityCount
 	RecoveryCodes     []string
 	IANAZones         []string
 	Reports           []reports.Report
@@ -73,6 +73,8 @@ type pageData struct {
 	Credentials       []credentials.Credential
 	PriorityRows      []priorityRow
 	Breadcrumbs       []tickets.Ticket
+	PriorityLevels    []priorityCount
+	ChildCount        int
 	RecoveryCodeCount int
 	PriorityLevel     int64
 	TimezoneIsSet     bool
@@ -797,6 +799,19 @@ func amountedAtOrZero(a *tickets.Amount) time.Time {
 	}
 
 	return *a.AmountedAt
+}
+
+// ticketIDs returns the IDs of the given tickets, preserving order. Used to
+// batch-fetch per-ticket child counts in one query.
+//
+//nolint:unused // consumed by child-count handler wiring in a later task
+func ticketIDs(tix []tickets.Ticket) []uuid.UUID {
+	ids := make([]uuid.UUID, len(tix))
+	for i := range tix {
+		ids[i] = tix[i].ID
+	}
+
+	return ids
 }
 
 func filterOpen(tix []tickets.Ticket) []tickets.Ticket {
