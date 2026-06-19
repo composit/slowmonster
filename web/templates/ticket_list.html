@@ -9,6 +9,7 @@
     <span class="ticket-description{{if .Ticket.CompletedAt}} completed{{end}}">{{.Ticket.Description}}</span>
     {{if .Ticket.Priority}}<span class="badge priority">P{{.Ticket.Priority}}</span>{{end}}
     {{if .Ticket.DueDate}}<span class="badge due">Due {{formatDate .Ticket.DueDate}}</span>{{end}}
+    {{if gt .ChildCount 0}}<span class="badge children" title="{{.ChildCount}} open children">{{.ChildCount}}</span>{{end}}
   </a>
 </li>
 {{end}}
@@ -17,7 +18,7 @@
 {{if .Tickets}}
 <ul class="ticket-list">
   {{range .Tickets}}
-  {{template "ticket_list_item" (dict "Ticket" .)}}
+  {{template "ticket_list_item" (dict "Ticket" . "ChildCount" (index $.ChildCounts .ID))}}
   {{end}}
 </ul>
 {{else}}
