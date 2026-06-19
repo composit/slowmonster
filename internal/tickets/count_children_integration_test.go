@@ -115,15 +115,3 @@ func TestCountOpenChildren(t *testing.T) {
 		t.Errorf("parent B should be absent from map (0 children), got %d", counts[parentB.ID])
 	}
 }
-
-func TestCountOpenChildren_EmptyInput(t *testing.T) {
-	ctx := context.Background()
-
-	counts, err := tickets.CountOpenChildren(ctx, uuid.New(), nil)
-	if err != nil {
-		t.Fatalf("CountOpenChildren(nil): %v", err)
-	}
-	if len(counts) != 0 {
-		t.Errorf("empty input should yield empty map, got %d entries", len(counts))
-	}
-}

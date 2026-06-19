@@ -9,7 +9,7 @@
     <span class="ticket-description{{if .Ticket.CompletedAt}} completed{{end}}">{{.Ticket.Description}}</span>
     {{if .Ticket.Priority}}<span class="badge priority">P{{.Ticket.Priority}}</span>{{end}}
     {{if .Ticket.DueDate}}<span class="badge due">Due {{formatDate .Ticket.DueDate}}</span>{{end}}
-    {{if gt .ChildCount 0}}<span class="badge children" title="{{.ChildCount}} open children">{{.ChildCount}}</span>{{end}}
+    {{if gt .ChildCount 0}}<span class="badge children" title="{{.ChildCount}} open {{if eq .ChildCount 1}}child{{else}}children{{end}}">{{.ChildCount}}</span>{{end}}
   </a>
 </li>
 {{end}}
