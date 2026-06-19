@@ -110,6 +110,50 @@ func GetTicketsByParent(ctx context.Context, userID uuid.UUID, parentID *uuid.UU
 	return tickets, nil
 }
 
+// CountOpenChildren returns, for each parent ID, the number of direct children
+// that are not closed (closed_at IS NULL), scoped to userID. This mirrors the
+// web frontend's filterOpen rule so the count matches what the ticket list
+// displays. Parents with zero open children are absent from the returned map.
+// An empty parentIDs slice returns an empty map without querying.
+func CountOpenChildren(ctx context.Context, userID uuid.UUID, parentIDs []uuid.UUID) (map[uuid.UUID]int, error) {
+	counts := make(map[uuid.UUID]int, len(parentIDs))
+	if len(parentIDs) == 0 {
+		return counts, nil
+	}
+
+	rows, err := database.Pool.Query(ctx,
+		`SELECT parent_id, COUNT(*) AS n
+		FROM tickets
+		WHERE user_id = @user_id
+			AND parent_id = ANY(@parent_ids)
+			AND closed_at IS NULL
+		GROUP BY parent_id`,
+		pgx.NamedArgs{"user_id": userID, "parent_ids": parentIDs})
+	if err != nil {
+		return nil, fmt.Errorf("error counting open children: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var (
+			parentID uuid.UUID
+			n        int
+		)
+
+		if errScan := rows.Scan(&parentID, &n); errScan != nil {
+			return nil, fmt.Errorf("error scanning child count row: %w", errScan)
+		}
+
+		counts[parentID] = n
+	}
+
+	if errRows := rows.Err(); errRows != nil {
+		return nil, fmt.Errorf("error iterating child count rows: %w", errRows)
+	}
+
+	return counts, nil
+}
+
 // GetAncestors returns the chain of ancestors for a ticket, from immediate parent to root.
 func GetAncestors(ctx context.Context, userID, ticketID uuid.UUID) ([]Ticket, error) {
 	rows, err := database.Pool.Query(ctx,
