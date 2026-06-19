@@ -34,6 +34,8 @@
 
 **Note on TDD here:** This function talks to Postgres, so its test is build-tagged `integrationTest` and needs the dev DB up (`just dev`). Run the red/green steps with `just test-integration`, not plain `just test`.
 
+**Environment note:** The current execution environment has Go + `just` but **no Postgres/podman**. The integration test is written to `t.Skip` gracefully when no DB is reachable. So in this environment: the "red" step is a *compile failure* (undefined function), and after implementation the test *compiles and SKIPs* rather than passing with real assertions. The real assertion-level PASS happens in Task 5 where `just dev` is available. Verifying compilation under the build tag (`go test -tags integrationTest`) is the bar for this task here.
+
 - [ ] **Step 1: Write the failing integration test**
 
 Create `internal/tickets/count_children_integration_test.go`:
@@ -230,7 +232,7 @@ Run:
 ```
 just test-integration -run TestCountOpenChildren ./internal/tickets/...
 ```
-Expected: PASS (both `TestCountOpenChildren` and `TestCountOpenChildren_EmptyInput`).
+Expected, **with a live DB** (`just dev`): PASS (both `TestCountOpenChildren` and `TestCountOpenChildren_EmptyInput`). Expected **without a DB** (current env): the package compiles under the `integrationTest` tag and the tests report SKIP (no `FAIL`). Either outcome — PASS or SKIP, but never compile error or FAIL — satisfies this step here.
 
 - [ ] **Step 5: Lint**
 
@@ -610,6 +612,8 @@ git commit -m "feat(web): populate child counts in root, detail, and toggle hand
 ## Task 5: Manual end-to-end verification
 
 **Files:** none (verification only).
+
+**Environment note:** This task needs Postgres/podman (`just dev`), which is **not** available in the agent execution environment. It is a hand-off checklist for the user to run locally; the agent workflow stops after Task 4 + the final review.
 
 - [ ] **Step 1: Start the dev stack and seed**
 
