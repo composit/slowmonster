@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
@@ -75,7 +76,7 @@ func TestCountOpenChildren(t *testing.T) {
 
 	created := []uuid.UUID{parentA.ID, parentB.ID}
 	t.Cleanup(func() {
-		_, _ = database.Pool.Exec(ctx, `DELETE FROM tickets WHERE id = ANY($1)`, created)
+		_, _ = database.Pool.Exec(ctx, `DELETE FROM tickets WHERE id = ANY(@ids)`, pgx.NamedArgs{"ids": created})
 	})
 
 	for i := 0; i < 2; i++ {
@@ -98,7 +99,7 @@ func TestCountOpenChildren(t *testing.T) {
 	}
 	created = append(created, closedChild.ID)
 	if _, err = database.Pool.Exec(ctx,
-		`UPDATE tickets SET closed_at = now() WHERE id = $1`, closedChild.ID); err != nil {
+		`UPDATE tickets SET closed_at = now() WHERE id = @id`, pgx.NamedArgs{"id": closedChild.ID}); err != nil {
 		t.Fatalf("close child: %v", err)
 	}
 
@@ -117,7 +118,6 @@ func TestCountOpenChildren(t *testing.T) {
 
 func TestCountOpenChildren_EmptyInput(t *testing.T) {
 	ctx := context.Background()
-	connectTestPool(ctx, t)
 
 	counts, err := tickets.CountOpenChildren(ctx, uuid.New(), nil)
 	if err != nil {
