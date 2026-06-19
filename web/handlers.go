@@ -172,9 +172,17 @@ func (h *handlers) rootTickets(w http.ResponseWriter, r *http.Request) {
 	openTix := filterOpen(tix)
 	tickets.SortForDisplay(openTix, time.Now())
 
+	childCounts, err := tickets.CountOpenChildren(r.Context(), userID, ticketIDs(openTix))
+	if err != nil {
+		h.serverError(w, "counting children", err)
+
+		return
+	}
+
 	h.render(w, r, "ticket_list_page.html", pageData{
-		Title:   "Tickets",
-		Tickets: openTix,
+		Title:       "Tickets",
+		Tickets:     openTix,
+		ChildCounts: childCounts,
 	})
 }
 
@@ -215,10 +223,18 @@ func (h *handlers) ticketDetail(w http.ResponseWriter, r *http.Request) {
 
 	runningTime := getRunningTime(r, userID, ticketID)
 
+	childCounts, err := tickets.CountOpenChildren(r.Context(), userID, ticketIDs(openChildren))
+	if err != nil {
+		h.serverError(w, "counting children", err)
+
+		return
+	}
+
 	data := pageData{
 		Title:       ticket.Description,
 		Ticket:      ticket,
 		Tickets:     openChildren,
+		ChildCounts: childCounts,
 		Breadcrumbs: ancestors,
 		RunningTime: runningTime,
 	}
@@ -484,7 +500,19 @@ func (h *handlers) toggleComplete(w http.ResponseWriter, r *http.Request) {
 		fragment = "ticket_completed_control"
 	}
 
-	h.render(w, r, fragment, pageData{Ticket: ticket})
+	data := pageData{Ticket: ticket}
+	if fragment == "ticket_list_item" {
+		childCounts, errCount := tickets.CountOpenChildren(r.Context(), userID, []uuid.UUID{ticket.ID})
+		if errCount != nil {
+			h.serverError(w, "counting children", errCount)
+
+			return
+		}
+
+		data.ChildCount = childCounts[ticket.ID]
+	}
+
+	h.render(w, r, fragment, data)
 }
 
 // startTimer starts a new time entry for a ticket.
@@ -803,8 +831,6 @@ func amountedAtOrZero(a *tickets.Amount) time.Time {
 
 // ticketIDs returns the IDs of the given tickets, preserving order. Used to
 // batch-fetch per-ticket child counts in one query.
-//
-//nolint:unused // consumed by child-count handler wiring in a later task
 func ticketIDs(tix []tickets.Ticket) []uuid.UUID {
 	ids := make([]uuid.UUID, len(tix))
 	for i := range tix {
