@@ -3,6 +3,7 @@ package mcpserver_test
 import (
 	"context"
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -135,5 +136,22 @@ func TestFormatTicketDetail(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("detail missing %q\n---\n%s", want, out)
 		}
+	}
+}
+
+// TestFindTicketsSchemaDescribesNonClosed asserts that the Query field's
+// jsonschema tag mentions "non-closed", documenting the behavior change from
+// the previous substring-scan (which included closed tickets) to the new
+// server-side full-text search (which excludes them).
+func TestFindTicketsSchemaDescribesNonClosed(t *testing.T) {
+	t.Parallel()
+
+	field, ok := reflect.TypeFor[mcpserver.FindTicketsInput]().FieldByName("Query")
+	if !ok {
+		t.Fatal("FindTicketsInput.Query field missing")
+	}
+
+	if tag := field.Tag.Get("jsonschema"); !strings.Contains(tag, "non-closed") {
+		t.Errorf("Query jsonschema tag %q does not mention non-closed", tag)
 	}
 }
