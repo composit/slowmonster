@@ -20,14 +20,33 @@ var (
 	ErrWrongUserIDType = errors.New("request user id is of wrong type")
 )
 
-// GetTickets lists a user's tickets.
-func (s *Server) GetTickets(_ *TicketQuery, stream TicketServ_GetTicketsServer) error {
-	id, err := getUserIDFromContext(stream.Context())
+// GetTickets lists a user's tickets. When the query carries a non-empty search
+// string, it returns only non-closed tickets matching that full-text query,
+// ranked by relevance; otherwise it returns all of the user's tickets.
+func (s *Server) GetTickets(q *TicketQuery, stream TicketServ_GetTicketsServer) error {
+	ctx := stream.Context()
+
+	id, err := getUserIDFromContext(ctx)
 	if err != nil {
 		return err
 	}
 
-	t, err := tickets.GetTicketsByUserID(stream.Context(), id)
+	if search := q.GetSearch(); search != "" {
+		results, searchErr := tickets.SearchTickets(ctx, id, search, int(q.GetLimit()))
+		if searchErr != nil {
+			return fmt.Errorf("searching tickets: %w", searchErr)
+		}
+
+		for i := range results {
+			if sendErr := stream.Send(ticketToA(&results[i].Ticket)); sendErr != nil {
+				return fmt.Errorf("sending ticket: %w", sendErr)
+			}
+		}
+
+		return nil
+	}
+
+	t, err := tickets.GetTicketsByUserID(ctx, id)
 	if err != nil {
 		return fmt.Errorf("getting tickets by user ID: %w", err)
 	}
