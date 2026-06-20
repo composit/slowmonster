@@ -72,7 +72,7 @@ func TestSearchTickets(t *testing.T) {
 		t.Fatalf("close ticket: %v", err)
 	}
 
-	results, err := tickets.SearchTickets(ctx, userID, "run "+token, 50)
+	results, err := tickets.SearchTickets(ctx, userID, token, 50)
 	if err != nil {
 		t.Fatalf("SearchTickets: %v", err)
 	}
@@ -83,6 +83,9 @@ func TestSearchTickets(t *testing.T) {
 	}
 	if !ids[openDesc.ID] {
 		t.Errorf("expected open description match %s in results", openDesc.ID)
+	}
+	if !ids[openNotes.ID] {
+		t.Errorf("expected notes-only match %s in results", openNotes.ID)
 	}
 	if ids[closed.ID] {
 		t.Errorf("closed ticket %s must be excluded", closed.ID)
@@ -109,5 +112,18 @@ func TestSearchTickets(t *testing.T) {
 	if !strings.Contains(descRes.DescSnippet, tickets.HighlightStart) ||
 		!strings.Contains(descRes.DescSnippet, tickets.HighlightEnd) {
 		t.Errorf("desc snippet missing highlight sentinels: %q", descRes.DescSnippet)
+	}
+
+	// Stemming check: "run" should match openDesc whose description contains "running".
+	stemHits, err := tickets.SearchTickets(ctx, userID, "run", 50)
+	if err != nil {
+		t.Fatalf("SearchTickets stem check: %v", err)
+	}
+	stemIDs := map[uuid.UUID]bool{}
+	for _, r := range stemHits {
+		stemIDs[r.Ticket.ID] = true
+	}
+	if !stemIDs[openDesc.ID] {
+		t.Errorf("stemming: expected openDesc %s in results for query \"run\"", openDesc.ID)
 	}
 }

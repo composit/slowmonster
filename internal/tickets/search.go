@@ -37,7 +37,7 @@ type SearchResult struct {
 // column (collected into the embedded Ticket) plus the two snippet columns.
 // The embedded Ticket must be listed first per embeddedstructfieldcheck.
 //
-//nolint:govet // fieldalignment: embeddedstructfieldcheck requires the embedded field first
+//nolint:govet // fieldalignment: embedded Ticket kept first for readability; field order does not affect pgx RowToStructByName mapping
 type searchRow struct {
 	Ticket
 
