@@ -55,7 +55,9 @@ func TestHighlightSnippet_EscapesThenSwaps(t *testing.T) {
 		t.Errorf("raw <script> leaked into output; got %q", got)
 	}
 
-	// The result must be a template.HTML value (compile-time type check via
-	// typed discard: got is already template.HTML so this is a no-op at runtime).
-	_ = got
+	// The escaped form must appear in the output, proving the text was escaped
+	// rather than silently dropped.
+	if !strings.Contains(string(got), "&lt;script&gt;") {
+		t.Errorf("escaped &lt;script&gt; missing from output; got %q", got)
+	}
 }

@@ -89,10 +89,18 @@ type searchResultView struct {
 }
 
 // highlightSnippet converts a ts_headline snippet (raw source text with
-// tickets.HighlightStart/HighlightEnd sentinels around matches) into safe HTML:
-// the whole string is HTML-escaped first, then the escaped sentinels are
-// swapped for <mark>/</mark>. This prevents source text like "<script>" from
-// being rendered as live HTML.
+// tickets.HighlightStart/HighlightEnd sentinels around matches) into safe HTML.
+//
+// XSS safety comes entirely from the first HTMLEscapeString call, which
+// neutralizes any HTML-special characters in the source text (e.g. "<script>"
+// becomes "&lt;script&gt;"). The sentinels are Unicode private-use code points
+// (U+E000 / U+E001) and are not HTML-special, so they pass through that
+// escaping unchanged. They are then swapped for the only intentional markup,
+// <mark>/</mark>.
+//
+// The inner HTMLEscapeString calls on the sentinel constants are a no-op today
+// (private-use code points have no HTML representation) but are kept
+// defensively in case the constants ever change.
 func highlightSnippet(s string) template.HTML {
 	escaped := template.HTMLEscapeString(s)
 	escaped = strings.ReplaceAll(escaped, template.HTMLEscapeString(tickets.HighlightStart), "<mark>")

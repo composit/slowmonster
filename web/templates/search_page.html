@@ -13,7 +13,8 @@
       <h1>Search</h1>
     </div>
     <form method="GET" action="/search" class="search-form">
-      <input type="search" name="q" value="{{.Query}}" placeholder="Search tickets…" autofocus>
+      <label for="q">Search tickets</label>
+      <input type="search" id="q" name="q" value="{{.Query}}" placeholder="Search tickets…" autofocus>
       <button type="submit">Search</button>
     </form>
     {{if .Query}}
