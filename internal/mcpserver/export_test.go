@@ -43,3 +43,13 @@ func ForwardBearerUnary(ctx context.Context, method string, req, reply any, cc *
 func ContextWithBearer(ctx context.Context, tok string) context.Context {
 	return context.WithValue(ctx, bearerCtxKey{}, tok)
 }
+
+// ContextWithClaims returns ctx with Claims containing the given space-separated scopes.
+func ContextWithClaims(ctx context.Context, scope string) context.Context {
+	return context.WithValue(ctx, claimsCtxKey{}, Claims{Scope: scope})
+}
+
+// FindTicketsHandler exposes findTicketsHandler for external tests.
+func FindTicketsHandler(getSession getSessionFunc) func(context.Context, *mcp.CallToolRequest, FindTicketsInput) (*mcp.CallToolResult, FindTicketsOutput, error) {
+	return findTicketsHandler(getSession)
+}

@@ -139,6 +139,24 @@ func TestFormatTicketDetail(t *testing.T) {
 	}
 }
 
+// TestFindTicketsHandler_EmptyQueryReturnsError verifies that the empty-query
+// guard fires before any gRPC call, so a blank or whitespace-only query is
+// rejected with an invalid_input error rather than silently returning zero rows.
+func TestFindTicketsHandler_EmptyQueryReturnsError(t *testing.T) {
+	t.Parallel()
+
+	getSession := func(context.Context) (*client.Session, error) { return &client.Session{}, nil }
+	handler := mcpserver.FindTicketsHandler(getSession)
+	ctx := mcpserver.ContextWithClaims(context.Background(), "slowmo.read")
+
+	for _, q := range []string{"", "  ", "\t"} {
+		_, _, err := handler(ctx, nil, mcpserver.FindTicketsInput{Query: q})
+		if err == nil {
+			t.Errorf("query %q: expected error for blank query, got nil", q)
+		}
+	}
+}
+
 // TestFindTicketsSchemaDescribesNonClosed asserts that the Query field's
 // jsonschema tag mentions "non-closed", documenting the behavior change from
 // the previous substring-scan (which included closed tickets) to the new

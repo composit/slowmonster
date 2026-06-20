@@ -207,7 +207,7 @@ type ListTicketsOutput struct {
 
 // FindTicketsInput is the input for find_tickets.
 type FindTicketsInput struct {
-	Query string `json:"query" jsonschema:"full-text search (word-stemmed) over the description and notes of non-closed tickets"`
+	Query string `json:"query" jsonschema:"full-text search over the description and notes of non-closed tickets; supports websearch syntax: AND/OR, quoted phrases, and -negation"`
 	Limit int    `json:"limit,omitempty" jsonschema:"max results (default 10)"`
 }
 
@@ -317,7 +317,7 @@ func registerTicketTools(s *mcp.Server, getSession getSessionFunc) {
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "find_tickets",
-		Description: "Full-text search (word-stemmed, ranked) over description + notes of non-closed tickets. Returns up to `limit` matches (default 10). Notes are omitted from results to keep them small — fetch a match's notes with get_ticket.",
+		Description: "Full-text search over description + notes of non-closed tickets. Supports websearch syntax: word stemming, AND/OR, \"quoted phrases\", and -negation; results are relevance-ranked. Returns up to `limit` matches (default 10). Notes are omitted from results to keep them small — fetch a match's notes with get_ticket.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, findTicketsHandler(getSession))
 
@@ -388,6 +388,10 @@ func findTicketsHandler(getSession getSessionFunc) func(context.Context, *mcp.Ca
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in FindTicketsInput) (*mcp.CallToolResult, FindTicketsOutput, error) {
 		if err := requireScope(ctx, "slowmo.read"); err != nil {
 			return nil, FindTicketsOutput{}, err
+		}
+
+		if strings.TrimSpace(in.Query) == "" {
+			return nil, FindTicketsOutput{}, &Error{Code: "invalid_input", Message: "find_tickets requires a non-empty query; use list_tickets to browse all tickets"}
 		}
 
 		if in.Limit <= 0 {
