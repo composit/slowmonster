@@ -3,6 +3,7 @@ package mcpserver_test
 import (
 	"context"
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -135,5 +136,40 @@ func TestFormatTicketDetail(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("detail missing %q\n---\n%s", want, out)
 		}
+	}
+}
+
+// TestFindTicketsHandler_EmptyQueryReturnsError verifies that the empty-query
+// guard fires before any gRPC call, so a blank or whitespace-only query is
+// rejected with an invalid_input error rather than silently returning zero rows.
+func TestFindTicketsHandler_EmptyQueryReturnsError(t *testing.T) {
+	t.Parallel()
+
+	getSession := func(context.Context) (*client.Session, error) { return &client.Session{}, nil }
+	handler := mcpserver.FindTicketsHandler(getSession)
+	ctx := mcpserver.ContextWithClaims(context.Background(), "slowmo.read")
+
+	for _, q := range []string{"", "  ", "\t"} {
+		_, _, err := handler(ctx, nil, mcpserver.FindTicketsInput{Query: q})
+		if err == nil {
+			t.Errorf("query %q: expected error for blank query, got nil", q)
+		}
+	}
+}
+
+// TestFindTicketsSchemaDescribesNonClosed asserts that the Query field's
+// jsonschema tag mentions "non-closed", documenting the behavior change from
+// the previous substring-scan (which included closed tickets) to the new
+// server-side full-text search (which excludes them).
+func TestFindTicketsSchemaDescribesNonClosed(t *testing.T) {
+	t.Parallel()
+
+	field, ok := reflect.TypeFor[mcpserver.FindTicketsInput]().FieldByName("Query")
+	if !ok {
+		t.Fatal("FindTicketsInput.Query field missing")
+	}
+
+	if tag := field.Tag.Get("jsonschema"); !strings.Contains(tag, "non-closed") {
+		t.Errorf("Query jsonschema tag %q does not mention non-closed", tag)
 	}
 }

@@ -49,6 +49,22 @@ func (s *Session) GetTicketsCtx(ctx context.Context) ([]*api.Ticket, error) {
 	return collectStream(stream)
 }
 
+// SearchTicketsCtx returns the user's non-closed tickets matching a full-text
+// query, ranked by relevance and capped at limit (0 = server default). The
+// highlighted snippets that SearchTickets computes server-side are not carried
+// over gRPC; callers that need them must query the tickets package directly.
+func (s *Session) SearchTicketsCtx(ctx context.Context, query string, limit int) ([]*api.Ticket, error) {
+	stream, err := s.tickets.GetTickets(ctx, &api.TicketQuery{
+		Search: query,
+		Limit:  int32(limit), //nolint:gosec // limit is a small positive result count, well within int32 range
+	})
+	if err != nil {
+		return nil, fmt.Errorf("there was an error connecting to the tickets API: %w", err)
+	}
+
+	return collectStream(stream)
+}
+
 // CreateTicketCtx is CreateTicket but honors the caller's context and
 // returns the server-assigned Ticket (including id, created_at, updated_at).
 func (s *Session) CreateTicketCtx(ctx context.Context, t *api.Ticket) (*api.Ticket, error) {

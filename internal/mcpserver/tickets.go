@@ -207,7 +207,7 @@ type ListTicketsOutput struct {
 
 // FindTicketsInput is the input for find_tickets.
 type FindTicketsInput struct {
-	Query string `json:"query" jsonschema:"case-insensitive substring to search in description and notes"`
+	Query string `json:"query" jsonschema:"full-text search over the description and notes of non-closed tickets; supports websearch syntax: AND/OR, quoted phrases, and -negation"`
 	Limit int    `json:"limit,omitempty" jsonschema:"max results (default 10)"`
 }
 
@@ -317,7 +317,7 @@ func registerTicketTools(s *mcp.Server, getSession getSessionFunc) {
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "find_tickets",
-		Description: "Case-insensitive substring match against ticket description + notes. Returns up to `limit` matches (default 10). Notes are omitted from results to keep them small — fetch a match's notes with get_ticket.",
+		Description: "Full-text search over description + notes of non-closed tickets. Supports websearch syntax: word stemming, AND/OR, \"quoted phrases\", and -negation; results are relevance-ranked. Returns up to `limit` matches (default 10). Notes are omitted from results to keep them small — fetch a match's notes with get_ticket.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, findTicketsHandler(getSession))
 
@@ -390,6 +390,10 @@ func findTicketsHandler(getSession getSessionFunc) func(context.Context, *mcp.Ca
 			return nil, FindTicketsOutput{}, err
 		}
 
+		if strings.TrimSpace(in.Query) == "" {
+			return nil, FindTicketsOutput{}, &Error{Code: "invalid_input", Message: "find_tickets requires a non-empty query; use list_tickets to browse all tickets"}
+		}
+
 		if in.Limit <= 0 {
 			in.Limit = defaultFindLimit
 		}
@@ -399,21 +403,14 @@ func findTicketsHandler(getSession getSessionFunc) func(context.Context, *mcp.Ca
 			return nil, FindTicketsOutput{}, internalErr(err)
 		}
 
-		all, err := sess.GetTicketsCtx(ctx)
+		matched, err := sess.SearchTicketsCtx(ctx, in.Query, in.Limit)
 		if err != nil {
 			return nil, FindTicketsOutput{}, GRPCStatusToMCPError(err)
 		}
 
-		q := strings.ToLower(in.Query)
 		out := FindTicketsOutput{}
-
-		for _, t := range all {
-			if strings.Contains(strings.ToLower(t.GetDescription()), q) || strings.Contains(strings.ToLower(t.GetNotes()), q) {
-				out.Tickets = append(out.Tickets, ticketToListItem(t))
-				if len(out.Tickets) >= in.Limit {
-					break
-				}
-			}
+		for _, t := range matched {
+			out.Tickets = append(out.Tickets, ticketToListItem(t))
 		}
 
 		return summaryResult(formatTicketList(out.Tickets)), out, nil

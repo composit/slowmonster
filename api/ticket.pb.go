@@ -196,6 +196,8 @@ func (x *Ticket) GetDueDateAnchor() int64 {
 type TicketQuery struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Search        string                 `protobuf:"bytes,2,opt,name=search,proto3" json:"search,omitempty"`
+	Limit         int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -235,6 +237,20 @@ func (x *TicketQuery) GetUserId() string {
 		return x.UserId
 	}
 	return ""
+}
+
+func (x *TicketQuery) GetSearch() string {
+	if x != nil {
+		return x.Search
+	}
+	return ""
+}
+
+func (x *TicketQuery) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
 }
 
 type TicketPriorityOrder struct {
@@ -426,9 +442,11 @@ const file_api_ticket_proto_rawDesc = "" +
 	"\x11_recurrence_countB\x12\n" +
 	"\x10_recurrence_unitB\x14\n" +
 	"\x12_start_time_anchorB\x12\n" +
-	"\x10_due_date_anchor\"&\n" +
+	"\x10_due_date_anchor\"T\n" +
 	"\vTicketQuery\x12\x17\n" +
-	"\auser_id\x18\x01 \x01(\tR\x06userId\"d\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x16\n" +
+	"\x06search\x18\x02 \x01(\tR\x06search\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"d\n" +
 	"\x13TicketPriorityOrder\x12\x1b\n" +
 	"\tticket_id\x18\x01 \x01(\tR\bticketId\x12\x1a\n" +
 	"\bpriority\x18\x02 \x01(\x03R\bpriority\x12\x14\n" +

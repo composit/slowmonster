@@ -31,6 +31,8 @@ message Ticket {
 
 message TicketQuery {
   string user_id = 1;
+  string search = 2;
+  int32 limit = 3;
 }
 
 message TicketPriorityOrder {
