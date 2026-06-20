@@ -62,6 +62,7 @@ type pageData struct {
 	TimezoneName      string
 	Title             string
 	Banner            string
+	Query             string
 	Amounts           []tickets.Amount
 	PriorityLevels    []priorityCount
 	RecoveryCodes     []string
@@ -73,9 +74,31 @@ type pageData struct {
 	Credentials       []credentials.Credential
 	PriorityRows      []priorityRow
 	Breadcrumbs       []tickets.Ticket
+	SearchResults     []searchResultView
 	RecoveryCodeCount int
 	PriorityLevel     int64
 	TimezoneIsSet     bool
+}
+
+// searchResultView is a search hit prepared for rendering: the ticket plus
+// snippet HTML with matched terms wrapped in <mark>.
+type searchResultView struct {
+	DescSnippet  template.HTML
+	NotesSnippet template.HTML
+	Ticket       tickets.Ticket
+}
+
+// highlightSnippet converts a ts_headline snippet (raw source text with
+// tickets.HighlightStart/HighlightEnd sentinels around matches) into safe HTML:
+// the whole string is HTML-escaped first, then the escaped sentinels are
+// swapped for <mark>/</mark>. This prevents source text like "<script>" from
+// being rendered as live HTML.
+func highlightSnippet(s string) template.HTML {
+	escaped := template.HTMLEscapeString(s)
+	escaped = strings.ReplaceAll(escaped, template.HTMLEscapeString(tickets.HighlightStart), "<mark>")
+	escaped = strings.ReplaceAll(escaped, template.HTMLEscapeString(tickets.HighlightEnd), "</mark>")
+
+	return template.HTML(escaped) //nolint:gosec // sentinels are the only markup; all source text is escaped above
 }
 
 func userIDFromRequest(r *http.Request) uuid.UUID {
@@ -1069,6 +1092,35 @@ func (h *handlers) setTimezone(w http.ResponseWriter, r *http.Request) {
 	}
 
 	http.Redirect(w, r, redirectTo, http.StatusSeeOther)
+}
+
+// searchPage renders the full-text search box and, when a query is present,
+// the matching non-closed tickets with highlighted snippets.
+func (h *handlers) searchPage(w http.ResponseWriter, r *http.Request) {
+	userID := userIDFromRequest(r)
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
+
+	data := pageData{Title: "Search", Query: query}
+
+	if query != "" {
+		results, err := tickets.SearchTickets(r.Context(), userID, query, 0)
+		if err != nil {
+			h.serverError(w, "searching tickets", err)
+
+			return
+		}
+
+		data.SearchResults = make([]searchResultView, len(results))
+		for i := range results {
+			data.SearchResults[i] = searchResultView{
+				Ticket:       results[i].Ticket,
+				DescSnippet:  highlightSnippet(results[i].DescSnippet),
+				NotesSnippet: highlightSnippet(results[i].NotesSnippet),
+			}
+		}
+	}
+
+	h.render(w, r, "search_page.html", data)
 }
 
 // healthz is a simple liveness check for load balancers. No auth, no DB.

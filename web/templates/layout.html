@@ -22,6 +22,7 @@ document.addEventListener('htmx:configRequest', function(event) {
       <a href="/">Tickets</a>
       <a href="/reports">Reports</a>
       <a href="/priority">Priorities</a>
+      <a href="/search">Search</a>
       <form method="POST" action="/logout" class="inline">
         <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
         <button type="submit" class="link-button">Logout</button>

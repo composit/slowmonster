@@ -182,6 +182,7 @@ func registerTicketRoutes(mux *http.ServeMux, h *handlers) {
 	mux.Handle("GET /reports/{name}", h.requireAuth(http.HandlerFunc(h.reportDetail)))
 	mux.Handle("GET /priority", h.requireAuth(http.HandlerFunc(h.prioritiesIndex)))
 	mux.Handle("GET /priority/{n}", h.requireAuth(http.HandlerFunc(h.priorityPage)))
+	mux.Handle("GET /search", h.requireAuth(http.HandlerFunc(h.searchPage)))
 }
 
 // registerPasskeyRoutes wires passkey management and sign-in routes.
