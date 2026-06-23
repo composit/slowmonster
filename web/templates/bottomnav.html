@@ -1,0 +1,16 @@
+{{define "bottomnav"}}
+<nav class="bottom-nav" aria-label="Primary">
+  <a href="/"{{if eq .ActiveNav "tickets"}} aria-current="page"{{end}} class="bottom-nav-item">
+    <span class="bottom-nav-icon" aria-hidden="true">▤</span><span class="bottom-nav-label">Tickets</span>
+  </a>
+  <a href="/reports"{{if eq .ActiveNav "reports"}} aria-current="page"{{end}} class="bottom-nav-item">
+    <span class="bottom-nav-icon" aria-hidden="true">▦</span><span class="bottom-nav-label">Reports</span>
+  </a>
+  <a href="/priority"{{if eq .ActiveNav "priorities"}} aria-current="page"{{end}} class="bottom-nav-item">
+    <span class="bottom-nav-icon" aria-hidden="true">◆</span><span class="bottom-nav-label">Priorities</span>
+  </a>
+  <a href="/search"{{if eq .ActiveNav "search"}} aria-current="page"{{end}} class="bottom-nav-item">
+    <span class="bottom-nav-icon" aria-hidden="true">⌕</span><span class="bottom-nav-label">Search</span>
+  </a>
+</nav>
+{{end}}
