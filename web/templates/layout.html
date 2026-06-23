@@ -15,51 +15,24 @@ document.addEventListener('htmx:configRequest', function(event) {
 {{end}}
 
 {{define "nav"}}
-<header>
-  <nav>
-    <a href="/" class="logo">slowmonster</a>
-    <div class="nav-links">
-      <a href="/">Tickets</a>
-      <a href="/reports">Reports</a>
-      <a href="/priority">Priorities</a>
-      <a href="/search">Search</a>
-      <form method="POST" action="/logout" class="inline">
-        <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
-        <button type="submit" class="link-button">Logout</button>
-      </form>
-    </div>
+<header class="app-header">
+  <a href="/" class="logo">slowmonster</a>
+  <h1 class="app-title">{{if .Title}}{{.Title}}{{else}}slowmonster{{end}}</h1>
+  <nav class="nav-links" aria-label="Sections">
+    <a href="/">Tickets</a>
+    <a href="/reports">Reports</a>
+    <a href="/priority">Priorities</a>
+    <a href="/search">Search</a>
   </nav>
+  <button type="button" class="header-menu-button" aria-label="Account menu"
+          onclick="document.getElementById('account-dialog').showModal()">☰</button>
 </header>
 {{end}}
 
 {{define "footer"}}
 <div id="footer">
-  <footer>
-    <button type="button" class="link-button"
-            onclick="document.getElementById('tz-dialog').showModal()">
-      Timezone: {{.TimezoneName}}
-    </button>
-  </footer>
-
-  <dialog id="tz-dialog">
-    <form method="POST" action="/settings/timezone"
-          hx-post="/settings/timezone" hx-target="#footer" hx-swap="outerHTML"
-          hx-on::after-request="document.getElementById('tz-dialog').close()">
-      <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
-      <label>Timezone
-        <select name="timezone" required>
-          {{range $z := .IANAZones}}
-          <option value="{{$z}}"{{if eq $z $.TimezoneName}} selected{{end}}>{{$z}}</option>
-          {{end}}
-        </select>
-      </label>
-      <div class="dialog-actions">
-        <button type="submit">Save</button>
-        <button type="button"
-                onclick="document.getElementById('tz-dialog').close()">Cancel</button>
-      </div>
-    </form>
-  </dialog>
+  {{template "bottomnav" .}}
+  {{template "account_menu" .}}
 
   {{if not .TimezoneIsSet}}
   <script>
