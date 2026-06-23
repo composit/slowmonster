@@ -61,6 +61,7 @@ type pageData struct {
 	UserCode          string
 	TimezoneName      string
 	Title             string
+	ActiveNav         string // "tickets" | "reports" | "priorities" | "search"; empty = no tab highlighted
 	Banner            string
 	Error             string
 	Query             string
