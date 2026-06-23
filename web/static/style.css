@@ -114,11 +114,7 @@ body {
 .page-title-desktop { display: none; } /* sticky header shows the title on mobile */
 
 /* Main */
-main {
-  max-width: var(--max-width);
-  margin: 0 auto;
-  padding: 0 1rem 2rem;
-}
+main { max-width: var(--max-width); margin: 0 auto; padding: var(--s-4) var(--s-4) var(--s-6); }
 
 /* Page header */
 .page-header {
@@ -164,12 +160,12 @@ main {
   margin: 0;
 }
 
-.ticket-list li,
-.priority-list li,
-.priorities-list li,
-.reports-list li {
+.ticket-list li, .priorities-list li, .reports-list li,
+.priority-list li {
   border-bottom: 1px solid var(--color-border);
-  padding: 0 0.5rem;
+}
+.ticket-list li, .priorities-list li, .reports-list li {
+  display: flex; align-items: center; gap: var(--s-3); min-height: 52px; padding: 0 var(--s-2);
 }
 
 .ticket-list li:first-child,
@@ -179,68 +175,27 @@ main {
   border-top: 1px solid var(--color-border);
 }
 
-/* Index lists lay their row out horizontally (name link + trailing count);
-   .priority-list stays block-flow so its ancestor path can stack above the link. */
-.ticket-list li,
-.priorities-list li,
-.reports-list li {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-/* Drag handle */
+/* drag grip: always visible on touch (no hover reveal) */
 .drag-handle {
-  cursor: grab;
-  color: var(--color-muted);
-  user-select: none;
-  touch-action: none;
-  font-size: 1.1rem;
-  line-height: 1;
-  flex-shrink: 0;
-  opacity: 0.4;
-  transition: opacity 0.15s;
+  cursor: grab; color: var(--color-muted); user-select: none; touch-action: none;
+  font-size: var(--fs-lg); line-height: 1; flex-shrink: 0; opacity: 0.6;
+  min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center;
 }
-
 .drag-handle:active { cursor: grabbing; }
-
-.ticket-list li:hover .drag-handle { opacity: 1; }
-
-.drag-ghost {
-  opacity: 0.3;
-}
+.drag-ghost { opacity: 0.3; }
 
 .ticket-list input[type="checkbox"] {
-  flex-shrink: 0;
-  width: 1.1rem;
-  height: 1.1rem;
-  cursor: pointer;
-  accent-color: var(--color-primary);
+  flex-shrink: 0; width: 22px; height: 22px; cursor: pointer; accent-color: var(--color-primary);
 }
 
 /* Row links share the ticket-row look across all four lists.
    .priority-list uses a child combinator so the rule targets only the row's
    main link, not the inline anchors inside its .ancestor-path. */
-.ticket-list a,
-.priority-list > li > a,
-.priorities-list a,
-.reports-list a {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem 0;
-  text-decoration: none;
-  color: var(--color-text);
-  flex: 1;
-  min-width: 0;
+.ticket-list a, .priority-list > li > a, .priorities-list a, .reports-list a {
+  display: flex; align-items: center; gap: var(--s-2); padding: var(--s-3) 0;
+  text-decoration: none; color: var(--color-text); flex: 1; min-width: 0; min-height: 44px;
 }
-
-.ticket-list a:hover,
-.priority-list > li > a:hover,
-.priorities-list a:hover,
-.reports-list a:hover {
-  background: var(--color-badge);
-}
+.ticket-list a:active, .priorities-list a:active, .reports-list a:active { background: var(--color-surface-2); }
 
 .ticket-description {
   flex: 1;
@@ -253,15 +208,9 @@ main {
 
 /* Badges */
 .badge {
-  display: inline-block;
-  padding: 0.15rem 0.5rem;
-  border-radius: var(--radius);
-  font-size: 0.75rem;
-  background: var(--color-badge);
-  color: var(--color-muted);
-  white-space: nowrap;
+  display: inline-block; padding: 3px var(--s-2); border-radius: var(--r-pill);
+  font-size: var(--fs-xs); font-weight: 600; background: var(--color-badge); color: var(--color-muted); white-space: nowrap;
 }
-
 .badge.priority { background: var(--color-badge-priority-bg); color: var(--color-badge-priority-tx); }
 .badge.due { background: var(--color-badge-due-bg); color: var(--color-badge-due-tx); }
 
