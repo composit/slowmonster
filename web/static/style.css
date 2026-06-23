@@ -325,6 +325,10 @@ main { max-width: var(--max-width); margin: 0 auto; padding: var(--s-4) var(--s-
   text-decoration: underline;
 }
 
+/* Report table horizontal scroll on mobile */
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.report-table { width: 100%; border-collapse: collapse; }
+
 /* Report table ticket links — can't be full rows, so just de-blue them */
 .report-table a {
   color: var(--color-text);
