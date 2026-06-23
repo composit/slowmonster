@@ -1,6 +1,6 @@
 {{define "report_detail_partial.html"}}
 <div class="page-header">
-  <h1>{{.Report.Name}}</h1>
+  <h1 class="page-title-desktop">{{.Report.Name}}</h1>
 </div>
 {{with .Executed}}
 <p class="muted">Generated {{formatDateTime .GeneratedAtPtr}}</p>
@@ -36,3 +36,5 @@
 </div>
 {{end}}
 {{end}}
+
+{{define "report_detail_swap"}}{{template "oob_title" .}}{{template "report_detail_partial.html" .}}{{end}}

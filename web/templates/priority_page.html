@@ -1,6 +1,6 @@
 {{define "priority_partial.html"}}
 <div class="page-header">
-  <h1>Priority {{.PriorityLevel}}</h1>
+  <h1 class="page-title-desktop">Priority {{.PriorityLevel}}</h1>
 </div>
 {{if .PriorityRows}}
 <ul class="priority-list">
@@ -41,3 +41,5 @@
 </body>
 </html>
 {{end}}
+
+{{define "priority_swap"}}{{template "oob_title" .}}{{template "priority_partial.html" .}}{{end}}

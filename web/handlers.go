@@ -274,7 +274,7 @@ func (h *handlers) ticketDetail(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if isHTMX(r) {
-		h.render(w, r, "ticket_detail_partial.html", data)
+		h.render(w, r, "ticket_detail_swap", data)
 
 		return
 	}

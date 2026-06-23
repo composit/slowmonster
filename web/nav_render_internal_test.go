@@ -79,3 +79,28 @@ func TestAccountMenu_HasCSRFAndActions(t *testing.T) {
 		}
 	}
 }
+
+// TestOOBTitle_EmitsSwapAttributes verifies that the oob_title define emits
+// an hx-swap-oob element with the expected id and title text, confirming the
+// out-of-band header-title mechanism works for HTMX detail swaps.
+func TestOOBTitle_EmitsSwapAttributes(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandlers(t, time.Now)
+
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", http.NoBody)
+	w := httptest.NewRecorder()
+
+	h.render(w, r, "oob_title", pageData{Title: "My Test Title"})
+	body := w.Body.String()
+
+	for _, want := range []string{
+		`hx-swap-oob="true"`,
+		`id="app-title"`,
+		`My Test Title`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected oob_title output to contain %q; got %q", want, body)
+		}
+	}
+}

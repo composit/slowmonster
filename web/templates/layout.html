@@ -17,7 +17,7 @@ document.addEventListener('htmx:configRequest', function(event) {
 {{define "nav"}}
 <header class="app-header">
   <a href="/" class="logo">slowmonster</a>
-  <h1 class="app-title">{{if .Title}}{{.Title}}{{else}}slowmonster{{end}}</h1>
+  <h1 class="app-title" id="app-title">{{if .Title}}{{.Title}}{{else}}slowmonster{{end}}</h1>
   <nav class="nav-links" aria-label="Sections">
     <a href="/">Tickets</a>
     <a href="/reports">Reports</a>
@@ -28,6 +28,8 @@ document.addEventListener('htmx:configRequest', function(event) {
           onclick="document.getElementById('account-dialog').showModal()">☰</button>
 </header>
 {{end}}
+
+{{define "oob_title"}}<h1 class="app-title" id="app-title" hx-swap-oob="true">{{if .Title}}{{.Title}}{{else}}slowmonster{{end}}</h1>{{end}}
 
 {{define "footer"}}
 <div id="footer">

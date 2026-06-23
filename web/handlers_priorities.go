@@ -89,7 +89,7 @@ func (h *handlers) priorityPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if isHTMX(r) {
-		h.render(w, r, "priority_partial.html", data)
+		h.render(w, r, "priority_swap", data)
 
 		return
 	}

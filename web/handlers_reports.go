@@ -65,7 +65,7 @@ func (h *handlers) reportDetail(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if isHTMX(r) {
-		h.render(w, r, "report_detail_partial.html", data)
+		h.render(w, r, "report_detail_swap", data)
 
 		return
 	}
