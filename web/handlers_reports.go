@@ -20,8 +20,9 @@ func (h *handlers) reportsIndex(w http.ResponseWriter, r *http.Request) {
 	}
 
 	h.render(w, r, "reports_list_page.html", pageData{
-		Title:   "Reports",
-		Reports: defs,
+		Title:     "Reports",
+		ActiveNav: "reports",
+		Reports:   defs,
 	})
 }
 
@@ -57,9 +58,10 @@ func (h *handlers) reportDetail(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := pageData{
-		Title:    def.Name,
-		Report:   def,
-		Executed: &executed,
+		Title:     def.Name,
+		ActiveNav: "reports",
+		Report:    def,
+		Executed:  &executed,
 	}
 
 	if isHTMX(r) {

@@ -34,6 +34,24 @@ func TestBottomNav_ActiveTab(t *testing.T) {
 	}
 }
 
+// TestTicketListPage_HighlightsTicketsTab is a thin end-to-end check that a
+// full page passes ActiveNav through to the bottom nav.
+func TestTicketListPage_HighlightsTicketsTab(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandlers(t, time.Now)
+
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", http.NoBody)
+	w := httptest.NewRecorder()
+
+	h.render(w, r, "ticket_list_page.html", pageData{Title: "Tickets", ActiveNav: "tickets"})
+	body := w.Body.String()
+
+	if !strings.Contains(body, `href="/" aria-current="page"`) {
+		t.Fatalf("expected Tickets tab current on ticket list page; got %q", body)
+	}
+}
+
 // TestAccountMenu_HasCSRFAndActions verifies the account sheet keeps the CSRF
 // token and exposes Logout, the timezone form, and the account links.
 func TestAccountMenu_HasCSRFAndActions(t *testing.T) {

@@ -41,6 +41,7 @@ func (h *handlers) prioritiesIndex(w http.ResponseWriter, r *http.Request) {
 
 	h.render(w, r, "priorities_list_page.html", pageData{
 		Title:          "Priorities",
+		ActiveNav:      "priorities",
 		PriorityLevels: levels,
 	})
 }
@@ -82,6 +83,7 @@ func (h *handlers) priorityPage(w http.ResponseWriter, r *http.Request) {
 
 	data := pageData{
 		Title:         "Priority",
+		ActiveNav:     "priorities",
 		PriorityLevel: level,
 		PriorityRows:  rows,
 	}
