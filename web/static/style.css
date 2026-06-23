@@ -515,3 +515,27 @@ main { max-width: var(--max-width); margin: 0 auto; padding: var(--s-4) var(--s-
 .sheet-links { display: flex; flex-direction: column; gap: var(--s-2); }
 .sheet-links a { color: var(--color-primary); text-decoration: none; min-height: 44px; display: flex; align-items: center; }
 .sheet-form { display: flex; flex-direction: column; gap: var(--s-2); }
+
+@media (min-width: 640px) {
+  body { padding-top: 0; padding-bottom: 0; }
+
+  /* header becomes a centered top nav */
+  .app-header {
+    position: static; height: auto; max-width: var(--max-width);
+    margin: 0 auto; padding: var(--s-4); box-shadow: none;
+    background: var(--color-bg); gap: var(--s-5);
+  }
+  .app-header .logo { display: block; }
+  .app-title { display: none; }                 /* page provides its own h1 */
+  .app-header .nav-links { display: flex; gap: var(--s-4); align-items: center; }
+  .app-header .nav-links a { color: var(--color-muted); text-decoration: none; }
+  .app-header .nav-links a:hover { color: var(--color-text); }
+
+  .bottom-nav, .fab { display: none; }           /* no mobile chrome on desktop */
+  .new-inline { display: inline-flex; }          /* inline New button returns */
+  .page-title-desktop { display: block; }
+
+  /* account sheet becomes a centered modal */
+  .sheet[open] { inset: 0; display: flex; align-items: center; justify-content: center; }
+  .sheet-body { max-width: 420px; border-radius: var(--r-lg); border: 1px solid var(--color-border); }
+}
