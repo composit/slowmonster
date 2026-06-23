@@ -8,7 +8,7 @@
 <body>
   {{template "nav" .}}
   <main>
-    <h1>Recovery codes</h1>
+    <h1 class="page-title-desktop">Recovery codes</h1>
     <p>You have <strong>{{.RecoveryCodeCount}}</strong> unused recovery codes.</p>
     <form method="POST" action="/recovery-codes/regenerate" onsubmit="return confirm('Regenerate? This invalidates all existing codes.');">
       <input type="hidden" name="_csrf" value="{{.CSRFToken}}">

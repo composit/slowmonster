@@ -61,6 +61,7 @@ type pageData struct {
 	UserCode          string
 	TimezoneName      string
 	Title             string
+	ActiveNav         string // "tickets" | "reports" | "priorities" | "search"; empty = no tab highlighted
 	Banner            string
 	Error             string
 	Query             string
@@ -212,6 +213,7 @@ func (h *handlers) rootTickets(w http.ResponseWriter, r *http.Request) {
 
 	h.render(w, r, "ticket_list_page.html", pageData{
 		Title:       "Tickets",
+		ActiveNav:   "tickets",
 		Tickets:     openTix,
 		ChildCounts: childCounts,
 	})
@@ -263,6 +265,7 @@ func (h *handlers) ticketDetail(w http.ResponseWriter, r *http.Request) {
 
 	data := pageData{
 		Title:       ticket.Description,
+		ActiveNav:   "tickets",
 		Ticket:      ticket,
 		Tickets:     openChildren,
 		ChildCounts: childCounts,
@@ -271,7 +274,7 @@ func (h *handlers) ticketDetail(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if isHTMX(r) {
-		h.render(w, r, "ticket_detail_partial.html", data)
+		h.render(w, r, "ticket_detail_swap", data)
 
 		return
 	}
@@ -282,7 +285,7 @@ func (h *handlers) ticketDetail(w http.ResponseWriter, r *http.Request) {
 // newTicketForm renders the create ticket form.
 func (h *handlers) newTicketForm(w http.ResponseWriter, r *http.Request) {
 	parentID := r.URL.Query().Get("parent_id")
-	h.render(w, r, "ticket_form.html", pageData{Title: "New Ticket", ParentID: parentID})
+	h.render(w, r, "ticket_form.html", pageData{Title: "New Ticket", ActiveNav: "tickets", ParentID: parentID})
 }
 
 // applyTicketFormValues populates ticket fields from the request form. It caps
@@ -404,10 +407,11 @@ func (h *handlers) editTicketForm(w http.ResponseWriter, r *http.Request) {
 	})
 
 	h.render(w, r, "ticket_form.html", pageData{
-		Title:   "Edit Ticket",
-		Ticket:  ticket,
-		Times:   times,
-		Amounts: amounts,
+		Title:     "Edit Ticket",
+		ActiveNav: "tickets",
+		Ticket:    ticket,
+		Times:     times,
+		Amounts:   amounts,
 	})
 }
 
@@ -1149,7 +1153,7 @@ func (h *handlers) searchPage(w http.ResponseWriter, r *http.Request) {
 	userID := userIDFromRequest(r)
 	query := strings.TrimSpace(r.URL.Query().Get("q"))
 
-	data := pageData{Title: "Search", Query: query}
+	data := pageData{Title: "Search", ActiveNav: "search", Query: query}
 
 	if query != "" {
 		results, err := tickets.SearchTickets(r.Context(), userID, query, 0)

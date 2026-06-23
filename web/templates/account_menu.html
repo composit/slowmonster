@@ -1,0 +1,35 @@
+{{define "account_menu"}}
+<dialog id="account-dialog" class="sheet">
+  <div class="sheet-body">
+    <h2 class="sheet-title">Account</h2>
+
+    <nav class="sheet-links">
+      <a href="/passkeys">Passkeys</a>
+      <a href="/recovery-codes">Recovery codes</a>
+    </nav>
+
+    <form method="POST" action="/settings/timezone"
+          hx-post="/settings/timezone" hx-target="#footer" hx-swap="outerHTML"
+          hx-on::after-request="document.getElementById('account-dialog').close()"
+          class="sheet-form">
+      <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+      <label>Timezone
+        <select name="timezone" required>
+          {{range $z := .IANAZones}}
+          <option value="{{$z}}"{{if eq $z $.TimezoneName}} selected{{end}}>{{$z}}</option>
+          {{end}}
+        </select>
+      </label>
+      <button type="submit" class="button">Save timezone</button>
+    </form>
+
+    <form method="POST" action="/logout" class="sheet-form">
+      <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+      <button type="submit" class="button danger">Log out</button>
+    </form>
+
+    <button type="button" class="button secondary"
+            onclick="document.getElementById('account-dialog').close()">Close</button>
+  </div>
+</dialog>
+{{end}}

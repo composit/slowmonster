@@ -29,7 +29,7 @@
 
 <article class="ticket-detail">
   <div class="ticket-header">
-    <h1>{{.Ticket.Description}}</h1>
+    <h1 class="page-title-desktop">{{.Ticket.Description}}</h1>
     <div class="ticket-actions">
       <a href="/tickets/{{.Ticket.ID}}/edit" class="button secondary">Edit</a>
     </div>
@@ -66,3 +66,5 @@
   </section>
 </article>
 {{end}}
+
+{{define "ticket_detail_swap"}}{{template "oob_title" .}}{{template "ticket_detail_partial.html" .}}{{end}}

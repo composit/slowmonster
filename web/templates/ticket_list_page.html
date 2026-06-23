@@ -10,9 +10,10 @@
   <main>
     {{template "running_banner" .}}
     <div class="page-header">
-      <h1>Tickets</h1>
-      <a href="/tickets/new" class="button">New Ticket</a>
+      <h1 class="page-title-desktop">Tickets</h1>
+      <a href="/tickets/new" class="button new-inline">New Ticket</a>
     </div>
+    {{template "fab" (dict "Href" "/tickets/new" "Label" "New ticket")}}
     {{template "ticket_list" .}}
   </main>
   {{template "footer" .}}
