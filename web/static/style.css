@@ -57,6 +57,11 @@ body {
   padding-bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom));
 }
 
+/* Pre-auth pages (login, activate, recover) render no fixed header or bottom
+   nav, so the body chrome padding is wasted space and causes .login-page's
+   min-height: 100dvh to overflow the viewport, breaking vertical centering. */
+body:has(.login-page) { padding-top: 0; padding-bottom: 0; }
+
 :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
