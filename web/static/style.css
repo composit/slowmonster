@@ -1,21 +1,46 @@
-/* slowmonster web — minimal stylesheet */
+/* slowmonster web — Deep Dark, mobile-first */
 
 :root {
-  --color-bg: #121212;
-  --color-surface: #1e1e1e;
-  --color-text: #e0e0e0;
-  --color-muted: #9a9a9a;
-  --color-border: #333;
-  --color-primary: #5b9bf5;
-  --color-primary-hover: #4a8ae6;
-  --color-danger: #ef5350;
-  --color-danger-hover: #e53935;
-  --color-badge: #2a2a2a;
-  --color-badge-due: #3d2e00;
-  --color-badge-priority: #1a2744;
-  --color-running: #0f2e1a;
-  --radius: 6px;
+  /* palette */
+  --color-bg: #0e0f11;
+  --color-surface: #16181c;
+  --color-surface-2: #1d2025;
+  --color-text: #e9eaec;
+  --color-muted: #8b9098;
+  --color-border: #23262c;
+  --color-primary: #3b82f6;
+  --color-primary-hover: #2f6fe0;
+  --color-danger: #f0564a;
+  --color-danger-hover: #e0463b;
+  --color-badge: #1d2025;
+  --color-badge-due-bg: #3a2c00;
+  --color-badge-due-tx: #f5c451;
+  --color-badge-priority-bg: #16263f;
+  --color-badge-priority-tx: #7fb0ff;
+  --color-running-bg: #103024;
+  --color-running-tx: #4ade80;
+  --focus-ring: rgba(59, 130, 246, 0.5);
+
+  /* spacing scale (4px base) */
+  --s-1: 4px;  --s-2: 8px;  --s-3: 12px;
+  --s-4: 16px; --s-5: 24px; --s-6: 32px;
+
+  /* type scale */
+  --fs-xs: 12px; --fs-sm: 14px; --fs-base: 16px;
+  --fs-lg: 18px; --fs-xl: 22px; --fs-2xl: 28px;
+
+  /* radii */
+  --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-pill: 999px;
+  --radius: var(--r-sm); /* back-compat alias for existing rules */
+
+  /* layout */
   --max-width: 720px;
+  --header-h: 56px;
+  --bottom-nav-h: 60px;
+
+  /* elevation */
+  --shadow-1: 0 1px 2px rgba(0,0,0,.3);
+  --shadow-fab: 0 8px 20px rgba(59,130,246,.5);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -25,7 +50,17 @@ body {
   background: var(--color-bg);
   color: var(--color-text);
   margin: 0;
+  font-size: var(--fs-base);
   line-height: 1.5;
+  /* room for the fixed header + bottom nav on mobile */
+  padding-top: var(--header-h);
+  padding-bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom));
+}
+
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
 }
 
 /* Nav */
@@ -222,8 +257,8 @@ main {
   white-space: nowrap;
 }
 
-.badge.priority { background: var(--color-badge-priority); color: #93bbfc; }
-.badge.due { background: var(--color-badge-due); color: #fbbf24; }
+.badge.priority { background: var(--color-badge-priority-bg); color: var(--color-badge-priority-tx); }
+.badge.due { background: var(--color-badge-due-bg); color: var(--color-badge-due-tx); }
 
 /* Ticket detail */
 .ticket-detail h1 {
@@ -557,7 +592,7 @@ dialog .dialog-actions {
 .running-banner {
   margin: 0 0 1rem;
   padding: 0.5rem 0.75rem;
-  background: var(--color-running);
+  background: var(--color-running-bg);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   display: flex;
