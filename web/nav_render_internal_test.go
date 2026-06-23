@@ -33,3 +33,29 @@ func TestBottomNav_ActiveTab(t *testing.T) {
 		}
 	}
 }
+
+// TestAccountMenu_HasCSRFAndActions verifies the account sheet keeps the CSRF
+// token and exposes Logout, the timezone form, and the account links.
+func TestAccountMenu_HasCSRFAndActions(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandlers(t, time.Now)
+
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", http.NoBody)
+	w := httptest.NewRecorder()
+
+	h.render(w, r, "account_menu", pageData{})
+	body := w.Body.String()
+
+	for _, want := range []string{
+		`name="_csrf"`,
+		`action="/logout"`,
+		`action="/settings/timezone"`,
+		`href="/passkeys"`,
+		`href="/recovery-codes"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected account menu to contain %q; got %q", want, body)
+		}
+	}
+}
