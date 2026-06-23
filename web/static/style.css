@@ -131,24 +131,16 @@ main { max-width: var(--max-width); margin: 0 auto; padding: var(--s-4) var(--s-
 
 /* Buttons */
 .button {
-  display: inline-block;
-  padding: 0.5rem 1rem;
-  background: var(--color-primary);
-  color: #fff;
-  border: none;
-  border-radius: var(--radius);
-  text-decoration: none;
-  font: inherit;
-  font-size: 0.875rem;
-  cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: 0 var(--s-4);
+  background: var(--color-primary); color: #fff; border: none; border-radius: var(--r-md);
+  font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; text-decoration: none;
 }
-
 .button:hover { background: var(--color-primary-hover); }
-.button.secondary { background: var(--color-border); color: var(--color-text); }
-.button.secondary:hover { background: #444; }
+.button.secondary { background: var(--color-surface-2); color: var(--color-text); }
 .button.danger { background: var(--color-danger); }
 .button.danger:hover { background: var(--color-danger-hover); }
-.button.small { padding: 0.3rem 0.7rem; font-size: 0.8rem; }
+.button.small { min-height: 36px; padding: 0 var(--s-3); font-size: var(--fs-xs); }
 
 /* Ticket list (and the report/priority lists that share its row style) */
 .ticket-list,
@@ -267,8 +259,7 @@ main { max-width: var(--max-width); margin: 0 auto; padding: var(--s-4) var(--s-
 }
 
 .timer-running {
-  color: #4ade80;
-  font-size: 0.875rem;
+  font-size: var(--fs-sm);
   flex: 1;
 }
 
@@ -356,24 +347,19 @@ main { max-width: var(--max-width); margin: 0 auto; padding: var(--s-4) var(--s-
 
 .ticket-form label {
   display: block;
-  margin-top: 1rem;
-  margin-bottom: 0.25rem;
-  font-size: 0.875rem;
+  margin-top: var(--s-4);
+  margin-bottom: var(--s-1);
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--color-muted);
 }
 
-.ticket-form input[type="text"],
-.ticket-form input[type="number"],
-.ticket-form textarea {
-  width: 100%;
-  padding: 0.5rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  font: inherit;
-  font-size: 0.95rem;
-  background: var(--color-surface);
-  color: var(--color-text);
+.ticket-form input[type="text"], .ticket-form input[type="number"], .ticket-form textarea,
+.login-card input, .row input[type="datetime-local"], .row input[type="number"],
+.sheet select {
+  width: 100%; padding: var(--s-3); border: 1px solid var(--color-border);
+  border-radius: var(--r-md); font: inherit; font-size: var(--fs-base);
+  background: var(--color-surface-2); color: var(--color-text);
 }
 
 .ticket-form textarea {
@@ -382,60 +368,46 @@ main { max-width: var(--max-width); margin: 0 auto; padding: var(--s-4) var(--s-
 
 .form-actions {
   display: flex;
-  gap: 0.5rem;
-  margin-top: 1.5rem;
+  gap: var(--s-2);
+  margin-top: var(--s-5);
 }
 
 /* Login */
-.login-page {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 100vh;
-}
+.login-page { display: flex; justify-content: center; align-items: center; min-height: 100dvh; }
 
 .login-card {
   width: 100%;
   max-width: 360px;
-  padding: 2rem;
+  padding: var(--s-5);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--r-md);
 }
 
 .login-card h1 {
-  margin: 0 0 1.5rem;
-  font-size: 1.5rem;
+  margin: 0 0 var(--s-5);
+  font-size: var(--fs-xl);
   text-align: center;
 }
 
 .login-card label {
   display: block;
-  margin-top: 1rem;
-  margin-bottom: 0.25rem;
-  font-size: 0.875rem;
+  margin-top: var(--s-4);
+  margin-bottom: var(--s-1);
+  font-size: var(--fs-sm);
   font-weight: 600;
-}
-
-.login-card input {
-  width: 100%;
-  padding: 0.5rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  font: inherit;
-  background: var(--color-surface);
-  color: var(--color-text);
 }
 
 .login-card button {
   width: 100%;
-  margin-top: 1.5rem;
-  padding: 0.6rem;
+  margin-top: var(--s-5);
+  min-height: 44px;
   background: var(--color-primary);
   color: #fff;
   border: none;
-  border-radius: var(--radius);
+  border-radius: var(--r-md);
   font: inherit;
+  font-size: var(--fs-base);
   cursor: pointer;
 }
 
@@ -443,13 +415,13 @@ main { max-width: var(--max-width); margin: 0 auto; padding: var(--s-4) var(--s-
 
 /* Error */
 .error {
-  padding: 0.5rem 0.75rem;
-  margin-bottom: 1rem;
+  padding: var(--s-2) var(--s-3);
+  margin-bottom: var(--s-4);
   background: #2d1515;
   border: 1px solid #5c2020;
-  border-radius: var(--radius);
+  border-radius: var(--r-sm);
   color: var(--color-danger);
-  font-size: 0.875rem;
+  font-size: var(--fs-sm);
 }
 
 /* Empty state */
@@ -460,100 +432,51 @@ main { max-width: var(--max-width); margin: 0 auto; padding: var(--s-4) var(--s-
 
 /* Times and Amounts sections on edit ticket */
 .row-section {
-  margin-top: 2rem;
+  margin-top: var(--s-6);
 }
 
 .row-section h2 {
-  font-size: 1rem;
+  font-size: var(--fs-base);
   font-weight: 600;
-  margin-bottom: 0.5rem;
+  margin-bottom: var(--s-2);
 }
 
 .row-list {
-  margin-top: 0.75rem;
+  margin-top: var(--s-3);
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: var(--s-2);
 }
 
 .row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--s-2);
   align-items: center;
-  padding: 0.5rem;
+  padding: var(--s-2);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--r-sm);
   background: var(--color-surface);
-}
-
-.row input[type="datetime-local"],
-.row input[type="number"] {
-  padding: 0.35rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  font: inherit;
-  font-size: 0.9rem;
-  background: var(--color-bg, var(--color-surface));
-  color: var(--color-text);
 }
 
 .row-empty {
   color: var(--color-muted);
-  font-size: 0.875rem;
-  margin: 0.5rem 0 0;
-}
-
-footer {
-  margin-top: 2rem;
-  padding: 1rem 0;
-  border-top: 1px solid var(--color-border);
-  text-align: center;
-  color: var(--color-muted);
-  font-size: 0.875rem;
-}
-
-dialog {
-  background: var(--color-surface);
-  color: var(--color-text);
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
-  padding: 1.5rem;
-  min-width: 320px;
-}
-
-dialog::backdrop {
-  background: rgba(0, 0, 0, 0.6);
-}
-
-dialog form {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-dialog .dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
+  font-size: var(--fs-sm);
+  margin: var(--s-2) 0 0;
 }
 
 /* Running timers banner — top of every authenticated full page */
 .running-banner {
-  margin: 0 0 1rem;
-  padding: 0.5rem 0.75rem;
-  background: var(--color-running-bg);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
+  margin: 0 0 var(--s-4); padding: var(--s-3); background: var(--color-running-bg);
+  border: 1px solid var(--color-border); border-radius: var(--r-md);
+  display: flex; flex-direction: column; gap: var(--s-2);
 }
+.timer-running, .running-banner-since { color: var(--color-running-tx); }
 
 .running-banner-row {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--s-3);
 }
 
 .running-banner-link {
@@ -571,7 +494,20 @@ dialog .dialog-actions {
 }
 
 .running-banner-since {
-  color: var(--color-muted);
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   white-space: nowrap;
 }
+
+/* Account sheet (mobile: bottom sheet; desktop override in a later task) */
+.sheet { border: none; padding: 0; background: transparent; max-width: 100%; width: 100%; }
+.sheet::backdrop { background: rgba(0,0,0,.6); }
+.sheet[open] { position: fixed; inset: auto 0 0 0; margin: 0; }
+.sheet-body {
+  background: var(--color-surface); border-top: 1px solid var(--color-border);
+  border-radius: var(--r-lg) var(--r-lg) 0 0; padding: var(--s-5) var(--s-4) calc(var(--s-5) + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; gap: var(--s-4);
+}
+.sheet-title { margin: 0; font-size: var(--fs-lg); }
+.sheet-links { display: flex; flex-direction: column; gap: var(--s-2); }
+.sheet-links a { color: var(--color-primary); text-decoration: none; min-height: 44px; display: flex; align-items: center; }
+.sheet-form { display: flex; flex-direction: column; gap: var(--s-2); }
