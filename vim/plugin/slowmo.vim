@@ -3,6 +3,9 @@
 "
 " Install by adding this directory to your runtimepath:
 "   set runtimepath+=~/path/to/slowmonster/vim
+"
+" The plugin runs a bare `slowmo`, so it honors SLOWMO_CONFIG (config file path)
+" and other SLOWMO_* overrides from the environment vim was launched in.
 
 if exists('g:loaded_slowmo')
   finish

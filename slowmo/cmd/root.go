@@ -59,7 +59,7 @@ func NewRootCmd() *cobra.Command {
 		PersistentPostRunE: closeAppConn,
 	}
 
-	cmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default is $XDG_CONFIG_HOME/slowmo/config.yaml)")
+	cmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default is $XDG_CONFIG_HOME/slowmo/config.yaml; overrides $SLOWMO_CONFIG)")
 	cmd.PersistentFlags().BoolVarP(&verbose, "verbose", "v", false, "enable verbose logging")
 
 	cmd.AddCommand(
@@ -140,25 +140,8 @@ func initApp(ctx context.Context, cfgFile string, verbose bool) (*App, error) {
 
 	u := ui.NewTerminal(editorName, time.Local) //nolint:gosmopolitan // default to local timezone
 
-	if cfgFile != "" {
-		viper.SetConfigFile(cfgFile)
-	} else {
-		configHome := os.Getenv("XDG_CONFIG_HOME")
-		if configHome == "" {
-			home, err := os.UserHomeDir()
-			if err != nil {
-				return nil, fmt.Errorf("failed to get home dir: %w", err)
-			}
-
-			configHome = home + "/.config"
-		}
-
-		viper.AddConfigPath(configHome + "/slowmo")
-		viper.AddConfigPath(".")
-		viper.SetConfigName("config")
-
-		viper.SetEnvPrefix("slowmo")
-		viper.AutomaticEnv()
+	if err := locateConfig(cfgFile); err != nil {
+		return nil, err
 	}
 
 	if err := viper.ReadInConfig(); err == nil {
@@ -184,6 +167,42 @@ func initApp(ctx context.Context, cfgFile string, verbose bool) (*App, error) {
 		Client: apiClient,
 		UI:     u,
 	}, nil
+}
+
+// locateConfig wires up env-var overrides and tells viper where to find the
+// config file. Precedence: --config flag > $SLOWMO_CONFIG > XDG search paths.
+func locateConfig(cfgFile string) error {
+	// Env-var overrides apply regardless of how the config file is located.
+	viper.SetEnvPrefix("slowmo")
+	viper.AutomaticEnv()
+
+	// Read $SLOWMO_CONFIG directly (not via viper) because the path is needed to
+	// bootstrap config loading, mirroring the XDG_CONFIG_HOME lookup below.
+	if cfgFile == "" {
+		cfgFile = os.Getenv("SLOWMO_CONFIG")
+	}
+
+	if cfgFile != "" {
+		viper.SetConfigFile(cfgFile)
+
+		return nil
+	}
+
+	configHome := os.Getenv("XDG_CONFIG_HOME")
+	if configHome == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return fmt.Errorf("failed to get home dir: %w", err)
+		}
+
+		configHome = home + "/.config"
+	}
+
+	viper.AddConfigPath(configHome + "/slowmo")
+	viper.AddConfigPath(".")
+	viper.SetConfigName("config")
+
+	return nil
 }
 
 func getLocation(locStr string) (*time.Location, error) {
