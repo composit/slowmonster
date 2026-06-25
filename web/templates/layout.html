@@ -11,6 +11,13 @@ document.addEventListener('htmx:configRequest', function(event) {
   var meta = document.querySelector('meta[name="csrf-token"]');
   if (meta) event.detail.headers['X-CSRF-Token'] = meta.getAttribute('content');
 });
+document.addEventListener('htmx:beforeSwap', function(event) {
+  var status = event.detail.xhr.status;
+  if (status === 422 || status === 500) {
+    event.detail.shouldSwap = true;
+    event.detail.isError = false; // we render the error inline; suppress console noise
+  }
+});
 </script>
 {{end}}
 

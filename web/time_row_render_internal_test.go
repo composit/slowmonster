@@ -96,3 +96,24 @@ func TestTimeRow_ErrorMarker(t *testing.T) {
 		t.Errorf("error row must remain editable; got %q", body)
 	}
 }
+
+// TestHead_AllowsErrorSwap verifies the head template installs the global
+// htmx:beforeSwap hook so 422/500 fragment bodies are swapped in (HTMX
+// discards non-2xx by default).
+func TestHead_AllowsErrorSwap(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandlers(t, time.Now)
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", http.NoBody)
+	w := httptest.NewRecorder()
+	h.render(w, r, "head", pageData{})
+	body := w.Body.String()
+
+	if !strings.Contains(body, "htmx:beforeSwap") {
+		t.Fatalf("expected global htmx:beforeSwap hook in head; got %q", body)
+	}
+
+	if !strings.Contains(body, "shouldSwap") {
+		t.Fatalf("expected shouldSwap opt-in for error statuses; got %q", body)
+	}
+}
