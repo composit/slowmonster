@@ -715,6 +715,14 @@ func (h *handlers) renderStatus(w http.ResponseWriter, r *http.Request, status i
 		data.RunningTimers = loadRunningTimers(r.Context(), userID)
 	}
 
+	// Mark error fragments as swappable so the global htmx:beforeSwap hook opts
+	// them in (HTMX discards non-2xx by default). Scoped to this header so it
+	// only affects fragments rendered here, not every app-wide 500 (e.g.
+	// serverError's bare text) that would otherwise clobber a live hx-target.
+	if status >= http.StatusBadRequest {
+		w.Header().Set("X-Inline-Feedback", "1")
+	}
+
 	w.WriteHeader(status)
 
 	h.renderWithLoc(w, name, data, loc, isSet)

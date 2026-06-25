@@ -99,8 +99,9 @@ func TestTimeRow_ErrorMarker(t *testing.T) {
 }
 
 // TestHead_AllowsErrorSwap verifies the head template installs the global
-// htmx:beforeSwap hook so 422/500 fragment bodies are swapped in (HTMX
-// discards non-2xx by default).
+// htmx:beforeSwap hook so opted-in error fragments are swapped in (HTMX
+// discards non-2xx by default), gated on the X-Inline-Feedback header so
+// other app-wide 500s are left untouched.
 func TestHead_AllowsErrorSwap(t *testing.T) {
 	t.Parallel()
 
@@ -115,6 +116,10 @@ func TestHead_AllowsErrorSwap(t *testing.T) {
 	}
 
 	if !strings.Contains(body, "shouldSwap") {
-		t.Fatalf("expected shouldSwap opt-in for error statuses; got %q", body)
+		t.Fatalf("expected shouldSwap opt-in for error fragments; got %q", body)
+	}
+
+	if !strings.Contains(body, "X-Inline-Feedback") {
+		t.Fatalf("expected the hook to gate on the X-Inline-Feedback header; got %q", body)
 	}
 }

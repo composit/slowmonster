@@ -12,8 +12,10 @@ document.addEventListener('htmx:configRequest', function(event) {
   if (meta) event.detail.headers['X-CSRF-Token'] = meta.getAttribute('content');
 });
 document.addEventListener('htmx:beforeSwap', function(event) {
-  var status = event.detail.xhr.status;
-  if (status === 422 || status === 500) {
+  // Only swap non-2xx responses that explicitly opt in via X-Inline-Feedback
+  // (set by renderStatus). This keeps app-wide 500s (serverError's bare text)
+  // from clobbering their hx-target; only intentional inline-error fragments swap.
+  if (event.detail.xhr.getResponseHeader('X-Inline-Feedback')) {
     event.detail.shouldSwap = true;
     event.detail.isError = false; // we render the error inline; suppress console noise
   }

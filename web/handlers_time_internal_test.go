@@ -49,6 +49,10 @@ func TestUpdateTime_MissingStartReturns422(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rr.Code, http.StatusUnprocessableEntity)
 	}
 
+	if got := rr.Header().Get("X-Inline-Feedback"); got != "1" {
+		t.Errorf("X-Inline-Feedback = %q, want %q so HTMX swaps the error in", got, "1")
+	}
+
 	body := rr.Body.String()
 	if !strings.Contains(body, "started_at is required") {
 		t.Errorf("expected inline error message; got %q", body)
