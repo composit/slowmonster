@@ -938,7 +938,7 @@ func (h *handlers) createTime(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.render(w, r, "time_row.html", pageData{Time: created})
+	h.render(w, r, "time_row.html", pageData{Time: created, Saved: true})
 }
 
 // updateTime saves changes to started_at and ended_at on a time record.
