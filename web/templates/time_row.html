@@ -10,14 +10,22 @@
     hx-post="/times/{{.Time.ID}}"
     hx-include="closest .row"
     hx-target="#time-{{.Time.ID}}"
-    hx-swap="outerHTML">
+    hx-swap="outerHTML"
+    hx-disabled-elt="this"
+    hx-indicator="#time-{{.Time.ID}}-saving">
     Save
   </button>
+  <span id="time-{{.Time.ID}}-saving" class="htmx-indicator time-saving">Saving…</span>
   <button type="button" class="button danger small"
     hx-delete="/times/{{.Time.ID}}"
     hx-target="#time-{{.Time.ID}}"
     hx-swap="outerHTML">
     Delete
   </button>
+  {{if .Error}}
+    <span class="error time-feedback" role="alert">{{.Error}}</span>
+  {{else if .Saved}}
+    <span class="save-ok time-feedback" role="status">Saved ✓</span>
+  {{end}}
 </div>
 {{end}}

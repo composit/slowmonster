@@ -12,6 +12,7 @@
   --color-primary-hover: #2f6fe0;
   --color-danger: #f0564a;
   --color-danger-hover: #e0463b;
+  --color-success: #3ba55d;
   --color-badge: #1d2025;
   --color-badge-due-bg: #3a2c00;
   --color-badge-due-tx: #f5c451;
@@ -431,6 +432,25 @@ main { max-width: var(--max-width); margin: 0 auto; padding: var(--s-4) var(--s-
   border-radius: var(--r-sm);
   color: var(--color-danger);
   font-size: var(--fs-sm);
+}
+
+.time-feedback { margin-left: var(--s-2); font-size: var(--fs-sm); }
+
+.time-saving { color: var(--color-muted); font-size: var(--fs-sm); }
+
+/* Transient success marker: hold, then fade. No JS/timers. */
+.save-ok {
+  color: var(--color-success);
+  animation: saveOkFade 2s ease forwards;
+}
+
+@keyframes saveOkFade {
+  0%, 70% { opacity: 1; }
+  100%    { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .save-ok { animation: none; }
 }
 
 /* Empty state */

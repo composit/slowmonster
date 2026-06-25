@@ -20,6 +20,7 @@ import (
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/auth"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/credentials"
+	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/devicecodes"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/keys"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/oauth"
@@ -81,6 +82,7 @@ type pageData struct {
 	RecoveryCodeCount int
 	PriorityLevel     int64
 	TimezoneIsSet     bool
+	Saved             bool
 }
 
 // searchResultView is a search hit prepared for rendering: the ticket plus
@@ -686,8 +688,18 @@ func (h *handlers) reorderTickets(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-//nolint:gocritic // hugeParam: pageData is passed by value so render can augment its own copy (CSRFToken, RunningTimers) without mutating callers.
+//nolint:gocritic // hugeParam: pageData is passed by value to keep callers passing literals.
 func (h *handlers) render(w http.ResponseWriter, r *http.Request, name string, data pageData) {
+	h.renderStatus(w, r, http.StatusOK, name, data)
+}
+
+// renderStatus renders name at the given HTTP status. It performs all header
+// mutations (CSRF cookie) BEFORE WriteHeader, then writes the template body.
+// Used for non-2xx fragment responses (validation/server errors) that HTMX
+// must still swap in.
+//
+//nolint:gocritic // hugeParam: pageData is passed by value to mirror render and keep callers passing literals.
+func (h *handlers) renderStatus(w http.ResponseWriter, r *http.Request, status int, name string, data pageData) {
 	if data.CSRFToken == "" {
 		data.CSRFToken = h.ensureCSRFTokenForReq(w, r)
 	}
@@ -702,6 +714,16 @@ func (h *handlers) render(w http.ResponseWriter, r *http.Request, name string, d
 	if userID, ok := r.Context().Value(keys.UserID{}).(uuid.UUID); ok {
 		data.RunningTimers = loadRunningTimers(r.Context(), userID)
 	}
+
+	// Mark error fragments as swappable so the global htmx:beforeSwap hook opts
+	// them in (HTMX discards non-2xx by default). Scoped to this header so it
+	// only affects fragments rendered here, not every app-wide 500 (e.g.
+	// serverError's bare text) that would otherwise clobber a live hx-target.
+	if status >= http.StatusBadRequest {
+		w.Header().Set("X-Inline-Feedback", "1")
+	}
+
+	w.WriteHeader(status)
 
 	h.renderWithLoc(w, name, data, loc, isSet)
 }
@@ -823,6 +845,12 @@ func getRunningTime(r *http.Request, userID, ticketID uuid.UUID) *tickets.Time {
 // the top of the banner. Errors are logged and swallowed: a stale or missing
 // banner must not 500 the underlying page.
 func loadRunningTimers(ctx context.Context, userID uuid.UUID) []tickets.Time {
+	// In production the pool is always set at startup; guard nil so render
+	// paths (e.g. validation fragments) stay safe when no DB is wired up.
+	if database.Pool == nil {
+		return nil
+	}
+
 	times, err := tickets.GetTimesByUserID(ctx, userID, &tickets.TimeQuery{
 		UserID:    userID,
 		OmitEnded: true,
@@ -918,7 +946,7 @@ func (h *handlers) createTime(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.render(w, r, "time_row.html", pageData{Time: created})
+	h.render(w, r, "time_row.html", pageData{Time: created, Saved: true})
 }
 
 // updateTime saves changes to started_at and ended_at on a time record.
@@ -938,15 +966,22 @@ func (h *handlers) updateTime(w http.ResponseWriter, r *http.Request) {
 	loc := locFromRequest(r)
 
 	startedAt := parseFormDateTime(r.FormValue("started_at"), loc)
+	endedAt := parseFormDateTime(r.FormValue("ended_at"), loc)
+
 	if startedAt == nil {
-		http.Error(w, "started_at is required", http.StatusBadRequest)
+		h.renderStatus(w, r, http.StatusUnprocessableEntity, "time_row.html", pageData{
+			Time:  &tickets.Time{ID: timeID, StartedAt: startedAt, EndedAt: endedAt},
+			Error: "started_at is required",
+		})
 
 		return
 	}
 
-	endedAt := parseFormDateTime(r.FormValue("ended_at"), loc)
 	if endedAt != nil && !endedAt.After(*startedAt) {
-		http.Error(w, "ended_at must be after started_at", http.StatusBadRequest)
+		h.renderStatus(w, r, http.StatusUnprocessableEntity, "time_row.html", pageData{
+			Time:  &tickets.Time{ID: timeID, StartedAt: startedAt, EndedAt: endedAt},
+			Error: "ended_at must be after started_at",
+		})
 
 		return
 	}
@@ -963,12 +998,16 @@ func (h *handlers) updateTime(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		h.serverError(w, "updating time", err)
+		slog.ErrorContext(r.Context(), "updating time", "error", err)
+		h.renderStatus(w, r, http.StatusInternalServerError, "time_row.html", pageData{
+			Time:  &tickets.Time{ID: timeID, StartedAt: startedAt, EndedAt: endedAt},
+			Error: "Couldn't save — try again",
+		})
 
 		return
 	}
 
-	h.render(w, r, "time_row.html", pageData{Time: updated})
+	h.render(w, r, "time_row.html", pageData{Time: updated, Saved: true})
 }
 
 // deleteTime removes a time record. Responds 204; HTMX swaps the row out.
