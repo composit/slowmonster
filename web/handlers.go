@@ -20,6 +20,7 @@ import (
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/auth"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/credentials"
+	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/devicecodes"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/keys"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/oauth"
@@ -836,6 +837,12 @@ func getRunningTime(r *http.Request, userID, ticketID uuid.UUID) *tickets.Time {
 // the top of the banner. Errors are logged and swallowed: a stale or missing
 // banner must not 500 the underlying page.
 func loadRunningTimers(ctx context.Context, userID uuid.UUID) []tickets.Time {
+	// In production the pool is always set at startup; guard nil so render
+	// paths (e.g. validation fragments) stay safe when no DB is wired up.
+	if database.Pool == nil {
+		return nil
+	}
+
 	times, err := tickets.GetTimesByUserID(ctx, userID, &tickets.TimeQuery{
 		UserID:    userID,
 		OmitEnded: true,
@@ -951,15 +958,22 @@ func (h *handlers) updateTime(w http.ResponseWriter, r *http.Request) {
 	loc := locFromRequest(r)
 
 	startedAt := parseFormDateTime(r.FormValue("started_at"), loc)
+	endedAt := parseFormDateTime(r.FormValue("ended_at"), loc)
+
 	if startedAt == nil {
-		http.Error(w, "started_at is required", http.StatusBadRequest)
+		h.renderStatus(w, r, http.StatusUnprocessableEntity, "time_row.html", pageData{
+			Time:  &tickets.Time{ID: timeID, StartedAt: startedAt, EndedAt: endedAt},
+			Error: "started_at is required",
+		})
 
 		return
 	}
 
-	endedAt := parseFormDateTime(r.FormValue("ended_at"), loc)
 	if endedAt != nil && !endedAt.After(*startedAt) {
-		http.Error(w, "ended_at must be after started_at", http.StatusBadRequest)
+		h.renderStatus(w, r, http.StatusUnprocessableEntity, "time_row.html", pageData{
+			Time:  &tickets.Time{ID: timeID, StartedAt: startedAt, EndedAt: endedAt},
+			Error: "ended_at must be after started_at",
+		})
 
 		return
 	}
@@ -976,12 +990,16 @@ func (h *handlers) updateTime(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		h.serverError(w, "updating time", err)
+		slog.ErrorContext(r.Context(), "updating time", "error", err)
+		h.renderStatus(w, r, http.StatusInternalServerError, "time_row.html", pageData{
+			Time:  &tickets.Time{ID: timeID, StartedAt: startedAt, EndedAt: endedAt},
+			Error: "Couldn't save — try again",
+		})
 
 		return
 	}
 
-	h.render(w, r, "time_row.html", pageData{Time: updated})
+	h.render(w, r, "time_row.html", pageData{Time: updated, Saved: true})
 }
 
 // deleteTime removes a time record. Responds 204; HTMX swaps the row out.
