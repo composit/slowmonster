@@ -11,10 +11,11 @@
     hx-include="closest .row"
     hx-target="#time-{{.Time.ID}}"
     hx-swap="outerHTML"
-    hx-disabled-elt="this">
+    hx-disabled-elt="this"
+    hx-indicator="#time-{{.Time.ID}}-saving">
     Save
   </button>
-  <span class="htmx-indicator time-saving" aria-live="polite">Saving…</span>
+  <span id="time-{{.Time.ID}}-saving" class="htmx-indicator time-saving">Saving…</span>
   <button type="button" class="button danger small"
     hx-delete="/times/{{.Time.ID}}"
     hx-target="#time-{{.Time.ID}}"

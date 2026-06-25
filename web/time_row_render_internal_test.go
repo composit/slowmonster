@@ -43,6 +43,10 @@ func TestTimeRow_AlwaysRendersInFlightControls(t *testing.T) {
 	if !strings.Contains(body, "htmx-indicator") {
 		t.Errorf("expected htmx-indicator class on the in-flight marker; got %q", body)
 	}
+
+	if !strings.Contains(body, `hx-indicator="#time-`) {
+		t.Errorf("expected hx-indicator wiring the button to the per-row saving span; got %q", body)
+	}
 }
 
 // TestTimeRow_SavedMarker verifies the transient success marker renders only
