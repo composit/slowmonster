@@ -12,6 +12,7 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
 
+//nolint:gocritic // hugeParam: pageData is passed by value to mirror render and let callers pass struct literals.
 func renderTimeRow(t *testing.T, data pageData) string {
 	t.Helper()
 
