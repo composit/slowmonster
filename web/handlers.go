@@ -81,6 +81,7 @@ type pageData struct {
 	RecoveryCodeCount int
 	PriorityLevel     int64
 	TimezoneIsSet     bool
+	Saved             bool
 }
 
 // searchResultView is a search hit prepared for rendering: the ticket plus
@@ -686,8 +687,18 @@ func (h *handlers) reorderTickets(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-//nolint:gocritic // hugeParam: pageData is passed by value so render can augment its own copy (CSRFToken, RunningTimers) without mutating callers.
+//nolint:gocritic // hugeParam: pageData is passed by value to keep callers passing literals.
 func (h *handlers) render(w http.ResponseWriter, r *http.Request, name string, data pageData) {
+	h.renderStatus(w, r, http.StatusOK, name, data)
+}
+
+// renderStatus renders name at the given HTTP status. It performs all header
+// mutations (CSRF cookie) BEFORE WriteHeader, then writes the template body.
+// Used for non-2xx fragment responses (validation/server errors) that HTMX
+// must still swap in.
+//
+//nolint:gocritic // hugeParam: pageData is passed by value to mirror render and keep callers passing literals.
+func (h *handlers) renderStatus(w http.ResponseWriter, r *http.Request, status int, name string, data pageData) {
 	if data.CSRFToken == "" {
 		data.CSRFToken = h.ensureCSRFTokenForReq(w, r)
 	}
@@ -702,6 +713,8 @@ func (h *handlers) render(w http.ResponseWriter, r *http.Request, name string, d
 	if userID, ok := r.Context().Value(keys.UserID{}).(uuid.UUID); ok {
 		data.RunningTimers = loadRunningTimers(r.Context(), userID)
 	}
+
+	w.WriteHeader(status)
 
 	h.renderWithLoc(w, name, data, loc, isSet)
 }
