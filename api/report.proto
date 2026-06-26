@@ -5,8 +5,13 @@ option go_package = "git.sr.ht/~mr_mattr/slowmonster/api";
 service ReportServ {
   rpc CreateReport(CreateReportRequest) returns (Report) {}
   rpc ListReports(ListReportsRequest) returns (Reports) {}
+  rpc GetReport(GetReportRequest) returns (Report) {}
+  rpc UpdateReport(UpdateReportRequest) returns (Report) {}
   rpc DeleteReport(DeleteReportRequest) returns (DeleteReportResponse) {}
   rpc RunReports(RunReportsRequest) returns (ExecutedReports) {}
+  rpc AddReportEntry(AddReportEntryRequest) returns (ReportEntry) {}
+  rpc UpdateReportEntry(UpdateReportEntryRequest) returns (ReportEntry) {}
+  rpc DeleteReportEntry(DeleteReportEntryRequest) returns (DeleteReportEntryResponse) {}
 }
 
 message CreateReportRequest {
@@ -21,6 +26,35 @@ message DeleteReportRequest {
 }
 
 message DeleteReportResponse {}
+
+message GetReportRequest {
+  string name = 1;
+}
+
+message UpdateReportRequest {
+  string name = 1;
+  string new_name = 2;
+}
+
+message AddReportEntryRequest {
+  string report_name = 1;
+  ReportEntry entry = 2;  // entry.id is ignored on input; server assigns it
+}
+
+message UpdateReportEntryRequest {
+  string id = 1;
+  optional string ticket_id = 2;
+  optional string metric = 3;
+  optional string style = 4;
+  optional int32 period_weeks = 5;
+  optional double goal = 6;
+}
+
+message DeleteReportEntryRequest {
+  string id = 1;
+}
+
+message DeleteReportEntryResponse {}
 
 message RunReportsRequest {}
 

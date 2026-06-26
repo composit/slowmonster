@@ -19,4 +19,5 @@ func RegisterAll(s *mcp.Server, getSession func(ctx context.Context) (*client.Se
 	registerTicketTools(s, getSession)
 	registerTimeTools(s, getSession)
 	registerAmountTools(s, getSession)
+	registerReportTools(s, getSession)
 }

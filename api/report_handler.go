@@ -110,6 +110,145 @@ func (s *Server) RunReports(ctx context.Context, _ *RunReportsRequest) (*Execute
 	return &ExecutedReports{Reports: out}, nil
 }
 
+// GetReport returns a single report by name for the calling user.
+func (s *Server) GetReport(ctx context.Context, req *GetReportRequest) (*Report, error) {
+	userID, err := getUserIDFromContext(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("getting user ID: %w", err)
+	}
+
+	rep, err := reports.GetByName(ctx, userID, req.GetName())
+	if err != nil {
+		if errors.Is(err, reports.ErrNotFound) {
+			return nil, status.Errorf(codes.NotFound, "%v", err)
+		}
+
+		return nil, fmt.Errorf("getting report: %w", err)
+	}
+
+	return reportToProto(rep), nil
+}
+
+// UpdateReport renames a report for the calling user.
+func (s *Server) UpdateReport(ctx context.Context, req *UpdateReportRequest) (*Report, error) {
+	userID, err := getUserIDFromContext(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("getting user ID: %w", err)
+	}
+
+	rep, err := reports.Rename(ctx, userID, req.GetName(), req.GetNewName())
+	if err != nil {
+		switch {
+		case errors.Is(err, reports.ErrNotFound):
+			return nil, status.Errorf(codes.NotFound, "%v", err)
+		case errors.Is(err, reports.ErrInvalidName):
+			return nil, status.Errorf(codes.InvalidArgument, "%v", err)
+		case errors.Is(err, reports.ErrDuplicateName):
+			return nil, status.Errorf(codes.AlreadyExists, "%v", err)
+		}
+
+		return nil, fmt.Errorf("renaming report: %w", err)
+	}
+
+	return reportToProto(rep), nil
+}
+
+// AddReportEntry appends a new entry to an existing report.
+func (s *Server) AddReportEntry(ctx context.Context, req *AddReportEntryRequest) (*ReportEntry, error) {
+	userID, err := getUserIDFromContext(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("getting user ID: %w", err)
+	}
+
+	entry, err := protoEntryToInternal(req.GetEntry())
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "%v", err)
+	}
+
+	added, err := reports.AddEntry(ctx, userID, req.GetReportName(), entry)
+	if err != nil {
+		switch {
+		case errors.Is(err, reports.ErrNotFound):
+			return nil, status.Errorf(codes.NotFound, "%v", err)
+		case errors.Is(err, reports.ErrTicketNotOwned):
+			return nil, status.Errorf(codes.InvalidArgument, "%v", err)
+		}
+
+		return nil, fmt.Errorf("adding entry: %w", err)
+	}
+
+	return entryToProto(added), nil
+}
+
+// UpdateReportEntry applies a partial update to a single report entry.
+func (s *Server) UpdateReportEntry(ctx context.Context, req *UpdateReportEntryRequest) (*ReportEntry, error) {
+	userID, err := getUserIDFromContext(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("getting user ID: %w", err)
+	}
+
+	entryID, err := uuid.Parse(req.GetId())
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "parsing entry id: %v", err)
+	}
+
+	patch := reports.EntryPatch{
+		Metric:      req.Metric,
+		Style:       req.Style,
+		PeriodWeeks: req.PeriodWeeks,
+		Goal:        req.Goal,
+	}
+
+	if req.TicketId != nil {
+		ticketID, errParse := uuid.Parse(req.GetTicketId())
+		if errParse != nil {
+			return nil, status.Errorf(codes.InvalidArgument, "parsing ticket id: %v", errParse)
+		}
+
+		patch.TicketID = &ticketID
+	}
+
+	updated, err := reports.UpdateEntry(ctx, userID, entryID, patch)
+	if err != nil {
+		switch {
+		case errors.Is(err, reports.ErrNotFound):
+			return nil, status.Errorf(codes.NotFound, "%v", err)
+		case errors.Is(err, reports.ErrTicketNotOwned),
+			errors.Is(err, reports.ErrInvalidMetric),
+			errors.Is(err, reports.ErrInvalidStyle),
+			errors.Is(err, reports.ErrInvalidPeriodWeeks):
+			return nil, status.Errorf(codes.InvalidArgument, "%v", err)
+		}
+
+		return nil, fmt.Errorf("updating entry: %w", err)
+	}
+
+	return entryToProto(updated), nil
+}
+
+// DeleteReportEntry removes a single report entry by id.
+func (s *Server) DeleteReportEntry(ctx context.Context, req *DeleteReportEntryRequest) (*DeleteReportEntryResponse, error) {
+	userID, err := getUserIDFromContext(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("getting user ID: %w", err)
+	}
+
+	entryID, err := uuid.Parse(req.GetId())
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "parsing entry id: %v", err)
+	}
+
+	if err := reports.DeleteEntry(ctx, userID, entryID); err != nil {
+		if errors.Is(err, reports.ErrNotFound) {
+			return nil, status.Errorf(codes.NotFound, "%v", err)
+		}
+
+		return nil, fmt.Errorf("deleting entry: %w", err)
+	}
+
+	return &DeleteReportEntryResponse{}, nil
+}
+
 func protoEntryToInternal(p *ReportEntry) (reports.Entry, error) {
 	ticketID, err := uuid.Parse(p.GetTicketId())
 	if err != nil {
@@ -157,6 +296,17 @@ func reportToProto(r *reports.Report) *Report {
 	}
 
 	return out
+}
+
+func entryToProto(e *reports.Entry) *ReportEntry {
+	return &ReportEntry{
+		Id:          e.ID.String(),
+		TicketId:    e.TicketID.String(),
+		Metric:      e.Metric,
+		Style:       e.Style,
+		PeriodWeeks: e.PeriodWeeks,
+		Goal:        e.Goal,
+	}
 }
 
 func executedToProto(e *reports.Executed) *ExecutedReport {
