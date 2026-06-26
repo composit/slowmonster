@@ -370,3 +370,82 @@ func AddEntry(ctx context.Context, userID uuid.UUID, reportName string, e Entry)
 
 	return &inserted, nil
 }
+
+// EntryPatch is a partial update to a report entry. Nil fields are left
+// unchanged. TicketID, if set, must reference a ticket owned by the user.
+type EntryPatch struct {
+	TicketID    *uuid.UUID
+	Metric      *string
+	Style       *string
+	PeriodWeeks *int32
+	Goal        *float64
+}
+
+// validatePatch validates any changed metric/style/period_weeks and re-checks
+// ticket ownership only when TicketID changes. Nil fields are skipped.
+func validatePatch(ctx context.Context, userID uuid.UUID, p EntryPatch) error {
+	if p.Metric != nil {
+		if err := ValidateMetric(*p.Metric); err != nil {
+			return err
+		}
+	}
+
+	if p.Style != nil {
+		if err := ValidateStyle(*p.Style); err != nil {
+			return err
+		}
+	}
+
+	if p.PeriodWeeks != nil {
+		if err := ValidatePeriodWeeks(*p.PeriodWeeks); err != nil {
+			return err
+		}
+	}
+
+	if p.TicketID != nil {
+		if err := checkTicketOwnership(ctx, userID, []Entry{{TicketID: *p.TicketID}}); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// UpdateEntry applies a partial update to a single report entry, scoped to
+// userID via the entry's parent report. Validates any changed metric/style/
+// period_weeks and re-checks ticket ownership only when TicketID changes.
+// Returns ErrNotFound if the entry is not owned by userID.
+func UpdateEntry(ctx context.Context, userID, entryID uuid.UUID, p EntryPatch) (*Entry, error) {
+	if err := validatePatch(ctx, userID, p); err != nil {
+		return nil, err
+	}
+
+	row := database.Pool.QueryRow(ctx,
+		`UPDATE report_entries e SET
+			ticket_id    = COALESCE(@ticket_id, e.ticket_id),
+			metric       = COALESCE(@metric, e.metric),
+			style        = COALESCE(@style, e.style),
+			period_weeks = COALESCE(@period_weeks, e.period_weeks),
+			goal         = COALESCE(@goal, e.goal)
+		FROM reports r
+		WHERE e.id = @id AND e.report_id = r.id AND r.user_id = @user_id
+		RETURNING e.id, e.report_id, e.ticket_id, e."order", e.metric, e.style, e.period_weeks, e.goal, e.created_at, e.updated_at`,
+		pgx.NamedArgs{
+			"id": entryID, "user_id": userID,
+			"ticket_id": p.TicketID, "metric": p.Metric, "style": p.Style,
+			"period_weeks": p.PeriodWeeks, "goal": p.Goal,
+		})
+
+	var updated Entry
+	if err := row.Scan(&updated.ID, &updated.ReportID, &updated.TicketID, &updated.Order,
+		&updated.Metric, &updated.Style, &updated.PeriodWeeks, &updated.Goal,
+		&updated.CreatedAt, &updated.UpdatedAt); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, fmt.Errorf("%w: entry %s", ErrNotFound, entryID)
+		}
+
+		return nil, fmt.Errorf("updating entry: %w", err)
+	}
+
+	return &updated, nil
+}

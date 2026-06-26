@@ -176,3 +176,71 @@ func TestAddEntryTicketNotOwned(t *testing.T) {
 		t.Errorf("got %v want ErrTicketNotOwned", err)
 	}
 }
+
+func TestUpdateEntry(t *testing.T) {
+	ctx := context.Background()
+	setupDB(ctx, t)
+
+	userID, _, rep := makeReport(ctx, t, "update-entry")
+	entryID := rep.Entries[0].ID
+
+	newGoal := 42.0
+	newStyle := "average"
+
+	got, err := reports.UpdateEntry(ctx, userID, entryID, reports.EntryPatch{
+		Goal:  &newGoal,
+		Style: &newStyle,
+	})
+	if err != nil {
+		t.Fatalf("update entry: %v", err)
+	}
+
+	if got.Goal != newGoal {
+		t.Errorf("goal: got %v want %v", got.Goal, newGoal)
+	}
+
+	if got.Style != newStyle {
+		t.Errorf("style: got %q want %q", got.Style, newStyle)
+	}
+
+	// Unspecified fields are unchanged.
+	if got.Metric != "time" {
+		t.Errorf("metric changed unexpectedly: %q", got.Metric)
+	}
+}
+
+func TestUpdateEntryNotOwned(t *testing.T) {
+	ctx := context.Background()
+	setupDB(ctx, t)
+
+	_, _, rep := makeReport(ctx, t, "update-entry-not-owned")
+	goal := 1.0
+
+	if _, err := reports.UpdateEntry(ctx, uuid.New(), rep.Entries[0].ID, reports.EntryPatch{Goal: &goal}); !errors.Is(err, reports.ErrNotFound) {
+		t.Errorf("got %v want ErrNotFound", err)
+	}
+}
+
+func TestUpdateEntryInvalidMetric(t *testing.T) {
+	ctx := context.Background()
+	setupDB(ctx, t)
+
+	userID, _, rep := makeReport(ctx, t, "update-entry-bad-metric")
+	bad := "bogus"
+
+	if _, err := reports.UpdateEntry(ctx, userID, rep.Entries[0].ID, reports.EntryPatch{Metric: &bad}); !errors.Is(err, reports.ErrInvalidMetric) {
+		t.Errorf("got %v want ErrInvalidMetric", err)
+	}
+}
+
+func TestUpdateEntryTicketNotOwned(t *testing.T) {
+	ctx := context.Background()
+	setupDB(ctx, t)
+
+	userID, _, rep := makeReport(ctx, t, "update-entry-bad-ticket")
+	other := uuid.New()
+
+	if _, err := reports.UpdateEntry(ctx, userID, rep.Entries[0].ID, reports.EntryPatch{TicketID: &other}); !errors.Is(err, reports.ErrTicketNotOwned) {
+		t.Errorf("got %v want ErrTicketNotOwned", err)
+	}
+}
