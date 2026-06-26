@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"log/slog"
 	"os"
@@ -17,10 +18,17 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/internal/migrations"
 )
 
+// configFileEnv is the environment variable used to set an explicit config file path.
+const configFileEnv = "SLOWMOSRV_CONFIG_FILE"
+
 func main() {
 	ctx := context.Background()
 
-	config, err := dbConfig(ctx)
+	configFile := flag.String("config", "", "path to the config file (overrides the default search paths; falls back to $"+configFileEnv+")")
+
+	flag.Parse()
+
+	config, err := dbConfig(ctx, resolveConfigFile(*configFile))
 	if err != nil {
 		slog.ErrorContext(ctx, "failed getting db config", "error", err)
 		os.Exit(1)
@@ -44,8 +52,8 @@ func main() {
 	}
 }
 
-func dbConfig(ctx context.Context) (*database.Config, error) {
-	if err := getConfig(ctx); err != nil {
+func dbConfig(ctx context.Context, configFile string) (*database.Config, error) {
+	if err := getConfig(ctx, configFile); err != nil {
 		return &database.Config{}, err
 	}
 
@@ -60,17 +68,42 @@ func dbConfig(ctx context.Context) (*database.Config, error) {
 	}, nil
 }
 
-func getConfig(ctx context.Context) error {
+// resolveConfigFile picks the explicit config file path: the -config flag takes
+// precedence, falling back to the SLOWMOSRV_CONFIG_FILE env var.
+func resolveConfigFile(flagValue string) string {
+	if flagValue != "" {
+		return flagValue
+	}
+
+	return os.Getenv(configFileEnv)
+}
+
+func getConfig(ctx context.Context, configFile string) error {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return fmt.Errorf("failed to get home dir: %w", err)
 	}
 
+	viper.SetEnvPrefix("slowmosrv")
+	viper.AutomaticEnv()
+
+	if configFile != "" {
+		// An explicit config file was requested; a read failure is fatal because
+		// the operator clearly intended to load this file.
+		viper.SetConfigFile(configFile)
+
+		if errRead := viper.ReadInConfig(); errRead != nil {
+			return fmt.Errorf("failed to read config file %q: %w", configFile, errRead)
+		}
+
+		slog.InfoContext(ctx, "using config file", "path", viper.ConfigFileUsed())
+
+		return nil
+	}
+
 	viper.AddConfigPath(home)
 	viper.AddConfigPath(".")
 	viper.SetConfigName(".slowmosrv")
-	viper.SetEnvPrefix("slowmosrv")
-	viper.AutomaticEnv()
 
 	if errRead := viper.ReadInConfig(); errRead == nil {
 		slog.InfoContext(ctx, "using config file", "path", viper.ConfigFileUsed())

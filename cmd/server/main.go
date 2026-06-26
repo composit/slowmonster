@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"log/slog"
 	"net"
@@ -25,12 +26,19 @@ import (
 // defaultHTTPPort is the default port for the HTTP web frontend.
 const defaultHTTPPort = 8080
 
+// configFileEnv is the environment variable used to set an explicit config file path.
+const configFileEnv = "SLOWMOSRV_CONFIG_FILE"
+
 func main() {
 	ctx := context.Background()
 
 	slog.SetDefault(slog.New(logging.NewContextHandler(slog.NewTextHandler(os.Stdout, nil))))
 
-	c, err := dbConfig(ctx)
+	configFile := flag.String("config", "", "path to the config file (overrides the default search paths; falls back to $"+configFileEnv+")")
+
+	flag.Parse()
+
+	c, err := dbConfig(ctx, resolveConfigFile(*configFile))
 	if err != nil {
 		slog.ErrorContext(ctx, "failed to build database configuration", "error", err)
 		os.Exit(1)
@@ -186,8 +194,8 @@ func runServers(ctx context.Context, grpcServer *grpc.Server, lis net.Listener, 
 	return nil
 }
 
-func dbConfig(ctx context.Context) (*database.Config, error) {
-	if err := getConfig(ctx); err != nil {
+func dbConfig(ctx context.Context, configFile string) (*database.Config, error) {
+	if err := getConfig(ctx, configFile); err != nil {
 		return &database.Config{}, err
 	}
 
@@ -202,7 +210,17 @@ func dbConfig(ctx context.Context) (*database.Config, error) {
 	}, nil
 }
 
-func getConfig(ctx context.Context) error {
+// resolveConfigFile picks the explicit config file path: the -config flag takes
+// precedence, falling back to the SLOWMOSRV_CONFIG_FILE env var.
+func resolveConfigFile(flagValue string) string {
+	if flagValue != "" {
+		return flagValue
+	}
+
+	return os.Getenv(configFileEnv)
+}
+
+func getConfig(ctx context.Context, configFile string) error {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return fmt.Errorf("failed to get home dir: %w", err)
@@ -217,11 +235,26 @@ func getConfig(ctx context.Context) error {
 	viper.SetDefault("private_key_file", configHome+"/slowmonster/keys/private.pem")
 	viper.SetDefault("public_key_file", configHome+"/slowmonster/keys/public.pem")
 
+	viper.SetEnvPrefix("slowmosrv")
+	viper.AutomaticEnv()
+
+	if configFile != "" {
+		// An explicit config file was requested; a read failure is fatal because
+		// the operator clearly intended to load this file.
+		viper.SetConfigFile(configFile)
+
+		if errRead := viper.ReadInConfig(); errRead != nil {
+			return fmt.Errorf("failed to read config file %q: %w", configFile, errRead)
+		}
+
+		slog.InfoContext(ctx, "using config file", "path", viper.ConfigFileUsed())
+
+		return nil
+	}
+
 	viper.AddConfigPath(home)
 	viper.AddConfigPath(".")
 	viper.SetConfigName(".slowmosrv")
-	viper.SetEnvPrefix("slowmosrv")
-	viper.AutomaticEnv()
 
 	// only use the config file if there was no error, otherwise, default to env vars
 	if errRead := viper.ReadInConfig(); errRead == nil {
