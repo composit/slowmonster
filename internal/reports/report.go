@@ -305,3 +305,68 @@ func Rename(ctx context.Context, userID uuid.UUID, oldName, newName string) (*Re
 
 	return &r, nil
 }
+
+// AddEntry appends a new entry to an existing report owned by userID. The
+// caller must have validated e.Metric, e.Style, e.PeriodWeeks. Ticket
+// ownership is enforced here. The new entry is ordered after all existing
+// entries. e.ID and e.Order on input are ignored; the server assigns them.
+// Returns ErrNotFound if the report does not exist, ErrTicketNotOwned if the
+// ticket is not owned by userID.
+func AddEntry(ctx context.Context, userID uuid.UUID, reportName string, e Entry) (*Entry, error) {
+	if err := checkTicketOwnership(ctx, userID, []Entry{e}); err != nil {
+		return nil, err
+	}
+
+	tx, err := database.Pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin tx: %w", err)
+	}
+
+	defer func() {
+		if rbErr := tx.Rollback(ctx); rbErr != nil && !errors.Is(rbErr, pgx.ErrTxClosed) {
+			slog.WarnContext(ctx, "reports: rollback failed", "error", rbErr)
+		}
+	}()
+
+	var reportID uuid.UUID
+	if err = tx.QueryRow(ctx,
+		`SELECT id FROM reports WHERE user_id = @user_id AND name = @name`,
+		pgx.NamedArgs{"user_id": userID, "name": reportName}).Scan(&reportID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, fmt.Errorf("%w: %q", ErrNotFound, reportName)
+		}
+
+		return nil, fmt.Errorf("looking up report: %w", err)
+	}
+
+	var nextOrder float64
+	if err = tx.QueryRow(ctx,
+		`SELECT COALESCE(MAX("order"), -1) + 1 FROM report_entries WHERE report_id = @report_id`,
+		pgx.NamedArgs{"report_id": reportID}).Scan(&nextOrder); err != nil {
+		return nil, fmt.Errorf("computing next order: %w", err)
+	}
+
+	entryID := uuid.Must(uuid.NewV7())
+
+	row := tx.QueryRow(ctx,
+		`INSERT INTO report_entries (id, report_id, ticket_id, "order", metric, style, period_weeks, goal)
+		VALUES (@id, @report_id, @ticket_id, @order, @metric, @style, @period_weeks, @goal)
+		RETURNING id, report_id, ticket_id, "order", metric, style, period_weeks, goal, created_at, updated_at`,
+		pgx.NamedArgs{
+			"id": entryID, "report_id": reportID, "ticket_id": e.TicketID, "order": nextOrder,
+			"metric": e.Metric, "style": e.Style, "period_weeks": e.PeriodWeeks, "goal": e.Goal,
+		})
+
+	var inserted Entry
+	if err = row.Scan(&inserted.ID, &inserted.ReportID, &inserted.TicketID, &inserted.Order,
+		&inserted.Metric, &inserted.Style, &inserted.PeriodWeeks, &inserted.Goal,
+		&inserted.CreatedAt, &inserted.UpdatedAt); err != nil {
+		return nil, fmt.Errorf("inserting entry: %w", err)
+	}
+
+	if err = tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit: %w", err)
+	}
+
+	return &inserted, nil
+}

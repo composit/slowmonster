@@ -113,3 +113,66 @@ func TestRenameInvalidName(t *testing.T) {
 		t.Errorf("got %v want ErrInvalidName", err)
 	}
 }
+
+func TestAddEntry(t *testing.T) {
+	ctx := context.Background()
+	setupDB(ctx, t)
+
+	userID, _, _ := makeReport(ctx, t, "add-entry")
+
+	tk2, err := tickets.CreateTicket(ctx, userID, &tickets.Ticket{Description: "second ticket"})
+	if err != nil {
+		t.Fatalf("create ticket: %v", err)
+	}
+
+	got, err := reports.AddEntry(ctx, userID, "add-entry", reports.Entry{
+		TicketID: tk2.ID, Metric: "amount", Style: "average", PeriodWeeks: 4, Goal: 10,
+	})
+	if err != nil {
+		t.Fatalf("add entry: %v", err)
+	}
+
+	if got.ID == (uuid.UUID{}) {
+		t.Error("expected server-assigned entry id")
+	}
+
+	// New line appends after the existing one (order strictly greater).
+	rep, err := reports.GetByName(ctx, userID, "add-entry")
+	if err != nil {
+		t.Fatalf("get report: %v", err)
+	}
+
+	if len(rep.Entries) != 2 {
+		t.Fatalf("entries: got %d want 2", len(rep.Entries))
+	}
+
+	if rep.Entries[1].Order <= rep.Entries[0].Order {
+		t.Errorf("new entry order %v not greater than %v", rep.Entries[1].Order, rep.Entries[0].Order)
+	}
+}
+
+func TestAddEntryReportNotFound(t *testing.T) {
+	ctx := context.Background()
+	setupDB(ctx, t)
+
+	userID, tk, _ := makeReport(ctx, t, "add-entry-missing-anchor")
+
+	if _, err := reports.AddEntry(ctx, userID, "no-such-report", reports.Entry{
+		TicketID: tk, Metric: "time", Style: "total", PeriodWeeks: 1, Goal: 1,
+	}); !errors.Is(err, reports.ErrNotFound) {
+		t.Errorf("got %v want ErrNotFound", err)
+	}
+}
+
+func TestAddEntryTicketNotOwned(t *testing.T) {
+	ctx := context.Background()
+	setupDB(ctx, t)
+
+	userID, _, _ := makeReport(ctx, t, "add-entry-bad-ticket")
+
+	if _, err := reports.AddEntry(ctx, userID, "add-entry-bad-ticket", reports.Entry{
+		TicketID: uuid.New(), Metric: "time", Style: "total", PeriodWeeks: 1, Goal: 1,
+	}); !errors.Is(err, reports.ErrTicketNotOwned) {
+		t.Errorf("got %v want ErrTicketNotOwned", err)
+	}
+}
