@@ -21,7 +21,7 @@ import (
 
 const (
 	defaultAPIURL      = "https://slowmo.sh"
-	defaultAPIPort     = 443
+	defaultAPIPort     = 8443
 	defaultEditor      = "vim"
 	defaultHTTPBaseURL = "https://slowmonster.com"
 )

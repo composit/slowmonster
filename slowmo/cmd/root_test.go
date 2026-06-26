@@ -127,8 +127,8 @@ func TestInitAppUsesDefaultCLIConfig(t *testing.T) {
 		t.Errorf("api_url default = %q, want %q", got, "https://slowmo.sh")
 	}
 
-	if got := viper.GetInt("api_port"); got != 443 {
-		t.Errorf("api_port default = %d, want %d", got, 443)
+	if got := viper.GetInt("api_port"); got != 8443 {
+		t.Errorf("api_port default = %d, want %d", got, 8443)
 	}
 
 	if got := viper.GetString("http_base_url"); got != "https://slowmonster.com" {
