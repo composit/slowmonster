@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -71,6 +72,48 @@ func executedToDTO(e *api.ExecutedReport) ExecutedReportDTO {
 	}
 
 	return out
+}
+
+// formatRunReports renders executed reports as readable, multi-line text for
+// the MCP result's Content block. Clients that surface only Content — notably
+// the Claude.ai connector — read this and nothing else, so the evaluated
+// values must live here, not just in the structured output.
+func formatRunReports(reports []ExecutedReportDTO) string {
+	if len(reports) == 0 {
+		return "ran 0 reports"
+	}
+
+	var b strings.Builder
+	fmt.Fprintf(&b, "ran %d reports\n", len(reports))
+
+	for i := range reports {
+		r := &reports[i]
+		fmt.Fprintf(&b, "%s (generated %s)\n", r.Name, r.GeneratedAt)
+
+		for j := range r.Lines {
+			l := &r.Lines[j]
+			fmt.Fprintf(&b, "  %s\t%s\t%s\t%dw\tvalue %.2f\tgoal %.2f\n",
+				l.TicketDescription, l.Metric, l.Style, l.PeriodWeeks, l.Value, l.Goal)
+		}
+	}
+
+	return strings.TrimRight(b.String(), "\n")
+}
+
+// formatReportDetail renders a report definition and its lines for get_report's
+// Content block. The per-line id is included because the model needs it to
+// target update_report_line / delete_report_line.
+func formatReportDetail(d *ReportDTO) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s (%d lines)\n", d.Name, len(d.Lines))
+
+	for i := range d.Lines {
+		l := &d.Lines[i]
+		fmt.Fprintf(&b, "  id %s\tticket %s\t%s\t%s\t%dw\tgoal %.2f\n",
+			l.ID, l.TicketID, l.Metric, l.Style, l.PeriodWeeks, l.Goal)
+	}
+
+	return strings.TrimRight(b.String(), "\n")
 }
 
 // ListReportsInput is the input for list_reports.
@@ -283,7 +326,7 @@ func getReportHandler(getSession getSessionFunc) func(context.Context, *mcp.Call
 
 		dto := reportToDTO(r)
 
-		return summaryResult(fmt.Sprintf("%s (%d lines)", dto.Name, len(dto.Lines))), GetReportOutput{Report: dto}, nil
+		return summaryResult(formatReportDetail(&dto)), GetReportOutput{Report: dto}, nil
 	}
 }
 
@@ -308,7 +351,7 @@ func runReportsHandler(getSession getSessionFunc) func(context.Context, *mcp.Cal
 			out.Reports = append(out.Reports, executedToDTO(e))
 		}
 
-		return summaryResult(fmt.Sprintf("ran %d reports", len(out.Reports))), out, nil
+		return summaryResult(formatRunReports(out.Reports)), out, nil
 	}
 }
 

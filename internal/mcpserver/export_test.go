@@ -61,3 +61,9 @@ func RegisterReportTools(s *mcp.Server, getSession getSessionFunc) {
 
 // ReportToDTO exposes reportToDTO for external tests.
 func ReportToDTO(r *api.Report) ReportDTO { return reportToDTO(r) }
+
+// ExecutedToDTO exposes executedToDTO for external tests.
+func ExecutedToDTO(e *api.ExecutedReport) ExecutedReportDTO { return executedToDTO(e) }
+
+// FormatRunReports exposes formatRunReports for external tests.
+func FormatRunReports(reports []ExecutedReportDTO) string { return formatRunReports(reports) }
