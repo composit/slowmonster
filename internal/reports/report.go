@@ -449,3 +449,23 @@ func UpdateEntry(ctx context.Context, userID, entryID uuid.UUID, p EntryPatch) (
 
 	return &updated, nil
 }
+
+// DeleteEntry removes a single report entry scoped to userID via its parent
+// report. Deleting the last entry of a report is permitted. Returns
+// ErrNotFound if the entry is not owned by userID.
+func DeleteEntry(ctx context.Context, userID, entryID uuid.UUID) error {
+	cmd, err := database.Pool.Exec(ctx,
+		`DELETE FROM report_entries e
+		USING reports r
+		WHERE e.id = @id AND e.report_id = r.id AND r.user_id = @user_id`,
+		pgx.NamedArgs{"id": entryID, "user_id": userID})
+	if err != nil {
+		return fmt.Errorf("deleting entry: %w", err)
+	}
+
+	if cmd.RowsAffected() == 0 {
+		return fmt.Errorf("%w: entry %s", ErrNotFound, entryID)
+	}
+
+	return nil
+}

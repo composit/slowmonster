@@ -244,3 +244,35 @@ func TestUpdateEntryTicketNotOwned(t *testing.T) {
 		t.Errorf("got %v want ErrTicketNotOwned", err)
 	}
 }
+
+func TestDeleteEntry(t *testing.T) {
+	ctx := context.Background()
+	setupDB(ctx, t)
+
+	userID, _, rep := makeReport(ctx, t, "delete-entry")
+
+	if err := reports.DeleteEntry(ctx, userID, rep.Entries[0].ID); err != nil {
+		t.Fatalf("delete entry: %v", err)
+	}
+
+	// Deleting the last line is allowed; the report remains, now empty.
+	got, err := reports.GetByName(ctx, userID, "delete-entry")
+	if err != nil {
+		t.Fatalf("get report: %v", err)
+	}
+
+	if len(got.Entries) != 0 {
+		t.Errorf("entries: got %d want 0", len(got.Entries))
+	}
+}
+
+func TestDeleteEntryNotOwned(t *testing.T) {
+	ctx := context.Background()
+	setupDB(ctx, t)
+
+	_, _, rep := makeReport(ctx, t, "delete-entry-not-owned")
+
+	if err := reports.DeleteEntry(ctx, uuid.New(), rep.Entries[0].ID); !errors.Is(err, reports.ErrNotFound) {
+		t.Errorf("got %v want ErrNotFound", err)
+	}
+}
