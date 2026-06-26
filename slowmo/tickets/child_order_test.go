@@ -1,10 +1,90 @@
 package tickets_test
 
 import (
+	"sort"
 	"testing"
 
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 )
+
+// resolvedOrder returns the IDs of items sorted the way the rest of the codebase
+// resolves display order: ascending NewOrder, breaking ties by ascending ID
+// (matching SortByOrder / APIChildrenToInfo).
+func resolvedOrder(items []tickets.OrderItem) []string {
+	sorted := make([]tickets.OrderItem, len(items))
+	copy(sorted, items)
+
+	sort.SliceStable(sorted, func(i, j int) bool {
+		if sorted[i].NewOrder != sorted[j].NewOrder {
+			return sorted[i].NewOrder < sorted[j].NewOrder
+		}
+
+		return sorted[i].ID < sorted[j].ID
+	})
+
+	ids := make([]string, len(sorted))
+	for i, it := range sorted {
+		ids[i] = it.ID
+	}
+
+	return ids
+}
+
+func assertOrder(t *testing.T, got, want []string) {
+	t.Helper()
+
+	if len(got) != len(want) {
+		t.Fatalf("length mismatch: got %v, want %v", got, want)
+	}
+
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("resolved order mismatch: got %v, want %v", got, want)
+		}
+	}
+}
+
+// TestCalculateOrderValuesEqualOrders is a regression test for the bug where
+// children sharing an equal non-nil order value could not be reordered: the
+// longest non-decreasing subsequence treated equal orders as already sorted, so
+// every item stayed in place, produced no updates, and the reorder was lost.
+func TestCalculateOrderValuesEqualOrders(t *testing.T) {
+	t.Parallel()
+
+	// All four children share the same existing order (5.0). The slice order is
+	// the user's intended file order, deliberately NOT sorted by ID so the ID
+	// tiebreak alone cannot reproduce it.
+	items := []tickets.OrderItem{
+		{ID: "c", ExistingOrder: new(5.0)},
+		{ID: "a", ExistingOrder: new(5.0)},
+		{ID: "d", ExistingOrder: new(5.0)},
+		{ID: "b", ExistingOrder: new(5.0)},
+	}
+
+	result := tickets.CalculateOrderValues(items)
+
+	want := []string{"c", "a", "d", "b"}
+	assertOrder(t, resolvedOrder(result), want)
+}
+
+// TestCalculateOrderValuesDistinctReorder guards against regression in the
+// distinct-order case: a permutation of distinct existing orders must still
+// resolve back to the intended file order.
+func TestCalculateOrderValuesDistinctReorder(t *testing.T) {
+	t.Parallel()
+
+	items := []tickets.OrderItem{
+		{ID: "c", ExistingOrder: new(3.0)},
+		{ID: "a", ExistingOrder: new(1.0)},
+		{ID: "d", ExistingOrder: new(4.0)},
+		{ID: "b", ExistingOrder: new(2.0)},
+	}
+
+	result := tickets.CalculateOrderValues(items)
+
+	want := []string{"c", "a", "d", "b"}
+	assertOrder(t, resolvedOrder(result), want)
+}
 
 func TestCalculateOrderValuesFirstTime(t *testing.T) {
 	t.Parallel()

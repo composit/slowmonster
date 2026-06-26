@@ -68,7 +68,7 @@ func matchChild(shortID, desc string, children []ChildInfo, alreadyMatched map[s
 }
 
 // CalculateOrderValues computes optimal order values for a list of items,
-// minimizing updates by finding the longest non-decreasing subsequence of
+// minimizing updates by finding the longest strictly increasing subsequence of
 // existing orders that can stay in place.
 func CalculateOrderValues(items []OrderItem) []OrderItem {
 	if len(items) == 0 {
@@ -129,15 +129,15 @@ func findInPlaceItems(items []OrderItem) []bool {
 		return inPlace
 	}
 
-	lnds := longestNonDecreasingSubseq(seq)
-	for _, idx := range lnds {
+	lis := longestIncreasingSubseq(seq)
+	for _, idx := range lis {
 		inPlace[idx] = true
 	}
 
 	return inPlace
 }
 
-func longestNonDecreasingSubseq(seq []seqEntry) []int {
+func longestIncreasingSubseq(seq []seqEntry) []int {
 	n := len(seq)
 	if n == 0 {
 		return nil
@@ -156,7 +156,7 @@ func longestNonDecreasingSubseq(seq []seqEntry) []int {
 
 	for i := 1; i < n; i++ {
 		for j := range i {
-			if seq[j].order <= seq[i].order && dp[j]+1 > dp[i] {
+			if seq[j].order < seq[i].order && dp[j]+1 > dp[i] {
 				dp[i] = dp[j] + 1
 				prev[i] = j
 			}
