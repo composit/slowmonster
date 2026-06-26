@@ -267,3 +267,41 @@ func Delete(ctx context.Context, userID uuid.UUID, name string) error {
 
 	return nil
 }
+
+// Rename changes a report's name for the given user. Validates the new name,
+// maps a unique-name conflict to ErrDuplicateName, and returns the renamed
+// report with its entries loaded. Returns ErrNotFound if no report matched.
+func Rename(ctx context.Context, userID uuid.UUID, oldName, newName string) (*Report, error) {
+	if err := ValidateName(newName); err != nil {
+		return nil, err
+	}
+
+	row := database.Pool.QueryRow(ctx,
+		`UPDATE reports SET name = @new_name
+		WHERE user_id = @user_id AND name = @old_name
+		RETURNING id, user_id, name, created_at, updated_at`,
+		pgx.NamedArgs{"user_id": userID, "old_name": oldName, "new_name": newName})
+
+	var r Report
+	if err := row.Scan(&r.ID, &r.UserID, &r.Name, &r.CreatedAt, &r.UpdatedAt); err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == uniqueViolationCode {
+			return nil, fmt.Errorf("%w: %q", ErrDuplicateName, newName)
+		}
+
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, fmt.Errorf("%w: %q", ErrNotFound, oldName)
+		}
+
+		return nil, fmt.Errorf("renaming report: %w", err)
+	}
+
+	entries, err := entriesForReport(ctx, r.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	r.Entries = entries
+
+	return &r, nil
+}
