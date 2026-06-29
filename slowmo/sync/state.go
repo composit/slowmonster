@@ -25,6 +25,29 @@ type State struct {
 
 const stateFileName = ".state.json"
 
+// IsInitialized reports whether the local sync directory has already been set
+// up by a prior `sync pull` (i.e. a .state.json file exists). It is used to
+// decide whether ticket-mutating commands should auto-refresh the local files:
+// users who have never opted into the filesystem workflow are left untouched.
+func IsInitialized(dataDirOverride string) (bool, error) {
+	baseDir, err := ResolveDataDir(dataDirOverride)
+	if err != nil {
+		return false, fmt.Errorf("resolving data directory: %w", err)
+	}
+
+	path := filepath.Join(baseDir, stateFileName)
+
+	if _, err := os.Stat(path); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return false, nil
+		}
+
+		return false, fmt.Errorf("checking sync state file: %w", err)
+	}
+
+	return true, nil
+}
+
 // LoadState reads .state.json from the base data directory.
 // Returns an empty state if the file does not exist.
 func LoadState(baseDir string) (*State, error) {

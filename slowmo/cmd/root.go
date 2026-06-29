@@ -56,7 +56,7 @@ func NewRootCmd() *cobra.Command {
 
 			return nil
 		},
-		PersistentPostRunE: closeAppConn,
+		PersistentPostRunE: postRun,
 	}
 
 	cmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default is $XDG_CONFIG_HOME/slowmo/config.yaml; overrides $SLOWMO_CONFIG)")
@@ -68,17 +68,17 @@ func NewRootCmd() *cobra.Command {
 		newSignupCmd(),
 		newListCmd(),
 		newCurrentCmd(),
-		newCreateCmd(),
-		newNotesCmd(),
-		newStartCmd(),
-		newStopCmd(),
-		newAddCmd(),
+		withTicketSync(newCreateCmd()),
+		withTicketSync(newNotesCmd()),
+		withTicketSync(newStartCmd()),
+		withTicketSync(newStopCmd()),
+		withTicketSync(newAddCmd()),
 		newAuthCmd(),
 		newReportCmd(),
 		newInvoiceCmd(),
-		newEditTimesCmd(),
-		newEditAmountsCmd(),
-		newReorderCmd(),
+		withTicketSync(newEditTimesCmd()),
+		withTicketSync(newEditAmountsCmd()),
+		withTicketSync(newReorderCmd()),
 		newSyncCmd(),
 	)
 
@@ -102,6 +102,14 @@ func runRootTUI(cmd *cobra.Command, _ []string) error {
 	}
 
 	return nil
+}
+
+// postRun runs after a command's RunE succeeds: it refreshes the local sync
+// files for ticket-mutating commands, then tears down the gRPC connection.
+func postRun(cmd *cobra.Command, args []string) error {
+	autoSync(cmd, appFromCmd(cmd))
+
+	return closeAppConn(cmd, args)
 }
 
 // closeAppConn tears down the gRPC connection after a command completes.

@@ -22,9 +22,9 @@ func newReportCmd() *cobra.Command {
 	}
 
 	cmd.AddCommand(
-		newReportCreateCmd(),
+		withTicketSync(newReportCreateCmd()),
 		newReportListCmd(),
-		newReportDeleteCmd(),
+		withTicketSync(newReportDeleteCmd()),
 	)
 
 	return cmd
