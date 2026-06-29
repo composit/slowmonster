@@ -143,8 +143,8 @@ func TestWritePrioritiesPage(t *testing.T) {
 		t.Fatalf("expected priorities.md to be written: %v", err)
 	}
 
-	if !strings.Contains(string(got), "aaaaaaaa: Open one") {
-		t.Errorf("expected short-ID line for open ticket; got:\n%s", got)
+	if !strings.Contains(string(got), "./aaaaaaaa/ticket.slowmo.yaml: Open one") {
+		t.Errorf("expected ticket-path line for open ticket; got:\n%s", got)
 	}
 
 	if strings.Contains(string(got), "cccccccc") {

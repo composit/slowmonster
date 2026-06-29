@@ -55,7 +55,7 @@ func Push(c PushClient, yamlPath string, loc *time.Location, dataDirOverride str
 	return pushErr
 }
 
-// applyPriorities reads the edited priorities page, resolves its short IDs
+// applyPriorities reads the edited priorities page, resolves its ticket paths
 // against the live open-ticket set, and applies the reorder. The page uses the
 // same sectioned format as `slowmo reorder`.
 func applyPriorities(c PushClient, path string) error {
@@ -69,15 +69,16 @@ func applyPriorities(c PushClient, path string) error {
 		return fmt.Errorf("fetching tickets: %w", err)
 	}
 
+	byID := indexByID(allTickets)
 	open := tickets.FilterOpen(allTickets)
 
-	shortToFull := make(map[string]string, len(open))
+	pathToFull := make(map[string]string, len(open))
 	validIDs := make(map[string]bool, len(open))
 
 	for _, t := range open {
-		sid := ShortID(t.GetId())
-		shortToFull[sid] = t.GetId()
-		validIDs[sid] = true
+		entryPath := PrioritiesEntryPath(t, byID)
+		pathToFull[entryPath] = t.GetId()
+		validIDs[entryPath] = true
 	}
 
 	orders, clearIDs, err := tickets.ParseReorderPage(string(content), validIDs)
@@ -86,12 +87,12 @@ func applyPriorities(c PushClient, path string) error {
 	}
 
 	for i := range orders {
-		orders[i].TicketID = shortToFull[orders[i].TicketID]
+		orders[i].TicketID = pathToFull[orders[i].TicketID]
 	}
 
 	fullClearIDs := make([]string, len(clearIDs))
-	for i, sid := range clearIDs {
-		fullClearIDs[i] = shortToFull[sid]
+	for i, entryPath := range clearIDs {
+		fullClearIDs[i] = pathToFull[entryPath]
 	}
 
 	if err := c.ReorderTickets(orders, fullClearIDs); err != nil {

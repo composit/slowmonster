@@ -10,6 +10,12 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
 )
 
+// Shared ticket UUIDs whose last 8 chars are the short IDs used in priorities tests.
+const (
+	fullIDA = "00000000-0000-0000-0000-0000aaaaaaaa"
+	fullIDB = "00000000-0000-0000-0000-0000bbbbbbbb"
+)
+
 type mockPushClient struct {
 	created []*api.Ticket
 	updated []*api.Ticket
@@ -107,15 +113,15 @@ func TestApplyPrioritiesMapsShortToFull(t *testing.T) {
 
 	baseDir := t.TempDir()
 
-	fullA := "00000000-0000-0000-0000-0000aaaaaaaa"
-	fullB := "00000000-0000-0000-0000-0000bbbbbbbb"
+	fullA := fullIDA
+	fullB := fullIDB
 
 	c := &mockPushClient{tickets: []*api.Ticket{
 		{Id: fullA, Description: "First"},
 		{Id: fullB, Description: "Second"},
 	}}
 
-	page := "# Priority 1\nbbbbbbbb: Second\naaaaaaaa: First\n"
+	page := "# Priority 1\n./bbbbbbbb/ticket.slowmo.yaml: Second\n./aaaaaaaa/ticket.slowmo.yaml: First\n"
 
 	path := PrioritiesPath(baseDir)
 	if err := os.WriteFile(path, []byte(page), 0o600); err != nil {
@@ -142,13 +148,44 @@ func TestApplyPrioritiesMapsShortToFull(t *testing.T) {
 	}
 }
 
+func TestApplyPrioritiesResolvesNestedTicketPath(t *testing.T) {
+	t.Parallel()
+
+	baseDir := t.TempDir()
+
+	fullParent := fullIDA
+	fullChild := fullIDB
+
+	c := &mockPushClient{tickets: []*api.Ticket{
+		{Id: fullParent, Description: "Parent"},
+		{Id: fullChild, Description: "Child", ParentId: &fullParent},
+	}}
+
+	// The child is identified by its full on-disk path under the parent.
+	page := "# Priority 1\n./aaaaaaaa/bbbbbbbb/ticket.slowmo.yaml: Child\n"
+
+	path := PrioritiesPath(baseDir)
+	if err := os.WriteFile(path, []byte(page), 0o600); err != nil {
+		t.Fatalf("write page: %v", err)
+	}
+
+	if err := Push(c, path, time.UTC, baseDir); err != nil {
+		t.Fatalf("Push: %v", err)
+	}
+
+	want := []client.TicketOrder{{TicketID: fullChild, Priority: 1, Order: 1}}
+	if !slices.Equal(c.reorderedOrders, want) {
+		t.Errorf("orders: got %+v, want %+v", c.reorderedOrders, want)
+	}
+}
+
 func TestApplyPrioritiesRemapsClearIDsToFull(t *testing.T) {
 	t.Parallel()
 
 	baseDir := t.TempDir()
 
-	fullA := "00000000-0000-0000-0000-0000aaaaaaaa"
-	fullB := "00000000-0000-0000-0000-0000bbbbbbbb"
+	fullA := fullIDA
+	fullB := fullIDB
 
 	c := &mockPushClient{tickets: []*api.Ticket{
 		{Id: fullA, Description: "First"},
@@ -156,7 +193,7 @@ func TestApplyPrioritiesRemapsClearIDsToFull(t *testing.T) {
 	}}
 
 	// Only aaaaaaaa is prioritized; bbbbbbbb is omitted so it flows into clearIDs.
-	page := "# Priority 1\naaaaaaaa: First\n"
+	page := "# Priority 1\n./aaaaaaaa/ticket.slowmo.yaml: First\n"
 
 	path := PrioritiesPath(baseDir)
 	if err := os.WriteFile(path, []byte(page), 0o600); err != nil {
@@ -189,7 +226,7 @@ func TestApplyPrioritiesWritesErrorFileOnUnknownID(t *testing.T) {
 	baseDir := t.TempDir()
 
 	c := &mockPushClient{tickets: []*api.Ticket{
-		{Id: "00000000-0000-0000-0000-0000aaaaaaaa", Description: "First"},
+		{Id: fullIDA, Description: "First"},
 	}}
 
 	page := "# Priority 1\nzzzzzzzz: Bogus\n"
@@ -209,7 +246,7 @@ func TestApplyPrioritiesWritesErrorFileOnUnknownID(t *testing.T) {
 	}
 
 	// A subsequent successful apply must remove the error file.
-	good := "# Priority 1\naaaaaaaa: First\n"
+	good := "# Priority 1\n./aaaaaaaa/ticket.slowmo.yaml: First\n"
 	if writeErr := os.WriteFile(path, []byte(good), 0o600); writeErr != nil {
 		t.Fatalf("rewrite page: %v", writeErr)
 	}

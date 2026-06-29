@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"git.sr.ht/~mr_mattr/slowmonster/api"
 )
 
 const (
@@ -170,6 +172,43 @@ func ShortIDFromChildPath(entry string) string {
 // suitable for use in ticket.slowmo.yaml child_tickets entries.
 func ChildPath(shortID string) string {
 	return fmt.Sprintf("./%s/ticket.slowmo.yaml", shortID)
+}
+
+// PrioritiesEntryPath returns the data-dir-relative path that identifies a
+// ticket on a line of the priorities page. It points at the ticket's
+// ticket.slowmo.yaml, prefixed by the chain of ancestor short IDs (root first)
+// so nested tickets resolve to their on-disk location, e.g.
+// "./aaaaaaaa/bbbbbbbb/ticket.slowmo.yaml". byID maps full ticket IDs to
+// tickets so ancestors can be walked.
+func PrioritiesEntryPath(t *api.Ticket, byID map[string]*api.Ticket) string {
+	return ChildPath(strings.Join(ancestorShortIDs(t, byID), "/"))
+}
+
+// ancestorShortIDs returns the short IDs from the root ancestor down to t
+// (inclusive), in root-first order. It guards against cycles in the parent
+// chain so a malformed server response cannot loop forever.
+func ancestorShortIDs(t *api.Ticket, byID map[string]*api.Ticket) []string {
+	chain := make([]string, 0)
+
+	seen := make(map[string]bool)
+
+	for cur := t; cur != nil && !seen[cur.GetId()]; {
+		seen[cur.GetId()] = true
+		chain = append(chain, ShortID(cur.GetId()))
+
+		if cur.ParentId == nil {
+			break
+		}
+
+		cur = byID[cur.GetParentId()]
+	}
+
+	// Reverse to root-first order.
+	for i, j := 0, len(chain)-1; i < j; i, j = i+1, j-1 {
+		chain[i], chain[j] = chain[j], chain[i]
+	}
+
+	return chain
 }
 
 // PrioritiesPath returns the path to the editable priorities page at the

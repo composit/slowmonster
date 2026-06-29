@@ -98,13 +98,15 @@ func writeAllTrees(
 }
 
 // writePrioritiesPage renders the editable reorder page for the open tickets,
-// identifying each by short ID, and writes it to the data-dir root. It mirrors
-// the page produced by `slowmo reorder`.
+// identifying each by its data-dir-relative ticket path, and writes it to the
+// data-dir root. It mirrors the page produced by `slowmo reorder`.
 func writePrioritiesPage(baseDir string, allTickets []*api.Ticket, now time.Time) error {
+	byID := indexByID(allTickets)
+
 	content := tickets.BuildReorderPage(
 		tickets.FilterOpen(allTickets),
 		now,
-		func(t *api.Ticket) string { return ShortID(t.GetId()) },
+		func(t *api.Ticket) string { return PrioritiesEntryPath(t, byID) },
 	)
 
 	if err := os.WriteFile(PrioritiesPath(baseDir), []byte(content), filePerm); err != nil {
@@ -191,6 +193,16 @@ func indexTickets(allTickets []*api.Ticket) (map[string][]*api.Ticket, []*api.Ti
 	tickets.SortForDisplay(rootTickets, now)
 
 	return childrenByParent, rootTickets
+}
+
+// indexByID maps each ticket by its full ID for ancestor lookups.
+func indexByID(allTickets []*api.Ticket) map[string]*api.Ticket {
+	byID := make(map[string]*api.Ticket, len(allTickets))
+	for _, t := range allTickets {
+		byID[t.GetId()] = t
+	}
+
+	return byID
 }
 
 // runAndWriteReports runs the server-side reports and writes them locally.
