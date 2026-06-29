@@ -38,6 +38,7 @@ var (
 
 // FileTicket is the YAML representation of a ticket stored on the filesystem.
 type FileTicket struct {
+	Slowmo          bool                     `yaml:"slowmo"`
 	Priority        *int64                   `yaml:"priority"`
 	RecurrenceCount *int64                   `yaml:"recurrence_count"`
 	ClosedAt        string                   `yaml:"closed_at"`
@@ -53,7 +54,6 @@ type FileTicket struct {
 	Amounts         []tickets.EditableAmount `yaml:"amounts"`
 	SyncErrors      []string                 `yaml:"sync_errors,omitempty"`
 	DaysInWeek      float32                  `yaml:"days_in_week"`
-	Slowmo          bool                     `yaml:"slowmo"`
 }
 
 // MarshalFileTicket converts an API ticket, its children, times, and amounts
