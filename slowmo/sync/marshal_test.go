@@ -92,6 +92,44 @@ days_in_week: 5
 	}
 }
 
+func TestMarshalFileTicketParent(t *testing.T) {
+	t.Parallel()
+
+	loc := time.UTC
+
+	parentID := "00000000-0000-0000-0000-0000aaaaaaaa"
+	parent := &api.Ticket{
+		Id:          parentID,
+		Description: "parent ticket",
+	}
+	child := &api.Ticket{
+		Id:          "00000000-0000-0000-0000-0000bbbbbbbb",
+		Description: "child ticket",
+		ParentId:    &parentID,
+	}
+
+	// A child ticket records its parent's relative path and description.
+	out, err := MarshalFileTicket(child, nil, nil, nil, loc, parent)
+	if err != nil {
+		t.Fatalf("MarshalFileTicket child: %v", err)
+	}
+
+	want := "parent: ../ticket.slowmo.yaml - parent ticket"
+	if !strings.Contains(string(out), want) {
+		t.Errorf("expected parent line %q in YAML output:\n%s", want, out)
+	}
+
+	// A root ticket (no parent) must not emit a parent key.
+	rootOut, err := MarshalFileTicket(parent, nil, nil, nil, loc, nil)
+	if err != nil {
+		t.Fatalf("MarshalFileTicket root: %v", err)
+	}
+
+	if strings.Contains(string(rootOut), "parent:") {
+		t.Errorf("root ticket must not emit parent key:\n%s", rootOut)
+	}
+}
+
 func assertNoAnchorKeys(t *testing.T, out []byte) {
 	t.Helper()
 
@@ -130,7 +168,7 @@ func TestFileTicketRecurrenceRoundTrip(t *testing.T) {
 	}
 
 	// Anchors must NOT be marshaled into FileTicket — server-owned.
-	out, err := MarshalFileTicket(apiT, nil, nil, nil, loc)
+	out, err := MarshalFileTicket(apiT, nil, nil, nil, loc, nil)
 	if err != nil {
 		t.Fatalf("MarshalFileTicket: %v", err)
 	}

@@ -49,6 +49,7 @@ type FileTicket struct {
 	DueDate         string                   `yaml:"due_date"`
 	Notes           string                   `yaml:"notes"`
 	Description     string                   `yaml:"description"`
+	Parent          string                   `yaml:"parent,omitempty"`
 	ChildTickets    []string                 `yaml:"child_tickets"`
 	Times           []tickets.EditableTime   `yaml:"times"`
 	Amounts         []tickets.EditableAmount `yaml:"amounts"`
@@ -56,10 +57,12 @@ type FileTicket struct {
 	DaysInWeek      float32                  `yaml:"days_in_week"`
 }
 
-// MarshalFileTicket converts an API ticket, its children, times, and amounts
-// into a FileTicket and marshals it to YAML bytes.
-func MarshalFileTicket(t *api.Ticket, children []*api.Ticket, times []*api.Time, amounts []*api.Amount, loc *time.Location) ([]byte, error) {
+// MarshalFileTicket converts an API ticket, its parent, children, times, and
+// amounts into a FileTicket and marshals it to YAML bytes. parent is nil for
+// root-level tickets, in which case no parent field is emitted.
+func MarshalFileTicket(t *api.Ticket, children []*api.Ticket, times []*api.Time, amounts []*api.Amount, loc *time.Location, parent *api.Ticket) ([]byte, error) {
 	ft := apiToFileTicket(t, loc)
+	ft.Parent = formatParentPath(parent)
 	ft.ChildTickets = formatChildPaths(children)
 	ft.Times = tickets.TimesToEditable(apiTimesToInternal(times), loc)
 	ft.Amounts = tickets.AmountsToEditable(apiAmountsToInternal(amounts), loc)
@@ -181,6 +184,17 @@ func apiToFileTicket(t *api.Ticket, loc *time.Location) FileTicket {
 	}
 
 	return ft
+}
+
+// formatParentPath renders the parent reference stored on a child ticket: the
+// relative path up to the parent's ticket.slowmo.yaml plus its description. It
+// returns "" for root tickets (parent == nil) so the field is omitted.
+func formatParentPath(parent *api.Ticket) string {
+	if parent == nil {
+		return ""
+	}
+
+	return fmt.Sprintf("%s - %s", ParentPath(), parent.GetDescription())
 }
 
 func formatChildPaths(children []*api.Ticket) []string {

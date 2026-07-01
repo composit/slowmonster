@@ -89,7 +89,7 @@ func writeAllTrees(
 	loc *time.Location,
 ) error {
 	for _, t := range rootTickets {
-		if err := writeTicketTree(baseDir, t, childrenByParent, timesByTicket, amountsByTicket, state, serverShortIDs, loc); err != nil {
+		if err := writeTicketTree(baseDir, nil, t, childrenByParent, timesByTicket, amountsByTicket, state, serverShortIDs, loc); err != nil {
 			return err
 		}
 	}
@@ -227,6 +227,7 @@ func runAndWriteReports(c PullClient, baseDir string, state *State, loc *time.Lo
 
 func writeTicketTree(
 	parentDir string,
+	parent *api.Ticket,
 	t *api.Ticket,
 	childrenByParent map[string][]*api.Ticket,
 	timesByTicket map[string][]*api.Time,
@@ -248,7 +249,7 @@ func writeTicketTree(
 	children := childrenByParent[t.GetId()]
 
 	// Marshal and write ticket.slowmo.yaml.
-	data, err := MarshalFileTicket(t, children, timesByTicket[t.GetId()], amountsByTicket[t.GetId()], loc)
+	data, err := MarshalFileTicket(t, children, timesByTicket[t.GetId()], amountsByTicket[t.GetId()], loc, parent)
 	if err != nil {
 		return fmt.Errorf("marshaling ticket %s: %w", shortID, err)
 	}
@@ -267,7 +268,7 @@ func writeTicketTree(
 
 	// Recurse into children.
 	for _, child := range children {
-		if err := writeTicketTree(ticketDir, child, childrenByParent, timesByTicket, amountsByTicket, state, serverShortIDs, loc); err != nil {
+		if err := writeTicketTree(ticketDir, t, child, childrenByParent, timesByTicket, amountsByTicket, state, serverShortIDs, loc); err != nil {
 			return err
 		}
 	}

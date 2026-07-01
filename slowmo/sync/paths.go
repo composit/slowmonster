@@ -174,6 +174,13 @@ func ChildPath(shortID string) string {
 	return fmt.Sprintf("./%s/ticket.slowmo.yaml", shortID)
 }
 
+// ParentPath is the relative path from a ticket directory to its parent's
+// ticket.slowmo.yaml. Because children are stored one level below their parent,
+// this is always the fixed "../ticket.slowmo.yaml".
+func ParentPath() string {
+	return "../ticket.slowmo.yaml"
+}
+
 // PrioritiesEntryPath returns the data-dir-relative path that identifies a
 // ticket on a line of the priorities page. It points at the ticket's
 // ticket.slowmo.yaml, prefixed by the chain of ancestor short IDs (root first)

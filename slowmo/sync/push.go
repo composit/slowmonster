@@ -257,6 +257,12 @@ func refreshAfterPush(
 		return fmt.Errorf("ticket %s %w", shortID, ErrTicketMissingAfterPush)
 	}
 
+	// Resolve the pushed ticket's own parent so the rewritten file records it.
+	var parent *api.Ticket
+	if refreshedTicket.ParentId != nil {
+		parent = indexByID(refreshed)[refreshedTicket.GetParentId()]
+	}
+
 	tickets.SortByOrder(children)
 
 	refreshedTimes, err := c.GetTimes(&api.TimeQuery{TicketIds: []string{fullID}})
@@ -269,7 +275,7 @@ func refreshAfterPush(
 		return fmt.Errorf("re-fetching amounts after push: %w", err)
 	}
 
-	refreshedData, err := MarshalFileTicket(refreshedTicket, children, refreshedTimes, refreshedAmounts, loc)
+	refreshedData, err := MarshalFileTicket(refreshedTicket, children, refreshedTimes, refreshedAmounts, loc, parent)
 	if err != nil {
 		return fmt.Errorf("marshaling refreshed ticket: %w", err)
 	}
@@ -278,7 +284,7 @@ func refreshAfterPush(
 		return fmt.Errorf("rewriting ticket file: %w", err)
 	}
 
-	if err := writeNewChildFiles(ticketDir, children, state, loc); err != nil {
+	if err := writeNewChildFiles(ticketDir, refreshedTicket, children, state, loc); err != nil {
 		return err
 	}
 
@@ -315,7 +321,7 @@ func splitRefreshedTickets(refreshed []*api.Ticket, fullID string) (*api.Ticket,
 
 // writeNewChildFiles creates local directories and files for children that were
 // newly created on the server during this push, and records them in state.
-func writeNewChildFiles(ticketDir string, children []*api.Ticket, state *State, loc *time.Location) error {
+func writeNewChildFiles(ticketDir string, parent *api.Ticket, children []*api.Ticket, state *State, loc *time.Location) error {
 	for _, child := range children {
 		childShortID := ShortID(child.GetId())
 		childDir := filepath.Join(ticketDir, childShortID)
@@ -325,7 +331,7 @@ func writeNewChildFiles(ticketDir string, children []*api.Ticket, state *State, 
 				return fmt.Errorf("creating child directory %s: %w", childShortID, err)
 			}
 
-			childData, err := MarshalFileTicket(child, nil, nil, nil, loc)
+			childData, err := MarshalFileTicket(child, nil, nil, nil, loc, parent)
 			if err != nil {
 				return fmt.Errorf("marshaling new child %s: %w", childShortID, err)
 			}
