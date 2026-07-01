@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -37,24 +38,28 @@ var (
 )
 
 // FileTicket is the YAML representation of a ticket stored on the filesystem.
+//
+// The field order below is deliberate: yaml.v3 emits keys in struct-declaration
+// order, and this sequence is the on-disk layout users see and edit. Do not
+// reorder these fields without intending to change the YAML output order.
 type FileTicket struct {
 	Slowmo          bool                     `yaml:"slowmo"`
-	Priority        *int64                   `yaml:"priority"`
-	RecurrenceCount *int64                   `yaml:"recurrence_count"`
-	ClosedAt        string                   `yaml:"closed_at"`
-	RecurrenceUnit  string                   `yaml:"recurrence_unit"`
-	LastSynced      string                   `yaml:"last_synced,omitempty"`
-	CompletedAt     string                   `yaml:"completed_at"`
-	StartTime       string                   `yaml:"start_time"`
-	DueDate         string                   `yaml:"due_date"`
-	Notes           string                   `yaml:"notes"`
 	Description     string                   `yaml:"description"`
+	CompletedAt     string                   `yaml:"completed_at"`
+	ClosedAt        string                   `yaml:"closed_at"`
+	Priority        *int64                   `yaml:"priority"`
+	Notes           string                   `yaml:"notes"`
+	LastSynced      string                   `yaml:"last_synced,omitempty"`
 	Parent          string                   `yaml:"parent,omitempty"`
 	ChildTickets    []string                 `yaml:"child_tickets"`
+	RecurrenceCount *int64                   `yaml:"recurrence_count"`
+	RecurrenceUnit  string                   `yaml:"recurrence_unit"`
 	Times           []tickets.EditableTime   `yaml:"times"`
 	Amounts         []tickets.EditableAmount `yaml:"amounts"`
-	SyncErrors      []string                 `yaml:"sync_errors,omitempty"`
+	StartTime       string                   `yaml:"start_time"`
+	DueDate         string                   `yaml:"due_date"`
 	DaysInWeek      float32                  `yaml:"days_in_week"`
+	SyncErrors      []string                 `yaml:"sync_errors,omitempty"`
 }
 
 // MarshalFileTicket converts an API ticket, its parent, children, times, and
@@ -64,6 +69,10 @@ func MarshalFileTicket(t *api.Ticket, children []*api.Ticket, times []*api.Time,
 	ft := apiToFileTicket(t, loc)
 	ft.Parent = formatParentPath(parent)
 	ft.ChildTickets = formatChildPaths(children)
+
+	sortTimesDesc(times)
+	sortAmountsDesc(amounts)
+
 	ft.Times = tickets.TimesToEditable(apiTimesToInternal(times), loc)
 	ft.Amounts = tickets.AmountsToEditable(apiAmountsToInternal(amounts), loc)
 	ft.LastSynced = time.Now().In(loc).Format(display.EditFormat)
@@ -217,6 +226,20 @@ func formatChildPaths(children []*api.Ticket) []string {
 	}
 
 	return paths
+}
+
+// sortTimesDesc orders times so the most recent entry (by StartedAt) is first.
+func sortTimesDesc(times []*api.Time) {
+	sort.SliceStable(times, func(i, j int) bool {
+		return times[i].GetStartedAt() > times[j].GetStartedAt()
+	})
+}
+
+// sortAmountsDesc orders amounts so the most recent entry (by AmountedAt) is first.
+func sortAmountsDesc(amounts []*api.Amount) {
+	sort.SliceStable(amounts, func(i, j int) bool {
+		return amounts[i].GetAmountedAt() > amounts[j].GetAmountedAt()
+	})
 }
 
 func apiTimesToInternal(apiTimes []*api.Time) []tickets.Time {
