@@ -44,7 +44,42 @@ Server-rendered HTML using `html/template` and `embed.FS` for both `templates/*.
 
 ### `slowmo/` — Cobra CLI + Bubbletea TUI
 
-`slowmo/cmd/` defines all subcommands; `root.go` builds the tree (`login`, `start`, `stop`, `add`, `report`, `invoice`, `sync`, etc.) and stashes a `*App` (containing a gRPC `client.Session` and a `ui.Terminal`) on `cmd.Context()`. `slowmo/client/` is the gRPC client wrapper. `slowmo/tui/` is the Bubbletea program launched by the bare `slowmo` command. `slowmo/sync/` implements offline-edit sync (push/pull with marshalled state files). Config lives at `$XDG_CONFIG_HOME/slowmo/config.yaml`; auth token at `$XDG_STATE_HOME/slowmo/token`.
+`slowmo/cmd/` defines all subcommands; `root.go` builds the tree (`login`, `start`, `stop`, `add`, `report`, `invoice`, `sync`, etc.) and stashes a `*App` (containing a gRPC `client.Session` and a `ui.Terminal`) on `cmd.Context()`. `slowmo/client/` is the gRPC client wrapper. `slowmo/tui/` is the Bubbletea program launched by the bare `slowmo` command. `slowmo/sync/` implements offline-edit sync — see below. Config lives at `$XDG_CONFIG_HOME/slowmo/config.yaml`; auth token at `$XDG_STATE_HOME/slowmo/token`.
+
+### `slowmo/sync/` — filesystem ticket sync
+
+The point of this package is to mirror the server's ticket tree onto disk as editable YAML so tickets can be worked on in an editor (Vim) and pushed back. It is a **full mirror**, not an incremental diff: every pull refetches everything.
+
+**`slowmo sync pull`** (`cmd/sync.go` → `sync.Pull`, `pull.go`) fetches all tickets, then batch-fetches all their times and amounts, groups tickets into a parent/child forest (`indexTickets`), and writes the tree recursively (`writeTicketTree`). It then renders the priorities page and runs + writes the server reports.
+
+**On-disk layout** rooted at the data dir — `$XDG_DATA_HOME/slowmo/tickets/` (default `~/.local/share/slowmo/tickets/`), overridable via the `sync_dir` Viper key (`paths.go`, `ResolveDataDir`/`DataDir`). Directory nesting mirrors the ticket hierarchy; each ticket is a directory **named by its short ID (last 8 chars of the UUID, `ShortID`)**, and children are subdirectories of their parent:
+
+```
+<dataDir>/
+  <rootShortID>/
+    ticket.slowmo.yaml     # the FileTicket (see below)
+    notes.slowmo.md        # ticket notes; the yaml's `notes` field points here ("./notes.slowmo.md")
+    <childShortID>/        # nested child ticket, same structure, recursively
+      ticket.slowmo.yaml
+      ...
+  priorities.md            # editable reorder page for all OPEN tickets (mirrors `slowmo reorder`)
+  priorities.errors.md     # last apply error from pushing priorities.md
+  reports/<name>.md        # rendered report markdown; reports/.trash/ for removed ones
+  .state.json              # sync state (NOT a ticket)
+  .trash/                  # tickets removed on the server, moved here timestamped
+```
+
+**The `ticket.slowmo.yaml` schema** is `FileTicket` (`marshal.go`). Key fields: `description`, `priority`, `days_in_week`, `start_time`/`due_date`/`closed_at`/`completed_at` (formatted with `display.EditFormat`; the literal `NOW` is resolved to the current time on parse), `recurrence_count`+`recurrence_unit` (must be set together), `notes` (always the relative path `./notes.slowmo.md`), `times`/`amounts` (editable sub-records), `slowmo: true` marker, and machine-managed `last_synced`/`sync_errors`. `child_tickets` is a list of strings of the form `./<childShortID>/ticket.slowmo.yaml - <description>` — **closed children are omitted**.
+
+**Parent linkage** is recorded on each child by the `parent` field (`omitempty`): `../ticket.slowmo.yaml - <parent description>` — the fixed relative path up to the parent's file (`ParentPath()`) plus the parent's description, mirroring the `child_tickets` format on the parent side. Root tickets omit it. The field is **informational only**: on push the authoritative parent is still derived *structurally* from the ticket's position in the directory tree (`resolveParentFullID` → `ParentShortIDFromPath` → `.state.json` UUID lookup, `push.go`), so hand-editing a `parent:` line cannot re-parent a ticket. `MarshalFileTicket` takes the parent `*api.Ticket` (nil for roots) and `writeTicketTree` threads it down the recursion.
+
+**`.state.json`** (`state.go`, `State`) maps each short ID → `{full_id, updated_at}`, plus report write-times and `last_pull`. It is the bridge between the short IDs used on disk and the full UUIDs the API needs, and its `updated_at` drives conflict detection. Its existence also signals the sync workflow is "initialized" (`IsInitialized`).
+
+**`slowmo sync push --file <path>`** (`push.go`) reads one `ticket.slowmo.yaml` (or `priorities.md`, which is handled specially), diffs it against the server, and pushes. If the server's `updated_at` has moved since the recorded pull it refuses with `ErrTicketConflict` ("run 'slowmo sync pull' first"). Push failures are written back into the file's `sync_errors` field rather than only printed.
+
+**Auto-sync** (`cmd/autosync.go`): commands marked with `withTicketSync` (the ticket-mutating ones) trigger a full `Pull` in the root `PersistentPostRunE` after they succeed — but only if the sync dir is already initialized, so users who never opted into the filesystem workflow are untouched. Auto-sync failures are warnings, never command errors.
+
+**Trash lifecycle:** `pull` tracks which short IDs the server returned; any locally-present ticket dir no longer on the server is moved to `.trash/<shortID>_<nanos>` (`trashRemovedTickets`), and removed reports are trashed the same way. Report failures never abort a pull — `finalizePull` saves state before returning the report error so ticket progress is never lost.
 
 ### `internal/` — shared core
 
