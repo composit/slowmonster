@@ -33,3 +33,79 @@ augroup slowmo
   " Priorities page: apply the reorder on save.
   autocmd BufWritePost priorities.md silent !slowmo sync push --file %:p
 augroup END
+
+" --- Ticket picker -----------------------------------------------------------
+
+" s:SlowmoSyncRoot resolves the sync-root directory (the one containing
+" priorities.md). It first walks up from the current file, then falls back to
+" the XDG data dir. Returns '' if no priorities.md can be found.
+function! s:SlowmoSyncRoot() abort
+  let l:start = expand('%:p:h')
+  if l:start !=# ''
+    let l:found = findfile('priorities.md', l:start . ';')
+    if l:found !=# ''
+      return fnamemodify(l:found, ':p:h')
+    endif
+  endif
+
+  let l:base = empty($XDG_DATA_HOME) ? expand('~/.local/share') : $XDG_DATA_HOME
+  let l:dir = l:base . '/slowmo/tickets'
+  if filereadable(l:dir . '/priorities.md')
+    return l:dir
+  endif
+
+  return ''
+endfunction
+
+" s:SlowmoTicketEntries reads <root>/priorities.md and returns fzf display
+" lines of the form "[LABEL] DESC<TAB>relative/path". Section headers set the
+" label; blank lines are skipped.
+function! s:SlowmoTicketEntries(root) abort
+  let l:entries = []
+  let l:label = ''
+  for l:line in readfile(a:root . '/priorities.md')
+    if l:line =~# '^# Priority '
+      let l:label = '[P' . matchstr(l:line, '\d\+') . ']'
+    elseif l:line =~# '^# Unprioritized'
+      let l:label = '[U]'
+    elseif l:line =~# '\S'
+      let l:idx = stridx(l:line, ': ')
+      if l:idx < 0
+        continue
+      endif
+      let l:path = strpart(l:line, 0, l:idx)
+      let l:desc = strpart(l:line, l:idx + 2)
+      call add(l:entries, l:label . ' ' . l:desc . "\t" . l:path)
+    endif
+  endfor
+  return l:entries
+endfunction
+
+" s:SlowmoTicketSink jumps to the selected ticket. The selected line's last
+" tab-delimited column is the data-dir-relative path; it is resolved against
+" the sync root and opened.
+function! s:SlowmoTicketSink(root, lines) abort
+  if empty(a:lines)
+    return
+  endif
+  let l:parts = split(a:lines[-1], "\t")
+  if len(l:parts) < 2
+    return
+  endif
+  let l:full = fnamemodify(a:root . '/' . l:parts[-1], ':p')
+  execute 'edit' fnameescape(l:full)
+endfunction
+
+" s:SlowmoTickets opens the fzf picker over open tickets.
+function! s:SlowmoTickets() abort
+  let l:root = s:SlowmoSyncRoot()
+  let l:entries = s:SlowmoTicketEntries(l:root)
+  call fzf#run(fzf#wrap('slowmo-tickets', {
+        \ 'source':  l:entries,
+        \ 'sink*':   function('s:SlowmoTicketSink', [l:root]),
+        \ 'options': ['--delimiter', "\t", '--with-nth', '1',
+        \             '--prompt', 'Ticket> '],
+        \ }))
+endfunction
+
+command! SlowmoTickets call s:SlowmoTickets()
