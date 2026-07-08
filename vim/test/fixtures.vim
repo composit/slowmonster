@@ -1,5 +1,9 @@
 " Shared helpers for the :SlowmoTickets headless tests.
 
+" Directory of this script, captured at source time (expand('<sfile>') is only
+" reliable at the top level, not inside a function).
+let s:testdir = expand('<sfile>:p:h')
+
 " SlowmoTestFixture builds a temporary sync dir with a two-ticket
 " priorities.md (one prioritized child, one unprioritized root) and returns
 " the sync-root path.
@@ -31,14 +35,10 @@ function! SlowmoEmptyFixture() abort
   return l:tmp
 endfunction
 
-" SlowmoStubFzf installs fzf.vim stubs that capture the run spec into
-" g:captured instead of launching an interactive picker.
+" SlowmoStubFzf puts this test directory (which holds autoload/fzf.vim) at the
+" front of the runtimepath so fzf#wrap/fzf#run resolve to the capturing stubs,
+" and resets the g:captured spec the stubs populate.
 function! SlowmoStubFzf() abort
+  execute 'set runtimepath^=' . fnameescape(s:testdir)
   let g:captured = {}
-  function! fzf#wrap(name, spec) abort
-    return a:spec
-  endfunction
-  function! fzf#run(spec) abort
-    let g:captured = a:spec
-  endfunction
 endfunction

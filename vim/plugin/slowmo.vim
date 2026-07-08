@@ -109,7 +109,10 @@ endfunction
 
 " s:SlowmoTickets opens the fzf picker over open tickets.
 function! s:SlowmoTickets() abort
-  if !exists('*fzf#run')
+  " Detect fzf via its autoload file rather than exists('*fzf#run'): the
+  " latter is 0 until fzf#run has been autoloaded at least once, so it would
+  " spuriously report fzf missing in a fresh session.
+  if empty(globpath(&runtimepath, 'autoload/fzf.vim'))
     echohl WarningMsg | echomsg 'slowmo: fzf.vim is required for :SlowmoTickets' | echohl None
     return
   endif
