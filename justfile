@@ -62,14 +62,6 @@ build:
         -ldflags '-extldflags "-static"' \
         -o build/mcp ./cmd/mcp
 
-# Start interactive Claude Code session
-claude:
-    podman-compose --file {{ compose_dir }}/docker-compose.claude.yml run --rm --build claude claude --permission-mode bypassPermissions
-
-# Start Claude Code remote control
-claude-remote:
-    podman-compose --file {{ compose_dir }}/docker-compose.claude.yml up --build claude-remote
-
 # Deploy to prod or staging (e.g. `just deploy staging`)
 deploy env:
     ./scripts/deploy {{ env }}
