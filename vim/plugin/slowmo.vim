@@ -124,3 +124,9 @@ function! s:SlowmoTickets() abort
 endfunction
 
 command! SlowmoTickets call s:SlowmoTickets()
+
+nnoremap <silent> <Plug>(SlowmoTickets) :SlowmoTickets<CR>
+
+if !get(g:, 'slowmo_no_mappings', 0) && !hasmapto('<Plug>(SlowmoTickets)', 'n')
+  nmap <leader>st <Plug>(SlowmoTickets)
+endif
