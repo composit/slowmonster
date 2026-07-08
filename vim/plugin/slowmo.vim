@@ -1,11 +1,22 @@
 " slowmo.vim - Vim integration for slowmonster ticket management
-" Provides automatic sync on save and gf navigation between tickets.
+" Provides automatic sync on save, gf navigation between tickets, and an
+" fzf picker to jump to open tickets.
 "
 " Install by adding this directory to your runtimepath:
 "   set runtimepath+=~/path/to/slowmonster/vim
 "
 " The plugin runs a bare `slowmo`, so it honors SLOWMO_CONFIG (config file path)
 " and other SLOWMO_* overrides from the environment vim was launched in.
+"
+" Commands:
+"   :SlowmoTickets   Open an fzf picker of open tickets (sourced from the sync
+"                    dir's priorities.md) and jump to the selected ticket.
+"                    Requires fzf.vim (https://github.com/junegunn/fzf.vim).
+"
+" Mappings:
+"   <Plug>(SlowmoTickets)   Triggers :SlowmoTickets. Mapped to <leader>st by
+"                           default unless you already mapped it or set
+"                           g:slowmo_no_mappings = 1.
 
 if exists('g:loaded_slowmo')
   finish
