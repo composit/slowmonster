@@ -98,8 +98,23 @@ endfunction
 
 " s:SlowmoTickets opens the fzf picker over open tickets.
 function! s:SlowmoTickets() abort
+  if !exists('*fzf#run')
+    echohl WarningMsg | echomsg 'slowmo: fzf.vim is required for :SlowmoTickets' | echohl None
+    return
+  endif
+
   let l:root = s:SlowmoSyncRoot()
+  if l:root ==# ''
+    echohl WarningMsg | echomsg "slowmo: no priorities.md found - run 'slowmo sync pull' first" | echohl None
+    return
+  endif
+
   let l:entries = s:SlowmoTicketEntries(l:root)
+  if empty(l:entries)
+    echohl WarningMsg | echomsg 'slowmo: no open tickets' | echohl None
+    return
+  endif
+
   call fzf#run(fzf#wrap('slowmo-tickets', {
         \ 'source':  l:entries,
         \ 'sink*':   function('s:SlowmoTicketSink', [l:root]),
