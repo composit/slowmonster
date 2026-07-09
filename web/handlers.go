@@ -446,7 +446,10 @@ func (h *handlers) updateTicket(w http.ResponseWriter, r *http.Request) {
 
 	if _, updErr := tickets.UpdateTicket(r.Context(), userID, ticket); updErr != nil {
 		if errors.Is(updErr, tickets.ErrCannotCloseRecurring) {
-			http.Error(w, updErr.Error(), http.StatusBadRequest)
+			// Refusing to close a recurring ticket is a business-rule
+			// rejection, not malformed input, so use 422 to match the
+			// toggleClosed close control (form-parse errors above stay 400).
+			http.Error(w, updErr.Error(), http.StatusUnprocessableEntity)
 
 			return
 		}
