@@ -288,11 +288,100 @@ func refreshAfterPush(
 		return err
 	}
 
+	// A non-root push may have closed or renamed a child; regenerate the parent
+	// file so its child_tickets list reflects the change. Best-effort: a stale
+	// parent is only the pre-existing behavior, so never fail the child's push.
+	tryRefreshParentFile(c, ticketDir, parent, refreshed, state, loc)
+
 	state.SetTicket(shortID, fullID, refreshedTicket.GetUpdatedAt())
 
 	if err := state.Save(baseDir); err != nil {
 		return fmt.Errorf("saving state: %w", err)
 	}
+
+	return nil
+}
+
+// tryRefreshParentFile runs refreshParentFile as a best-effort step: a failure
+// to regenerate the parent file is logged but never fails the child's push,
+// since a stale parent is only the pre-existing behavior. parent is nil for
+// root tickets, in which case this is a no-op.
+func tryRefreshParentFile(
+	c PushClient,
+	ticketDir string,
+	parent *api.Ticket,
+	refreshed []*api.Ticket,
+	state *State,
+	loc *time.Location,
+) {
+	if parent == nil {
+		return
+	}
+
+	if err := refreshParentFile(c, ticketDir, parent, refreshed, state, loc); err != nil {
+		slog.Warn("failed to refresh parent ticket file after push",
+			"parent", ShortID(parent.GetId()), "error", err)
+	}
+}
+
+// refreshParentFile rewrites the parent ticket's ticket.slowmo.yaml from fresh
+// server state so that a child just closed or renamed by this push is reflected
+// in the parent's child_tickets list. It is best-effort: callers log failures
+// rather than failing the child's push. parent must be the pushed ticket's
+// parent (nil-checked defensively).
+func refreshParentFile(
+	c PushClient,
+	ticketDir string,
+	parent *api.Ticket,
+	refreshed []*api.Ticket,
+	state *State,
+	loc *time.Location,
+) error {
+	if parent == nil {
+		return nil
+	}
+
+	parentDir := filepath.Dir(ticketDir)
+	parentYAML := TicketYAMLPath(parentDir)
+
+	if _, err := os.Stat(parentYAML); err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+
+		return fmt.Errorf("stat parent ticket file: %w", err)
+	}
+
+	parentID := parent.GetId()
+
+	siblings := tickets.FindChildren(refreshed, parentID)
+	tickets.SortByOrder(siblings)
+
+	parentTimes, err := c.GetTimes(&api.TimeQuery{TicketIds: []string{parentID}})
+	if err != nil {
+		return fmt.Errorf("re-fetching parent times: %w", err)
+	}
+
+	parentAmounts, err := c.GetAmounts(&api.AmountQuery{TicketIds: []string{parentID}})
+	if err != nil {
+		return fmt.Errorf("re-fetching parent amounts: %w", err)
+	}
+
+	var grandparent *api.Ticket
+	if parent.ParentId != nil {
+		grandparent = indexByID(refreshed)[parent.GetParentId()]
+	}
+
+	data, err := MarshalFileTicket(parent, siblings, parentTimes, parentAmounts, loc, grandparent)
+	if err != nil {
+		return fmt.Errorf("marshaling parent ticket: %w", err)
+	}
+
+	if err := os.WriteFile(parentYAML, data, filePerm); err != nil {
+		return fmt.Errorf("rewriting parent ticket file: %w", err)
+	}
+
+	state.SetTicket(ShortID(parentID), parentID, parent.GetUpdatedAt())
 
 	return nil
 }

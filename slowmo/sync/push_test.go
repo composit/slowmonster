@@ -3,6 +3,7 @@ package sync //nolint:testpackage // tests need access to package internals
 import (
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -34,6 +35,12 @@ func (m *mockPushClient) CreateTicket(t *api.Ticket) error {
 
 func (m *mockPushClient) UpdateTicket(t *api.Ticket) error {
 	m.updated = append(m.updated, t)
+
+	for i, existing := range m.tickets {
+		if existing.GetId() == t.GetId() {
+			m.tickets[i] = t
+		}
+	}
 
 	return nil
 }
@@ -257,5 +264,195 @@ func TestApplyPrioritiesWritesErrorFileOnUnknownID(t *testing.T) {
 
 	if _, statErr := os.Stat(PrioritiesErrorsPath(baseDir)); !os.IsNotExist(statErr) {
 		t.Errorf("expected priorities.errors.md removed; stat err=%v", statErr)
+	}
+}
+
+func TestPushClosedChildRefreshesParent(t *testing.T) {
+	t.Parallel()
+
+	baseDir := t.TempDir()
+
+	parentID := "019632ab-0000-7000-8000-000000000001"
+	childID := "019632ab-0000-7000-8000-000022316514"
+	parentShort := ShortID(parentID) // "00000001"
+	childShort := ShortID(childID)   // "22316514"
+
+	parentDir := TicketDir(baseDir, parentShort)
+	childDir := TicketDir(baseDir, parentShort, childShort)
+
+	if err := os.MkdirAll(childDir, dirPerm); err != nil {
+		t.Fatal(err)
+	}
+
+	childOrder := float64(1)
+	parent := &api.Ticket{Id: parentID, Description: "parent"}
+	child := &api.Ticket{Id: childID, Description: "child", ParentId: &parentID, Order: &childOrder}
+
+	c := &mockPushClient{tickets: []*api.Ticket{parent, child}}
+
+	// Parent file currently lists the (open) child.
+	parentData, marshalErr := MarshalFileTicket(parent, []*api.Ticket{child}, nil, nil, time.UTC, nil)
+	if marshalErr != nil {
+		t.Fatal(marshalErr)
+	}
+
+	if err := os.WriteFile(TicketYAMLPath(parentDir), parentData, filePerm); err != nil {
+		t.Fatal(err)
+	}
+
+	// Child file being pushed, now closed.
+	childYAML := "slowmo: true\ndescription: child\nclosed_at: NOW\nnotes: ./notes.slowmo.md\nchild_tickets: []\n"
+	if err := os.WriteFile(TicketYAMLPath(childDir), []byte(childYAML), filePerm); err != nil {
+		t.Fatal(err)
+	}
+
+	state := &State{Tickets: map[string]TicketState{
+		parentShort: {FullID: parentID},
+		childShort:  {FullID: childID},
+	}}
+	if err := state.Save(baseDir); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := Push(c, TicketYAMLPath(childDir), time.UTC, baseDir); err != nil {
+		t.Fatalf("Push returned error: %v", err)
+	}
+
+	got, readErr := os.ReadFile(TicketYAMLPath(parentDir))
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+
+	if strings.Contains(string(got), childShort) {
+		t.Errorf("parent file still lists closed child %s:\n%s", childShort, got)
+	}
+
+	assertParentStatePersisted(t, baseDir, parentShort, parentID)
+}
+
+func TestPushRenamedChildRelabelsParent(t *testing.T) {
+	t.Parallel()
+
+	baseDir := t.TempDir()
+
+	parentID := "019632ab-0000-7000-8000-000000000002"
+	childID := "019632ab-0000-7000-8000-000033316514"
+	parentShort := ShortID(parentID)
+	childShort := ShortID(childID)
+
+	parentDir := TicketDir(baseDir, parentShort)
+	childDir := TicketDir(baseDir, parentShort, childShort)
+
+	if err := os.MkdirAll(childDir, dirPerm); err != nil {
+		t.Fatal(err)
+	}
+
+	childOrder := float64(1)
+	parent := &api.Ticket{Id: parentID, Description: "parent"}
+	child := &api.Ticket{Id: childID, Description: "old name", ParentId: &parentID, Order: &childOrder}
+
+	c := &mockPushClient{tickets: []*api.Ticket{parent, child}}
+
+	parentData, marshalErr := MarshalFileTicket(parent, []*api.Ticket{child}, nil, nil, time.UTC, nil)
+	if marshalErr != nil {
+		t.Fatal(marshalErr)
+	}
+
+	if err := os.WriteFile(TicketYAMLPath(parentDir), parentData, filePerm); err != nil {
+		t.Fatal(err)
+	}
+
+	childYAML := "slowmo: true\ndescription: new name\nnotes: ./notes.slowmo.md\nchild_tickets: []\n"
+	if err := os.WriteFile(TicketYAMLPath(childDir), []byte(childYAML), filePerm); err != nil {
+		t.Fatal(err)
+	}
+
+	state := &State{Tickets: map[string]TicketState{
+		parentShort: {FullID: parentID},
+		childShort:  {FullID: childID},
+	}}
+	if err := state.Save(baseDir); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := Push(c, TicketYAMLPath(childDir), time.UTC, baseDir); err != nil {
+		t.Fatalf("Push returned error: %v", err)
+	}
+
+	got, readErr := os.ReadFile(TicketYAMLPath(parentDir))
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+
+	if !lineContainsBoth(string(got), childShort, "new name") {
+		t.Errorf("parent child_tickets did not relabel child %s to %q:\n%s", childShort, "new name", got)
+	}
+
+	assertParentStatePersisted(t, baseDir, parentShort, parentID)
+}
+
+// lineContainsBoth reports whether any single line of text contains both
+// substrings, so a child_tickets entry can be checked for label + short ID
+// together rather than anywhere in the file.
+func lineContainsBoth(text, a, b string) bool {
+	for line := range strings.SplitSeq(text, "\n") {
+		if strings.Contains(line, a) && strings.Contains(line, b) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// assertParentStatePersisted reloads sync state from disk and fails if the
+// parent short ID no longer maps to its full ID (i.e. refreshParentFile did not
+// persist the parent's state entry).
+func assertParentStatePersisted(t *testing.T, baseDir, parentShort, parentID string) {
+	t.Helper()
+
+	reloaded, err := LoadState(baseDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := reloaded.FullID(parentShort); got != parentID {
+		t.Errorf("parent state not persisted: FullID(%q) = %q, want %q", parentShort, got, parentID)
+	}
+}
+
+func TestPushRootTicketWritesNoParentFile(t *testing.T) {
+	t.Parallel()
+
+	baseDir := t.TempDir()
+
+	rootID := "019632ab-0000-7000-8000-000000000009"
+	rootShort := ShortID(rootID)
+	rootDir := TicketDir(baseDir, rootShort)
+
+	if err := os.MkdirAll(rootDir, dirPerm); err != nil {
+		t.Fatal(err)
+	}
+
+	root := &api.Ticket{Id: rootID, Description: "root"}
+	c := &mockPushClient{tickets: []*api.Ticket{root}}
+
+	rootYAML := "slowmo: true\ndescription: root\nnotes: ./notes.slowmo.md\nchild_tickets: []\n"
+	if err := os.WriteFile(TicketYAMLPath(rootDir), []byte(rootYAML), filePerm); err != nil {
+		t.Fatal(err)
+	}
+
+	state := &State{Tickets: map[string]TicketState{
+		rootShort: {FullID: rootID},
+	}}
+	if err := state.Save(baseDir); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := Push(c, TicketYAMLPath(rootDir), time.UTC, baseDir); err != nil {
+		t.Fatalf("Push returned error: %v", err)
+	}
+
+	if _, err := os.Stat(TicketYAMLPath(baseDir)); !os.IsNotExist(err) {
+		t.Errorf("root push created a stray parent file at %s (err=%v)", TicketYAMLPath(baseDir), err)
 	}
 }
