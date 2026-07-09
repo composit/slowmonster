@@ -20,6 +20,13 @@ var ErrCycleDetected = errors.New("setting this parent would create a cycle")
 // that still has un-closed descendants.
 var ErrUnclosedDescendants = errors.New("ticket has un-closed descendants")
 
+// ErrCannotCloseRecurring is returned when an update would close a ticket
+// that still has its recurrence fields set. The user must clear
+// recurrence_count / recurrence_unit before the ticket can be closed.
+var ErrCannotCloseRecurring = errors.New(
+	"cannot close a recurring ticket; remove the recurrence fields (recurrence_count, recurrence_unit) before closing",
+)
+
 // ErrNotFound is returned when a record could not be found, typically
 // because it does not exist or is not owned by the authenticated user.
 var ErrNotFound = errors.New("not found")
@@ -307,7 +314,7 @@ func CreateTicket(ctx context.Context, userID uuid.UUID, ticket *Ticket) (*Ticke
 }
 
 // UpdateTicket updates a ticket record in the database.
-func UpdateTicket(ctx context.Context, userID uuid.UUID, ticket *Ticket) (*Ticket, error) {
+func UpdateTicket(ctx context.Context, userID uuid.UUID, ticket *Ticket) (*Ticket, error) { //nolint:cyclop // sequential guard checks; splitting would obscure the flow
 	ticket.UserID = userID
 
 	rows, err := database.Pool.Query(ctx,
@@ -340,6 +347,10 @@ func UpdateTicket(ctx context.Context, userID uuid.UUID, ticket *Ticket) (*Ticke
 
 	if originalOld.CompletedAt == nil && newTicket.CompletedAt != nil && newTicket.RecurrenceCount != nil {
 		applyRecurrence(newTicket, time.Now())
+	}
+
+	if recErr := checkNotRecurringOnClose(&originalOld, newTicket); recErr != nil {
+		return &Ticket{}, recErr
 	}
 
 	if closeErr := checkClosable(ctx, userID, &originalOld, newTicket); closeErr != nil {
@@ -423,6 +434,24 @@ func checkClosable(ctx context.Context, userID uuid.UUID, old, updated *Ticket) 
 
 	if hasOpen {
 		return ErrUnclosedDescendants
+	}
+
+	return nil
+}
+
+// checkNotRecurringOnClose returns ErrCannotCloseRecurring if the update
+// closes a ticket that still carries recurrence fields. It is a no-op
+// unless the update transitions the ticket from open to closed.
+// RecurrenceCount is the canonical recurrence marker here (matching the
+// completion trigger in UpdateTicket); the invariant that count and unit
+// must both be set is enforced later by validateTicket.
+func checkNotRecurringOnClose(old, updated *Ticket) error {
+	if old.ClosedAt != nil || updated.ClosedAt == nil {
+		return nil
+	}
+
+	if updated.RecurrenceCount != nil {
+		return ErrCannotCloseRecurring
 	}
 
 	return nil
