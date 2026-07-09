@@ -39,24 +39,28 @@ reuses it rather than duplicating the initialized-check + warn logic:
 // pullIfInitialized runs a full sync pull when the local sync directory has
 // already been initialized, reporting any failure as a warning (never an
 // error). It is a no-op when the sync dir is uninitialized.
-func pullIfInitialized(app *App, syncDir, warnLabel string) {
+func pullIfInitialized(u ui.Interactor, syncDir, warnLabel string, pull func() error) {
     initialized, err := slowmosync.IsInitialized(syncDir)
     if err != nil {
-        app.UI.Displayln("warning: could not check sync state:", err)
+        u.Displayln("warning: could not check sync state:", err)
         return
     }
     if !initialized {
         return
     }
-    if err := slowmosync.Pull(app.Client, app.UI.Location(), syncDir); err != nil {
-        app.UI.Displayln("warning: "+warnLabel+" failed:", err)
+    if err := pull(); err != nil {
+        u.Displayln("warning: "+warnLabel+" failed:", err)
     }
 }
 ```
 
-- `autoSync` keeps its `mutatesTicketsAnnotation` gate, then delegates to
-  `pullIfInitialized(app, syncDir, "auto-sync")`.
-- Login calls `pullIfInitialized(app, viper.GetString("sync_dir"), "post-login sync")`.
+The actual pull is passed in as a `pull func() error` seam: `App.Client` is the
+concrete `*client.Session` (not an interface), so injecting the pull is what
+makes the helper unit-testable without a live gRPC connection.
+
+- `autoSync` keeps its `mutatesTicketsAnnotation` gate, then delegates:
+  `pullIfInitialized(app.UI, syncDir, "auto-sync", func() error { return slowmosync.Pull(app.Client, app.UI.Location(), syncDir) })`.
+- Login calls it with the same closure and the `"post-login sync"` label.
 
 The distinct `warnLabel` makes the source of a warning clear
 (`warning: post-login sync failed:` vs `warning: auto-sync failed:`).
@@ -71,7 +75,9 @@ RunE: func(cmd *cobra.Command, _ []string) error {
         return err
     }
 
-    pullIfInitialized(app, viper.GetString("sync_dir"), "post-login sync")
+    syncDir := viper.GetString("sync_dir")
+    pullIfInitialized(app.UI, syncDir, "post-login sync",
+        func() error { return slowmosync.Pull(app.Client, app.UI.Location(), syncDir) })
     return nil
 },
 ```
@@ -93,12 +99,14 @@ RunE: func(cmd *cobra.Command, _ []string) error {
 ## Testing
 
 Unit-test the extracted `pullIfInitialized` helper (mirroring
-`cmd/autosync_test.go`), using a fake client and a temp sync dir:
+`cmd/autosync_test.go`), passing a fake `pull func() error` (that records
+whether it ran and can be made to fail) and a fake `ui.Interactor` (that
+captures `Displayln` warnings), against a temp sync dir:
 
-1. **Initialized** dir → `Pull` is invoked.
-2. **Uninitialized** dir → `Pull` is not invoked (no-op).
-3. **Pull returns an error** → swallowed as a warning; helper returns normally
-   (no panic, no propagated error).
+1. **Initialized** dir → the pull func is invoked.
+2. **Uninitialized** dir → the pull func is not invoked (no-op).
+3. **Pull func returns an error** → swallowed as a warning (captured via the
+   fake UI); helper returns normally (no panic, no propagated error).
 
 The device-code/browser handoff path itself remains untested (network + browser
 interaction), matching the current test boundary. Existing `autosync_test.go`
