@@ -9,9 +9,16 @@
 " and other SLOWMO_* overrides from the environment vim was launched in.
 "
 " Commands:
-"   :SlowmoTickets   Open an fzf picker of open tickets (sourced from the sync
+"   :SlowmoTickets   Open a fuzzy picker of open tickets (sourced from the sync
 "                    dir's priorities.md) and jump to the selected ticket.
-"                    Requires fzf.vim (https://github.com/junegunn/fzf.vim).
+"                    Requires fzf-lua (Neovim) or fzf.vim.
+"
+" Options:
+"   g:slowmo_picker   Which backend to use: 'auto' (default), 'fzf-lua', or
+"                     'fzf.vim'. 'auto' prefers fzf-lua under Neovim, else
+"                     fzf.vim. fzf-lua (https://github.com/ibhagwan/fzf-lua)
+"                     requires Neovim; fzf.vim is
+"                     https://github.com/junegunn/fzf.vim.
 "
 " Mappings:
 "   <Plug>(SlowmoTickets)   Triggers :SlowmoTickets. Mapped to <leader>st by
