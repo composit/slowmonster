@@ -1,8 +1,17 @@
 " Shared helpers for the :SlowmoTickets headless tests.
 
 " Directory of this script, captured at source time (expand('<sfile>') is only
-" reliable at the top level, not inside a function).
+" reliable at the top level, not inside a function). The plugin root is its
+" parent (…/vim), holding autoload/ and lua/.
 let s:testdir = expand('<sfile>:p:h')
+let s:pluginroot = fnamemodify(s:testdir, ':h')
+
+" SlowmoTestRtp puts the plugin root (autoload/slowmo.vim, lua/slowmo/) and this
+" test dir (the fzf / fzf-lua stubs under autoload/ and lua/) on the runtimepath.
+function! SlowmoTestRtp() abort
+  execute 'set runtimepath^=' . fnameescape(s:pluginroot)
+  execute 'set runtimepath^=' . fnameescape(s:testdir)
+endfunction
 
 " SlowmoTestFixture builds a temporary sync dir with a two-ticket
 " priorities.md (one prioritized child, one unprioritized root) and returns
@@ -35,10 +44,10 @@ function! SlowmoEmptyFixture() abort
   return l:tmp
 endfunction
 
-" SlowmoStubFzf puts this test directory (which holds autoload/fzf.vim) at the
-" front of the runtimepath so fzf#wrap/fzf#run resolve to the capturing stubs,
+" SlowmoStubFzf puts the plugin root and test dir on the runtimepath (so the
+" fzf.vim stub in autoload/fzf.vim and the shared autoload/slowmo.vim resolve)
 " and resets the g:captured spec the stubs populate.
 function! SlowmoStubFzf() abort
-  execute 'set runtimepath^=' . fnameescape(s:testdir)
+  call SlowmoTestRtp()
   let g:captured = {}
 endfunction
