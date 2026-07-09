@@ -380,6 +380,14 @@ main { max-width: var(--max-width); margin: 0 auto; padding: var(--s-4) var(--s-
   display: flex;
   gap: var(--s-2);
   margin-top: var(--s-5);
+  /* Stick above the bottom nav: Firefox Android's dynamic toolbar lifts
+     fixed/sticky bottom elements above the page's scroll limit, so a
+     static Save at the document end can be covered by the nav. Gecko
+     shifts sticky elements with the toolbar, keeping this bar visible. */
+  position: sticky;
+  bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom));
+  padding: var(--s-3) 0;
+  background: var(--color-bg);
 }
 
 /* Login */
@@ -559,6 +567,9 @@ main { max-width: var(--max-width); margin: 0 auto; padding: var(--s-4) var(--s-
   .bottom-nav, .fab { display: none; }           /* no mobile chrome on desktop */
   .new-inline { display: inline-flex; }          /* inline New button returns */
   .page-title-desktop { display: block; }
+
+  /* no bottom nav to clear, so form actions flow normally */
+  .form-actions { position: static; padding: 0; }
 
   /* account sheet becomes a centered modal */
   .sheet[open] { inset: 0; display: flex; align-items: center; justify-content: center; }
