@@ -8,6 +8,7 @@
     Closed
   </label>
   {{if .Ticket.ClosedAt}}<span class="ticket-closed-at">{{formatDateTime .Ticket.ClosedAt}}</span>{{end}}
+  {{if .Error}}<span class="error">{{.Error}}</span>{{end}}
 </div>
 {{end}}
 

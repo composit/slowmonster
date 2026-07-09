@@ -19,3 +19,7 @@ func ApplyRecurrence(t *Ticket, now time.Time) { applyRecurrence(t, now) }
 func TimeEqualPtr(a, b *time.Time) bool { return timeEqualPtr(a, b) }
 
 func ValidateTicketFields(t *Ticket) error { return validateTicket(t) }
+
+func CheckNotRecurringOnClose(old, updated *Ticket) error {
+	return checkNotRecurringOnClose(old, updated)
+}
