@@ -92,13 +92,77 @@ function! s:SlowmoTicketEntries(root) abort
   return l:entries
 endfunction
 
-" s:SlowmoTickets opens the fzf picker over open tickets.
+" s:HasFzfVim reports whether fzf.vim is installed (its autoload file is on the
+" runtimepath). Avoids exists('*fzf#run'), which is 0 until fzf#run autoloads.
+function! s:HasFzfVim() abort
+  return !empty(globpath(&runtimepath, 'autoload/fzf.vim'))
+endfunction
+
+" s:HasFzfLua reports whether fzf-lua is available. fzf-lua is Neovim-only;
+" pcall(require, ...) both detects and loads it, and the wrapping parens keep
+" only pcall's boolean ok value.
+function! s:HasFzfLua() abort
+  if !has('nvim')
+    return 0
+  endif
+  return luaeval("(pcall(require, 'fzf-lua'))") ? 1 : 0
+endfunction
+
+" s:SlowmoResolvePicker returns 'fzf-lua', 'fzf.vim', or '' based on
+" g:slowmo_picker ('auto' by default; 'auto' prefers fzf-lua).
+function! s:SlowmoResolvePicker() abort
+  let l:choice = get(g:, 'slowmo_picker', 'auto')
+  if l:choice ==# 'fzf-lua'
+    return s:HasFzfLua() ? 'fzf-lua' : ''
+  elseif l:choice ==# 'fzf.vim'
+    return s:HasFzfVim() ? 'fzf.vim' : ''
+  endif
+  if s:HasFzfLua()
+    return 'fzf-lua'
+  endif
+  if s:HasFzfVim()
+    return 'fzf.vim'
+  endif
+  return ''
+endfunction
+
+" s:SlowmoNoBackendMessage tailors the warning shown when no backend resolves.
+function! s:SlowmoNoBackendMessage() abort
+  let l:choice = get(g:, 'slowmo_picker', 'auto')
+  if l:choice ==# 'fzf-lua'
+    return has('nvim')
+          \ ? "slowmo: g:slowmo_picker='fzf-lua' but fzf-lua is not available"
+          \ : "slowmo: g:slowmo_picker='fzf-lua' requires Neovim"
+  elseif l:choice ==# 'fzf.vim'
+    return "slowmo: g:slowmo_picker='fzf.vim' but fzf.vim is not available"
+  endif
+  return 'slowmo: fzf-lua or fzf.vim is required for :SlowmoTickets'
+endfunction
+
+" s:SlowmoTicketsFzfVim launches the picker through fzf.vim.
+function! s:SlowmoTicketsFzfVim(root, entries) abort
+  call fzf#run(fzf#wrap('slowmo-tickets', {
+        \ 'source':  a:entries,
+        \ 'sink*':   function('slowmo#sink', [a:root]),
+        \ 'options': ['--delimiter', "\t", '--with-nth', '1',
+        \             '--prompt', 'Ticket> '],
+        \ }))
+endfunction
+
+" s:SlowmoTicketsFzfLua launches the picker through fzf-lua (Neovim).
+function! s:SlowmoTicketsFzfLua(root, entries) abort
+  call luaeval('require("slowmo.picker").pick(_A)', {
+        \ 'root': a:root,
+        \ 'entries': a:entries,
+        \ 'prompt': 'Ticket> ',
+        \ })
+endfunction
+
+" s:SlowmoTickets opens the picker over open tickets using the resolved backend.
 function! s:SlowmoTickets() abort
-  " Detect fzf via its autoload file rather than exists('*fzf#run'): the
-  " latter is 0 until fzf#run has been autoloaded at least once, so it would
-  " spuriously report fzf missing in a fresh session.
-  if empty(globpath(&runtimepath, 'autoload/fzf.vim'))
-    echohl WarningMsg | echomsg 'slowmo: fzf.vim is required for :SlowmoTickets' | echohl None
+  let l:picker = s:SlowmoResolvePicker()
+  if l:picker ==# ''
+    echohl WarningMsg | echomsg s:SlowmoNoBackendMessage() | echohl None
     return
   endif
 
@@ -114,12 +178,11 @@ function! s:SlowmoTickets() abort
     return
   endif
 
-  call fzf#run(fzf#wrap('slowmo-tickets', {
-        \ 'source':  l:entries,
-        \ 'sink*':   function('slowmo#sink', [l:root]),
-        \ 'options': ['--delimiter', "\t", '--with-nth', '1',
-        \             '--prompt', 'Ticket> '],
-        \ }))
+  if l:picker ==# 'fzf-lua'
+    call s:SlowmoTicketsFzfLua(l:root, l:entries)
+  else
+    call s:SlowmoTicketsFzfVim(l:root, l:entries)
+  endif
 endfunction
 
 command! SlowmoTickets call s:SlowmoTickets()
