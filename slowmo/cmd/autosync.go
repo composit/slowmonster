@@ -1,12 +1,11 @@
 package cmd
 
 import (
-	"fmt"
-
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 
 	slowmosync "git.sr.ht/~mr_mattr/slowmonster/slowmo/sync"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
 )
 
 const (
@@ -31,20 +30,30 @@ func withTicketSync(cmd *cobra.Command) *cobra.Command {
 	return cmd
 }
 
-// shouldAutoSync reports whether a successful run of cmd should trigger a local
-// sync refresh: the command must be ticket-mutating and the sync directory must
-// already be initialized (so non-sync users are never touched).
-func shouldAutoSync(cmd *cobra.Command, syncDir string) (bool, error) {
-	if cmd.Annotations[mutatesTicketsAnnotation] != annotationEnabled {
-		return false, nil
-	}
+// mutatesTickets reports whether cmd is annotated as ticket-mutating.
+func mutatesTickets(cmd *cobra.Command) bool {
+	return cmd.Annotations[mutatesTicketsAnnotation] == annotationEnabled
+}
 
+// pullIfInitialized runs pull when the local sync directory has already been
+// initialized, reporting any failure as a warning under warnLabel (never an
+// error). It is a no-op when the sync dir is uninitialized, so users who never
+// opted into the filesystem workflow are left untouched.
+func pullIfInitialized(u ui.Interactor, syncDir, warnLabel string, pull func() error) {
 	initialized, err := slowmosync.IsInitialized(syncDir)
 	if err != nil {
-		return false, fmt.Errorf("checking sync initialization: %w", err)
+		u.Displayln("warning: could not check sync state:", err)
+
+		return
 	}
 
-	return initialized, nil
+	if !initialized {
+		return
+	}
+
+	if err := pull(); err != nil {
+		u.Displayln("warning: "+warnLabel+" failed:", err)
+	}
 }
 
 // autoSync refreshes the local ticket/priorities/report files after a mutating
@@ -52,20 +61,13 @@ func shouldAutoSync(cmd *cobra.Command, syncDir string) (bool, error) {
 // command has already succeeded by this point, so any sync failure is reported
 // as a warning but never turned into a command error.
 func autoSync(cmd *cobra.Command, app *App) {
+	if !mutatesTickets(cmd) {
+		return
+	}
+
 	syncDir := viper.GetString("sync_dir")
 
-	do, err := shouldAutoSync(cmd, syncDir)
-	if err != nil {
-		app.UI.Displayln("warning: could not check sync state:", err)
-
-		return
-	}
-
-	if !do {
-		return
-	}
-
-	if err := slowmosync.Pull(app.Client, app.UI.Location(), syncDir); err != nil {
-		app.UI.Displayln("warning: auto-sync failed:", err)
-	}
+	pullIfInitialized(app.UI, syncDir, "auto-sync", func() error {
+		return slowmosync.Pull(app.Client, app.UI.Location(), syncDir)
+	})
 }

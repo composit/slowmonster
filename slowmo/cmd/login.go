@@ -1,7 +1,9 @@
 package cmd
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 
@@ -10,6 +12,7 @@ import (
 	"github.com/spf13/viper"
 
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/auth"
+	slowmosync "git.sr.ht/~mr_mattr/slowmonster/slowmo/sync"
 )
 
 // ErrHTTPBaseURLRequired is returned when device-code login is invoked
@@ -33,26 +36,17 @@ legacy username + password login instead (useful for local dev).`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			app := appFromCmd(cmd)
 
-			if passwordMode {
-				return auth.Login(app.Client, app.UI, username, password)
+			if err := doLogin(cmd.Context(), app, passwordMode, username, password); err != nil {
+				return err
 			}
 
-			baseURL := viper.GetString("http_base_url")
-			if baseURL == "" {
-				return ErrHTTPBaseURLRequired
-			}
+			syncDir := viper.GetString("sync_dir")
 
-			host, err := os.Hostname()
-			if err != nil {
-				slog.WarnContext(cmd.Context(), "could not determine hostname for client name", "error", err)
-			}
+			pullIfInitialized(app.UI, syncDir, "post-login sync", func() error {
+				return slowmosync.Pull(app.Client, app.UI.Location(), syncDir)
+			})
 
-			return auth.DeviceCodeLogin(cmd.Context(), auth.DeviceCodeConfig{
-				BaseURL:     baseURL,
-				ClientName:  host,
-				TokenFile:   app.Client.GetTokenFile(),
-				OpenBrowser: browser.OpenURL,
-			}, app.UI)
+			return nil
 		},
 	}
 
@@ -60,4 +54,38 @@ legacy username + password login instead (useful for local dev).`,
 	cmd.Flags().BoolVar(&passwordMode, "password", false, "log in with username and password instead of the device-code flow")
 
 	return cmd
+}
+
+// doLogin performs the actual authentication for the login command, choosing
+// between the legacy password flow and the default device-code flow. On success
+// the auth token has been written to the token file.
+func doLogin(ctx context.Context, app *App, passwordMode bool, username, password string) error {
+	if passwordMode {
+		if err := auth.Login(app.Client, app.UI, username, password); err != nil {
+			return fmt.Errorf("password login: %w", err)
+		}
+
+		return nil
+	}
+
+	baseURL := viper.GetString("http_base_url")
+	if baseURL == "" {
+		return ErrHTTPBaseURLRequired
+	}
+
+	host, err := os.Hostname()
+	if err != nil {
+		slog.WarnContext(ctx, "could not determine hostname for client name", "error", err)
+	}
+
+	if err := auth.DeviceCodeLogin(ctx, auth.DeviceCodeConfig{
+		BaseURL:     baseURL,
+		ClientName:  host,
+		TokenFile:   app.Client.GetTokenFile(),
+		OpenBrowser: browser.OpenURL,
+	}, app.UI); err != nil {
+		return fmt.Errorf("device-code login: %w", err)
+	}
+
+	return nil
 }
