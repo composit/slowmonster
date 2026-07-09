@@ -1,14 +1,31 @@
 package cmd //nolint:testpackage // tests exercise unexported sync gating helpers
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/spf13/cobra"
+
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
 )
 
-func TestShouldAutoSync(t *testing.T) {
+// recordingUI is a ui.Interactor that captures Displayln output. Only Displayln
+// is exercised by pullIfInitialized; the embedded nil interface makes the other
+// methods present but unused.
+type recordingUI struct {
+	ui.Interactor
+	lines []string
+}
+
+func (r *recordingUI) Displayln(args ...any) {
+	r.lines = append(r.lines, strings.TrimRight(fmt.Sprintln(args...), "\n"))
+}
+
+func TestPullIfInitialized(t *testing.T) {
 	t.Parallel()
 
 	initializedDir := func(t *testing.T) string {
@@ -22,42 +39,59 @@ func TestShouldAutoSync(t *testing.T) {
 		return dir
 	}
 
-	t.Run("false for non-mutating command even when initialized", func(t *testing.T) {
+	t.Run("runs pull when sync dir initialized", func(t *testing.T) {
 		t.Parallel()
 
-		got, err := shouldAutoSync(newListCmd(), initializedDir(t))
-		if err != nil {
-			t.Fatalf("shouldAutoSync() error = %v", err)
+		called := false
+		u := &recordingUI{}
+
+		pullIfInitialized(u, initializedDir(t), "post-login sync", func() error {
+			called = true
+
+			return nil
+		})
+
+		if !called {
+			t.Error("pullIfInitialized() did not run pull for an initialized dir")
 		}
 
-		if got {
-			t.Errorf("shouldAutoSync() = true, want false for non-mutating command")
+		if len(u.lines) != 0 {
+			t.Errorf("pullIfInitialized() warned unexpectedly: %v", u.lines)
 		}
 	})
 
-	t.Run("false for mutating command when sync dir uninitialized", func(t *testing.T) {
+	t.Run("skips pull when sync dir uninitialized", func(t *testing.T) {
 		t.Parallel()
 
-		got, err := shouldAutoSync(withTicketSync(newCreateCmd()), t.TempDir())
-		if err != nil {
-			t.Fatalf("shouldAutoSync() error = %v", err)
-		}
+		called := false
+		u := &recordingUI{}
 
-		if got {
-			t.Errorf("shouldAutoSync() = true, want false when sync dir uninitialized")
+		pullIfInitialized(u, t.TempDir(), "post-login sync", func() error {
+			called = true
+
+			return nil
+		})
+
+		if called {
+			t.Error("pullIfInitialized() ran pull for an uninitialized dir")
 		}
 	})
 
-	t.Run("true for mutating command when sync dir initialized", func(t *testing.T) {
+	t.Run("swallows pull error as a warning", func(t *testing.T) {
 		t.Parallel()
 
-		got, err := shouldAutoSync(withTicketSync(newCreateCmd()), initializedDir(t))
-		if err != nil {
-			t.Fatalf("shouldAutoSync() error = %v", err)
+		u := &recordingUI{}
+
+		pullIfInitialized(u, initializedDir(t), "post-login sync", func() error {
+			return errors.New("boom")
+		})
+
+		if len(u.lines) != 1 {
+			t.Fatalf("pullIfInitialized() warnings = %v, want exactly one", u.lines)
 		}
 
-		if !got {
-			t.Errorf("shouldAutoSync() = false, want true for mutating command in initialized dir")
+		if !strings.Contains(u.lines[0], "post-login sync failed") {
+			t.Errorf("warning = %q, want it to mention %q", u.lines[0], "post-login sync failed")
 		}
 	})
 }
