@@ -18,6 +18,7 @@ import (
 // methods present but unused.
 type recordingUI struct {
 	ui.Interactor
+
 	lines []string
 }
 
@@ -25,19 +26,25 @@ func (r *recordingUI) Displayln(args ...any) {
 	r.lines = append(r.lines, strings.TrimRight(fmt.Sprintln(args...), "\n"))
 }
 
+// errPullFailed is a static error returned by the fake pull func so tests can
+// exercise the warn-on-failure path without a dynamic errors.New (err113).
+var errPullFailed = errors.New("pull failed")
+
+// initializedSyncDir returns a temp dir seeded with a .state.json marker so
+// slowmosync.IsInitialized reports it as an initialized sync directory.
+func initializedSyncDir(t *testing.T) string {
+	t.Helper()
+
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ".state.json"), []byte("{}"), 0o600); err != nil {
+		t.Fatalf("writing state file: %v", err)
+	}
+
+	return dir
+}
+
 func TestPullIfInitialized(t *testing.T) {
 	t.Parallel()
-
-	initializedDir := func(t *testing.T) string {
-		t.Helper()
-
-		dir := t.TempDir()
-		if err := os.WriteFile(filepath.Join(dir, ".state.json"), []byte("{}"), 0o600); err != nil {
-			t.Fatalf("writing state file: %v", err)
-		}
-
-		return dir
-	}
 
 	t.Run("runs pull when sync dir initialized", func(t *testing.T) {
 		t.Parallel()
@@ -45,7 +52,7 @@ func TestPullIfInitialized(t *testing.T) {
 		called := false
 		u := &recordingUI{}
 
-		pullIfInitialized(u, initializedDir(t), "post-login sync", func() error {
+		pullIfInitialized(u, initializedSyncDir(t), "post-login sync", func() error {
 			called = true
 
 			return nil
@@ -82,8 +89,8 @@ func TestPullIfInitialized(t *testing.T) {
 
 		u := &recordingUI{}
 
-		pullIfInitialized(u, initializedDir(t), "post-login sync", func() error {
-			return errors.New("boom")
+		pullIfInitialized(u, initializedSyncDir(t), "post-login sync", func() error {
+			return errPullFailed
 		})
 
 		if len(u.lines) != 1 {

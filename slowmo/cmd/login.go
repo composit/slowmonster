@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 
@@ -60,7 +61,11 @@ legacy username + password login instead (useful for local dev).`,
 // the auth token has been written to the token file.
 func doLogin(ctx context.Context, app *App, passwordMode bool, username, password string) error {
 	if passwordMode {
-		return auth.Login(app.Client, app.UI, username, password)
+		if err := auth.Login(app.Client, app.UI, username, password); err != nil {
+			return fmt.Errorf("password login: %w", err)
+		}
+
+		return nil
 	}
 
 	baseURL := viper.GetString("http_base_url")
@@ -73,10 +78,14 @@ func doLogin(ctx context.Context, app *App, passwordMode bool, username, passwor
 		slog.WarnContext(ctx, "could not determine hostname for client name", "error", err)
 	}
 
-	return auth.DeviceCodeLogin(ctx, auth.DeviceCodeConfig{
+	if err := auth.DeviceCodeLogin(ctx, auth.DeviceCodeConfig{
 		BaseURL:     baseURL,
 		ClientName:  host,
 		TokenFile:   app.Client.GetTokenFile(),
 		OpenBrowser: browser.OpenURL,
-	}, app.UI)
+	}, app.UI); err != nil {
+		return fmt.Errorf("device-code login: %w", err)
+	}
+
+	return nil
 }
