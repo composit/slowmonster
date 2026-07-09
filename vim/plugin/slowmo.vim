@@ -92,21 +92,6 @@ function! s:SlowmoTicketEntries(root) abort
   return l:entries
 endfunction
 
-" s:SlowmoTicketSink jumps to the selected ticket. The selected line's last
-" tab-delimited column is the data-dir-relative path; it is resolved against
-" the sync root and opened.
-function! s:SlowmoTicketSink(root, lines) abort
-  if empty(a:lines)
-    return
-  endif
-  let l:parts = split(a:lines[-1], "\t")
-  if len(l:parts) < 2
-    return
-  endif
-  let l:full = fnamemodify(a:root . '/' . l:parts[-1], ':p')
-  execute 'edit' fnameescape(l:full)
-endfunction
-
 " s:SlowmoTickets opens the fzf picker over open tickets.
 function! s:SlowmoTickets() abort
   " Detect fzf via its autoload file rather than exists('*fzf#run'): the
@@ -131,7 +116,7 @@ function! s:SlowmoTickets() abort
 
   call fzf#run(fzf#wrap('slowmo-tickets', {
         \ 'source':  l:entries,
-        \ 'sink*':   function('s:SlowmoTicketSink', [l:root]),
+        \ 'sink*':   function('slowmo#sink', [l:root]),
         \ 'options': ['--delimiter', "\t", '--with-nth', '1',
         \             '--prompt', 'Ticket> '],
         \ }))
