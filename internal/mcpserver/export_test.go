@@ -3,11 +3,20 @@ package mcpserver
 import (
 	"context"
 
+	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"google.golang.org/grpc"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 )
+
+// MergeTicketUpdate exposes mergeTicketUpdate for external tests.
+func MergeTicketUpdate(existing *api.Ticket, in *UpdateTicketInput) error {
+	return mergeTicketUpdate(existing, in)
+}
+
+// UpdateTicketInputSchema exposes updateTicketInputSchema for external tests.
+func UpdateTicketInputSchema() *jsonschema.Schema { return updateTicketInputSchema() }
 
 // FilterTickets exposes filterTickets for external tests.
 func FilterTickets(in []*api.Ticket, includeCompleted, includeClosed bool, priority *int64) []TicketListItem {

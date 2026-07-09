@@ -3,9 +3,11 @@ package mcpserver
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"strings"
 	"time"
 
+	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
@@ -254,16 +256,16 @@ type CreateTicketOutput struct {
 
 // UpdateTicketInput is the input for update_ticket.
 type UpdateTicketInput struct {
-	Description     *string  `json:"description,omitempty"`
-	ParentID        *string  `json:"parent_id,omitempty"`
-	Priority        *int64   `json:"priority,omitempty"`
-	DaysInWeek      *float64 `json:"days_in_week,omitempty"`
-	StartTime       *string  `json:"start_time,omitempty"`
-	DueDate         *string  `json:"due_date,omitempty"`
-	Notes           *string  `json:"notes,omitempty"`
-	RecurrenceCount *int64   `json:"recurrence_count,omitempty"`
-	RecurrenceUnit  *string  `json:"recurrence_unit,omitempty"`
-	ID              string   `json:"id"`
+	Description     *string          `json:"description,omitempty"`
+	ParentID        Nullable[string] `json:"parent_id,omitzero"`
+	Priority        *int64           `json:"priority,omitempty"`
+	DaysInWeek      *float64         `json:"days_in_week,omitempty"`
+	StartTime       *string          `json:"start_time,omitempty"`
+	DueDate         *string          `json:"due_date,omitempty"`
+	Notes           *string          `json:"notes,omitempty"`
+	RecurrenceCount *int64           `json:"recurrence_count,omitempty"`
+	RecurrenceUnit  *string          `json:"recurrence_unit,omitempty"`
+	ID              string           `json:"id"`
 }
 
 // UpdateTicketOutput is the output for update_ticket.
@@ -307,6 +309,24 @@ type DeleteTicketOutput struct {
 	OK bool `json:"ok"`
 }
 
+// updateTicketInputSchema builds the update_ticket input schema. It overrides
+// the schema for the Nullable[string] parent_id field so an explicit JSON null
+// is accepted: without the override, jsonschema-go would reflect the Nullable
+// struct into an object schema. Panics on failure, which can only happen at
+// registration time.
+func updateTicketInputSchema() *jsonschema.Schema {
+	s, err := jsonschema.For[UpdateTicketInput](&jsonschema.ForOptions{
+		TypeSchemas: map[reflect.Type]*jsonschema.Schema{
+			reflect.TypeFor[Nullable[string]](): {Types: []string{"null", "string"}},
+		},
+	})
+	if err != nil {
+		panic(fmt.Sprintf("mcpserver: building update_ticket input schema: %v", err))
+	}
+
+	return s
+}
+
 // registerTicketTools registers all nine ticket tools.
 func registerTicketTools(s *mcp.Server, getSession getSessionFunc) {
 	mcp.AddTool(s, &mcp.Tool{
@@ -334,7 +354,8 @@ func registerTicketTools(s *mcp.Server, getSession getSessionFunc) {
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "update_ticket",
-		Description: "Partial update of a ticket. Fields not provided are left unchanged on the server.",
+		Description: "Partial update of a ticket. Fields not provided are left unchanged on the server. To clear a ticket's parent (make it a root/top-level ticket), set parent_id to null.",
+		InputSchema: updateTicketInputSchema(),
 	}, updateTicketHandler(getSession))
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -681,9 +702,13 @@ func mergeTicketUpdate(existing *api.Ticket, in *UpdateTicketInput) error {
 		existing.Priority = in.Priority
 	}
 
-	if in.ParentID != nil {
-		v := *in.ParentID
-		existing.ParentId = &v
+	if in.ParentID.Present {
+		if in.ParentID.Value == nil {
+			existing.ParentId = nil
+		} else {
+			v := *in.ParentID.Value
+			existing.ParentId = &v
+		}
 	}
 
 	if in.RecurrenceCount != nil {
