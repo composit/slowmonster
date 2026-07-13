@@ -29,6 +29,7 @@ func TestTicketFormHasDateClearButtons(t *testing.T) {
 	})
 
 	body := w.Body.String()
+
 	for _, id := range []string{"start_time", "due_date"} {
 		want := `document.getElementById('` + id + `').value=''`
 		if !strings.Contains(body, want) {
