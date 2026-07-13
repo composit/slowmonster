@@ -309,6 +309,60 @@ func trashRemovedTickets(baseDir string, state *State, serverShortIDs map[string
 	return nil
 }
 
+// trashStaleTicketDirs moves ticket directories that are not at their
+// expected location for this pull into .trash. This catches tickets that
+// were re-parented on the server: writeTicketTree writes them at their new
+// path, but the copy at the old path would otherwise linger forever, since
+// trashRemovedTickets only handles tickets absent from the server entirely.
+func trashStaleTicketDirs(baseDir string, expectedDirs map[string]bool) error {
+	trashBase := TrashDir(baseDir)
+
+	walkErr := filepath.WalkDir(baseDir, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return nil //nolint:nilerr // skip unreadable entries and keep searching
+		}
+
+		if !d.IsDir() || path == baseDir {
+			return nil
+		}
+
+		if d.Name() == ".trash" || path == ReportsDir(baseDir) {
+			return filepath.SkipDir
+		}
+
+		if expectedDirs[path] {
+			return nil
+		}
+
+		// Only trash directories that are actually ticket directories.
+		if _, statErr := os.Stat(TicketYAMLPath(path)); statErr != nil {
+			return nil
+		}
+
+		if mkErr := os.MkdirAll(trashBase, dirPerm); mkErr != nil {
+			return fmt.Errorf("creating trash directory: %w", mkErr)
+		}
+
+		trashDest := filepath.Join(trashBase, fmt.Sprintf("%s_%d", d.Name(), time.Now().UnixNano()))
+
+		if renameErr := os.Rename(path, trashDest); renameErr != nil {
+			slog.Warn("failed to move stale ticket directory to trash", "path", path, "error", renameErr)
+
+			return nil
+		}
+
+		slog.Info("moved stale ticket directory to trash", "path", path)
+
+		// The directory no longer exists at this path; don't descend.
+		return filepath.SkipDir
+	})
+	if walkErr != nil {
+		return fmt.Errorf("walking sync tree for stale directories: %w", walkErr)
+	}
+
+	return nil
+}
+
 // writeReports renders each executed report to Markdown under <baseDir>/reports/,
 // updates state, and trashes any local report file whose name no longer
 // appears in the response.

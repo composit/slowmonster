@@ -122,6 +122,70 @@ func TestWriteReportsRejectsInvalidName(t *testing.T) {
 	}
 }
 
+func TestTrashStaleTicketDirsMovesUnexpectedDirs(t *testing.T) {
+	t.Parallel()
+
+	baseDir := t.TempDir()
+
+	// Layout: root ticket aaaaaaaa is expected; its nested child copy
+	// aaaaaaaa/bbbbbbbb is stale (the child moved to the root); the
+	// root-level bbbbbbbb is the child's expected new location.
+	rootDir := filepath.Join(baseDir, "aaaaaaaa")
+	staleDir := filepath.Join(rootDir, "bbbbbbbb")
+	newDir := filepath.Join(baseDir, "bbbbbbbb")
+
+	for _, dir := range []string{staleDir, newDir} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatalf("mkdir %s: %v", dir, err)
+		}
+
+		if err := os.WriteFile(filepath.Join(dir, "ticket.slowmo.yaml"), []byte("slowmo: true\n"), 0o600); err != nil {
+			t.Fatalf("write yaml in %s: %v", dir, err)
+		}
+	}
+
+	if err := os.WriteFile(filepath.Join(rootDir, "ticket.slowmo.yaml"), []byte("slowmo: true\n"), 0o600); err != nil {
+		t.Fatalf("write root yaml: %v", err)
+	}
+
+	// A non-ticket directory (no ticket.slowmo.yaml) must be left alone.
+	plainDir := filepath.Join(baseDir, "reports")
+	if err := os.MkdirAll(plainDir, 0o700); err != nil {
+		t.Fatalf("mkdir reports: %v", err)
+	}
+
+	expected := map[string]bool{rootDir: true, newDir: true}
+
+	if err := trashStaleTicketDirs(baseDir, expected); err != nil {
+		t.Fatalf("trashStaleTicketDirs: %v", err)
+	}
+
+	if _, err := os.Stat(staleDir); !os.IsNotExist(err) {
+		t.Errorf("stale nested dir should have been moved to trash; stat err=%v", err)
+	}
+
+	if _, err := os.Stat(filepath.Join(newDir, "ticket.slowmo.yaml")); err != nil {
+		t.Errorf("expected new-location dir to remain: %v", err)
+	}
+
+	if _, err := os.Stat(filepath.Join(rootDir, "ticket.slowmo.yaml")); err != nil {
+		t.Errorf("expected root ticket dir to remain: %v", err)
+	}
+
+	if _, err := os.Stat(plainDir); err != nil {
+		t.Errorf("expected non-ticket dir to remain: %v", err)
+	}
+
+	matches, err := filepath.Glob(filepath.Join(baseDir, ".trash", "bbbbbbbb_*"))
+	if err != nil {
+		t.Fatalf("glob trash: %v", err)
+	}
+
+	if len(matches) != 1 {
+		t.Errorf("expected exactly 1 trashed dir, got %d (%v)", len(matches), matches)
+	}
+}
+
 func TestWritePrioritiesPage(t *testing.T) {
 	t.Parallel()
 
