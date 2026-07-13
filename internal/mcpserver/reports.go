@@ -208,12 +208,12 @@ type AddReportLineOutput struct {
 // UpdateReportLineInput is the input for update_report_line. Optional fields
 // are pointers so omission means "leave unchanged".
 type UpdateReportLineInput struct {
-	ID          string   `json:"id"`
 	TicketID    *string  `json:"ticket_id,omitempty"`
 	Metric      *string  `json:"metric,omitempty"`
 	Style       *string  `json:"style,omitempty"`
 	PeriodWeeks *int32   `json:"period_weeks,omitempty"`
 	Goal        *float64 `json:"goal,omitempty"`
+	ID          string   `json:"id"`
 }
 
 // UpdateReportLineOutput is the output for update_report_line.
@@ -376,7 +376,7 @@ func createReportHandler(getSession getSessionFunc) func(context.Context, *mcp.C
 			return nil, CreateReportOutput{}, GRPCStatusToMCPError(err)
 		}
 
-		return summaryResult(fmt.Sprintf("created %s", in.Name)), CreateReportOutput{Report: reportToDTO(r)}, nil
+		return summaryResult("created " + in.Name), CreateReportOutput{Report: reportToDTO(r)}, nil
 	}
 }
 
@@ -396,7 +396,7 @@ func updateReportHandler(getSession getSessionFunc) func(context.Context, *mcp.C
 			return nil, UpdateReportOutput{}, GRPCStatusToMCPError(err)
 		}
 
-		return summaryResult(fmt.Sprintf("renamed to %s", in.NewName)), UpdateReportOutput{Report: reportToDTO(r)}, nil
+		return summaryResult("renamed to " + in.NewName), UpdateReportOutput{Report: reportToDTO(r)}, nil
 	}
 }
 

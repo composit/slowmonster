@@ -125,7 +125,7 @@ func TestAddEntry(t *testing.T) {
 		t.Fatalf("create ticket: %v", err)
 	}
 
-	got, err := reports.AddEntry(ctx, userID, "add-entry", reports.Entry{
+	got, err := reports.AddEntry(ctx, userID, "add-entry", &reports.Entry{
 		TicketID: tk2.ID, Metric: "amount", Style: "average", PeriodWeeks: 4, Goal: 10,
 	})
 	if err != nil {
@@ -157,7 +157,7 @@ func TestAddEntryReportNotFound(t *testing.T) {
 
 	userID, tk, _ := makeReport(ctx, t, "add-entry-missing-anchor")
 
-	if _, err := reports.AddEntry(ctx, userID, "no-such-report", reports.Entry{
+	if _, err := reports.AddEntry(ctx, userID, "no-such-report", &reports.Entry{
 		TicketID: tk, Metric: "time", Style: "total", PeriodWeeks: 1, Goal: 1,
 	}); !errors.Is(err, reports.ErrNotFound) {
 		t.Errorf("got %v want ErrNotFound", err)
@@ -170,7 +170,7 @@ func TestAddEntryTicketNotOwned(t *testing.T) {
 
 	userID, _, _ := makeReport(ctx, t, "add-entry-bad-ticket")
 
-	if _, err := reports.AddEntry(ctx, userID, "add-entry-bad-ticket", reports.Entry{
+	if _, err := reports.AddEntry(ctx, userID, "add-entry-bad-ticket", &reports.Entry{
 		TicketID: uuid.New(), Metric: "time", Style: "total", PeriodWeeks: 1, Goal: 1,
 	}); !errors.Is(err, reports.ErrTicketNotOwned) {
 		t.Errorf("got %v want ErrTicketNotOwned", err)

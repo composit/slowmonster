@@ -42,7 +42,7 @@ var (
 // The field order below is deliberate: yaml.v3 emits keys in struct-declaration
 // order, and this sequence is the on-disk layout users see and edit. Do not
 // reorder these fields without intending to change the YAML output order.
-type FileTicket struct {
+type FileTicket struct { //nolint:govet // fieldalignment: declaration order is the on-disk YAML layout, not memory layout
 	Slowmo          bool                     `yaml:"slowmo"`
 	Description     string                   `yaml:"description"`
 	CompletedAt     string                   `yaml:"completed_at"`

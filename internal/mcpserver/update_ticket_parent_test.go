@@ -78,7 +78,7 @@ func TestUpdateTicketInputSchema_ParentNull(t *testing.T) {
 	schema := mcpserver.UpdateTicketInputSchema()
 
 	prop, ok := schema.Properties["parent_id"]
-	if !ok {
+	if !ok || prop == nil {
 		t.Fatalf("schema has no parent_id property; properties: %v", schema.Properties)
 	}
 

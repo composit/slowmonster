@@ -312,8 +312,8 @@ func Rename(ctx context.Context, userID uuid.UUID, oldName, newName string) (*Re
 // entries. e.ID and e.Order on input are ignored; the server assigns them.
 // Returns ErrNotFound if the report does not exist, ErrTicketNotOwned if the
 // ticket is not owned by userID.
-func AddEntry(ctx context.Context, userID uuid.UUID, reportName string, e Entry) (*Entry, error) {
-	if err := checkTicketOwnership(ctx, userID, []Entry{e}); err != nil {
+func AddEntry(ctx context.Context, userID uuid.UUID, reportName string, e *Entry) (*Entry, error) {
+	if err := checkTicketOwnership(ctx, userID, []Entry{*e}); err != nil {
 		return nil, err
 	}
 

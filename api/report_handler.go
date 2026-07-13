@@ -165,7 +165,7 @@ func (s *Server) AddReportEntry(ctx context.Context, req *AddReportEntryRequest)
 		return nil, status.Errorf(codes.InvalidArgument, "%v", err)
 	}
 
-	added, err := reports.AddEntry(ctx, userID, req.GetReportName(), entry)
+	added, err := reports.AddEntry(ctx, userID, req.GetReportName(), &entry)
 	if err != nil {
 		switch {
 		case errors.Is(err, reports.ErrNotFound):
