@@ -22,6 +22,15 @@ type PullClient interface {
 	client.ReportClient
 }
 
+// pullSeen tracks, for a single pull, which short IDs the server returned
+// and the on-disk directory (rooted at the data dir) each ticket was written
+// to. Both feed the post-write cleanup: shortIDs drives trashing of deleted
+// tickets, dirs drives trashing of stale copies of moved tickets.
+type pullSeen struct {
+	shortIDs map[string]bool
+	dirs     map[string]bool
+}
+
 // Pull fetches all tickets from the server and writes them to the local
 // filesystem as YAML files organized in a hierarchical directory structure.
 // If dataDirOverride is non-empty it is used instead of the default XDG path.
@@ -63,10 +72,12 @@ func Pull(c PullClient, loc *time.Location, dataDirOverride string) error {
 		return fmt.Errorf("loading state: %w", err)
 	}
 
-	// Track which short IDs are present in the server response.
-	serverShortIDs := make(map[string]bool, len(allTickets))
+	seen := &pullSeen{
+		shortIDs: make(map[string]bool, len(allTickets)),
+		dirs:     make(map[string]bool, len(allTickets)),
+	}
 
-	if writeErr := writeAllTrees(baseDir, rootTickets, childrenByParent, timesByTicket, amountsByTicket, state, serverShortIDs, loc); writeErr != nil {
+	if writeErr := writeAllTrees(baseDir, rootTickets, childrenByParent, timesByTicket, amountsByTicket, state, seen, loc); writeErr != nil {
 		return writeErr
 	}
 
@@ -74,7 +85,7 @@ func Pull(c PullClient, loc *time.Location, dataDirOverride string) error {
 		return err
 	}
 
-	return finalizePull(c, baseDir, state, serverShortIDs, loc, len(allTickets))
+	return finalizePull(c, baseDir, state, seen, loc, len(allTickets))
 }
 
 // writeAllTrees writes each root ticket and its descendants to disk.
@@ -85,11 +96,11 @@ func writeAllTrees(
 	timesByTicket map[string][]*api.Time,
 	amountsByTicket map[string][]*api.Amount,
 	state *State,
-	serverShortIDs map[string]bool,
+	seen *pullSeen,
 	loc *time.Location,
 ) error {
 	for _, t := range rootTickets {
-		if err := writeTicketTree(baseDir, nil, t, childrenByParent, timesByTicket, amountsByTicket, state, serverShortIDs, loc); err != nil {
+		if err := writeTicketTree(baseDir, nil, t, childrenByParent, timesByTicket, amountsByTicket, state, seen, loc); err != nil {
 			return err
 		}
 	}
@@ -119,9 +130,13 @@ func writePrioritiesPage(baseDir string, allTickets []*api.Ticket, now time.Time
 // finalizePull trashes removed tickets, runs reports, and persists sync state.
 // Report errors are returned but only after state has been saved so ticket-pull
 // progress is never lost.
-func finalizePull(c PullClient, baseDir string, state *State, serverShortIDs map[string]bool, loc *time.Location, ticketCount int) error {
-	if err := trashRemovedTickets(baseDir, state, serverShortIDs); err != nil {
+func finalizePull(c PullClient, baseDir string, state *State, seen *pullSeen, loc *time.Location, ticketCount int) error {
+	if err := trashRemovedTickets(baseDir, state, seen.shortIDs); err != nil {
 		return fmt.Errorf("cleaning up removed tickets: %w", err)
+	}
+
+	if err := trashStaleTicketDirs(baseDir, seen.dirs); err != nil {
+		return fmt.Errorf("cleaning up moved tickets: %w", err)
 	}
 
 	reportErr := runAndWriteReports(c, baseDir, state, loc)
@@ -233,13 +248,14 @@ func writeTicketTree(
 	timesByTicket map[string][]*api.Time,
 	amountsByTicket map[string][]*api.Amount,
 	state *State,
-	serverShortIDs map[string]bool,
+	seen *pullSeen,
 	loc *time.Location,
 ) error {
 	shortID := ShortID(t.GetId())
-	serverShortIDs[shortID] = true
+	seen.shortIDs[shortID] = true
 
 	ticketDir := filepath.Join(parentDir, shortID)
+	seen.dirs[ticketDir] = true
 
 	if err := os.MkdirAll(ticketDir, dirPerm); err != nil {
 		return fmt.Errorf("creating ticket directory %s: %w", ticketDir, err)
@@ -268,7 +284,7 @@ func writeTicketTree(
 
 	// Recurse into children.
 	for _, child := range children {
-		if err := writeTicketTree(ticketDir, t, child, childrenByParent, timesByTicket, amountsByTicket, state, serverShortIDs, loc); err != nil {
+		if err := writeTicketTree(ticketDir, t, child, childrenByParent, timesByTicket, amountsByTicket, state, seen, loc); err != nil {
 			return err
 		}
 	}
@@ -307,6 +323,83 @@ func trashRemovedTickets(baseDir string, state *State, serverShortIDs map[string
 	}
 
 	return nil
+}
+
+// trashStaleTicketDirs moves ticket directories that are not at their
+// expected location for this pull into .trash. This catches tickets that
+// were re-parented on the server: writeTicketTree writes them at their new
+// path, but the copy at the old path would otherwise linger forever, since
+// trashRemovedTickets only handles tickets absent from the server entirely.
+// Callers must populate expectedDirs from the full server response before
+// calling — an empty map trashes every ticket directory. Every expected
+// directory's ancestors must themselves be expected, which is what makes it
+// safe to skip descending after trashing a directory.
+func trashStaleTicketDirs(baseDir string, expectedDirs map[string]bool) error {
+	trashBase := TrashDir(baseDir)
+	reportsDir := ReportsDir(baseDir)
+
+	walkErr := filepath.WalkDir(baseDir, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return nil //nolint:nilerr // skip unreadable entries and keep searching
+		}
+
+		if !d.IsDir() || path == baseDir {
+			return nil
+		}
+
+		if d.Name() == ".trash" || path == reportsDir {
+			return filepath.SkipDir
+		}
+
+		if expectedDirs[path] {
+			return nil
+		}
+
+		// Only trash directories that are actually ticket directories.
+		if _, statErr := os.Stat(TicketYAMLPath(path)); statErr != nil {
+			return nil //nolint:nilerr // non-ticket dir (no ticket.slowmo.yaml); skip
+		}
+
+		moved, moveErr := moveToTrash(trashBase, path, d.Name())
+		if moveErr != nil {
+			return moveErr
+		}
+
+		if moved {
+			// The directory no longer exists at this path; don't descend.
+			return filepath.SkipDir
+		}
+
+		return nil
+	})
+	if walkErr != nil {
+		return fmt.Errorf("walking sync tree for stale directories: %w", walkErr)
+	}
+
+	return nil
+}
+
+// moveToTrash moves a stale ticket directory at path into trashBase.
+// It returns (true, nil) if the move succeeded (caller should skip descending),
+// (false, nil) if the rename failed (caller continues walking), or
+// (false, err) if the trash directory itself could not be created (caller
+// should abort).
+func moveToTrash(trashBase, path, name string) (bool, error) {
+	if mkErr := os.MkdirAll(trashBase, dirPerm); mkErr != nil {
+		return false, fmt.Errorf("creating trash directory: %w", mkErr)
+	}
+
+	trashDest := filepath.Join(trashBase, fmt.Sprintf("%s_%d", name, time.Now().UnixNano()))
+
+	if renameErr := os.Rename(path, trashDest); renameErr != nil {
+		slog.Warn("failed to move stale ticket directory to trash", "path", path, "error", renameErr)
+
+		return false, nil
+	}
+
+	slog.Info("moved stale ticket directory to trash", "path", path)
+
+	return true, nil
 }
 
 // writeReports renders each executed report to Markdown under <baseDir>/reports/,
