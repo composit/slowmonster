@@ -7,11 +7,11 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/cli/browser"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/auth"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/browser"
 	slowmosync "git.sr.ht/~mr_mattr/slowmonster/slowmo/sync"
 )
 
@@ -82,7 +82,7 @@ func doLogin(ctx context.Context, app *App, passwordMode bool, username, passwor
 		BaseURL:     baseURL,
 		ClientName:  host,
 		TokenFile:   app.Client.GetTokenFile(),
-		OpenBrowser: browser.OpenURL,
+		OpenBrowser: func(u string) error { return browser.Open(ctx, u) },
 	}, app.UI); err != nil {
 		return fmt.Errorf("device-code login: %w", err)
 	}

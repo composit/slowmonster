@@ -83,7 +83,10 @@ func DeviceCodeLogin(ctx context.Context, cfg DeviceCodeConfig, u ui.Interactor)
 	u.Displayf("To log in with a passkey, visit:\n\n%s\n\n", verifyURIComplete)
 	u.Displayf("(Or enter the code manually at %s — code: %s)\n", verifyURI, dc.UserCode)
 
-	_ = cfg.OpenBrowser(verifyURIComplete) //nolint:errcheck // best-effort browser launch
+	if openErr := cfg.OpenBrowser(verifyURIComplete); openErr != nil {
+		u.Displayln("warning: could not open browser:", openErr)
+		u.Displayln("Visit the URL above to continue.")
+	}
 
 	u.Displayln("Waiting for approval...")
 

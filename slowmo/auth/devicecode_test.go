@@ -2,6 +2,7 @@ package auth_test
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,6 +15,9 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/auth"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/testhelper"
 )
+
+// errLaunchFailed stands in for a browser-launch failure in tests.
+var errLaunchFailed = errors.New("no browser launcher found")
 
 func encodeJSON(t *testing.T, w http.ResponseWriter, v any) {
 	t.Helper()
@@ -89,6 +93,50 @@ func TestDeviceCodeLogin_HappyPath(t *testing.T) {
 
 	if got, want := strings.TrimSpace(string(b)), "slm_thisisreal"; got != want {
 		t.Fatalf("token = %q, want %q", got, want)
+	}
+}
+
+func TestDeviceCodeLogin_WarnsWhenBrowserOpenFails(t *testing.T) {
+	t.Parallel()
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/oauth/device/code", func(w http.ResponseWriter, _ *http.Request) {
+		writeDeviceCode(t, w)
+	})
+
+	mux.HandleFunc("/oauth/token", func(w http.ResponseWriter, _ *http.Request) {
+		encodeJSON(t, w, map[string]string{
+			"access_token": "slm_thisisreal",
+			"token_type":   "bearer",
+		})
+	})
+
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	tmp := t.TempDir()
+	tokenFile := filepath.Join(tmp, "token")
+
+	u := testhelper.NewReturner()
+
+	err := auth.DeviceCodeLogin(t.Context(), auth.DeviceCodeConfig{
+		BaseURL:     srv.URL,
+		ClientName:  "test-client",
+		TokenFile:   tokenFile,
+		OpenBrowser: func(string) error { return errLaunchFailed },
+		Sleep:       func(time.Duration) {},
+	}, u)
+	if err != nil {
+		t.Fatalf("DeviceCodeLogin must succeed despite browser failure: %v", err)
+	}
+
+	out := u.Output()
+	if !strings.Contains(out, "could not open browser") {
+		t.Fatalf("output missing browser warning; got: %s", out)
+	}
+
+	if !strings.Contains(out, "no browser launcher found") {
+		t.Fatalf("output missing launch error detail; got: %s", out)
 	}
 }
 

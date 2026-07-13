@@ -5,7 +5,6 @@ go 1.26
 require (
 	github.com/charmbracelet/bubbletea v1.3.10
 	github.com/charmbracelet/lipgloss v1.1.0
-	github.com/cli/browser v1.3.0
 	github.com/dgrijalva/jwt-go v3.2.0+incompatible
 	github.com/go-webauthn/webauthn v0.17.2
 	github.com/golang-migrate/migrate/v4 v4.19.1
