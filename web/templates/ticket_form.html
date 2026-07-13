@@ -47,7 +47,7 @@
       <div class="date-row">
         <input type="datetime-local" id="start_time" name="start_time"
           value="{{if .Ticket}}{{formatDateTimeInput .Ticket.StartTime}}{{end}}">
-        <button type="button" class="button secondary small"
+        <button type="button" class="button secondary small" aria-label="Clear start time"
           onclick="document.getElementById('start_time').value=''">Clear</button>
       </div>
 
@@ -55,7 +55,7 @@
       <div class="date-row">
         <input type="datetime-local" id="due_date" name="due_date"
           value="{{if .Ticket}}{{formatDateTimeInput .Ticket.DueDate}}{{end}}">
-        <button type="button" class="button secondary small"
+        <button type="button" class="button secondary small" aria-label="Clear due date"
           onclick="document.getElementById('due_date').value=''">Clear</button>
       </div>
 

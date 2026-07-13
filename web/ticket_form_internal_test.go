@@ -33,7 +33,7 @@ func TestTicketFormHasDateClearButtons(t *testing.T) {
 	for _, id := range []string{"start_time", "due_date"} {
 		want := `document.getElementById('` + id + `').value=''`
 		if !strings.Contains(body, want) {
-			t.Errorf("ticket form must render a Clear button that empties #%s; want substring %q in body:\n%s", id, want, body)
+			t.Errorf("ticket form must render a Clear button that empties #%s; want substring %q in body", id, want)
 		}
 	}
 }
