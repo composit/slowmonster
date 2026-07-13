@@ -314,6 +314,10 @@ func trashRemovedTickets(baseDir string, state *State, serverShortIDs map[string
 // were re-parented on the server: writeTicketTree writes them at their new
 // path, but the copy at the old path would otherwise linger forever, since
 // trashRemovedTickets only handles tickets absent from the server entirely.
+// Callers must populate expectedDirs from the full server response before
+// calling — an empty map trashes every ticket directory. Every expected
+// directory's ancestors must themselves be expected, which is what makes it
+// safe to skip descending after trashing a directory.
 func trashStaleTicketDirs(baseDir string, expectedDirs map[string]bool) error {
 	trashBase := TrashDir(baseDir)
 

@@ -148,10 +148,18 @@ func TestTrashStaleTicketDirsMovesUnexpectedDirs(t *testing.T) {
 		t.Fatalf("write root yaml: %v", err)
 	}
 
-	// A non-ticket directory (no ticket.slowmo.yaml) must be left alone.
-	plainDir := filepath.Join(baseDir, "reports")
-	if err := os.MkdirAll(plainDir, 0o700); err != nil {
+	// A directory matching ReportsDir is skipped entirely by the reports-dir
+	// branch before the ticket.slowmo.yaml guard is reached.
+	reportsDir := filepath.Join(baseDir, "reports")
+	if err := os.MkdirAll(reportsDir, 0o700); err != nil {
 		t.Fatalf("mkdir reports: %v", err)
+	}
+
+	// A directory that is not in expectedDirs and has no ticket.slowmo.yaml
+	// must be left alone — this exercises the ticket.slowmo.yaml stat guard.
+	scratchDir := filepath.Join(baseDir, "scratch")
+	if err := os.MkdirAll(scratchDir, 0o700); err != nil {
+		t.Fatalf("mkdir scratch: %v", err)
 	}
 
 	expected := map[string]bool{rootDir: true, newDir: true}
@@ -172,8 +180,14 @@ func TestTrashStaleTicketDirsMovesUnexpectedDirs(t *testing.T) {
 		t.Errorf("expected root ticket dir to remain: %v", err)
 	}
 
-	if _, err := os.Stat(plainDir); err != nil {
-		t.Errorf("expected non-ticket dir to remain: %v", err)
+	// Covered by the reports-dir skip branch.
+	if _, err := os.Stat(reportsDir); err != nil {
+		t.Errorf("expected reports dir to remain: %v", err)
+	}
+
+	// Covered by the ticket.slowmo.yaml stat guard: lacks the marker file so must be left alone.
+	if _, err := os.Stat(scratchDir); err != nil {
+		t.Errorf("expected scratch dir to remain (lacks ticket.slowmo.yaml so must be left alone): %v", err)
 	}
 
 	matches, err := filepath.Glob(filepath.Join(baseDir, ".trash", "bbbbbbbb_*"))
