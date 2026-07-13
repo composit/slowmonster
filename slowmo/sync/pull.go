@@ -23,9 +23,9 @@ type PullClient interface {
 }
 
 // pullSeen tracks, for a single pull, which short IDs the server returned
-// and the on-disk directory (rooted at the data dir) each ticket was written to. Both feed the
-// post-write cleanup: shortIDs drives trashing of deleted tickets,
-// dirs drives trashing of stale copies of moved tickets.
+// and the on-disk directory (rooted at the data dir) each ticket was written
+// to. Both feed the post-write cleanup: shortIDs drives trashing of deleted
+// tickets, dirs drives trashing of stale copies of moved tickets.
 type pullSeen struct {
 	shortIDs map[string]bool
 	dirs     map[string]bool
@@ -360,7 +360,12 @@ func trashStaleTicketDirs(baseDir string, expectedDirs map[string]bool) error {
 			return nil //nolint:nilerr // non-ticket dir (no ticket.slowmo.yaml); skip
 		}
 
-		if skipped := moveToTrash(trashBase, path, d.Name()); skipped {
+		moved, moveErr := moveToTrash(trashBase, path, d.Name())
+		if moveErr != nil {
+			return moveErr
+		}
+
+		if moved {
 			// The directory no longer exists at this path; don't descend.
 			return filepath.SkipDir
 		}
@@ -375,13 +380,13 @@ func trashStaleTicketDirs(baseDir string, expectedDirs map[string]bool) error {
 }
 
 // moveToTrash moves a stale ticket directory at path into trashBase.
-// It returns true if the directory was successfully moved (caller should skip
-// descending), false if the rename failed (caller continues walking).
-func moveToTrash(trashBase, path, name string) bool {
+// It returns (true, nil) if the move succeeded (caller should skip descending),
+// (false, nil) if the rename failed (caller continues walking), or
+// (false, err) if the trash directory itself could not be created (caller
+// should abort).
+func moveToTrash(trashBase, path, name string) (bool, error) {
 	if mkErr := os.MkdirAll(trashBase, dirPerm); mkErr != nil {
-		slog.Warn("failed to create trash directory", "error", mkErr)
-
-		return false
+		return false, fmt.Errorf("creating trash directory: %w", mkErr)
 	}
 
 	trashDest := filepath.Join(trashBase, fmt.Sprintf("%s_%d", name, time.Now().UnixNano()))
@@ -389,12 +394,12 @@ func moveToTrash(trashBase, path, name string) bool {
 	if renameErr := os.Rename(path, trashDest); renameErr != nil {
 		slog.Warn("failed to move stale ticket directory to trash", "path", path, "error", renameErr)
 
-		return false
+		return false, nil
 	}
 
 	slog.Info("moved stale ticket directory to trash", "path", path)
 
-	return true
+	return true, nil
 }
 
 // writeReports renders each executed report to Markdown under <baseDir>/reports/,

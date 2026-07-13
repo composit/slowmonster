@@ -253,6 +253,37 @@ func TestPullTrashesMovedTicketOldLocation(t *testing.T) {
 	}
 }
 
+func TestTrashStaleTicketDirsErrorsWhenTrashBlocked(t *testing.T) {
+	t.Parallel()
+
+	baseDir := t.TempDir()
+
+	// Create a stale ticket directory (not in expectedDirs) with the ticket marker.
+	staleDir := filepath.Join(baseDir, "cccccccc")
+	if err := os.MkdirAll(staleDir, 0o700); err != nil {
+		t.Fatalf("mkdir stale: %v", err)
+	}
+
+	if err := os.WriteFile(filepath.Join(staleDir, "ticket.slowmo.yaml"), []byte("slowmo: true\n"), 0o600); err != nil {
+		t.Fatalf("write yaml: %v", err)
+	}
+
+	// Block .trash creation by placing a regular file at that path.
+	trashPath := filepath.Join(baseDir, ".trash")
+	if err := os.WriteFile(trashPath, []byte("blocked"), 0o600); err != nil {
+		t.Fatalf("write .trash blocker: %v", err)
+	}
+
+	err := trashStaleTicketDirs(baseDir, map[string]bool{})
+	if err == nil {
+		t.Fatal("expected error when trash directory cannot be created, got nil")
+	}
+
+	if !strings.Contains(err.Error(), "creating trash directory") {
+		t.Errorf("expected error to mention 'creating trash directory'; got: %v", err)
+	}
+}
+
 func TestWritePrioritiesPage(t *testing.T) {
 	t.Parallel()
 
