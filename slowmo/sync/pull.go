@@ -22,6 +22,15 @@ type PullClient interface {
 	client.ReportClient
 }
 
+// pullSeen tracks, for a single pull, which short IDs the server returned
+// and the absolute directory each ticket was written to. Both feed the
+// post-write cleanup: shortIDs drives trashing of deleted tickets,
+// dirs drives trashing of stale copies of moved tickets.
+type pullSeen struct {
+	shortIDs map[string]bool
+	dirs     map[string]bool
+}
+
 // Pull fetches all tickets from the server and writes them to the local
 // filesystem as YAML files organized in a hierarchical directory structure.
 // If dataDirOverride is non-empty it is used instead of the default XDG path.
@@ -63,10 +72,12 @@ func Pull(c PullClient, loc *time.Location, dataDirOverride string) error {
 		return fmt.Errorf("loading state: %w", err)
 	}
 
-	// Track which short IDs are present in the server response.
-	serverShortIDs := make(map[string]bool, len(allTickets))
+	seen := &pullSeen{
+		shortIDs: make(map[string]bool, len(allTickets)),
+		dirs:     make(map[string]bool, len(allTickets)),
+	}
 
-	if writeErr := writeAllTrees(baseDir, rootTickets, childrenByParent, timesByTicket, amountsByTicket, state, serverShortIDs, loc); writeErr != nil {
+	if writeErr := writeAllTrees(baseDir, rootTickets, childrenByParent, timesByTicket, amountsByTicket, state, seen, loc); writeErr != nil {
 		return writeErr
 	}
 
@@ -74,7 +85,7 @@ func Pull(c PullClient, loc *time.Location, dataDirOverride string) error {
 		return err
 	}
 
-	return finalizePull(c, baseDir, state, serverShortIDs, loc, len(allTickets))
+	return finalizePull(c, baseDir, state, seen, loc, len(allTickets))
 }
 
 // writeAllTrees writes each root ticket and its descendants to disk.
@@ -85,11 +96,11 @@ func writeAllTrees(
 	timesByTicket map[string][]*api.Time,
 	amountsByTicket map[string][]*api.Amount,
 	state *State,
-	serverShortIDs map[string]bool,
+	seen *pullSeen,
 	loc *time.Location,
 ) error {
 	for _, t := range rootTickets {
-		if err := writeTicketTree(baseDir, nil, t, childrenByParent, timesByTicket, amountsByTicket, state, serverShortIDs, loc); err != nil {
+		if err := writeTicketTree(baseDir, nil, t, childrenByParent, timesByTicket, amountsByTicket, state, seen, loc); err != nil {
 			return err
 		}
 	}
@@ -119,9 +130,13 @@ func writePrioritiesPage(baseDir string, allTickets []*api.Ticket, now time.Time
 // finalizePull trashes removed tickets, runs reports, and persists sync state.
 // Report errors are returned but only after state has been saved so ticket-pull
 // progress is never lost.
-func finalizePull(c PullClient, baseDir string, state *State, serverShortIDs map[string]bool, loc *time.Location, ticketCount int) error {
-	if err := trashRemovedTickets(baseDir, state, serverShortIDs); err != nil {
+func finalizePull(c PullClient, baseDir string, state *State, seen *pullSeen, loc *time.Location, ticketCount int) error {
+	if err := trashRemovedTickets(baseDir, state, seen.shortIDs); err != nil {
 		return fmt.Errorf("cleaning up removed tickets: %w", err)
+	}
+
+	if err := trashStaleTicketDirs(baseDir, seen.dirs); err != nil {
+		return fmt.Errorf("cleaning up moved tickets: %w", err)
 	}
 
 	reportErr := runAndWriteReports(c, baseDir, state, loc)
@@ -233,13 +248,14 @@ func writeTicketTree(
 	timesByTicket map[string][]*api.Time,
 	amountsByTicket map[string][]*api.Amount,
 	state *State,
-	serverShortIDs map[string]bool,
+	seen *pullSeen,
 	loc *time.Location,
 ) error {
 	shortID := ShortID(t.GetId())
-	serverShortIDs[shortID] = true
+	seen.shortIDs[shortID] = true
 
 	ticketDir := filepath.Join(parentDir, shortID)
+	seen.dirs[ticketDir] = true
 
 	if err := os.MkdirAll(ticketDir, dirPerm); err != nil {
 		return fmt.Errorf("creating ticket directory %s: %w", ticketDir, err)
@@ -268,7 +284,7 @@ func writeTicketTree(
 
 	// Recurse into children.
 	for _, child := range children {
-		if err := writeTicketTree(ticketDir, t, child, childrenByParent, timesByTicket, amountsByTicket, state, serverShortIDs, loc); err != nil {
+		if err := writeTicketTree(ticketDir, t, child, childrenByParent, timesByTicket, amountsByTicket, state, seen, loc); err != nil {
 			return err
 		}
 	}

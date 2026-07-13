@@ -62,6 +62,13 @@ func (m *mockPushClient) CreateAmount(*api.Amount) error                     { r
 func (m *mockPushClient) UpdateAmount(*api.Amount) error                     { return nil }
 func (m *mockPushClient) DeleteAmount(*api.Amount) error                     { return nil }
 
+func (m *mockPushClient) CreateReport(string, []*api.ReportEntry) (*api.Report, error) {
+	return nil, nil //nolint:nilnil // mock: no report and no error is the point
+}
+func (m *mockPushClient) ListReports() ([]*api.Report, error)        { return nil, nil }
+func (m *mockPushClient) DeleteReport(string) error                  { return nil }
+func (m *mockPushClient) RunReports() ([]*api.ExecutedReport, error) { return nil, nil }
+
 // TestPushChildChangesClosedChildNotResurrected reproduces the ghost-ticket bug:
 // when a parent's child_tickets references a child that has been closed on the
 // server since the last pull, pushing the parent must not create a brand-new

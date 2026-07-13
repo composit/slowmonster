@@ -200,6 +200,58 @@ func TestTrashStaleTicketDirsMovesUnexpectedDirs(t *testing.T) {
 	}
 }
 
+func TestPullTrashesMovedTicketOldLocation(t *testing.T) {
+	t.Parallel()
+
+	baseDir := t.TempDir()
+
+	parentID := fullIDA
+	parent := &api.Ticket{Id: parentID, Description: "Parent"}
+	child := &api.Ticket{Id: fullIDB, Description: "Child", ParentId: &parentID}
+
+	c := &mockPushClient{tickets: []*api.Ticket{parent, child}}
+
+	if err := Pull(c, time.UTC, baseDir); err != nil {
+		t.Fatalf("first pull: %v", err)
+	}
+
+	nestedChildDir := filepath.Join(baseDir, "aaaaaaaa", "bbbbbbbb")
+	if _, err := os.Stat(TicketYAMLPath(nestedChildDir)); err != nil {
+		t.Fatalf("expected child nested under parent after first pull: %v", err)
+	}
+
+	// Close the parent and re-parent the child to the root on the "server".
+	closedAt := time.Date(2026, 7, 13, 12, 0, 0, 0, time.UTC).UnixNano()
+	parent.ClosedAt = &closedAt
+	child.ParentId = nil
+
+	if err := Pull(c, time.UTC, baseDir); err != nil {
+		t.Fatalf("second pull: %v", err)
+	}
+
+	if _, err := os.Stat(TicketYAMLPath(filepath.Join(baseDir, "bbbbbbbb"))); err != nil {
+		t.Errorf("expected child at root after second pull: %v", err)
+	}
+
+	if _, err := os.Stat(nestedChildDir); !os.IsNotExist(err) {
+		t.Errorf("old nested child copy should have been trashed; stat err=%v", err)
+	}
+
+	// The closed parent is still on the server, so its dir must remain mirrored.
+	if _, err := os.Stat(TicketYAMLPath(filepath.Join(baseDir, "aaaaaaaa"))); err != nil {
+		t.Errorf("closed parent must remain mirrored: %v", err)
+	}
+
+	matches, err := filepath.Glob(filepath.Join(baseDir, ".trash", "bbbbbbbb_*"))
+	if err != nil {
+		t.Fatalf("glob trash: %v", err)
+	}
+
+	if len(matches) != 1 {
+		t.Errorf("expected old child copy in trash, got %d (%v)", len(matches), matches)
+	}
+}
+
 func TestWritePrioritiesPage(t *testing.T) {
 	t.Parallel()
 
