@@ -122,6 +122,7 @@ func TestWriteReportsRejectsInvalidName(t *testing.T) {
 	}
 }
 
+//nolint:cyclop,funlen // test function sets up multiple filesystem fixtures; complexity and length are inherent
 func TestTrashStaleTicketDirsMovesUnexpectedDirs(t *testing.T) {
 	t.Parallel()
 

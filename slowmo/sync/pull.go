@@ -23,7 +23,7 @@ type PullClient interface {
 }
 
 // pullSeen tracks, for a single pull, which short IDs the server returned
-// and the absolute directory each ticket was written to. Both feed the
+// and the on-disk directory (rooted at the data dir) each ticket was written to. Both feed the
 // post-write cleanup: shortIDs drives trashing of deleted tickets,
 // dirs drives trashing of stale copies of moved tickets.
 type pullSeen struct {
@@ -336,6 +336,7 @@ func trashRemovedTickets(baseDir string, state *State, serverShortIDs map[string
 // safe to skip descending after trashing a directory.
 func trashStaleTicketDirs(baseDir string, expectedDirs map[string]bool) error {
 	trashBase := TrashDir(baseDir)
+	reportsDir := ReportsDir(baseDir)
 
 	walkErr := filepath.WalkDir(baseDir, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
@@ -346,7 +347,7 @@ func trashStaleTicketDirs(baseDir string, expectedDirs map[string]bool) error {
 			return nil
 		}
 
-		if d.Name() == ".trash" || path == ReportsDir(baseDir) {
+		if d.Name() == ".trash" || path == reportsDir {
 			return filepath.SkipDir
 		}
 
@@ -356,31 +357,44 @@ func trashStaleTicketDirs(baseDir string, expectedDirs map[string]bool) error {
 
 		// Only trash directories that are actually ticket directories.
 		if _, statErr := os.Stat(TicketYAMLPath(path)); statErr != nil {
-			return nil
+			return nil //nolint:nilerr // non-ticket dir (no ticket.slowmo.yaml); skip
 		}
 
-		if mkErr := os.MkdirAll(trashBase, dirPerm); mkErr != nil {
-			return fmt.Errorf("creating trash directory: %w", mkErr)
+		if skipped := moveToTrash(trashBase, path, d.Name()); skipped {
+			// The directory no longer exists at this path; don't descend.
+			return filepath.SkipDir
 		}
 
-		trashDest := filepath.Join(trashBase, fmt.Sprintf("%s_%d", d.Name(), time.Now().UnixNano()))
-
-		if renameErr := os.Rename(path, trashDest); renameErr != nil {
-			slog.Warn("failed to move stale ticket directory to trash", "path", path, "error", renameErr)
-
-			return nil
-		}
-
-		slog.Info("moved stale ticket directory to trash", "path", path)
-
-		// The directory no longer exists at this path; don't descend.
-		return filepath.SkipDir
+		return nil
 	})
 	if walkErr != nil {
 		return fmt.Errorf("walking sync tree for stale directories: %w", walkErr)
 	}
 
 	return nil
+}
+
+// moveToTrash moves a stale ticket directory at path into trashBase.
+// It returns true if the directory was successfully moved (caller should skip
+// descending), false if the rename failed (caller continues walking).
+func moveToTrash(trashBase, path, name string) bool {
+	if mkErr := os.MkdirAll(trashBase, dirPerm); mkErr != nil {
+		slog.Warn("failed to create trash directory", "error", mkErr)
+
+		return false
+	}
+
+	trashDest := filepath.Join(trashBase, fmt.Sprintf("%s_%d", name, time.Now().UnixNano()))
+
+	if renameErr := os.Rename(path, trashDest); renameErr != nil {
+		slog.Warn("failed to move stale ticket directory to trash", "path", path, "error", renameErr)
+
+		return false
+	}
+
+	slog.Info("moved stale ticket directory to trash", "path", path)
+
+	return true
 }
 
 // writeReports renders each executed report to Markdown under <baseDir>/reports/,
