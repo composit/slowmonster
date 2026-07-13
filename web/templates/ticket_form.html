@@ -44,12 +44,20 @@
         value="{{if .Ticket}}{{printf "%.1f" .Ticket.DaysInWeek}}{{end}}">
 
       <label for="start_time">Start Time</label>
-      <input type="datetime-local" id="start_time" name="start_time"
-        value="{{if .Ticket}}{{formatDateTimeInput .Ticket.StartTime}}{{end}}">
+      <div class="date-row">
+        <input type="datetime-local" id="start_time" name="start_time"
+          value="{{if .Ticket}}{{formatDateTimeInput .Ticket.StartTime}}{{end}}">
+        <button type="button" class="button secondary small"
+          onclick="document.getElementById('start_time').value=''">Clear</button>
+      </div>
 
       <label for="due_date">Due Date</label>
-      <input type="datetime-local" id="due_date" name="due_date"
-        value="{{if .Ticket}}{{formatDateTimeInput .Ticket.DueDate}}{{end}}">
+      <div class="date-row">
+        <input type="datetime-local" id="due_date" name="due_date"
+          value="{{if .Ticket}}{{formatDateTimeInput .Ticket.DueDate}}{{end}}">
+        <button type="button" class="button secondary small"
+          onclick="document.getElementById('due_date').value=''">Clear</button>
+      </div>
 
       <label for="recurrence_count">Recurrence</label>
       <div class="recurrence-row">
