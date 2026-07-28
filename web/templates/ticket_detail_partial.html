@@ -1,3 +1,13 @@
+{{define "ticket_notes"}}
+{{if .Ticket.Notes}}
+<div class="ticket-notes">
+  <h2>Notes</h2>
+  <pre>{{.Ticket.Notes}}</pre>
+  <button type="button" class="notes-toggle" hidden>Show more ▾</button>
+</div>
+{{end}}
+{{end}}
+
 {{define "ticket_closed_control"}}
 <div id="ticket-closed-{{.Ticket.ID}}" class="ticket-closed">
   <label>
@@ -47,12 +57,7 @@
     {{if gt .Ticket.DaysInWeek 0.0}}<span class="badge">{{printf "%.1f" .Ticket.DaysInWeek}} days/week</span>{{end}}
   </div>
 
-  {{if .Ticket.Notes}}
-  <div class="ticket-notes">
-    <h2>Notes</h2>
-    <pre>{{.Ticket.Notes}}</pre>
-  </div>
-  {{end}}
+  {{template "ticket_notes" .}}
 
   <div id="timer-controls">
     {{template "timer_controls.html" .}}
