@@ -184,7 +184,6 @@ In `web/static/style.css`, directly after the existing `.ticket-notes pre` rule 
 }
 
 .notes-toggle {
-  display: block;
   margin-top: 0.5rem;
   padding: 0;
   border: none;

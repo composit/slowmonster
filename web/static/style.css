@@ -274,7 +274,6 @@ main { max-width: var(--max-width); margin: 0 auto; padding: var(--s-4) var(--s-
 }
 
 .notes-toggle {
-  display: block;
   margin-top: 0.5rem;
   padding: 0;
   border: none;
