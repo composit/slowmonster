@@ -59,9 +59,13 @@ service VersionServ {
 message GetVersionRequest {}
 message GetVersionResponse {
   string version = 1;
-  google.protobuf.Timestamp build_time = 2; // unset when unknown
+  string build_time = 2; // RFC3339 UTC; empty when unknown
 }
 ```
+
+(`build_time` is a string, not `google.protobuf.Timestamp`: no proto in this
+repo uses well-known types — timestamps cross the API as strings — and the
+build time is already stored as an RFC3339 string in `internal/version`.)
 
 - Generated with `just generate`; handler in `api/version_handler.go` returns
   values from `internal/version`.
@@ -138,8 +142,7 @@ so dev binaries report something truthful instead of `dev`.
 ## Error handling
 
 - Deploy: tag computation/push failures abort before anything is uploaded.
-- Server handler: infallible (returns package variables); invalid `BuildTime`
-  → `build_time` left unset.
+- Server handler: infallible (returns package variables verbatim).
 - CLI: server-version fetch failure is a per-line warning, never a non-zero
   exit.
 - Web: never blocks rendering; worst case the footer shows `dev`.
