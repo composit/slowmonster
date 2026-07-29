@@ -1,6 +1,9 @@
 package web
 
 import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -148,5 +151,52 @@ func TestSortPriorityRowsDueThenStartThenID(t *testing.T) {
 		if rows[i].Ticket.ID[0] != want {
 			t.Errorf("position %d: got id starting %d, want %d", i, rows[i].Ticket.ID[0], want)
 		}
+	}
+}
+
+func TestUnprioritizedPartial_RendersRowsWithBreadcrumbs(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandlers(t, time.Now)
+
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/priority/unprioritized", http.NoBody)
+	w := httptest.NewRecorder()
+
+	parent := tickets.Ticket{ID: uuid.New(), Description: "parent ticket"}
+	child := tickets.Ticket{ID: uuid.New(), Description: "child ticket"}
+
+	h.render(w, r, "unprioritized_partial.html", pageData{
+		Title: "Unprioritized",
+		PriorityRows: []priorityRow{
+			{Ticket: child, Ancestors: []tickets.Ticket{parent}},
+		},
+	})
+
+	body := w.Body.String()
+
+	for _, want := range []string{"child ticket", "parent ticket", "/tickets/" + child.ID.String()} {
+		if !strings.Contains(body, want) {
+			t.Errorf("partial missing %q; got %q", want, body)
+		}
+	}
+
+	if strings.Contains(body, "No unprioritized tickets.") {
+		t.Errorf("empty state rendered despite rows; got %q", body)
+	}
+}
+
+func TestUnprioritizedSwap_IncludesOOBTitle(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandlers(t, time.Now)
+
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/priority/unprioritized", http.NoBody)
+	w := httptest.NewRecorder()
+
+	h.render(w, r, "unprioritized_swap", pageData{Title: "Unprioritized"})
+
+	body := w.Body.String()
+	if !strings.Contains(body, `hx-swap-oob="true"`) {
+		t.Fatalf("swap missing oob title; got %q", body)
 	}
 }

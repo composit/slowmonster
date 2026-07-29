@@ -1,0 +1,44 @@
+{{define "unprioritized_partial.html"}}
+<div class="page-header">
+  <h1 class="page-title-desktop">Unprioritized</h1>
+</div>
+{{if .PriorityRows}}
+<ul class="priority-list">
+  {{range .PriorityRows}}
+  <li>
+    {{if .Ancestors}}
+    <div class="ancestor-path">
+      {{range $i, $a := .Ancestors}}{{if $i}} › {{end}}<a href="/tickets/{{$a.ID}}" hx-get="/tickets/{{$a.ID}}" hx-target="main" hx-push-url="true">{{$a.Description}}</a>{{end}}
+    </div>
+    {{end}}
+    <a href="/tickets/{{.Ticket.ID}}" hx-get="/tickets/{{.Ticket.ID}}" hx-target="main" hx-push-url="true">
+      <span class="ticket-description{{if .Ticket.CompletedAt}} completed{{end}}">{{.Ticket.Description}}</span>
+      {{if .Ticket.DueDate}}<span class="badge due">Due {{formatDate .Ticket.DueDate}}</span>{{end}}
+    </a>
+  </li>
+  {{end}}
+</ul>
+{{else}}
+<p class="empty">No unprioritized tickets.</p>
+{{end}}
+{{end}}
+
+{{define "unprioritized_page.html"}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  {{template "head" .}}
+  <title>Unprioritized - slowmonster</title>
+</head>
+<body>
+  {{template "nav" .}}
+  <main>
+    {{template "running_banner" .}}
+    {{template "unprioritized_partial.html" .}}
+  </main>
+  {{template "footer" .}}
+</body>
+</html>
+{{end}}
+
+{{define "unprioritized_swap"}}{{template "oob_title" .}}{{template "unprioritized_partial.html" .}}{{end}}
