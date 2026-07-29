@@ -1,0 +1,14 @@
+syntax = "proto3";
+package api;
+option go_package = "git.sr.ht/~mr_mattr/slowmonster/api";
+
+service VersionServ {
+  rpc GetVersion(GetVersionRequest) returns (GetVersionResponse) {}
+}
+
+message GetVersionRequest {}
+
+message GetVersionResponse {
+  string version = 1;
+  string build_time = 2; // RFC3339 UTC; empty when unknown
+}
