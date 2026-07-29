@@ -16,6 +16,7 @@
 - Every function takes `ctx context.Context` first — with two agreed, spec-documented exceptions: `internal/version` accessors (pure data, no downstream calls) and `slowmo/client` methods (the existing package convention uses `context.Background()` internally, e.g. `slowmo/client/reports.go`).
 - `*.pb.go` files are generated — never hand-edit; run `just generate`.
 - Commit messages follow the conventional style seen in `git log` (`feat(scope): ...`, `fix: ...`, `docs: ...`).
+- **Lint before every commit** (learned in Task 1 review — the embedded code blocks are not guaranteed lint-clean): run `go tool golangci-lint run --config ~/.config/golangci-lint/golangci-lint.yml ./<changed>/...` and `go tool nilaway ./<changed>/...` on the packages you touched, and fix findings before committing. The repo's linters enforce: external test packages (`package foo_test`) where possible, `t.Parallel()` in tests unless suppressed with `//nolint:paralleltest // <reason>`, and `wsl`-style blank lines. Go test files in this plan's code blocks may need those adjustments.
 
 ---
 
