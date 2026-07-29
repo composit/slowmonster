@@ -97,7 +97,7 @@ The server needs an ECDSA P-521 keypair (`private.pem` / `public.pem`). In dev t
 
 ### Configuration
 
-All three binaries use Viper. Env-var prefixes: `SLOWMOSRV_*` for the server (`SLOWMOSRV_DB_HOST`, `SLOWMOSRV_GRPC_PORT`, etc.), `SLOWMO_*` for the CLI. By default `cmd/server` and `cmd/migrate` read `~/.slowmosrv.{yaml,toml,...}` (searching `$HOME` then `.`) if present, silently falling back to env vars when absent; the CLI reads `$XDG_CONFIG_HOME/slowmo/config.yaml`.
+All three binaries use Viper. Env-var prefixes: `SLOWMOSRV_*` for the server (`SLOWMOSRV_DB_HOST`, `SLOWMOSRV_GRPC_PORT`, etc.), `SLOWMO_*` for the CLI. By default `cmd/server` and `cmd/migrate` read `$XDG_CONFIG_HOME/slowmonster/config.{yaml,toml,...}` (defaulting to `~/.config/slowmonster/`), falling back to the legacy `~/.slowmosrv.{yaml,toml,...}` (searching `$HOME` then `.`, with a deprecation warning) and finally to env vars alone when no file exists (see `internal/srvconfig`); the CLI reads `$XDG_CONFIG_HOME/slowmo/config.yaml`.
 
 Both `cmd/server` and `cmd/migrate` accept an explicit config file via the `-config` flag or the `SLOWMOSRV_CONFIG_FILE` env var (the flag wins). When set, that exact file is loaded instead of the default search paths, and a read failure is fatal (since the operator clearly intended to load it).
 

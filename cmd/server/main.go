@@ -20,6 +20,7 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/internal/auth"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/logging"
+	"git.sr.ht/~mr_mattr/slowmonster/internal/srvconfig"
 	"git.sr.ht/~mr_mattr/slowmonster/web"
 )
 
@@ -221,14 +222,9 @@ func resolveConfigFile(flagValue string) string {
 }
 
 func getConfig(ctx context.Context, configFile string) error {
-	home, err := os.UserHomeDir()
+	configHome, err := srvconfig.ConfigHome(ctx)
 	if err != nil {
-		return fmt.Errorf("failed to get home dir: %w", err)
-	}
-
-	configHome := os.Getenv("XDG_CONFIG_HOME")
-	if configHome == "" {
-		configHome = home + "/.config"
+		return fmt.Errorf("resolving config home: %w", err)
 	}
 
 	viper.SetDefault("http_port", defaultHTTPPort)
@@ -238,27 +234,8 @@ func getConfig(ctx context.Context, configFile string) error {
 	viper.SetEnvPrefix("slowmosrv")
 	viper.AutomaticEnv()
 
-	if configFile != "" {
-		// An explicit config file was requested; a read failure is fatal because
-		// the operator clearly intended to load this file.
-		viper.SetConfigFile(configFile)
-
-		if errRead := viper.ReadInConfig(); errRead != nil {
-			return fmt.Errorf("failed to read config file %q: %w", configFile, errRead)
-		}
-
-		slog.InfoContext(ctx, "using config file", "path", viper.ConfigFileUsed())
-
-		return nil
-	}
-
-	viper.AddConfigPath(home)
-	viper.AddConfigPath(".")
-	viper.SetConfigName(".slowmosrv")
-
-	// only use the config file if there was no error, otherwise, default to env vars
-	if errRead := viper.ReadInConfig(); errRead == nil {
-		slog.InfoContext(ctx, "using config file", "path", viper.ConfigFileUsed())
+	if err := srvconfig.Load(ctx, viper.GetViper(), configFile); err != nil {
+		return fmt.Errorf("loading config: %w", err)
 	}
 
 	return nil

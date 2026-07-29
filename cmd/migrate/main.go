@@ -16,6 +16,7 @@ import (
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/database"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/migrations"
+	"git.sr.ht/~mr_mattr/slowmonster/internal/srvconfig"
 )
 
 // configFileEnv is the environment variable used to set an explicit config file path.
@@ -79,34 +80,11 @@ func resolveConfigFile(flagValue string) string {
 }
 
 func getConfig(ctx context.Context, configFile string) error {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return fmt.Errorf("failed to get home dir: %w", err)
-	}
-
 	viper.SetEnvPrefix("slowmosrv")
 	viper.AutomaticEnv()
 
-	if configFile != "" {
-		// An explicit config file was requested; a read failure is fatal because
-		// the operator clearly intended to load this file.
-		viper.SetConfigFile(configFile)
-
-		if errRead := viper.ReadInConfig(); errRead != nil {
-			return fmt.Errorf("failed to read config file %q: %w", configFile, errRead)
-		}
-
-		slog.InfoContext(ctx, "using config file", "path", viper.ConfigFileUsed())
-
-		return nil
-	}
-
-	viper.AddConfigPath(home)
-	viper.AddConfigPath(".")
-	viper.SetConfigName(".slowmosrv")
-
-	if errRead := viper.ReadInConfig(); errRead == nil {
-		slog.InfoContext(ctx, "using config file", "path", viper.ConfigFileUsed())
+	if err := srvconfig.Load(ctx, viper.GetViper(), configFile); err != nil {
+		return fmt.Errorf("loading config: %w", err)
 	}
 
 	return nil
