@@ -97,6 +97,50 @@ func (h *handlers) priorityPage(w http.ResponseWriter, r *http.Request) {
 	h.render(w, r, "priority_page.html", data)
 }
 
+// unprioritizedPage renders a flat list of all open tickets with no effective
+// priority.
+func (h *handlers) unprioritizedPage(w http.ResponseWriter, r *http.Request) {
+	userID := userIDFromRequest(r)
+
+	all, err := tickets.GetTicketsByUserID(r.Context(), userID)
+	if err != nil {
+		h.serverError(w, "loading tickets", err)
+
+		return
+	}
+
+	matches := unprioritizedTickets(filterOpen(all), time.Now())
+
+	ids := make([]uuid.UUID, 0, len(matches))
+	for i := range matches {
+		ids = append(ids, matches[i].ID)
+	}
+
+	ancestorsByID, err := tickets.GetAncestorsForMany(r.Context(), userID, ids)
+	if err != nil {
+		h.serverError(w, "loading breadcrumb ancestors", err)
+
+		return
+	}
+
+	rows := buildPriorityRows(matches, ancestorsByID)
+	sortPriorityRows(rows)
+
+	data := pageData{
+		Title:        "Unprioritized",
+		ActiveNav:    "priorities",
+		PriorityRows: rows,
+	}
+
+	if isHTMX(r) {
+		h.render(w, r, "unprioritized_swap", data)
+
+		return
+	}
+
+	h.render(w, r, "unprioritized_page.html", data)
+}
+
 // matchingPriorityTickets returns the open tickets whose effective priority
 // equals level.
 func matchingPriorityTickets(open []tickets.Ticket, level int64, now time.Time) []tickets.Ticket {
