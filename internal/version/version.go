@@ -17,7 +17,7 @@ var (
 	BuildTime = ""
 )
 
-// The functions below are pure accessors over build-time constants; they take
+// The functions below are pure accessors over build-time values; they take
 // no context.Context (documented exception in the design spec).
 
 // String renders "v1.2.3 (built 2026-07-29T18:04:11Z)", omitting the
