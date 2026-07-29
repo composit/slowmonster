@@ -98,3 +98,36 @@ func TestUnprioritizedPage_SingleNavHeader(t *testing.T) {
 		t.Fatalf("nav header count=%d want 1; got %q", n, body)
 	}
 }
+
+// TestPrioritiesListPage_UnprioritizedLink verifies the index links to the
+// unprioritized page when the count is positive and omits it when zero.
+func TestPrioritiesListPage_UnprioritizedLink(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandlers(t, time.Now)
+
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/priority", http.NoBody)
+	w := httptest.NewRecorder()
+
+	h.render(w, r, "priorities_list_page.html", pageData{
+		Title:              "Priorities",
+		UnprioritizedCount: 3,
+	})
+
+	body := w.Body.String()
+	if !strings.Contains(body, `href="/priority/unprioritized"`) {
+		t.Fatalf("index missing unprioritized link; got %q", body)
+	}
+
+	if !strings.Contains(body, "(3)") {
+		t.Fatalf("index missing unprioritized count; got %q", body)
+	}
+
+	w = httptest.NewRecorder()
+
+	h.render(w, r, "priorities_list_page.html", pageData{Title: "Priorities"})
+
+	if strings.Contains(w.Body.String(), "/priority/unprioritized") {
+		t.Fatalf("index shows unprioritized link with zero count; got %q", w.Body.String())
+	}
+}

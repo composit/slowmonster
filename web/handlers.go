@@ -47,42 +47,43 @@ type handlers struct {
 }
 
 type pageData struct {
-	ChildCounts       map[uuid.UUID]int
-	Ticket            *tickets.Ticket
-	Executed          *reports.Executed
-	Report            *reports.Report
-	RunningTime       *tickets.Time
-	Amount            *tickets.Amount
-	Time              *tickets.Time
-	Next              string
-	CSRFToken         string
-	TokenName         string
-	ClientName        string
-	ParentID          string
-	UserCode          string
-	TimezoneName      string
-	Title             string
-	ActiveNav         string // "tickets" | "reports" | "priorities" | "search"; empty = no tab highlighted
-	Banner            string
-	Error             string
-	Query             string
-	Amounts           []tickets.Amount
-	RecoveryCodes     []string
-	IANAZones         []string
-	Reports           []reports.Report
-	Times             []tickets.Time
-	Tickets           []tickets.Ticket
-	RunningTimers     []tickets.Time
-	Credentials       []credentials.Credential
-	PriorityRows      []priorityRow
-	Breadcrumbs       []tickets.Ticket
-	PriorityLevels    []priorityCount
-	SearchResults     []searchResultView
-	ChildCount        int
-	RecoveryCodeCount int
-	PriorityLevel     int64
-	TimezoneIsSet     bool
-	Saved             bool
+	ChildCounts        map[uuid.UUID]int
+	Ticket             *tickets.Ticket
+	Executed           *reports.Executed
+	Report             *reports.Report
+	RunningTime        *tickets.Time
+	Amount             *tickets.Amount
+	Time               *tickets.Time
+	Next               string
+	CSRFToken          string
+	TokenName          string
+	ClientName         string
+	ParentID           string
+	UserCode           string
+	TimezoneName       string
+	Title              string
+	ActiveNav          string // "tickets" | "reports" | "priorities" | "search"; empty = no tab highlighted
+	Banner             string
+	Error              string
+	Query              string
+	Amounts            []tickets.Amount
+	RecoveryCodes      []string
+	IANAZones          []string
+	Reports            []reports.Report
+	Times              []tickets.Time
+	Tickets            []tickets.Ticket
+	RunningTimers      []tickets.Time
+	Credentials        []credentials.Credential
+	PriorityRows       []priorityRow
+	Breadcrumbs        []tickets.Ticket
+	PriorityLevels     []priorityCount
+	SearchResults      []searchResultView
+	ChildCount         int
+	UnprioritizedCount int
+	RecoveryCodeCount  int
+	PriorityLevel      int64
+	TimezoneIsSet      bool
+	Saved              bool
 }
 
 // searchResultView is a search hit prepared for rendering: the ticket plus

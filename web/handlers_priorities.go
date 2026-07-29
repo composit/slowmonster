@@ -36,13 +36,15 @@ func (h *handlers) prioritiesIndex(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	now := time.Now()
 	open := filterOpen(all)
-	levels := bucketByPriority(open, time.Now())
+	levels := bucketByPriority(open, now)
 
 	h.render(w, r, "priorities_list_page.html", pageData{
-		Title:          "Priorities",
-		ActiveNav:      "priorities",
-		PriorityLevels: levels,
+		Title:              "Priorities",
+		ActiveNav:          "priorities",
+		PriorityLevels:     levels,
+		UnprioritizedCount: len(unprioritizedTickets(open, now)),
 	})
 }
 

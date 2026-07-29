@@ -24,6 +24,14 @@
     {{else}}
     <p class="empty">No prioritized tickets.</p>
     {{end}}
+    {{if .UnprioritizedCount}}
+    <ul class="priorities-list">
+      <li>
+        <a href="/priority/unprioritized" hx-get="/priority/unprioritized" hx-target="main" hx-push-url="true">Unprioritized</a>
+        <span class="muted">({{.UnprioritizedCount}})</span>
+      </li>
+    </ul>
+    {{end}}
   </main>
   {{template "footer" .}}
 </body>
