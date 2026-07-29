@@ -154,7 +154,7 @@ func listAmountsHandler(getSession getSessionFunc) func(context.Context, *mcp.Ca
 			q.AmountedBefore = ns
 		}
 
-		amounts, err := sess.GetAmountsCtx(ctx, q)
+		amounts, err := sess.GetAmounts(ctx, q)
 		if err != nil {
 			return nil, ListAmountsOutput{}, GRPCStatusToMCPError(err)
 		}
@@ -180,7 +180,7 @@ func getAmountHandler(getSession getSessionFunc) func(context.Context, *mcp.Call
 			return nil, GetAmountOutput{}, internalErr(err)
 		}
 
-		amounts, err := sess.GetAmountsCtx(ctx, &api.AmountQuery{})
+		amounts, err := sess.GetAmounts(ctx, &api.AmountQuery{})
 		if err != nil {
 			return nil, GetAmountOutput{}, GRPCStatusToMCPError(err)
 		}
@@ -220,7 +220,7 @@ func createAmountHandler(getSession getSessionFunc) func(context.Context, *mcp.C
 		}
 
 		a := &api.Amount{TicketId: in.TicketID, Amount: in.Amount, AmountedAt: amountedAt, Description: in.Description}
-		if err := sess.CreateAmountCtx(ctx, a); err != nil {
+		if err := sess.CreateAmount(ctx, a); err != nil {
 			return nil, CreateAmountOutput{}, GRPCStatusToMCPError(err)
 		}
 
@@ -240,7 +240,7 @@ func updateAmountHandler(getSession getSessionFunc) func(context.Context, *mcp.C
 			return nil, UpdateAmountOutput{}, internalErr(err)
 		}
 
-		all, err := sess.GetAmountsCtx(ctx, &api.AmountQuery{})
+		all, err := sess.GetAmounts(ctx, &api.AmountQuery{})
 		if err != nil {
 			return nil, UpdateAmountOutput{}, GRPCStatusToMCPError(err)
 		}
@@ -263,7 +263,7 @@ func updateAmountHandler(getSession getSessionFunc) func(context.Context, *mcp.C
 			return nil, UpdateAmountOutput{}, &Error{Code: "invalid_input", Message: err.Error()}
 		}
 
-		if err := sess.UpdateAmountCtx(ctx, existing); err != nil {
+		if err := sess.UpdateAmount(ctx, existing); err != nil {
 			return nil, UpdateAmountOutput{}, GRPCStatusToMCPError(err)
 		}
 
@@ -317,7 +317,7 @@ func deleteAmountHandler(getSession getSessionFunc) func(context.Context, *mcp.C
 			return nil, DeleteAmountOutput{}, internalErr(err)
 		}
 
-		if err := sess.DeleteAmountCtx(ctx, &api.Amount{Id: in.ID}); err != nil {
+		if err := sess.DeleteAmount(ctx, &api.Amount{Id: in.ID}); err != nil {
 			return nil, DeleteAmountOutput{}, GRPCStatusToMCPError(err)
 		}
 

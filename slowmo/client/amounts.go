@@ -27,13 +27,6 @@ func (s *Session) GetAmounts(ctx context.Context, q *api.AmountQuery) ([]*api.Am
 	return collectStream(stream)
 }
 
-// GetAmountsCtx is a deprecated alias for GetAmounts.
-//
-// Deprecated: use GetAmounts.
-func (s *Session) GetAmountsCtx(ctx context.Context, q *api.AmountQuery) ([]*api.Amount, error) {
-	return s.GetAmounts(ctx, q)
-}
-
 // CreateAmount calls the API to create an amount and mutates `a` in place
 // with the server response.
 func (s *Session) CreateAmount(ctx context.Context, a *api.Amount) error {
@@ -46,13 +39,6 @@ func (s *Session) CreateAmount(ctx context.Context, a *api.Amount) error {
 	proto.Merge(a, out)
 
 	return nil
-}
-
-// CreateAmountCtx is a deprecated alias for CreateAmount.
-//
-// Deprecated: use CreateAmount.
-func (s *Session) CreateAmountCtx(ctx context.Context, a *api.Amount) error {
-	return s.CreateAmount(ctx, a)
 }
 
 // UpdateAmount calls the API to update an amount and mutates `a` in place
@@ -69,13 +55,6 @@ func (s *Session) UpdateAmount(ctx context.Context, a *api.Amount) error {
 	return nil
 }
 
-// UpdateAmountCtx is a deprecated alias for UpdateAmount.
-//
-// Deprecated: use UpdateAmount.
-func (s *Session) UpdateAmountCtx(ctx context.Context, a *api.Amount) error {
-	return s.UpdateAmount(ctx, a)
-}
-
 // DeleteAmount calls the API to delete an amount.
 func (s *Session) DeleteAmount(ctx context.Context, a *api.Amount) error {
 	if _, err := s.amounts.DeleteAmount(ctx, a); err != nil {
@@ -83,11 +62,4 @@ func (s *Session) DeleteAmount(ctx context.Context, a *api.Amount) error {
 	}
 
 	return nil
-}
-
-// DeleteAmountCtx is a deprecated alias for DeleteAmount.
-//
-// Deprecated: use DeleteAmount.
-func (s *Session) DeleteAmountCtx(ctx context.Context, a *api.Amount) error {
-	return s.DeleteAmount(ctx, a)
 }

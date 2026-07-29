@@ -154,7 +154,7 @@ func listTimesHandler(getSession getSessionFunc) func(context.Context, *mcp.Call
 			q.StartedBefore = ns
 		}
 
-		times, err := sess.GetTimesCtx(ctx, q)
+		times, err := sess.GetTimes(ctx, q)
 		if err != nil {
 			return nil, ListTimesOutput{}, GRPCStatusToMCPError(err)
 		}
@@ -180,7 +180,7 @@ func getTimeHandler(getSession getSessionFunc) func(context.Context, *mcp.CallTo
 			return nil, GetTimeOutput{}, internalErr(err)
 		}
 
-		times, err := sess.GetTimesCtx(ctx, &api.TimeQuery{})
+		times, err := sess.GetTimes(ctx, &api.TimeQuery{})
 		if err != nil {
 			return nil, GetTimeOutput{}, GRPCStatusToMCPError(err)
 		}
@@ -223,7 +223,7 @@ func createTimeHandler(getSession getSessionFunc) func(context.Context, *mcp.Cal
 			t.EndedAt = ns
 		}
 
-		if err := sess.CreateTimeCtx(ctx, t); err != nil {
+		if err := sess.CreateTime(ctx, t); err != nil {
 			return nil, CreateTimeOutput{}, GRPCStatusToMCPError(err)
 		}
 
@@ -243,7 +243,7 @@ func updateTimeHandler(getSession getSessionFunc) func(context.Context, *mcp.Cal
 			return nil, UpdateTimeOutput{}, internalErr(err)
 		}
 
-		all, err := sess.GetTimesCtx(ctx, &api.TimeQuery{})
+		all, err := sess.GetTimes(ctx, &api.TimeQuery{})
 		if err != nil {
 			return nil, UpdateTimeOutput{}, GRPCStatusToMCPError(err)
 		}
@@ -266,7 +266,7 @@ func updateTimeHandler(getSession getSessionFunc) func(context.Context, *mcp.Cal
 			return nil, UpdateTimeOutput{}, &Error{Code: "invalid_input", Message: err.Error()}
 		}
 
-		if err := sess.UpdateTimeCtx(ctx, existing); err != nil {
+		if err := sess.UpdateTime(ctx, existing); err != nil {
 			return nil, UpdateTimeOutput{}, GRPCStatusToMCPError(err)
 		}
 
@@ -329,7 +329,7 @@ func deleteTimeHandler(getSession getSessionFunc) func(context.Context, *mcp.Cal
 			return nil, DeleteTimeOutput{}, internalErr(err)
 		}
 
-		if err := sess.DeleteTimeCtx(ctx, &api.Time{Id: in.ID}); err != nil {
+		if err := sess.DeleteTime(ctx, &api.Time{Id: in.ID}); err != nil {
 			return nil, DeleteTimeOutput{}, GRPCStatusToMCPError(err)
 		}
 

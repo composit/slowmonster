@@ -28,13 +28,6 @@ func (s *Session) CreateReport(ctx context.Context, name string, entries []*api.
 	return r, nil
 }
 
-// CreateReportCtx is a deprecated alias for CreateReport.
-//
-// Deprecated: use CreateReport.
-func (s *Session) CreateReportCtx(ctx context.Context, name string, entries []*api.ReportEntry) (*api.Report, error) {
-	return s.CreateReport(ctx, name, entries)
-}
-
 // ListReports returns all of the caller's reports.
 func (s *Session) ListReports(ctx context.Context) ([]*api.Report, error) {
 	resp, err := s.reports.ListReports(ctx, &api.ListReportsRequest{})
@@ -45,13 +38,6 @@ func (s *Session) ListReports(ctx context.Context) ([]*api.Report, error) {
 	return resp.GetReports(), nil
 }
 
-// ListReportsCtx is a deprecated alias for ListReports.
-//
-// Deprecated: use ListReports.
-func (s *Session) ListReportsCtx(ctx context.Context) ([]*api.Report, error) {
-	return s.ListReports(ctx)
-}
-
 // DeleteReport deletes a report definition by name.
 func (s *Session) DeleteReport(ctx context.Context, name string) error {
 	if _, err := s.reports.DeleteReport(ctx, &api.DeleteReportRequest{Name: name}); err != nil {
@@ -59,13 +45,6 @@ func (s *Session) DeleteReport(ctx context.Context, name string) error {
 	}
 
 	return nil
-}
-
-// DeleteReportCtx is a deprecated alias for DeleteReport.
-//
-// Deprecated: use DeleteReport.
-func (s *Session) DeleteReportCtx(ctx context.Context, name string) error {
-	return s.DeleteReport(ctx, name)
 }
 
 // RunReports executes all of the caller's reports and returns the results.
@@ -78,13 +57,6 @@ func (s *Session) RunReports(ctx context.Context) ([]*api.ExecutedReport, error)
 	return resp.GetReports(), nil
 }
 
-// RunReportsCtx is a deprecated alias for RunReports.
-//
-// Deprecated: use RunReports.
-func (s *Session) RunReportsCtx(ctx context.Context) ([]*api.ExecutedReport, error) {
-	return s.RunReports(ctx)
-}
-
 // GetReport fetches a single report by name.
 func (s *Session) GetReport(ctx context.Context, name string) (*api.Report, error) {
 	r, err := s.reports.GetReport(ctx, &api.GetReportRequest{Name: name})
@@ -93,13 +65,6 @@ func (s *Session) GetReport(ctx context.Context, name string) (*api.Report, erro
 	}
 
 	return r, nil
-}
-
-// GetReportCtx is a deprecated alias for GetReport.
-//
-// Deprecated: use GetReport.
-func (s *Session) GetReportCtx(ctx context.Context, name string) (*api.Report, error) {
-	return s.GetReport(ctx, name)
 }
 
 // UpdateReport renames a report.
@@ -112,13 +77,6 @@ func (s *Session) UpdateReport(ctx context.Context, name, newName string) (*api.
 	return r, nil
 }
 
-// UpdateReportCtx is a deprecated alias for UpdateReport.
-//
-// Deprecated: use UpdateReport.
-func (s *Session) UpdateReportCtx(ctx context.Context, name, newName string) (*api.Report, error) {
-	return s.UpdateReport(ctx, name, newName)
-}
-
 // AddReportEntry appends an entry to a report.
 func (s *Session) AddReportEntry(ctx context.Context, reportName string, e *api.ReportEntry) (*api.ReportEntry, error) {
 	out, err := s.reports.AddReportEntry(ctx, &api.AddReportEntryRequest{ReportName: reportName, Entry: e})
@@ -127,13 +85,6 @@ func (s *Session) AddReportEntry(ctx context.Context, reportName string, e *api.
 	}
 
 	return out, nil
-}
-
-// AddReportEntryCtx is a deprecated alias for AddReportEntry.
-//
-// Deprecated: use AddReportEntry.
-func (s *Session) AddReportEntryCtx(ctx context.Context, reportName string, e *api.ReportEntry) (*api.ReportEntry, error) {
-	return s.AddReportEntry(ctx, reportName, e)
 }
 
 // UpdateReportEntry applies a partial update to a report entry.
@@ -146,13 +97,6 @@ func (s *Session) UpdateReportEntry(ctx context.Context, req *api.UpdateReportEn
 	return out, nil
 }
 
-// UpdateReportEntryCtx is a deprecated alias for UpdateReportEntry.
-//
-// Deprecated: use UpdateReportEntry.
-func (s *Session) UpdateReportEntryCtx(ctx context.Context, req *api.UpdateReportEntryRequest) (*api.ReportEntry, error) {
-	return s.UpdateReportEntry(ctx, req)
-}
-
 // DeleteReportEntry removes a report entry by id.
 func (s *Session) DeleteReportEntry(ctx context.Context, id string) error {
 	if _, err := s.reports.DeleteReportEntry(ctx, &api.DeleteReportEntryRequest{Id: id}); err != nil {
@@ -160,11 +104,4 @@ func (s *Session) DeleteReportEntry(ctx context.Context, id string) error {
 	}
 
 	return nil
-}
-
-// DeleteReportEntryCtx is a deprecated alias for DeleteReportEntry.
-//
-// Deprecated: use DeleteReportEntry.
-func (s *Session) DeleteReportEntryCtx(ctx context.Context, id string) error {
-	return s.DeleteReportEntry(ctx, id)
 }

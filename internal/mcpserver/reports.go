@@ -294,7 +294,7 @@ func listReportsHandler(getSession getSessionFunc) func(context.Context, *mcp.Ca
 			return nil, ListReportsOutput{}, internalErr(err)
 		}
 
-		reps, err := sess.ListReportsCtx(ctx)
+		reps, err := sess.ListReports(ctx)
 		if err != nil {
 			return nil, ListReportsOutput{}, GRPCStatusToMCPError(err)
 		}
@@ -319,7 +319,7 @@ func getReportHandler(getSession getSessionFunc) func(context.Context, *mcp.Call
 			return nil, GetReportOutput{}, internalErr(err)
 		}
 
-		r, err := sess.GetReportCtx(ctx, in.Name)
+		r, err := sess.GetReport(ctx, in.Name)
 		if err != nil {
 			return nil, GetReportOutput{}, GRPCStatusToMCPError(err)
 		}
@@ -341,7 +341,7 @@ func runReportsHandler(getSession getSessionFunc) func(context.Context, *mcp.Cal
 			return nil, RunReportsOutput{}, internalErr(err)
 		}
 
-		executed, err := sess.RunReportsCtx(ctx)
+		executed, err := sess.RunReports(ctx)
 		if err != nil {
 			return nil, RunReportsOutput{}, GRPCStatusToMCPError(err)
 		}
@@ -371,7 +371,7 @@ func createReportHandler(getSession getSessionFunc) func(context.Context, *mcp.C
 			entries = append(entries, l.toProto())
 		}
 
-		r, err := sess.CreateReportCtx(ctx, in.Name, entries)
+		r, err := sess.CreateReport(ctx, in.Name, entries)
 		if err != nil {
 			return nil, CreateReportOutput{}, GRPCStatusToMCPError(err)
 		}
@@ -391,7 +391,7 @@ func updateReportHandler(getSession getSessionFunc) func(context.Context, *mcp.C
 			return nil, UpdateReportOutput{}, internalErr(err)
 		}
 
-		r, err := sess.UpdateReportCtx(ctx, in.Name, in.NewName)
+		r, err := sess.UpdateReport(ctx, in.Name, in.NewName)
 		if err != nil {
 			return nil, UpdateReportOutput{}, GRPCStatusToMCPError(err)
 		}
@@ -411,7 +411,7 @@ func deleteReportHandler(getSession getSessionFunc) func(context.Context, *mcp.C
 			return nil, DeleteReportOutput{}, internalErr(err)
 		}
 
-		if err := sess.DeleteReportCtx(ctx, in.Name); err != nil {
+		if err := sess.DeleteReport(ctx, in.Name); err != nil {
 			return nil, DeleteReportOutput{}, GRPCStatusToMCPError(err)
 		}
 
@@ -435,7 +435,7 @@ func addReportLineHandler(getSession getSessionFunc) func(context.Context, *mcp.
 			PeriodWeeks: in.PeriodWeeks, Goal: in.Goal,
 		}
 
-		out, err := sess.AddReportEntryCtx(ctx, in.ReportName, entry)
+		out, err := sess.AddReportEntry(ctx, in.ReportName, entry)
 		if err != nil {
 			return nil, AddReportLineOutput{}, GRPCStatusToMCPError(err)
 		}
@@ -460,7 +460,7 @@ func updateReportLineHandler(getSession getSessionFunc) func(context.Context, *m
 			Style: in.Style, PeriodWeeks: in.PeriodWeeks, Goal: in.Goal,
 		}
 
-		out, err := sess.UpdateReportEntryCtx(ctx, req)
+		out, err := sess.UpdateReportEntry(ctx, req)
 		if err != nil {
 			return nil, UpdateReportLineOutput{}, GRPCStatusToMCPError(err)
 		}
@@ -480,7 +480,7 @@ func deleteReportLineHandler(getSession getSessionFunc) func(context.Context, *m
 			return nil, DeleteReportLineOutput{}, internalErr(err)
 		}
 
-		if err := sess.DeleteReportEntryCtx(ctx, in.ID); err != nil {
+		if err := sess.DeleteReportEntry(ctx, in.ID); err != nil {
 			return nil, DeleteReportLineOutput{}, GRPCStatusToMCPError(err)
 		}
 
