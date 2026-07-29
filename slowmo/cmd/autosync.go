@@ -68,6 +68,6 @@ func autoSync(cmd *cobra.Command, app *App) {
 	syncDir := viper.GetString("sync_dir")
 
 	pullIfInitialized(app.UI, syncDir, "auto-sync", func() error {
-		return slowmosync.Pull(app.Client, app.UI.Location(), syncDir)
+		return slowmosync.Pull(cmd.Context(), app.Client, app.UI.Location(), syncDir)
 	})
 }

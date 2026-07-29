@@ -1,6 +1,7 @@
 package tickets
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -28,8 +29,8 @@ type EditableAmount struct {
 // ErrTicketNotFound is returned when a ticket ID does not match any ticket.
 var ErrTicketNotFound = errors.New("ticket not found")
 
-func findTicket(c client.TicketClient, ticketID string) (*api.Ticket, error) {
-	allTickets, err := c.GetTickets()
+func findTicket(ctx context.Context, c client.TicketClient, ticketID string) (*api.Ticket, error) {
+	allTickets, err := c.GetTickets(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("fetching tickets: %w", err)
 	}

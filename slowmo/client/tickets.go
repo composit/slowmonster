@@ -9,7 +9,7 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 )
 
-// ErrDeleteTicketUnimplemented is returned by DeleteTicketCtx because the
+// ErrDeleteTicketUnimplemented is returned by DeleteTicket because the
 // upstream gRPC API has no DeleteTicket method.
 var ErrDeleteTicketUnimplemented = errors.New("DeleteTicket is not implemented in the slowmonster server")
 
@@ -22,25 +22,15 @@ type TicketOrder struct {
 
 // TicketClient is the interface to the tickets api
 type TicketClient interface {
-	GetTickets() ([]*api.Ticket, error)
-	CreateTicket(ticket *api.Ticket) error
-	UpdateTicket(ticket *api.Ticket) error
-	DeleteTicket(ticket *api.Ticket) error
-	ReorderTickets(orders []TicketOrder, clearIDs []string) error
+	GetTickets(ctx context.Context) ([]*api.Ticket, error)
+	CreateTicket(ctx context.Context, ticket *api.Ticket) (*api.Ticket, error)
+	UpdateTicket(ctx context.Context, ticket *api.Ticket) (*api.Ticket, error)
+	DeleteTicket(ctx context.Context, ticket *api.Ticket) error
+	ReorderTickets(ctx context.Context, orders []TicketOrder, clearIDs []string) error
 }
 
 // GetTickets calls the API to get tickets for the current user
-func (s *Session) GetTickets() ([]*api.Ticket, error) {
-	stream, err := s.tickets.GetTickets(context.Background(), &api.TicketQuery{})
-	if err != nil {
-		return nil, fmt.Errorf("there was an error connecting to the tickets API: %w", err)
-	}
-
-	return collectStream(stream)
-}
-
-// GetTicketsCtx is GetTickets but honors the caller's context.
-func (s *Session) GetTicketsCtx(ctx context.Context) ([]*api.Ticket, error) {
+func (s *Session) GetTickets(ctx context.Context) ([]*api.Ticket, error) {
 	stream, err := s.tickets.GetTickets(ctx, &api.TicketQuery{})
 	if err != nil {
 		return nil, fmt.Errorf("there was an error connecting to the tickets API: %w", err)
@@ -49,11 +39,18 @@ func (s *Session) GetTicketsCtx(ctx context.Context) ([]*api.Ticket, error) {
 	return collectStream(stream)
 }
 
-// SearchTicketsCtx returns the user's non-closed tickets matching a full-text
+// GetTicketsCtx is a deprecated alias for GetTickets.
+//
+// Deprecated: use GetTickets.
+func (s *Session) GetTicketsCtx(ctx context.Context) ([]*api.Ticket, error) {
+	return s.GetTickets(ctx)
+}
+
+// SearchTickets returns the user's non-closed tickets matching a full-text
 // query, ranked by relevance and capped at limit (0 = server default). The
-// highlighted snippets that SearchTickets computes server-side are not carried
-// over gRPC; callers that need them must query the tickets package directly.
-func (s *Session) SearchTicketsCtx(ctx context.Context, query string, limit int) ([]*api.Ticket, error) {
+// highlighted snippets that the server computes are not carried over gRPC;
+// callers that need them must query the tickets package directly.
+func (s *Session) SearchTickets(ctx context.Context, query string, limit int) ([]*api.Ticket, error) {
 	stream, err := s.tickets.GetTickets(ctx, &api.TicketQuery{
 		Search: query,
 		Limit:  int32(limit), //nolint:gosec // limit is a small positive result count, well within int32 range
@@ -65,30 +62,55 @@ func (s *Session) SearchTicketsCtx(ctx context.Context, query string, limit int)
 	return collectStream(stream)
 }
 
-// CreateTicketCtx is CreateTicket but honors the caller's context and
-// returns the server-assigned Ticket (including id, created_at, updated_at).
-func (s *Session) CreateTicketCtx(ctx context.Context, t *api.Ticket) (*api.Ticket, error) {
+// SearchTicketsCtx is a deprecated alias for SearchTickets.
+//
+// Deprecated: use SearchTickets.
+func (s *Session) SearchTicketsCtx(ctx context.Context, query string, limit int) ([]*api.Ticket, error) {
+	return s.SearchTickets(ctx, query, limit)
+}
+
+// CreateTicket calls the API to create a ticket and returns the
+// server-assigned Ticket (including id, created_at, updated_at).
+func (s *Session) CreateTicket(ctx context.Context, t *api.Ticket) (*api.Ticket, error) {
 	out, err := s.tickets.CreateTicket(ctx, t)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create ticket: %w", err)
 	}
 
+	slog.DebugContext(ctx, "created ticket", "ticket", out)
+
 	return out, nil
 }
 
-// UpdateTicketCtx is UpdateTicket but honors the caller's context and
-// returns the persisted Ticket.
-func (s *Session) UpdateTicketCtx(ctx context.Context, t *api.Ticket) (*api.Ticket, error) {
+// CreateTicketCtx is a deprecated alias for CreateTicket.
+//
+// Deprecated: use CreateTicket.
+func (s *Session) CreateTicketCtx(ctx context.Context, t *api.Ticket) (*api.Ticket, error) {
+	return s.CreateTicket(ctx, t)
+}
+
+// UpdateTicket calls the API to update a ticket and returns the persisted
+// Ticket.
+func (s *Session) UpdateTicket(ctx context.Context, t *api.Ticket) (*api.Ticket, error) {
 	out, err := s.tickets.UpdateTicket(ctx, t)
 	if err != nil {
 		return nil, fmt.Errorf("failed to update ticket: %w", err)
 	}
 
+	slog.DebugContext(ctx, "updated ticket", "ticket", out)
+
 	return out, nil
 }
 
-// ReorderTicketsCtx is ReorderTickets but honors the caller's context.
-func (s *Session) ReorderTicketsCtx(ctx context.Context, orders []TicketOrder, clearIDs []string) error {
+// UpdateTicketCtx is a deprecated alias for UpdateTicket.
+//
+// Deprecated: use UpdateTicket.
+func (s *Session) UpdateTicketCtx(ctx context.Context, t *api.Ticket) (*api.Ticket, error) {
+	return s.UpdateTicket(ctx, t)
+}
+
+// ReorderTickets calls the API to reorder ticket priorities and orders.
+func (s *Session) ReorderTickets(ctx context.Context, orders []TicketOrder, clearIDs []string) error {
 	protoOrders := make([]*api.TicketPriorityOrder, len(orders))
 	for i, o := range orders {
 		protoOrders[i] = &api.TicketPriorityOrder{
@@ -109,63 +131,23 @@ func (s *Session) ReorderTicketsCtx(ctx context.Context, orders []TicketOrder, c
 	return nil
 }
 
-// DeleteTicketCtx is DeleteTicket but honors the caller's context. The
-// upstream gRPC API has no DeleteTicket method, so this returns an
-// unimplemented error that the MCP tool surfaces honestly.
-func (s *Session) DeleteTicketCtx(_ context.Context, _ *api.Ticket) error {
+// ReorderTicketsCtx is a deprecated alias for ReorderTickets.
+//
+// Deprecated: use ReorderTickets.
+func (s *Session) ReorderTicketsCtx(ctx context.Context, orders []TicketOrder, clearIDs []string) error {
+	return s.ReorderTickets(ctx, orders, clearIDs)
+}
+
+// DeleteTicket would call the API to delete a ticket, but the upstream gRPC
+// API has no DeleteTicket method, so this returns an unimplemented error
+// that callers surface honestly.
+func (s *Session) DeleteTicket(_ context.Context, _ *api.Ticket) error {
 	return ErrDeleteTicketUnimplemented
 }
 
-// CreateTicket calls the API to create an amount
-func (s *Session) CreateTicket(t *api.Ticket) error {
-	ticket, err := s.tickets.CreateTicket(context.Background(), t)
-	if err != nil {
-		return fmt.Errorf("failed to create ticket: %w", err)
-	}
-
-	slog.DebugContext(context.Background(), "created ticket", "ticket", ticket)
-
-	return nil
-}
-
-// UpdateTicket calls the API to update a ticket
-func (s *Session) UpdateTicket(t *api.Ticket) error {
-	ticket, err := s.tickets.UpdateTicket(context.Background(), t)
-	if err != nil {
-		return fmt.Errorf("failed to update ticket: %w", err)
-	}
-
-	slog.DebugContext(context.Background(), "updated ticket", "ticket", ticket)
-
-	return nil
-}
-
-// DeleteTicket calls the API to delete an amount
+// DeleteTicketCtx is a deprecated alias for DeleteTicket.
 //
-//nolint:godox // known improvement
-func (s *Session) DeleteTicket(_ *api.Ticket) error {
-	// TODO: implement this method
-	return nil
-}
-
-// ReorderTickets calls the API to reorder ticket priorities and orders.
-func (s *Session) ReorderTickets(orders []TicketOrder, clearIDs []string) error {
-	protoOrders := make([]*api.TicketPriorityOrder, len(orders))
-	for i, o := range orders {
-		protoOrders[i] = &api.TicketPriorityOrder{
-			TicketId: o.TicketID,
-			Priority: o.Priority,
-			Order:    o.Order,
-		}
-	}
-
-	_, err := s.tickets.ReorderTickets(context.Background(), &api.ReorderTicketsRequest{
-		TicketOrders: protoOrders,
-		ClearIds:     clearIDs,
-	})
-	if err != nil {
-		return fmt.Errorf("failed to reorder tickets: %w", err)
-	}
-
-	return nil
+// Deprecated: use DeleteTicket.
+func (s *Session) DeleteTicketCtx(ctx context.Context, t *api.Ticket) error {
+	return s.DeleteTicket(ctx, t)
 }

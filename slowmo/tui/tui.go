@@ -2,6 +2,7 @@
 package tui
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"time"
@@ -24,6 +25,7 @@ type Client interface {
 
 // Model is the bubbletea model for the TUI.
 type Model struct {
+	ctx      context.Context //nolint:containedctx // bubbletea's Update loop has no ctx param; the model carries the program context
 	client   Client
 	ui       ui.Interactor
 	parentID *string
@@ -51,8 +53,9 @@ type timeStartedMsg struct {
 
 // NewModel creates a new TUI model with the given tickets.
 // client and ui can be nil for testing display logic only.
-func NewModel(ts []*api.Ticket, c Client, u ui.Interactor) Model {
+func NewModel(ctx context.Context, ts []*api.Ticket, c Client, u ui.Interactor) Model {
 	return Model{
+		ctx:     ctx,
 		tickets: ts,
 		client:  c,
 		ui:      u,
@@ -273,13 +276,13 @@ func (m Model) clampCursor() Model {
 //nolint:gocritic // Model is passed by value to satisfy tea.Model and the exported NewModel API
 func (m Model) editNotes(ticketID string) tea.Cmd {
 	return tea.Exec(
-		notesExec{client: m.client, ui: m.ui, id: ticketID},
+		notesExec{ctx: m.ctx, client: m.client, ui: m.ui, id: ticketID},
 		func(err error) tea.Msg {
 			if err != nil {
 				return ticketsRefreshedMsg{err: err}
 			}
 
-			refreshed, fetchErr := m.client.GetTickets()
+			refreshed, fetchErr := m.client.GetTickets(m.ctx)
 
 			return ticketsRefreshedMsg{tickets: refreshed, err: fetchErr}
 		},
@@ -295,7 +298,7 @@ func (m Model) startTime(t *api.Ticket) tea.Cmd {
 			StartedAt: now.UnixNano(),
 		}
 
-		err := m.client.CreateTime(&tm)
+		err := m.client.CreateTime(m.ctx, &tm)
 
 		return timeStartedMsg{ticketDesc: t.GetDescription(), err: err}
 	}

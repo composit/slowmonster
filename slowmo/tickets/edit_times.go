@@ -3,6 +3,7 @@ package tickets
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"sort"
@@ -18,14 +19,14 @@ import (
 
 // EditTimes opens an editor with the times returned by user-entered
 // query parameters and allows the user to edit the times
-func EditTimes(c client.TimeClient, u ui.Interactor, tIDs []string, start, end time.Time) error {
+func EditTimes(ctx context.Context, c client.TimeClient, u ui.Interactor, tIDs []string, start, end time.Time) error {
 	q := api.TimeQuery{
 		TicketIds:     tIDs,
 		StartedAfter:  start.UnixNano(),
 		StartedBefore: end.UnixNano(),
 	}
 
-	r, err := c.GetTimes(&q)
+	r, err := c.GetTimes(ctx, &q)
 	if err != nil {
 		return fmt.Errorf("error getting times to edit: %w", err)
 	}
@@ -60,17 +61,17 @@ func EditTimes(c client.TimeClient, u ui.Interactor, tIDs []string, start, end t
 		return fmt.Errorf("error getting user input on diff: %w", waitErr)
 	}
 
-	return SubmitTimeUpdates(c, diff)
+	return SubmitTimeUpdates(ctx, c, diff)
 }
 
-func submitTimeCreates(c client.TimeClient, wg *sync.WaitGroup, ec chan<- error, creates []Time) {
+func submitTimeCreates(ctx context.Context, c client.TimeClient, wg *sync.WaitGroup, ec chan<- error, creates []Time) {
 	for _, t := range creates {
 		wg.Add(1)
 
 		go func(t Time) {
 			defer wg.Done()
 
-			if err := c.CreateTime(timeToA(t)); err != nil {
+			if err := c.CreateTime(ctx, timeToA(t)); err != nil {
 				ec <- fmt.Errorf("failed creating time for ticket %s starting %v and ending %v: %w", t.TicketID, t.StartedAt, t.EndedAt, err)
 			}
 		}(t)
@@ -79,28 +80,28 @@ func submitTimeCreates(c client.TimeClient, wg *sync.WaitGroup, ec chan<- error,
 
 // SubmitTimeUpdatesAsync sends time updates concurrently, reporting any
 // failures on ec and tracking outstanding work on wg.
-func SubmitTimeUpdatesAsync(c client.TimeClient, wg *sync.WaitGroup, ec chan<- error, updates []Time) {
+func SubmitTimeUpdatesAsync(ctx context.Context, c client.TimeClient, wg *sync.WaitGroup, ec chan<- error, updates []Time) {
 	for _, t := range updates {
 		wg.Add(1)
 
 		go func(t Time) {
 			defer wg.Done()
 
-			if err := c.UpdateTime(timeToA(t)); err != nil {
+			if err := c.UpdateTime(ctx, timeToA(t)); err != nil {
 				ec <- fmt.Errorf("failed updating time %s: %w", t.ID, err)
 			}
 		}(t)
 	}
 }
 
-func submitTimeDeletes(c client.TimeClient, wg *sync.WaitGroup, ec chan<- error, deletes []Time) {
+func submitTimeDeletes(ctx context.Context, c client.TimeClient, wg *sync.WaitGroup, ec chan<- error, deletes []Time) {
 	for _, t := range deletes {
 		wg.Add(1)
 
 		go func(t Time) {
 			defer wg.Done()
 
-			if err := c.DeleteTime(timeToA(t)); err != nil {
+			if err := c.DeleteTime(ctx, timeToA(t)); err != nil {
 				ec <- fmt.Errorf("failed deleting time %s: %w", t.ID, err)
 			}
 		}(t)
@@ -109,15 +110,15 @@ func submitTimeDeletes(c client.TimeClient, wg *sync.WaitGroup, ec chan<- error,
 
 // SubmitTimeUpdates applies the creates, updates, and deletes in d, returning
 // a combined error if any individual operation fails.
-func SubmitTimeUpdates(c client.TimeClient, d TimeDiff) error {
+func SubmitTimeUpdates(ctx context.Context, c client.TimeClient, d TimeDiff) error {
 	//nolint:godox // known improvement
 	// TODO combine all this into one call
 	wg := &sync.WaitGroup{}
 	ec := make(chan error)
 
-	submitTimeCreates(c, wg, ec, d.Creates)
-	SubmitTimeUpdatesAsync(c, wg, ec, d.Updates)
-	submitTimeDeletes(c, wg, ec, d.Deletes)
+	submitTimeCreates(ctx, c, wg, ec, d.Creates)
+	SubmitTimeUpdatesAsync(ctx, c, wg, ec, d.Updates)
+	submitTimeDeletes(ctx, c, wg, ec, d.Deletes)
 
 	done := make(chan struct{})
 

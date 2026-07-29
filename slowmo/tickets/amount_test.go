@@ -1,6 +1,7 @@
 package tickets_test
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -19,7 +20,7 @@ func TestAddAmount(t *testing.T) {
 	s := &testAmountClient{}
 	u := testhelper.NewReturner()
 
-	if err := tickets.Add(s, u, "123", 456.7, time.Now().UTC()); err != nil {
+	if err := tickets.Add(t.Context(), s, u, "123", 456.7, time.Now().UTC()); err != nil {
 		t.Error(err)
 	}
 }
@@ -33,7 +34,7 @@ func TestAddBadAmount(t *testing.T) {
 	u := testhelper.NewReturner()
 
 	// a ticket id that the user does not have access to
-	err := tickets.Add(s, u, "456", 456.7, time.Now().UTC())
+	err := tickets.Add(t.Context(), s, u, "456", 456.7, time.Now().UTC())
 	if err == nil {
 		t.Fatal("should have failed to add to the ticket")
 	}
@@ -48,18 +49,18 @@ type testAmountClient struct {
 	Amounts []*api.Amount
 }
 
-func (c *testAmountClient) GetAmounts(_ *api.AmountQuery) ([]*api.Amount, error) {
+func (c *testAmountClient) GetAmounts(_ context.Context, _ *api.AmountQuery) ([]*api.Amount, error) {
 	return c.Amounts, c.Error
 }
 
-func (c *testAmountClient) CreateAmount(_ *api.Amount) error {
+func (c *testAmountClient) CreateAmount(_ context.Context, _ *api.Amount) error {
 	return c.Error
 }
 
-func (c *testAmountClient) UpdateAmount(_ *api.Amount) error {
+func (c *testAmountClient) UpdateAmount(_ context.Context, _ *api.Amount) error {
 	return c.Error
 }
 
-func (c *testAmountClient) DeleteAmount(_ *api.Amount) error {
+func (c *testAmountClient) DeleteAmount(_ context.Context, _ *api.Amount) error {
 	return c.Error
 }

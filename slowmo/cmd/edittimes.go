@@ -32,7 +32,7 @@ func newEditTimesCmd() *cobra.Command {
 				return err
 			}
 
-			return tickets.EditTimes(app.Client, app.UI, ids, st, et)
+			return tickets.EditTimes(cmd.Context(), app.Client, app.UI, ids, st, et)
 		},
 	}
 

@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -37,7 +38,7 @@ func newReportCreateCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			app := appFromCmd(cmd)
 
-			return runCreateReport(app.Client, app.UI, app.Client)
+			return runCreateReport(cmd.Context(), app.Client, app.UI, app.Client)
 		},
 	}
 }
@@ -49,7 +50,7 @@ func newReportListCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			app := appFromCmd(cmd)
 
-			return runListReports(app.Client, app.UI)
+			return runListReports(cmd.Context(), app.Client, app.UI)
 		},
 	}
 }
@@ -62,13 +63,13 @@ func newReportDeleteCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app := appFromCmd(cmd)
 
-			return runDeleteReport(app.Client, app.UI, args[0])
+			return runDeleteReport(cmd.Context(), app.Client, app.UI, args[0])
 		},
 	}
 }
 
-func runCreateReport(tickets client.TicketClient, u ui.Interactor, rc client.ReportClient) error {
-	name, entries, err := buildReportDefinition(tickets, u)
+func runCreateReport(ctx context.Context, tickets client.TicketClient, u ui.Interactor, rc client.ReportClient) error {
+	name, entries, err := buildReportDefinition(ctx, tickets, u)
 	if err != nil {
 		if errors.Is(err, ui.ErrSelectionCanceled) {
 			return nil
@@ -83,7 +84,7 @@ func runCreateReport(tickets client.TicketClient, u ui.Interactor, rc client.Rep
 		return nil
 	}
 
-	if _, err := rc.CreateReport(name, entries); err != nil {
+	if _, err := rc.CreateReport(ctx, name, entries); err != nil {
 		return fmt.Errorf("creating report: %w", err)
 	}
 
@@ -95,13 +96,13 @@ func runCreateReport(tickets client.TicketClient, u ui.Interactor, rc client.Rep
 // buildReportDefinition gathers a report name and its entries, confirming the
 // save with the user. It returns nil entries (and nil error) when there is
 // nothing to save. ui.ErrSelectionCanceled is propagated for the caller.
-func buildReportDefinition(tickets client.TicketClient, u ui.Interactor) (string, []*api.ReportEntry, error) {
+func buildReportDefinition(ctx context.Context, tickets client.TicketClient, u ui.Interactor) (string, []*api.ReportEntry, error) {
 	name, err := promptReportName(u)
 	if err != nil {
 		return "", nil, err
 	}
 
-	entries, err := collectReportEntries(tickets, u)
+	entries, err := collectReportEntries(ctx, tickets, u)
 	if err != nil {
 		return "", nil, err
 	}
@@ -128,11 +129,11 @@ func buildReportDefinition(tickets client.TicketClient, u ui.Interactor) (string
 
 // collectReportEntries prompts for report entries until the user declines to
 // add another. ui.ErrSelectionCanceled is propagated to the caller.
-func collectReportEntries(tickets client.TicketClient, u ui.Interactor) ([]*api.ReportEntry, error) {
+func collectReportEntries(ctx context.Context, tickets client.TicketClient, u ui.Interactor) ([]*api.ReportEntry, error) {
 	var entries []*api.ReportEntry
 
 	for {
-		entry, err := promptReportEntry(tickets, u)
+		entry, err := promptReportEntry(ctx, tickets, u)
 		if err != nil {
 			return nil, err
 		}
@@ -150,8 +151,8 @@ func collectReportEntries(tickets client.TicketClient, u ui.Interactor) ([]*api.
 	}
 }
 
-func runListReports(rc client.ReportClient, u ui.Interactor) error {
-	rs, err := rc.ListReports()
+func runListReports(ctx context.Context, rc client.ReportClient, u ui.Interactor) error {
+	rs, err := rc.ListReports(ctx)
 	if err != nil {
 		return fmt.Errorf("listing reports: %w", err)
 	}
@@ -169,7 +170,7 @@ func runListReports(rc client.ReportClient, u ui.Interactor) error {
 	return nil
 }
 
-func runDeleteReport(rc client.ReportClient, u ui.Interactor, name string) error {
+func runDeleteReport(ctx context.Context, rc client.ReportClient, u ui.Interactor, name string) error {
 	confirm, err := promptYesNo(u, fmt.Sprintf("Delete report %q? [y/N]: ", name), false)
 	if err != nil {
 		if errors.Is(err, ui.ErrSelectionCanceled) {
@@ -185,7 +186,7 @@ func runDeleteReport(rc client.ReportClient, u ui.Interactor, name string) error
 		return nil
 	}
 
-	if err := rc.DeleteReport(name); err != nil {
+	if err := rc.DeleteReport(ctx, name); err != nil {
 		return fmt.Errorf("deleting report: %w", err)
 	}
 
@@ -219,8 +220,8 @@ func promptReportName(u ui.Interactor) (string, error) {
 	}
 }
 
-func promptReportEntry(tickets client.TicketClient, u ui.Interactor) (*api.ReportEntry, error) {
-	ticketID, err := pickTicket(tickets, u)
+func promptReportEntry(ctx context.Context, tickets client.TicketClient, u ui.Interactor) (*api.ReportEntry, error) {
+	ticketID, err := pickTicket(ctx, tickets, u)
 	if err != nil {
 		return nil, err
 	}

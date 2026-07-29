@@ -3,7 +3,6 @@ package client //nolint:dupl // amounts and times are parallel per-resource clie
 import (
 	"context"
 	"fmt"
-	"log/slog"
 
 	"google.golang.org/protobuf/proto"
 
@@ -12,56 +11,15 @@ import (
 
 // TimeClient is the interface to the time API
 type TimeClient interface {
-	GetTimes(query *api.TimeQuery) ([]*api.Time, error)
-	CreateTime(t *api.Time) error
-	UpdateTime(t *api.Time) error
-	DeleteTime(t *api.Time) error
+	GetTimes(ctx context.Context, query *api.TimeQuery) ([]*api.Time, error)
+	CreateTime(ctx context.Context, t *api.Time) error
+	UpdateTime(ctx context.Context, t *api.Time) error
+	DeleteTime(ctx context.Context, t *api.Time) error
 }
 
 // GetTimes calls the API to get times according
 // to query results
-func (s *Session) GetTimes(q *api.TimeQuery) ([]*api.Time, error) {
-	stream, err := s.times.GetTimes(context.Background(), q)
-	if err != nil {
-		return nil, fmt.Errorf("there was an error connecting to the times API: %w", err)
-	}
-
-	return collectStream(stream)
-}
-
-// CreateTime calls the API to create a time
-func (s *Session) CreateTime(t *api.Time) error {
-	_, err := s.times.CreateTime(context.Background(), t)
-	if err != nil {
-		return fmt.Errorf("failed to create time: %w", err)
-	}
-
-	return nil
-}
-
-// UpdateTime calls the API to update a time
-func (s *Session) UpdateTime(t *api.Time) error {
-	newT, err := s.times.UpdateTime(context.Background(), t)
-	if err != nil {
-		return fmt.Errorf("failed to update time: %w", err)
-	}
-
-	slog.DebugContext(context.Background(), "updated time", "time", newT)
-
-	return nil
-}
-
-// DeleteTime calls the API to delete a time
-func (s *Session) DeleteTime(t *api.Time) error {
-	if _, err := s.times.DeleteTime(context.Background(), t); err != nil {
-		return fmt.Errorf("failed to delete time: %w", err)
-	}
-
-	return nil
-}
-
-// GetTimesCtx is GetTimes but honors the caller's context.
-func (s *Session) GetTimesCtx(ctx context.Context, q *api.TimeQuery) ([]*api.Time, error) {
+func (s *Session) GetTimes(ctx context.Context, q *api.TimeQuery) ([]*api.Time, error) {
 	stream, err := s.times.GetTimes(ctx, q)
 	if err != nil {
 		return nil, fmt.Errorf("there was an error connecting to the times API: %w", err)
@@ -70,9 +28,16 @@ func (s *Session) GetTimesCtx(ctx context.Context, q *api.TimeQuery) ([]*api.Tim
 	return collectStream(stream)
 }
 
-// CreateTimeCtx is CreateTime but honors the caller's context and mutates
-// `t` in place with the server-assigned id, created_at, updated_at.
-func (s *Session) CreateTimeCtx(ctx context.Context, t *api.Time) error {
+// GetTimesCtx is a deprecated alias for GetTimes.
+//
+// Deprecated: use GetTimes.
+func (s *Session) GetTimesCtx(ctx context.Context, q *api.TimeQuery) ([]*api.Time, error) {
+	return s.GetTimes(ctx, q)
+}
+
+// CreateTime calls the API to create a time and mutates `t` in place with
+// the server-assigned id, created_at, updated_at.
+func (s *Session) CreateTime(ctx context.Context, t *api.Time) error {
 	out, err := s.times.CreateTime(ctx, t)
 	if err != nil {
 		return fmt.Errorf("failed to create time: %w", err)
@@ -84,9 +49,16 @@ func (s *Session) CreateTimeCtx(ctx context.Context, t *api.Time) error {
 	return nil
 }
 
-// UpdateTimeCtx is UpdateTime but honors the caller's context and mutates
-// `t` in place with the server response (updated_at refresh).
-func (s *Session) UpdateTimeCtx(ctx context.Context, t *api.Time) error {
+// CreateTimeCtx is a deprecated alias for CreateTime.
+//
+// Deprecated: use CreateTime.
+func (s *Session) CreateTimeCtx(ctx context.Context, t *api.Time) error {
+	return s.CreateTime(ctx, t)
+}
+
+// UpdateTime calls the API to update a time and mutates `t` in place with
+// the server response (updated_at refresh).
+func (s *Session) UpdateTime(ctx context.Context, t *api.Time) error {
 	out, err := s.times.UpdateTime(ctx, t)
 	if err != nil {
 		return fmt.Errorf("failed to update time: %w", err)
@@ -98,11 +70,25 @@ func (s *Session) UpdateTimeCtx(ctx context.Context, t *api.Time) error {
 	return nil
 }
 
-// DeleteTimeCtx is DeleteTime but honors the caller's context.
-func (s *Session) DeleteTimeCtx(ctx context.Context, t *api.Time) error {
+// UpdateTimeCtx is a deprecated alias for UpdateTime.
+//
+// Deprecated: use UpdateTime.
+func (s *Session) UpdateTimeCtx(ctx context.Context, t *api.Time) error {
+	return s.UpdateTime(ctx, t)
+}
+
+// DeleteTime calls the API to delete a time
+func (s *Session) DeleteTime(ctx context.Context, t *api.Time) error {
 	if _, err := s.times.DeleteTime(ctx, t); err != nil {
 		return fmt.Errorf("failed to delete time: %w", err)
 	}
 
 	return nil
+}
+
+// DeleteTimeCtx is a deprecated alias for DeleteTime.
+//
+// Deprecated: use DeleteTime.
+func (s *Session) DeleteTimeCtx(ctx context.Context, t *api.Time) error {
+	return s.DeleteTime(ctx, t)
 }

@@ -1,6 +1,7 @@
 package cmd //nolint:testpackage // tests need access to unexported helpers
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -30,35 +31,41 @@ type createCall struct {
 	entries []*api.ReportEntry
 }
 
-func (f *fakeReportAndTicketClient) GetTickets() ([]*api.Ticket, error) {
+func (f *fakeReportAndTicketClient) GetTickets(_ context.Context) ([]*api.Ticket, error) {
 	return f.tickets, nil
 }
 
-func (f *fakeReportAndTicketClient) CreateTicket(*api.Ticket) error { return nil }
+func (f *fakeReportAndTicketClient) CreateTicket(_ context.Context, t *api.Ticket) (*api.Ticket, error) {
+	return t, nil
+}
 
-func (f *fakeReportAndTicketClient) UpdateTicket(*api.Ticket) error { return nil }
+func (f *fakeReportAndTicketClient) UpdateTicket(_ context.Context, t *api.Ticket) (*api.Ticket, error) {
+	return t, nil
+}
 
-func (f *fakeReportAndTicketClient) DeleteTicket(*api.Ticket) error { return nil }
+func (f *fakeReportAndTicketClient) DeleteTicket(context.Context, *api.Ticket) error { return nil }
 
-func (f *fakeReportAndTicketClient) ReorderTickets([]client.TicketOrder, []string) error { return nil }
+func (f *fakeReportAndTicketClient) ReorderTickets(context.Context, []client.TicketOrder, []string) error {
+	return nil
+}
 
-func (f *fakeReportAndTicketClient) CreateReport(name string, entries []*api.ReportEntry) (*api.Report, error) {
+func (f *fakeReportAndTicketClient) CreateReport(_ context.Context, name string, entries []*api.ReportEntry) (*api.Report, error) {
 	f.createCall = &createCall{name: name, entries: entries}
 
 	return f.createReturns, f.createErr
 }
 
-func (f *fakeReportAndTicketClient) ListReports() ([]*api.Report, error) {
+func (f *fakeReportAndTicketClient) ListReports(_ context.Context) ([]*api.Report, error) {
 	return f.listResponse, f.listErr
 }
 
-func (f *fakeReportAndTicketClient) DeleteReport(name string) error {
+func (f *fakeReportAndTicketClient) DeleteReport(_ context.Context, name string) error {
 	f.deleted = name
 
 	return f.deleteErr
 }
 
-func (f *fakeReportAndTicketClient) RunReports() ([]*api.ExecutedReport, error) {
+func (f *fakeReportAndTicketClient) RunReports(_ context.Context) ([]*api.ExecutedReport, error) {
 	return nil, nil
 }
 
@@ -79,7 +86,7 @@ func TestRunCreateReportHappyPath(t *testing.T) {
 	u.SetReadQueue("weekly", "t", "t", "4", "100", "n", "y")
 	u.SetSelect(ticketID+" - Test ticket", nil)
 
-	if err := runCreateReport(fake, u, fake); err != nil {
+	if err := runCreateReport(t.Context(), fake, u, fake); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
@@ -124,7 +131,7 @@ func TestRunCreateReportRejectsBadName(t *testing.T) {
 	u.SetReadQueue("Bad Name", "ok-name", "t", "t", "1", "1", "n", "y")
 	u.SetSelect(ticketID+" - Test", nil)
 
-	if err := runCreateReport(fake, u, fake); err != nil {
+	if err := runCreateReport(t.Context(), fake, u, fake); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
@@ -152,7 +159,7 @@ func TestRunCreateReportRejectsBadGoal(t *testing.T) {
 	u.SetReadQueue("n", "t", "t", "1", "abc", "1.5", "n", "y")
 	u.SetSelect(ticketID+" - Test", nil)
 
-	if err := runCreateReport(fake, u, fake); err != nil {
+	if err := runCreateReport(t.Context(), fake, u, fake); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
@@ -177,7 +184,7 @@ func TestRunListReports(t *testing.T) {
 
 	u := testhelper.NewReturner()
 
-	if err := runListReports(fake, u); err != nil {
+	if err := runListReports(t.Context(), fake, u); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
@@ -195,7 +202,7 @@ func TestRunDeleteReportConfirms(t *testing.T) {
 	u := testhelper.NewReturner()
 	u.SetReadQueue("y")
 
-	if err := runDeleteReport(fake, u, "weekly"); err != nil {
+	if err := runDeleteReport(t.Context(), fake, u, "weekly"); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
@@ -212,7 +219,7 @@ func TestRunDeleteReportCancels(t *testing.T) {
 	u := testhelper.NewReturner()
 	u.SetReadQueue("n")
 
-	if err := runDeleteReport(fake, u, "weekly"); err != nil {
+	if err := runDeleteReport(t.Context(), fake, u, "weekly"); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
@@ -230,7 +237,7 @@ func TestRunDeleteReportPropagatesError(t *testing.T) {
 	u := testhelper.NewReturner()
 	u.SetReadQueue("y")
 
-	err := runDeleteReport(fake, u, "weekly")
+	err := runDeleteReport(t.Context(), fake, u, "weekly")
 	if !errors.Is(err, wantErr) {
 		t.Errorf("got %v, want errors.Is(%v)", err, wantErr)
 	}

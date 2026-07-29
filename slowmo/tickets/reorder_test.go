@@ -56,7 +56,7 @@ func TestReorderHappyPath(t *testing.T) {
 	// Reverse the order within sections, move all to Priority 1
 	u.SetEditQueue([]byte("# Priority 1\nccc: Third\nbbb: Second\naaa: First\n"))
 
-	if err := tickets.ReorderTickets(c, u); err != nil {
+	if err := tickets.ReorderTickets(t.Context(), c, u); err != nil {
 		t.Fatalf("ReorderTickets failed: %v", err)
 	}
 
@@ -95,7 +95,7 @@ func TestReorderPreservesSections(t *testing.T) {
 	// Keep sections but reorder within Priority 1
 	u.SetEditQueue([]byte("# Priority 1\naaa: First\n\n# Priority 2\nbbb: Second\n\n# Priority 3\nccc: Third\nadd-extra: line\n"))
 
-	err := tickets.ReorderTickets(c, u)
+	err := tickets.ReorderTickets(t.Context(), c, u)
 
 	// "add-extra" is an unknown ID, should be rejected
 	if err == nil {
@@ -122,7 +122,7 @@ func TestReorderMovesBetweenSections(t *testing.T) {
 	// Move ccc up to Priority 1, leave bbb in Priority 2, move aaa to Priority 3
 	u.SetEditQueue([]byte("# Priority 1\nccc: Third\n\n# Priority 2\nbbb: Second\n\n# Priority 3\naaa: First\n"))
 
-	if err := tickets.ReorderTickets(c, u); err != nil {
+	if err := tickets.ReorderTickets(t.Context(), c, u); err != nil {
 		t.Fatalf("ReorderTickets failed: %v", err)
 	}
 
@@ -157,7 +157,7 @@ func TestReorderRemoveTicketClearsPriority(t *testing.T) {
 	// Remove bbb from the list entirely
 	u.SetEditQueue([]byte("# Priority 1\naaa: First\n\n# Priority 3\nccc: Third\n"))
 
-	if err := tickets.ReorderTickets(c, u); err != nil {
+	if err := tickets.ReorderTickets(t.Context(), c, u); err != nil {
 		t.Fatalf("ReorderTickets failed: %v", err)
 	}
 
@@ -192,7 +192,7 @@ func TestReorderNoChanges(t *testing.T) {
 	// Return identical content (matches what groupTickets produces)
 	u.SetEditQueue([]byte("# Priority 1\naaa: First\n\n# Priority 2\nbbb: Second\n"))
 
-	if err := tickets.ReorderTickets(c, u); err != nil {
+	if err := tickets.ReorderTickets(t.Context(), c, u); err != nil {
 		t.Fatalf("ReorderTickets failed: %v", err)
 	}
 
@@ -216,7 +216,7 @@ func TestReorderEmptyEditorClearsAll(t *testing.T) {
 	// Return empty content
 	u.SetEditQueue([]byte(""))
 
-	if err := tickets.ReorderTickets(c, u); err != nil {
+	if err := tickets.ReorderTickets(t.Context(), c, u); err != nil {
 		t.Fatalf("ReorderTickets failed: %v", err)
 	}
 
@@ -241,7 +241,7 @@ func TestReorderUnknownIDRejected(t *testing.T) {
 
 	u.SetEditQueue([]byte("# Priority 1\naaa: First\nzzz: Unknown\n"))
 
-	err := tickets.ReorderTickets(c, u)
+	err := tickets.ReorderTickets(t.Context(), c, u)
 	if err == nil {
 		t.Fatal("expected error for unknown ticket ID")
 	}
@@ -270,7 +270,7 @@ func TestReorderClosedTicketsExcluded(t *testing.T) {
 	// Only aaa should be shown
 	u.SetEdits([]byte("# Priority 1\naaa: Open\n"), []byte("# Priority 1\naaa: Open\n"))
 
-	if err := tickets.ReorderTickets(c, u); err != nil {
+	if err := tickets.ReorderTickets(t.Context(), c, u); err != nil {
 		t.Fatalf("ReorderTickets failed: %v", err)
 	}
 }
@@ -286,7 +286,7 @@ func TestReorderNoOpenTickets(t *testing.T) {
 	}
 	u := testhelper.NewReturner()
 
-	if err := tickets.ReorderTickets(c, u); err != nil {
+	if err := tickets.ReorderTickets(t.Context(), c, u); err != nil {
 		t.Fatalf("ReorderTickets failed: %v", err)
 	}
 }
@@ -309,7 +309,7 @@ func TestReorderDueDateWithinWeekGoesToPriority1(t *testing.T) {
 	// Return without blank line between sections to trigger change detection
 	u.SetEditQueue([]byte("# Priority 1\naaa: No priority but due soon\n# Priority 3\nbbb: Priority 3 ticket\n"))
 
-	if err := tickets.ReorderTickets(c, u); err != nil {
+	if err := tickets.ReorderTickets(t.Context(), c, u); err != nil {
 		t.Fatalf("ReorderTickets failed: %v", err)
 	}
 
@@ -347,7 +347,7 @@ func TestReorderStartTimeBeforeNowGoesToPriority2(t *testing.T) {
 	// Return without blank line between sections to trigger change detection
 	u.SetEditQueue([]byte("# Priority 2\naaa: Already started\n# Priority 3\nbbb: Priority 3 ticket\n"))
 
-	if err := tickets.ReorderTickets(c, u); err != nil {
+	if err := tickets.ReorderTickets(t.Context(), c, u); err != nil {
 		t.Fatalf("ReorderTickets failed: %v", err)
 	}
 
@@ -385,7 +385,7 @@ func TestReorderDueDateOverridesHigherPriority(t *testing.T) {
 		[]byte("# Priority 2\naaa: Due soon with priority 5\n"),
 	)
 
-	if err := tickets.ReorderTickets(c, u); err != nil {
+	if err := tickets.ReorderTickets(t.Context(), c, u); err != nil {
 		t.Fatalf("ReorderTickets failed: %v", err)
 	}
 
@@ -413,7 +413,7 @@ func TestReorderUnprioritizedSection(t *testing.T) {
 	// Move aaa to Unprioritized, keep bbb there
 	u.SetEditQueue([]byte("# Unprioritized\naaa: Has priority\nbbb: No priority\n"))
 
-	if err := tickets.ReorderTickets(c, u); err != nil {
+	if err := tickets.ReorderTickets(t.Context(), c, u); err != nil {
 		t.Fatalf("ReorderTickets failed: %v", err)
 	}
 
@@ -443,7 +443,7 @@ func TestReorderOrderIsGlobalAcrossSections(t *testing.T) {
 	// Swap bbb and ccc across sections to trigger change detection
 	u.SetEditQueue([]byte("# Priority 1\naaa: First\nccc: Third\n\n# Priority 2\nbbb: Second\nddd: Fourth\n"))
 
-	if err := tickets.ReorderTickets(c, u); err != nil {
+	if err := tickets.ReorderTickets(t.Context(), c, u); err != nil {
 		t.Fatalf("ReorderTickets failed: %v", err)
 	}
 
@@ -498,7 +498,7 @@ func TestReorderGroupingWithMixedConditions(t *testing.T) {
 	expectedContent := "# Priority 1\naaa: Priority 1\nbbb: Due soon\n\n# Priority 2\nccc: Priority 2\nddd: Started\n\n# Priority 3\neee: Priority 3\n\n# Unprioritized\nfff: No conditions\nggg: Due far\n"
 	u.SetEdits([]byte(expectedContent), []byte(expectedContent))
 
-	if err := tickets.ReorderTickets(c, u); err != nil {
+	if err := tickets.ReorderTickets(t.Context(), c, u); err != nil {
 		t.Fatalf("ReorderTickets failed: %v", err)
 	}
 
@@ -524,7 +524,7 @@ func TestReorderPriority1TicketWithDueDateNotDuplicated(t *testing.T) {
 
 	u.SetEdits([]byte("# Priority 1\naaa: P1 and due soon\n"), []byte("# Priority 1\naaa: P1 and due soon\n"))
 
-	if err := tickets.ReorderTickets(c, u); err != nil {
+	if err := tickets.ReorderTickets(t.Context(), c, u); err != nil {
 		t.Fatalf("ReorderTickets failed: %v", err)
 	}
 }

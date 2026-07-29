@@ -28,7 +28,7 @@ func newAddCmd() *cobra.Command {
 			app := appFromCmd(cmd)
 
 			if ticketID == "" {
-				selected, err := pickTicket(app.Client, app.UI)
+				selected, err := pickTicket(cmd.Context(), app.Client, app.UI)
 				if err != nil {
 					if errors.Is(err, ui.ErrSelectionCanceled) {
 						return nil
@@ -51,7 +51,7 @@ func newAddCmd() *cobra.Command {
 
 			amountedAt := time.Now().UTC()
 
-			return tickets.Add(app.Client, app.UI, ticketID, amount, amountedAt)
+			return tickets.Add(cmd.Context(), app.Client, app.UI, ticketID, amount, amountedAt)
 		},
 	}
 

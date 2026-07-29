@@ -20,7 +20,7 @@ func newNotesCmd() *cobra.Command {
 			app := appFromCmd(cmd)
 
 			if ticketID == "" {
-				selected, err := pickTicket(app.Client, app.UI)
+				selected, err := pickTicket(cmd.Context(), app.Client, app.UI)
 				if err != nil {
 					if errors.Is(err, ui.ErrSelectionCanceled) {
 						return nil
@@ -32,7 +32,7 @@ func newNotesCmd() *cobra.Command {
 				ticketID = selected
 			}
 
-			return tickets.EditNotes(app.Client, app.UI, ticketID)
+			return tickets.EditNotes(cmd.Context(), app.Client, app.UI, ticketID)
 		},
 	}
 

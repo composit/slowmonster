@@ -9,13 +9,13 @@ import (
 
 // SessionClient is the interface to the session api
 type SessionClient interface {
-	Login(l *api.Login) (*api.Session, error)
+	Login(ctx context.Context, l *api.Login) (*api.Session, error)
 	GetTokenFile() string
 }
 
 // Login calls the login method on the API
-func (s *Session) Login(l *api.Login) (*api.Session, error) {
-	resp, err := s.sessions.Create(context.Background(), l)
+func (s *Session) Login(ctx context.Context, l *api.Login) (*api.Session, error) {
+	resp, err := s.sessions.Create(ctx, l)
 	if err != nil {
 		return &api.Session{}, fmt.Errorf("failed logging in to the server: %w", err)
 	}

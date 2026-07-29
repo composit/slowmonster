@@ -1,6 +1,7 @@
 package sync
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"os"
@@ -34,7 +35,7 @@ type pullSeen struct {
 // Pull fetches all tickets from the server and writes them to the local
 // filesystem as YAML files organized in a hierarchical directory structure.
 // If dataDirOverride is non-empty it is used instead of the default XDG path.
-func Pull(c PullClient, loc *time.Location, dataDirOverride string) error {
+func Pull(ctx context.Context, c PullClient, loc *time.Location, dataDirOverride string) error {
 	baseDir, err := ResolveDataDir(dataDirOverride)
 	if err != nil {
 		return fmt.Errorf("resolving data directory: %w", err)
@@ -44,13 +45,13 @@ func Pull(c PullClient, loc *time.Location, dataDirOverride string) error {
 		return fmt.Errorf("creating data directory: %w", mkErr)
 	}
 
-	allTickets, err := c.GetTickets()
+	allTickets, err := c.GetTickets(ctx)
 	if err != nil {
 		return fmt.Errorf("fetching tickets: %w", err)
 	}
 
 	if len(allTickets) == 0 {
-		slog.Info("no tickets found")
+		slog.InfoContext(ctx, "no tickets found")
 
 		return nil
 	}
@@ -60,7 +61,7 @@ func Pull(c PullClient, loc *time.Location, dataDirOverride string) error {
 		ticketIDs[i] = t.GetId()
 	}
 
-	timesByTicket, amountsByTicket, err := fetchTimesAndAmounts(c, ticketIDs)
+	timesByTicket, amountsByTicket, err := fetchTimesAndAmounts(ctx, c, ticketIDs)
 	if err != nil {
 		return err
 	}
@@ -85,7 +86,7 @@ func Pull(c PullClient, loc *time.Location, dataDirOverride string) error {
 		return err
 	}
 
-	return finalizePull(c, baseDir, state, seen, loc, len(allTickets))
+	return finalizePull(ctx, c, baseDir, state, seen, loc, len(allTickets))
 }
 
 // writeAllTrees writes each root ticket and its descendants to disk.
@@ -130,16 +131,16 @@ func writePrioritiesPage(baseDir string, allTickets []*api.Ticket, now time.Time
 // finalizePull trashes removed tickets, runs reports, and persists sync state.
 // Report errors are returned but only after state has been saved so ticket-pull
 // progress is never lost.
-func finalizePull(c PullClient, baseDir string, state *State, seen *pullSeen, loc *time.Location, ticketCount int) error {
-	if err := trashRemovedTickets(baseDir, state, seen.shortIDs); err != nil {
+func finalizePull(ctx context.Context, c PullClient, baseDir string, state *State, seen *pullSeen, loc *time.Location, ticketCount int) error {
+	if err := trashRemovedTickets(ctx, baseDir, state, seen.shortIDs); err != nil {
 		return fmt.Errorf("cleaning up removed tickets: %w", err)
 	}
 
-	if err := trashStaleTicketDirs(baseDir, seen.dirs); err != nil {
+	if err := trashStaleTicketDirs(ctx, baseDir, seen.dirs); err != nil {
 		return fmt.Errorf("cleaning up moved tickets: %w", err)
 	}
 
-	reportErr := runAndWriteReports(c, baseDir, state, loc)
+	reportErr := runAndWriteReports(ctx, c, baseDir, state, loc)
 
 	state.LastPull = time.Now().UnixNano()
 
@@ -151,7 +152,7 @@ func finalizePull(c PullClient, baseDir string, state *State, seen *pullSeen, lo
 		return reportErr
 	}
 
-	slog.Info("pull complete", "tickets", ticketCount)
+	slog.InfoContext(ctx, "pull complete", "tickets", ticketCount)
 
 	return nil
 }
@@ -160,13 +161,13 @@ func finalizePull(c PullClient, baseDir string, state *State, seen *pullSeen, lo
 // and indexes them by ticket ID.
 //
 //nolint:gocritic // unnamedResult: (times, amounts, error) result types are self-evident
-func fetchTimesAndAmounts(c PullClient, ticketIDs []string) (map[string][]*api.Time, map[string][]*api.Amount, error) {
-	allTimes, err := c.GetTimes(&api.TimeQuery{TicketIds: ticketIDs})
+func fetchTimesAndAmounts(ctx context.Context, c PullClient, ticketIDs []string) (map[string][]*api.Time, map[string][]*api.Amount, error) {
+	allTimes, err := c.GetTimes(ctx, &api.TimeQuery{TicketIds: ticketIDs})
 	if err != nil {
 		return nil, nil, fmt.Errorf("fetching times: %w", err)
 	}
 
-	allAmounts, err := c.GetAmounts(&api.AmountQuery{TicketIds: ticketIDs})
+	allAmounts, err := c.GetAmounts(ctx, &api.AmountQuery{TicketIds: ticketIDs})
 	if err != nil {
 		return nil, nil, fmt.Errorf("fetching amounts: %w", err)
 	}
@@ -223,16 +224,16 @@ func indexByID(allTickets []*api.Ticket) map[string]*api.Ticket {
 // runAndWriteReports runs the server-side reports and writes them locally.
 // Report failures are logged and returned but must not abort a pull whose
 // ticket data has already been persisted.
-func runAndWriteReports(c PullClient, baseDir string, state *State, loc *time.Location) error {
-	executed, err := c.RunReports()
+func runAndWriteReports(ctx context.Context, c PullClient, baseDir string, state *State, loc *time.Location) error {
+	executed, err := c.RunReports(ctx)
 	if err != nil {
-		slog.Warn("running reports failed; ticket data still persisted", "error", err)
+		slog.WarnContext(ctx, "running reports failed; ticket data still persisted", "error", err)
 
 		return fmt.Errorf("running reports: %w", err)
 	}
 
-	if err := writeReports(baseDir, executed, state, loc); err != nil {
-		slog.Warn("writing reports failed; ticket data still persisted", "error", err)
+	if err := writeReports(ctx, baseDir, executed, state, loc); err != nil {
+		slog.WarnContext(ctx, "writing reports failed; ticket data still persisted", "error", err)
 
 		return fmt.Errorf("writing reports: %w", err)
 	}
@@ -292,7 +293,7 @@ func writeTicketTree(
 	return nil
 }
 
-func trashRemovedTickets(baseDir string, state *State, serverShortIDs map[string]bool) error {
+func trashRemovedTickets(ctx context.Context, baseDir string, state *State, serverShortIDs map[string]bool) error {
 	for shortID := range state.Tickets {
 		if serverShortIDs[shortID] {
 			continue
@@ -310,12 +311,12 @@ func trashRemovedTickets(baseDir string, state *State, serverShortIDs map[string
 		trashDest := filepath.Join(trashBase, fmt.Sprintf("%s_%d", shortID, time.Now().UnixNano()))
 
 		// Try to find the ticket directory by walking the tree.
-		srcPath, found := findTicketDir(baseDir, shortID)
+		srcPath, found := findTicketDir(ctx, baseDir, shortID)
 		if found {
 			if err := os.Rename(srcPath, trashDest); err != nil {
-				slog.Warn("failed to move removed ticket to trash", "shortID", shortID, "error", err)
+				slog.WarnContext(ctx, "failed to move removed ticket to trash", "shortID", shortID, "error", err)
 			} else {
-				slog.Info("moved removed ticket to trash", "shortID", shortID)
+				slog.InfoContext(ctx, "moved removed ticket to trash", "shortID", shortID)
 			}
 		}
 
@@ -334,7 +335,7 @@ func trashRemovedTickets(baseDir string, state *State, serverShortIDs map[string
 // calling — an empty map trashes every ticket directory. Every expected
 // directory's ancestors must themselves be expected, which is what makes it
 // safe to skip descending after trashing a directory.
-func trashStaleTicketDirs(baseDir string, expectedDirs map[string]bool) error {
+func trashStaleTicketDirs(ctx context.Context, baseDir string, expectedDirs map[string]bool) error {
 	trashBase := TrashDir(baseDir)
 	reportsDir := ReportsDir(baseDir)
 
@@ -360,7 +361,7 @@ func trashStaleTicketDirs(baseDir string, expectedDirs map[string]bool) error {
 			return nil //nolint:nilerr // non-ticket dir (no ticket.slowmo.yaml); skip
 		}
 
-		return moveToTrash(trashBase, path, d.Name())
+		return moveToTrash(ctx, trashBase, path, d.Name())
 	})
 	if walkErr != nil {
 		return fmt.Errorf("walking sync tree for stale directories: %w", walkErr)
@@ -375,7 +376,7 @@ func trashStaleTicketDirs(baseDir string, expectedDirs map[string]bool) error {
 // at path, so there is nothing to descend into), nil when the rename failed
 // (the walk continues and the move is retried on the next pull), or a real
 // error when the trash directory itself could not be created.
-func moveToTrash(trashBase, path, name string) error {
+func moveToTrash(ctx context.Context, trashBase, path, name string) error {
 	if mkErr := os.MkdirAll(trashBase, dirPerm); mkErr != nil {
 		return fmt.Errorf("creating trash directory: %w", mkErr)
 	}
@@ -383,12 +384,12 @@ func moveToTrash(trashBase, path, name string) error {
 	trashDest := filepath.Join(trashBase, fmt.Sprintf("%s_%d", name, time.Now().UnixNano()))
 
 	if renameErr := os.Rename(path, trashDest); renameErr != nil {
-		slog.Warn("failed to move stale ticket directory to trash", "path", path, "error", renameErr)
+		slog.WarnContext(ctx, "failed to move stale ticket directory to trash", "path", path, "error", renameErr)
 
 		return nil
 	}
 
-	slog.Info("moved stale ticket directory to trash", "path", path)
+	slog.InfoContext(ctx, "moved stale ticket directory to trash", "path", path)
 
 	return filepath.SkipDir
 }
@@ -396,7 +397,7 @@ func moveToTrash(trashBase, path, name string) error {
 // writeReports renders each executed report to Markdown under <baseDir>/reports/,
 // updates state, and trashes any local report file whose name no longer
 // appears in the response.
-func writeReports(baseDir string, executed []*api.ExecutedReport, state *State, loc *time.Location) error {
+func writeReports(ctx context.Context, baseDir string, executed []*api.ExecutedReport, state *State, loc *time.Location) error {
 	reportsDir := ReportsDir(baseDir)
 
 	if err := os.MkdirAll(reportsDir, dirPerm); err != nil {
@@ -409,7 +410,7 @@ func writeReports(baseDir string, executed []*api.ExecutedReport, state *State, 
 		name := r.GetName()
 
 		if err := internalreports.ValidateName(name); err != nil {
-			slog.Warn("skipping report with invalid name", "name", name, "error", err)
+			slog.WarnContext(ctx, "skipping report with invalid name", "name", name, "error", err)
 
 			continue
 		}
@@ -431,14 +432,14 @@ func writeReports(baseDir string, executed []*api.ExecutedReport, state *State, 
 		}
 
 		if err := internalreports.ValidateName(name); err != nil {
-			slog.Warn("skipping trash for invalid name in state", "name", name, "error", err)
+			slog.WarnContext(ctx, "skipping trash for invalid name in state", "name", name, "error", err)
 			state.RemoveReport(name)
 
 			continue
 		}
 
 		if err := trashReport(baseDir, name); err != nil {
-			slog.Warn("failed to trash removed report", "name", name, "error", err)
+			slog.WarnContext(ctx, "failed to trash removed report", "name", name, "error", err)
 		}
 
 		state.RemoveReport(name)
@@ -463,7 +464,7 @@ func trashReport(baseDir, name string) error {
 	return nil
 }
 
-func findTicketDir(baseDir, shortID string) (string, bool) {
+func findTicketDir(ctx context.Context, baseDir, shortID string) (string, bool) {
 	var result string
 
 	walkErr := filepath.WalkDir(baseDir, func(path string, d os.DirEntry, err error) error {
@@ -485,7 +486,7 @@ func findTicketDir(baseDir, shortID string) (string, bool) {
 		return nil
 	})
 	if walkErr != nil {
-		slog.Warn("walking sync tree to locate ticket", "shortID", shortID, "error", walkErr)
+		slog.WarnContext(ctx, "walking sync tree to locate ticket", "shortID", shortID, "error", walkErr)
 	}
 
 	return result, result != ""

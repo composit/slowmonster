@@ -1,6 +1,7 @@
 package tickets
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -29,7 +30,7 @@ type Ticket struct {
 }
 
 // Create adds a new ticket to the user's list of tickets
-func Create(c client.TicketClient, u ui.Interactor, description, parentID string) error {
+func Create(ctx context.Context, c client.TicketClient, u ui.Interactor, description, parentID string) error {
 	if description == "" {
 		var err error
 
@@ -47,7 +48,7 @@ func Create(c client.TicketClient, u ui.Interactor, description, parentID string
 		t.ParentId = &parentID
 	}
 
-	if err := c.CreateTicket(&t); err != nil {
+	if _, err := c.CreateTicket(ctx, &t); err != nil {
 		return fmt.Errorf("API error: %w", err)
 	}
 
@@ -68,8 +69,8 @@ func getDescription(u ui.Interactor) (string, error) {
 }
 
 // ListTickets displays the tickets assigned to a user
-func ListTickets(c client.TicketClient, u ui.Interactor) error {
-	r, err := c.GetTickets()
+func ListTickets(ctx context.Context, c client.TicketClient, u ui.Interactor) error {
+	r, err := c.GetTickets(ctx)
 	if err != nil {
 		return fmt.Errorf("API error: %w", err)
 	}

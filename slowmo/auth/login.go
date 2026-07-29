@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"fmt"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
@@ -9,7 +10,7 @@ import (
 )
 
 // Login calls the API to log a user in and writes the token to the tokenfile
-func Login(c client.SessionClient, u ui.Interactor, name, pwd string) error {
+func Login(ctx context.Context, c client.SessionClient, u ui.Interactor, name, pwd string) error {
 	if name == "" {
 		var err error
 
@@ -33,7 +34,7 @@ func Login(c client.SessionClient, u ui.Interactor, name, pwd string) error {
 		Password: pwd,
 	}
 
-	resp, err := c.Login(&q)
+	resp, err := c.Login(ctx, &q)
 	if err != nil {
 		return fmt.Errorf("failed to authenticate with the API: %w", err)
 	}

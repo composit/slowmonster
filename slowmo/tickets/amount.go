@@ -1,6 +1,7 @@
 package tickets
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -19,14 +20,14 @@ type Amount struct {
 }
 
 // Add adds a new amount to a ticket
-func Add(c client.AmountClient, u ui.Interactor, ticketID string, a float64, amountedAt time.Time) error {
+func Add(ctx context.Context, c client.AmountClient, u ui.Interactor, ticketID string, a float64, amountedAt time.Time) error {
 	am := api.Amount{
 		TicketId:   ticketID,
 		Amount:     a,
 		AmountedAt: amountedAt.UnixNano(),
 	}
 
-	if err := c.CreateAmount(&am); err != nil {
+	if err := c.CreateAmount(ctx, &am); err != nil {
 		return fmt.Errorf("API error: %w", err)
 	}
 

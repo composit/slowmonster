@@ -3,6 +3,7 @@ package tickets
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"fmt"
 	"sort"
 	"strconv"
@@ -18,14 +19,14 @@ import (
 
 // EditAmounts opens an editor with the amounts returned by user-entered
 // query parameters and allows the user to edit the amounts
-func EditAmounts(c client.AmountClient, u ui.Interactor, tIDs []string, amountedAfter, amountedBefore time.Time) error {
+func EditAmounts(ctx context.Context, c client.AmountClient, u ui.Interactor, tIDs []string, amountedAfter, amountedBefore time.Time) error {
 	q := api.AmountQuery{
 		TicketIds:      tIDs,
 		AmountedAfter:  amountedAfter.UnixNano(),
 		AmountedBefore: amountedBefore.UnixNano(),
 	}
 
-	r, err := c.GetAmounts(&q)
+	r, err := c.GetAmounts(ctx, &q)
 	if err != nil {
 		return fmt.Errorf("error getting amounts to edit: %w", err)
 	}
@@ -54,17 +55,17 @@ func EditAmounts(c client.AmountClient, u ui.Interactor, tIDs []string, amounted
 		return fmt.Errorf("error getting user input on diff: %w", waitErr)
 	}
 
-	return SubmitAmountUpdates(c, diff)
+	return SubmitAmountUpdates(ctx, c, diff)
 }
 
-func submitAmountCreates(c client.AmountClient, wg *sync.WaitGroup, ec chan<- error, creates []Amount) {
+func submitAmountCreates(ctx context.Context, c client.AmountClient, wg *sync.WaitGroup, ec chan<- error, creates []Amount) {
 	for _, a := range creates {
 		wg.Add(1)
 
 		go func(a Amount) {
 			defer wg.Done()
 
-			if err := c.CreateAmount(amountToA(&a)); err != nil {
+			if err := c.CreateAmount(ctx, amountToA(&a)); err != nil {
 				ec <- fmt.Errorf("failed creating amount of %g for ticket %s at %v: %w", a.Amount, a.TicketID, a.AmountedAt, err)
 			}
 		}(a)
@@ -73,28 +74,28 @@ func submitAmountCreates(c client.AmountClient, wg *sync.WaitGroup, ec chan<- er
 
 // SubmitAmountUpdatesAsync sends amount updates concurrently, reporting any
 // failures on ec and tracking outstanding work on wg.
-func SubmitAmountUpdatesAsync(c client.AmountClient, wg *sync.WaitGroup, ec chan<- error, updates []Amount) {
+func SubmitAmountUpdatesAsync(ctx context.Context, c client.AmountClient, wg *sync.WaitGroup, ec chan<- error, updates []Amount) {
 	for _, a := range updates {
 		wg.Add(1)
 
 		go func(a Amount) {
 			defer wg.Done()
 
-			if err := c.UpdateAmount(amountToA(&a)); err != nil {
+			if err := c.UpdateAmount(ctx, amountToA(&a)); err != nil {
 				ec <- fmt.Errorf("failed updating amount %s: %w", a.ID, err)
 			}
 		}(a)
 	}
 }
 
-func submitAmountDeletes(c client.AmountClient, wg *sync.WaitGroup, ec chan<- error, deletes []Amount) {
+func submitAmountDeletes(ctx context.Context, c client.AmountClient, wg *sync.WaitGroup, ec chan<- error, deletes []Amount) {
 	for _, a := range deletes {
 		wg.Add(1)
 
 		go func(a Amount) {
 			defer wg.Done()
 
-			if err := c.DeleteAmount(amountToA(&a)); err != nil {
+			if err := c.DeleteAmount(ctx, amountToA(&a)); err != nil {
 				ec <- fmt.Errorf("failed deleting amount %s: %w", a.ID, err)
 			}
 		}(a)
@@ -103,15 +104,15 @@ func submitAmountDeletes(c client.AmountClient, wg *sync.WaitGroup, ec chan<- er
 
 // SubmitAmountUpdates applies the creates, updates, and deletes in d, returning
 // a combined error if any individual operation fails.
-func SubmitAmountUpdates(c client.AmountClient, d AmountDiff) error {
+func SubmitAmountUpdates(ctx context.Context, c client.AmountClient, d AmountDiff) error {
 	//nolint:godox // known improvement
 	// TODO combine all this into one call
 	wg := &sync.WaitGroup{}
 	ec := make(chan error)
 
-	submitAmountCreates(c, wg, ec, d.Creates)
-	SubmitAmountUpdatesAsync(c, wg, ec, d.Updates)
-	submitAmountDeletes(c, wg, ec, d.Deletes)
+	submitAmountCreates(ctx, c, wg, ec, d.Creates)
+	SubmitAmountUpdatesAsync(ctx, c, wg, ec, d.Updates)
+	submitAmountDeletes(ctx, c, wg, ec, d.Deletes)
 
 	done := make(chan struct{})
 

@@ -30,7 +30,7 @@ func newSyncPullCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			app := appFromCmd(cmd)
 
-			return sync.Pull(app.Client, app.UI.Location(), viper.GetString("sync_dir"))
+			return sync.Pull(cmd.Context(), app.Client, app.UI.Location(), viper.GetString("sync_dir"))
 		},
 	}
 }
@@ -49,7 +49,7 @@ func newSyncPushCmd() *cobra.Command {
 				return cmd.Help()
 			}
 
-			return sync.Push(app.Client, filePath, app.UI.Location(), viper.GetString("sync_dir"))
+			return sync.Push(cmd.Context(), app.Client, filePath, app.UI.Location(), viper.GetString("sync_dir"))
 		},
 	}
 

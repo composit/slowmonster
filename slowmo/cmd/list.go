@@ -14,7 +14,7 @@ func newListCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			app := appFromCmd(cmd)
 
-			return tickets.ListTickets(app.Client, app.UI)
+			return tickets.ListTickets(cmd.Context(), app.Client, app.UI)
 		},
 	}
 }

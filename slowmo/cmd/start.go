@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"time"
@@ -24,7 +25,7 @@ func newStartCmd() *cobra.Command {
 			app := appFromCmd(cmd)
 
 			if ticketID == "" {
-				selected, err := pickTicket(app.Client, app.UI)
+				selected, err := pickTicket(cmd.Context(), app.Client, app.UI)
 				if err != nil {
 					if errors.Is(err, ui.ErrSelectionCanceled) {
 						return nil
@@ -38,7 +39,7 @@ func newStartCmd() *cobra.Command {
 
 			startTime := time.Now().UTC()
 
-			return tickets.Start(app.Client, app.UI, ticketID, &startTime)
+			return tickets.Start(cmd.Context(), app.Client, app.UI, ticketID, &startTime)
 		},
 	}
 
@@ -47,8 +48,8 @@ func newStartCmd() *cobra.Command {
 	return cmd
 }
 
-func pickTicket(tc client.TicketClient, u ui.Interactor) (string, error) {
-	apiTickets, err := tc.GetTickets()
+func pickTicket(ctx context.Context, tc client.TicketClient, u ui.Interactor) (string, error) {
+	apiTickets, err := tc.GetTickets(ctx)
 	if err != nil {
 		return "", fmt.Errorf("failed to fetch tickets: %w", err)
 	}

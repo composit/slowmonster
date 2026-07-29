@@ -1,6 +1,7 @@
 package tickets
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -20,13 +21,13 @@ type Time struct {
 }
 
 // Start creates a new time with a StartedAt value of the current time.
-func Start(c client.TimeClient, u ui.Interactor, ticketID string, t *time.Time) error {
+func Start(ctx context.Context, c client.TimeClient, u ui.Interactor, ticketID string, t *time.Time) error {
 	tm := api.Time{
 		TicketId:  ticketID,
 		StartedAt: t.UnixNano(),
 	}
 
-	if err := c.CreateTime(&tm); err != nil {
+	if err := c.CreateTime(ctx, &tm); err != nil {
 		return fmt.Errorf("API error: %w", err)
 	}
 
@@ -36,13 +37,13 @@ func Start(c client.TimeClient, u ui.Interactor, ticketID string, t *time.Time) 
 }
 
 // Stop sets a time's EndedAt value to the current time.
-func Stop(c client.TimeClient, u ui.Interactor, timeID string, t *time.Time) error {
+func Stop(ctx context.Context, c client.TimeClient, u ui.Interactor, timeID string, t *time.Time) error {
 	tm := api.Time{
 		Id:      timeID,
 		EndedAt: t.UnixNano(),
 	}
 
-	if err := c.UpdateTime(&tm); err != nil {
+	if err := c.UpdateTime(ctx, &tm); err != nil {
 		return fmt.Errorf("failed updating time: %w", err)
 	}
 
@@ -52,14 +53,14 @@ func Stop(c client.TimeClient, u ui.Interactor, timeID string, t *time.Time) err
 }
 
 // ListTimes lists the open times (without end time) associated with a user.
-func ListTimes(c client.TimeClient, u ui.Interactor) error {
+func ListTimes(ctx context.Context, c client.TimeClient, u ui.Interactor) error {
 	//nolint:godox // known improvement
 	// TODO indicate if you are querying for times with _any_ end time or _no_ end time
 	q := api.TimeQuery{
 		OmitEnded: true,
 	}
 
-	r, err := c.GetTimes(&q)
+	r, err := c.GetTimes(ctx, &q)
 	if err != nil {
 		return fmt.Errorf("API error: %w", err)
 	}

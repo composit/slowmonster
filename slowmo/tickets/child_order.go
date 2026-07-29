@@ -1,6 +1,7 @@
 package tickets
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"regexp"
@@ -303,7 +304,7 @@ func BuildOrderedItems(entries []string, existingChildren []ChildInfo) ([]OrderI
 
 // ApplyOrderUpdates sends order updates to the server for existing children
 // whose order has changed.
-func ApplyOrderUpdates(c client.TicketClient, results []OrderItem, childByID map[string]*api.Ticket) error {
+func ApplyOrderUpdates(ctx context.Context, c client.TicketClient, results []OrderItem, childByID map[string]*api.Ticket) error {
 	for _, r := range results {
 		if r.ID == "" || !r.Changed {
 			continue
@@ -317,7 +318,7 @@ func ApplyOrderUpdates(c client.TicketClient, results []OrderItem, childByID map
 		order := r.NewOrder
 		update := cloneTicketWithOrder(child, &order)
 
-		if err := c.UpdateTicket(update); err != nil {
+		if _, err := c.UpdateTicket(ctx, update); err != nil {
 			return fmt.Errorf("updating order for ticket %s: %w", r.ID, err)
 		}
 	}
