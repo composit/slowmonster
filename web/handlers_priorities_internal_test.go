@@ -76,6 +76,46 @@ func TestBucketByPriorityResultIsSortedAscending(t *testing.T) {
 	}
 }
 
+func TestUnprioritizedTickets(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 5, 5, 12, 0, 0, 0, time.UTC)
+
+	int64p := func(n int64) *int64 { return &n }
+	soon := now.Add(2 * 24 * time.Hour)
+	farFuture := now.Add(30 * 24 * time.Hour)
+	past := now.Add(-time.Hour)
+	future := now.Add(time.Hour)
+
+	noSignals := tickets.Ticket{ID: uuid.New()}
+	farDue := tickets.Ticket{ID: uuid.New(), DueDate: &farFuture}
+	futureStart := tickets.Ticket{ID: uuid.New(), StartTime: &future}
+
+	tix := []tickets.Ticket{
+		{ID: uuid.New(), Priority: int64p(1)}, // explicit P1, excluded
+		{ID: uuid.New(), DueDate: &soon},      // implicit P1, excluded
+		{ID: uuid.New(), StartTime: &past},    // implicit P2, excluded
+		{ID: uuid.New(), Priority: int64p(7)}, // explicit P7, excluded
+		noSignals,
+		farDue,
+		futureStart,
+	}
+
+	got := unprioritizedTickets(tix, now)
+
+	want := []uuid.UUID{noSignals.ID, farDue.ID, futureStart.ID}
+
+	if len(got) != len(want) {
+		t.Fatalf("got %d tickets, want %d", len(got), len(want))
+	}
+
+	for i, id := range want {
+		if got[i].ID != id {
+			t.Errorf("position %d: got %s, want %s", i, got[i].ID, id)
+		}
+	}
+}
+
 func TestSortPriorityRowsDueThenStartThenID(t *testing.T) {
 	t.Parallel()
 

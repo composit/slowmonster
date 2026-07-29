@@ -114,6 +114,22 @@ func matchingPriorityTickets(open []tickets.Ticket, level int64, now time.Time) 
 	return matches
 }
 
+// unprioritizedTickets returns the open tickets with no effective priority —
+// the complement of matchingPriorityTickets across all levels.
+func unprioritizedTickets(open []tickets.Ticket, now time.Time) []tickets.Ticket {
+	oneWeek := now.Add(7 * 24 * time.Hour)
+
+	matches := make([]tickets.Ticket, 0)
+
+	for i := range open {
+		if _, has := tickets.EffectivePriority(&open[i], now, oneWeek); !has {
+			matches = append(matches, open[i])
+		}
+	}
+
+	return matches
+}
+
 // buildPriorityRows pairs each matched ticket with its ancestor chain reversed
 // to root → parent order for breadcrumb display.
 func buildPriorityRows(matches []tickets.Ticket, ancestorsByID map[uuid.UUID][]tickets.Ticket) []priorityRow {
