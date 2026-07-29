@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -23,7 +24,7 @@ func (h *handlers) passkeysPage(w http.ResponseWriter, r *http.Request) {
 
 	creds, err := credentials.List(r.Context(), userID)
 	if err != nil {
-		h.serverError(w, "loading credentials", err)
+		h.serverError(r.Context(), w, "loading credentials", err)
 
 		return
 	}
@@ -53,12 +54,12 @@ const waSessionCookie = "wa_session"
 // waSessionTTL bounds how long a pending WebAuthn ceremony session is valid.
 const waSessionTTL = 5 * time.Minute
 
-func writeJSON(w http.ResponseWriter, body any) {
+func writeJSON(ctx context.Context, w http.ResponseWriter, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 
 	if err := json.NewEncoder(w).Encode(body); err != nil {
-		slog.Warn("encoding json response", "error", err)
+		slog.WarnContext(ctx, "encoding json response", "error", err)
 	}
 }
 
@@ -119,14 +120,14 @@ func (h *handlers) passkeyRegisterBegin(w http.ResponseWriter, r *http.Request) 
 
 	user, err := auth.GetUserByID(r.Context(), userID)
 	if err != nil {
-		h.serverError(w, "loading user", err)
+		h.serverError(r.Context(), w, "loading user", err)
 
 		return
 	}
 
 	creds, err := credentials.List(r.Context(), userID)
 	if err != nil {
-		h.serverError(w, "loading credentials", err)
+		h.serverError(r.Context(), w, "loading credentials", err)
 
 		return
 	}
@@ -144,7 +145,7 @@ func (h *handlers) passkeyRegisterBegin(w http.ResponseWriter, r *http.Request) 
 		}),
 	)
 	if err != nil {
-		h.serverError(w, "begin registration", err)
+		h.serverError(r.Context(), w, "begin registration", err)
 
 		return
 	}
@@ -165,7 +166,7 @@ func (h *handlers) passkeyRegisterBegin(w http.ResponseWriter, r *http.Request) 
 		MaxAge:   int(waSessionTTL.Seconds()),
 	})
 
-	writeJSON(w, options)
+	writeJSON(r.Context(), w, options)
 }
 
 func (h *handlers) passkeyRegisterFinish(w http.ResponseWriter, r *http.Request) {
@@ -194,14 +195,14 @@ func (h *handlers) passkeyRegisterFinish(w http.ResponseWriter, r *http.Request)
 
 	user, err := auth.GetUserByID(r.Context(), userID)
 	if err != nil {
-		h.serverError(w, "loading user", err)
+		h.serverError(r.Context(), w, "loading user", err)
 
 		return
 	}
 
 	creds, err := credentials.List(r.Context(), userID)
 	if err != nil {
-		h.serverError(w, "loading credentials", err)
+		h.serverError(r.Context(), w, "loading credentials", err)
 
 		return
 	}
@@ -217,7 +218,7 @@ func (h *handlers) passkeyRegisterFinish(w http.ResponseWriter, r *http.Request)
 	}
 
 	if _, err := credentials.Insert(r.Context(), userID, entry.Name, cred); err != nil {
-		h.serverError(w, "persisting credential", err)
+		h.serverError(r.Context(), w, "persisting credential", err)
 
 		return
 	}
@@ -228,7 +229,7 @@ func (h *handlers) passkeyRegisterFinish(w http.ResponseWriter, r *http.Request)
 		redirect = "/recovery-codes/setup"
 	}
 
-	writeJSON(w, map[string]string{"redirect": redirect})
+	writeJSON(r.Context(), w, map[string]string{"redirect": redirect})
 }
 
 func (h *handlers) passkeyDelete(w http.ResponseWriter, r *http.Request) {
@@ -250,7 +251,7 @@ func (h *handlers) passkeyDelete(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		h.serverError(w, "deleting credential", err)
+		h.serverError(r.Context(), w, "deleting credential", err)
 
 		return
 	}

@@ -64,7 +64,7 @@ func (h *handlers) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
 		return
 	case err != nil && !errors.Is(err, oauth.ErrGrantNotFound):
 		slog.ErrorContext(r.Context(), "oauth authorize grant lookup", "error", err)
-		writeOAuthError(w, http.StatusInternalServerError, "server_error", "grant lookup failed")
+		writeOAuthError(r.Context(), w, http.StatusInternalServerError, "server_error", "grant lookup failed")
 
 		return
 	}
@@ -78,7 +78,7 @@ func parseAuthorizeQuery(w http.ResponseWriter, r *http.Request) (authorizeParam
 	q := r.URL.Query()
 
 	if q.Get("response_type") != "code" {
-		writeOAuthError(w, http.StatusBadRequest, "unsupported_response_type", "only code is supported")
+		writeOAuthError(r.Context(), w, http.StatusBadRequest, "unsupported_response_type", "only code is supported")
 
 		return authorizeParams{}, false
 	}
@@ -93,13 +93,13 @@ func parseAuthorizeQuery(w http.ResponseWriter, r *http.Request) (authorizeParam
 	}
 
 	if params.clientID == "" || params.redirectURI == "" || params.codeChallenge == "" || params.resource == "" {
-		writeOAuthError(w, http.StatusBadRequest, "invalid_request", "missing required parameter")
+		writeOAuthError(r.Context(), w, http.StatusBadRequest, "invalid_request", "missing required parameter")
 
 		return authorizeParams{}, false
 	}
 
 	if q.Get("code_challenge_method") != "S256" {
-		writeOAuthError(w, http.StatusBadRequest, "invalid_request", "code_challenge_method must be S256")
+		writeOAuthError(r.Context(), w, http.StatusBadRequest, "invalid_request", "code_challenge_method must be S256")
 
 		return authorizeParams{}, false
 	}
@@ -116,19 +116,19 @@ func (h *handlers) resolveAuthorizeClient(
 	client, err := oauth.LookupByID(r.Context(), params.clientID)
 	if err != nil {
 		if errors.Is(err, oauth.ErrClientNotFound) {
-			writeOAuthError(w, http.StatusBadRequest, "invalid_client", "unknown client_id")
+			writeOAuthError(r.Context(), w, http.StatusBadRequest, "invalid_client", "unknown client_id")
 
 			return client, false
 		}
 
 		slog.ErrorContext(r.Context(), "oauth authorize lookup client", "error", err)
-		writeOAuthError(w, http.StatusInternalServerError, "server_error", "lookup failed")
+		writeOAuthError(r.Context(), w, http.StatusInternalServerError, "server_error", "lookup failed")
 
 		return client, false
 	}
 
 	if vErr := client.ValidateRedirectURI(params.redirectURI); vErr != nil {
-		writeOAuthError(w, http.StatusBadRequest, "invalid_request", "redirect_uri not registered")
+		writeOAuthError(r.Context(), w, http.StatusBadRequest, "invalid_request", "redirect_uri not registered")
 
 		return client, false
 	}
@@ -136,7 +136,7 @@ func (h *handlers) resolveAuthorizeClient(
 	if params.scope == "" {
 		params.scope = client.Scope
 	} else if !oauth.ScopeContains(client.Scope, params.scope) {
-		writeOAuthError(w, http.StatusBadRequest, "invalid_scope", "requested scope exceeds client registration")
+		writeOAuthError(r.Context(), w, http.StatusBadRequest, "invalid_scope", "requested scope exceeds client registration")
 
 		return client, false
 	}
@@ -170,7 +170,7 @@ func (h *handlers) oauthAuthorizeConsent(w http.ResponseWriter, r *http.Request)
 	r.Body = http.MaxBytesReader(w, r.Body, maxFormBodyBytes)
 
 	if err := r.ParseForm(); err != nil {
-		writeOAuthError(w, http.StatusBadRequest, "invalid_request", "form parse")
+		writeOAuthError(r.Context(), w, http.StatusBadRequest, "invalid_request", "form parse")
 
 		return
 	}
@@ -185,19 +185,19 @@ func (h *handlers) oauthAuthorizeConsent(w http.ResponseWriter, r *http.Request)
 
 	client, err := oauth.LookupByID(r.Context(), clientID)
 	if err != nil {
-		writeOAuthError(w, http.StatusBadRequest, "invalid_client", "unknown client_id")
+		writeOAuthError(r.Context(), w, http.StatusBadRequest, "invalid_client", "unknown client_id")
 
 		return
 	}
 
 	if vErr := client.ValidateRedirectURI(redirectURI); vErr != nil {
-		writeOAuthError(w, http.StatusBadRequest, "invalid_request", "redirect_uri not registered")
+		writeOAuthError(r.Context(), w, http.StatusBadRequest, "invalid_request", "redirect_uri not registered")
 
 		return
 	}
 
 	if !oauth.ScopeContains(client.Scope, scope) {
-		writeOAuthError(w, http.StatusBadRequest, "invalid_scope", "requested scope exceeds client registration")
+		writeOAuthError(r.Context(), w, http.StatusBadRequest, "invalid_scope", "requested scope exceeds client registration")
 
 		return
 	}
@@ -212,7 +212,7 @@ func (h *handlers) oauthAuthorizeConsent(w http.ResponseWriter, r *http.Request)
 
 	if err := oauth.RememberGrant(r.Context(), userID, clientID, scope); err != nil {
 		slog.ErrorContext(r.Context(), "oauth authorize remember grant", "error", err)
-		writeOAuthError(w, http.StatusInternalServerError, "server_error", "grant save failed")
+		writeOAuthError(r.Context(), w, http.StatusInternalServerError, "server_error", "grant save failed")
 
 		return
 	}
@@ -243,7 +243,7 @@ func (h *handlers) issueCodeAndRedirect(w http.ResponseWriter, r *http.Request, 
 	code, err := oauth.IssueAuthzCode(r.Context(), *in)
 	if err != nil {
 		slog.ErrorContext(r.Context(), "oauth issue authz code", "error", err)
-		writeOAuthError(w, http.StatusInternalServerError, "server_error", "code issue failed")
+		writeOAuthError(r.Context(), w, http.StatusInternalServerError, "server_error", "code issue failed")
 
 		return
 	}

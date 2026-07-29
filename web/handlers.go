@@ -169,8 +169,7 @@ func (h *handlers) loginSubmit(w http.ResponseWriter, r *http.Request) {
 
 	session, err := auth.Login(r.Context(), username, password, h.privateKeyFile)
 	if err != nil {
-		//nolint:gosec // G706: structured slog attributes are escaped by the handler, not interpolated into the message.
-		slog.Warn("login failed", "username", username, "error", err)
+		slog.WarnContext(r.Context(), "login failed", "username", username, "error", err)
 		h.render(w, r, "login.html", pageData{Title: "Login", Error: "Invalid username or password", Next: next})
 
 		return
@@ -198,7 +197,7 @@ func (h *handlers) rootTickets(w http.ResponseWriter, r *http.Request) {
 
 	tix, err := tickets.GetTicketsByParent(r.Context(), userID, nil)
 	if err != nil {
-		h.serverError(w, "loading tickets", err)
+		h.serverError(r.Context(), w, "loading tickets", err)
 
 		return
 	}
@@ -208,7 +207,7 @@ func (h *handlers) rootTickets(w http.ResponseWriter, r *http.Request) {
 
 	childCounts, err := tickets.CountOpenChildren(r.Context(), userID, ticketIDs(openTix))
 	if err != nil {
-		h.serverError(w, "counting children", err)
+		h.serverError(r.Context(), w, "counting children", err)
 
 		return
 	}
@@ -241,7 +240,7 @@ func (h *handlers) ticketDetail(w http.ResponseWriter, r *http.Request) {
 
 	children, err := tickets.GetTicketsByParent(r.Context(), userID, &ticketID)
 	if err != nil {
-		h.serverError(w, "loading children", err)
+		h.serverError(r.Context(), w, "loading children", err)
 
 		return
 	}
@@ -251,7 +250,7 @@ func (h *handlers) ticketDetail(w http.ResponseWriter, r *http.Request) {
 
 	ancestors, err := tickets.GetAncestors(r.Context(), userID, ticketID)
 	if err != nil {
-		h.serverError(w, "loading breadcrumbs", err)
+		h.serverError(r.Context(), w, "loading breadcrumbs", err)
 
 		return
 	}
@@ -260,7 +259,7 @@ func (h *handlers) ticketDetail(w http.ResponseWriter, r *http.Request) {
 
 	childCounts, err := tickets.CountOpenChildren(r.Context(), userID, ticketIDs(openChildren))
 	if err != nil {
-		h.serverError(w, "counting children", err)
+		h.serverError(r.Context(), w, "counting children", err)
 
 		return
 	}
@@ -345,7 +344,7 @@ func (h *handlers) createTicket(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if _, err := tickets.CreateTicket(r.Context(), userID, ticket); err != nil {
-		h.serverError(w, "creating ticket", err)
+		h.serverError(r.Context(), w, "creating ticket", err)
 
 		return
 	}
@@ -386,7 +385,7 @@ func (h *handlers) editTicketForm(w http.ResponseWriter, r *http.Request) {
 		TicketIDs: []uuid.UUID{ticketID},
 	})
 	if err != nil {
-		h.serverError(w, "loading times", err)
+		h.serverError(r.Context(), w, "loading times", err)
 
 		return
 	}
@@ -399,7 +398,7 @@ func (h *handlers) editTicketForm(w http.ResponseWriter, r *http.Request) {
 		TicketIDs: []uuid.UUID{ticketID},
 	})
 	if err != nil {
-		h.serverError(w, "loading amounts", err)
+		h.serverError(r.Context(), w, "loading amounts", err)
 
 		return
 	}
@@ -454,7 +453,7 @@ func (h *handlers) updateTicket(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		h.serverError(w, "updating ticket", updErr)
+		h.serverError(r.Context(), w, "updating ticket", updErr)
 
 		return
 	}
@@ -510,7 +509,7 @@ func (h *handlers) toggleClosed(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		h.serverError(w, "toggling closed", updErr)
+		h.serverError(r.Context(), w, "toggling closed", updErr)
 
 		return
 	}
@@ -545,7 +544,7 @@ func (h *handlers) toggleComplete(w http.ResponseWriter, r *http.Request) {
 
 	ticket, err = tickets.UpdateTicket(r.Context(), userID, ticket)
 	if err != nil {
-		h.serverError(w, "toggling completion", err)
+		h.serverError(r.Context(), w, "toggling completion", err)
 
 		return
 	}
@@ -563,7 +562,7 @@ func (h *handlers) toggleComplete(w http.ResponseWriter, r *http.Request) {
 	if fragment == "ticket_list_item" {
 		childCounts, errCount := tickets.CountOpenChildren(r.Context(), userID, []uuid.UUID{ticket.ID})
 		if errCount != nil {
-			h.serverError(w, "counting children", errCount)
+			h.serverError(r.Context(), w, "counting children", errCount)
 
 			return
 		}
@@ -593,7 +592,7 @@ func (h *handlers) startTimer(w http.ResponseWriter, r *http.Request) {
 
 	_, err = tickets.CreateTime(r.Context(), userID, timeRecord)
 	if err != nil {
-		h.serverError(w, "starting timer", err)
+		h.serverError(r.Context(), w, "starting timer", err)
 
 		return
 	}
@@ -601,7 +600,7 @@ func (h *handlers) startTimer(w http.ResponseWriter, r *http.Request) {
 	if isHTMX(r) {
 		ticket, ticketErr := tickets.GetTicketByID(r.Context(), userID, ticketID)
 		if ticketErr != nil {
-			h.serverError(w, "fetching ticket after timer start", ticketErr)
+			h.serverError(r.Context(), w, "fetching ticket after timer start", ticketErr)
 
 			return
 		}
@@ -638,7 +637,7 @@ func (h *handlers) stopTimer(w http.ResponseWriter, r *http.Request) {
 	running.EndedAt = &now
 
 	if _, updErr := tickets.UpdateTime(r.Context(), userID, running); updErr != nil {
-		h.serverError(w, "stopping timer", updErr)
+		h.serverError(r.Context(), w, "stopping timer", updErr)
 
 		return
 	}
@@ -666,7 +665,7 @@ func (h *handlers) renderTimerControls(
 
 	ticket, ticketErr := tickets.GetTicketByID(r.Context(), userID, ticketID)
 	if ticketErr != nil {
-		h.serverError(w, fetchAction, ticketErr)
+		h.serverError(r.Context(), w, fetchAction, ticketErr)
 
 		return
 	}
@@ -702,7 +701,7 @@ func (h *handlers) reorderTickets(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := tickets.SetTicketOrders(r.Context(), userID, ids); err != nil {
-		h.serverError(w, "reordering tickets", err)
+		h.serverError(r.Context(), w, "reordering tickets", err)
 
 		return
 	}
@@ -747,7 +746,7 @@ func (h *handlers) renderStatus(w http.ResponseWriter, r *http.Request, status i
 
 	w.WriteHeader(status)
 
-	h.renderWithLoc(w, name, data, loc, isSet)
+	h.renderWithLoc(r.Context(), w, name, data, loc, isSet)
 }
 
 // renderWithLoc renders name with the supplied loc and TimezoneIsSet flag,
@@ -755,14 +754,14 @@ func (h *handlers) renderStatus(w http.ResponseWriter, r *http.Request, status i
 // updated footer (the middleware-loaded loc is stale by the time we save).
 //
 //nolint:gocritic // hugeParam: pageData is passed by value to mirror render and keep callers passing literals.
-func (h *handlers) renderWithLoc(w http.ResponseWriter, name string, data pageData, loc *time.Location, isSet bool) {
+func (h *handlers) renderWithLoc(ctx context.Context, w http.ResponseWriter, name string, data pageData, loc *time.Location, isSet bool) {
 	data.TimezoneName = loc.String()
 	data.TimezoneIsSet = isSet
 	data.IANAZones = timezones.IANAZones
 
 	tmpl, err := h.tmpl.Clone()
 	if err != nil {
-		slog.Error("template clone", "error", err)
+		slog.ErrorContext(ctx, "template clone", "error", err)
 		http.Error(w, "Something went wrong", http.StatusInternalServerError)
 
 		return
@@ -771,12 +770,12 @@ func (h *handlers) renderWithLoc(w http.ResponseWriter, name string, data pageDa
 	tmpl = tmpl.Funcs(timezoneAwareFuncs(loc))
 
 	if err := tmpl.ExecuteTemplate(w, name, data); err != nil {
-		slog.Error("template render error", "template", name, "error", err)
+		slog.ErrorContext(ctx, "template render error", "template", name, "error", err)
 	}
 }
 
-func (h *handlers) serverError(w http.ResponseWriter, action string, err error) {
-	slog.Error("server error", "action", action, "error", err)
+func (h *handlers) serverError(ctx context.Context, w http.ResponseWriter, action string, err error) {
+	slog.ErrorContext(ctx, "server error", "action", action, "error", err)
 	http.Error(w, "Something went wrong", http.StatusInternalServerError)
 }
 
@@ -878,8 +877,7 @@ func loadRunningTimers(ctx context.Context, userID uuid.UUID) []tickets.Time {
 		OmitEnded: true,
 	})
 	if err != nil {
-		//nolint:gosec // G706: structured slog attributes are escaped by the handler, not interpolated into the message.
-		slog.Warn("loading running timers", "user_id", userID, "error", err)
+		slog.WarnContext(ctx, "loading running timers", "user_id", userID, "error", err)
 
 		return nil
 	}
@@ -963,7 +961,7 @@ func (h *handlers) createTime(w http.ResponseWriter, r *http.Request) {
 
 	created, err := tickets.CreateTime(r.Context(), userID, timeRecord)
 	if err != nil {
-		h.serverError(w, "creating time", err)
+		h.serverError(r.Context(), w, "creating time", err)
 
 		return
 	}
@@ -1050,7 +1048,7 @@ func (h *handlers) deleteTime(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		h.serverError(w, "deleting time", err)
+		h.serverError(r.Context(), w, "deleting time", err)
 
 		return
 	}
@@ -1085,7 +1083,7 @@ func (h *handlers) createAmount(w http.ResponseWriter, r *http.Request) {
 
 	created, err := tickets.CreateAmount(r.Context(), userID, amount)
 	if err != nil {
-		h.serverError(w, "creating amount", err)
+		h.serverError(r.Context(), w, "creating amount", err)
 
 		return
 	}
@@ -1135,7 +1133,7 @@ func (h *handlers) updateAmount(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		h.serverError(w, "updating amount", err)
+		h.serverError(r.Context(), w, "updating amount", err)
 
 		return
 	}
@@ -1161,7 +1159,7 @@ func (h *handlers) deleteAmount(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		h.serverError(w, "deleting amount", err)
+		h.serverError(r.Context(), w, "deleting amount", err)
 
 		return
 	}
@@ -1183,7 +1181,7 @@ func (h *handlers) setTimezone(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := auth.UpdateUserTimezone(r.Context(), userID, name); err != nil {
-		h.serverError(w, "updating timezone", err)
+		h.serverError(r.Context(), w, "updating timezone", err)
 
 		return
 	}
@@ -1195,7 +1193,7 @@ func (h *handlers) setTimezone(w http.ResponseWriter, r *http.Request) {
 			loc = time.UTC
 		}
 
-		h.renderWithLoc(w, "footer", pageData{}, loc, true)
+		h.renderWithLoc(r.Context(), w, "footer", pageData{}, loc, true)
 
 		return
 	}
@@ -1219,7 +1217,7 @@ func (h *handlers) searchPage(w http.ResponseWriter, r *http.Request) {
 	if query != "" {
 		results, err := tickets.SearchTickets(r.Context(), userID, query, 0)
 		if err != nil {
-			h.serverError(w, "searching tickets", err)
+			h.serverError(r.Context(), w, "searching tickets", err)
 
 			return
 		}
@@ -1238,11 +1236,11 @@ func (h *handlers) searchPage(w http.ResponseWriter, r *http.Request) {
 }
 
 // healthz is a simple liveness check for load balancers. No auth, no DB.
-func (h *handlers) healthz(w http.ResponseWriter, _ *http.Request) {
+func (h *handlers) healthz(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
 
 	if _, err := w.Write([]byte("ok\n")); err != nil {
-		slog.Error("healthz write", "error", err)
+		slog.ErrorContext(r.Context(), "healthz write", "error", err)
 	}
 }

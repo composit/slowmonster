@@ -4,6 +4,7 @@ package timezones
 //go:generate go run ./gen/main.go
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -15,14 +16,14 @@ var ErrInvalid = errors.New("invalid timezone")
 
 // Load returns the *time.Location for an IANA name. nil, empty, or unknown
 // names fall back to time.UTC. Unknown names are logged at WARN.
-func Load(name *string) *time.Location {
+func Load(ctx context.Context, name *string) *time.Location {
 	if name == nil || *name == "" {
 		return time.UTC
 	}
 
 	loc, err := time.LoadLocation(*name)
 	if err != nil {
-		slog.Warn("unknown timezone, falling back to UTC", "name", *name, "error", err)
+		slog.WarnContext(ctx, "unknown timezone, falling back to UTC", "name", *name, "error", err)
 
 		return time.UTC
 	}

@@ -96,8 +96,7 @@ func serve(ctx context.Context, grpcPort, httpPort int, privateKeyFile, publicKe
 
 	grpcServer := newGRPCServer(privateKeyFile, publicKeyFile)
 
-	//nolint:contextcheck // web.NewServer manages its own lifecycle; its signature is owned by the web package.
-	httpServer, err := web.NewServer(httpPort, web.Config{
+	httpServer, err := web.NewServer(ctx, httpPort, web.Config{
 		PublicKeyFile:       publicKeyFile,
 		PrivateKeyFile:      privateKeyFile,
 		CookiesSecure:       cookiesSecure,

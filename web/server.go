@@ -54,7 +54,7 @@ type Config struct {
 // NewServer creates a configured HTTP server.
 //
 //nolint:gocritic // hugeParam: NewServer is the exported entrypoint; its Config-by-value signature is part of the stable API.
-func NewServer(port int, cfg Config) (*http.Server, error) {
+func NewServer(ctx context.Context, port int, cfg Config) (*http.Server, error) {
 	tmpl, err := template.New("").Funcs(templateFuncs()).ParseFS(templateFS, "templates/*.html")
 	if err != nil {
 		return nil, fmt.Errorf("parsing templates: %w", err)
@@ -74,7 +74,7 @@ func NewServer(port int, cfg Config) (*http.Server, error) {
 		return nil, fmt.Errorf("configuring webauthn: %w", err)
 	}
 
-	h := newHandlers(&cfg, tmpl, publicKey, wa)
+	h := newHandlers(ctx, &cfg, tmpl, publicKey, wa)
 
 	mux := http.NewServeMux()
 
@@ -93,14 +93,14 @@ func NewServer(port int, cfg Config) (*http.Server, error) {
 		ReadHeaderTimeout: readHeaderTimeout,
 	}
 
-	slog.Info("HTTP server configured", "port", port)
+	slog.InfoContext(ctx, "HTTP server configured", "port", port)
 
 	return server, nil
 }
 
 // newHandlers assembles the handlers struct and its supporting session,
 // rate-limit, and poll-guard state, starting the poll-guard sweeper.
-func newHandlers(cfg *Config, tmpl *template.Template, publicKey *ecdsa.PublicKey, wa *webauthn.WebAuthn) *handlers {
+func newHandlers(ctx context.Context, cfg *Config, tmpl *template.Template, publicKey *ecdsa.PublicKey, wa *webauthn.WebAuthn) *handlers {
 	pollIntervalSeconds := cfg.PollIntervalSeconds
 	if pollIntervalSeconds <= 0 {
 		pollIntervalSeconds = 5
@@ -112,7 +112,7 @@ func newHandlers(cfg *Config, tmpl *template.Template, publicKey *ecdsa.PublicKe
 	)
 
 	// Background sweep of the poll-guard map; drops entries idle past pollGuardMaxIdle.
-	pollGuard.StartSweeper(context.Background(), time.Minute, pollGuardMaxIdle)
+	pollGuard.StartSweeper(ctx, time.Minute, pollGuardMaxIdle)
 
 	h := &handlers{
 		tmpl:                tmpl,
