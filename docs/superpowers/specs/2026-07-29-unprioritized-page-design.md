@@ -63,8 +63,9 @@ New `web/templates/unprioritized_page.html` mirroring `priority_page.html`:
   priority-level list, linking to `/priority/unprioritized` with the same
   `hx-get`/`hx-target="main"`/`hx-push-url` attributes as the level links.
   Rendered only when the count is > 0.
-- The existing "No prioritized tickets." empty state still keys off
-  `.PriorityLevels` only.
+- The "No prioritized tickets." empty state renders only when there are
+  neither leveled nor unprioritized tickets; the entry joins the same
+  `priorities-list` ul as the level links to avoid doubled list borders.
 
 ## Alternatives considered
 
