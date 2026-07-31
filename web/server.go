@@ -51,7 +51,8 @@ type Config struct {
 	CookiesSecure       bool
 }
 
-// NewServer creates a configured HTTP server.
+// NewServer creates a configured HTTP server. ctx bounds the lifetime of the
+// poll-guard sweeper started by newHandlers.
 //
 //nolint:gocritic // hugeParam: NewServer is the exported entrypoint; its Config-by-value signature is part of the stable API.
 func NewServer(ctx context.Context, port int, cfg Config) (*http.Server, error) {
@@ -99,7 +100,8 @@ func NewServer(ctx context.Context, port int, cfg Config) (*http.Server, error) 
 }
 
 // newHandlers assembles the handlers struct and its supporting session,
-// rate-limit, and poll-guard state, starting the poll-guard sweeper.
+// rate-limit, and poll-guard state, starting the poll-guard sweeper, which
+// runs until ctx is canceled.
 func newHandlers(ctx context.Context, cfg *Config, tmpl *template.Template, publicKey *ecdsa.PublicKey, wa *webauthn.WebAuthn) *handlers {
 	pollIntervalSeconds := cfg.PollIntervalSeconds
 	if pollIntervalSeconds <= 0 {

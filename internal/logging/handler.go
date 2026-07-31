@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/google/uuid"
+
 	"git.sr.ht/~mr_mattr/slowmonster/internal/keys"
 )
 
@@ -32,8 +34,8 @@ func (h *ContextHandler) Handle(ctx context.Context, r slog.Record) error { //no
 		r.AddAttrs(slog.String("request_id", reqID))
 	}
 
-	if userID, ok := ctx.Value(keys.UserID{}).(int64); ok {
-		r.AddAttrs(slog.Int64("user_id", userID))
+	if userID, ok := ctx.Value(keys.UserID{}).(uuid.UUID); ok {
+		r.AddAttrs(slog.String("user_id", userID.String()))
 	}
 
 	if err := h.inner.Handle(ctx, r); err != nil {

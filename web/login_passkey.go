@@ -90,14 +90,14 @@ func (h *handlers) passkeyLoginFinish(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if advErr := credentials.AdvanceSignCount(ctx, res.credentialDBID, newCount); advErr != nil {
-		h.serverError(r.Context(), w, "advancing sign_count", advErr)
+		h.serverError(ctx, w, "advancing sign_count", advErr)
 
 		return
 	}
 
 	session, err := auth.MintSession(ctx, res.userID, h.privateKeyFile)
 	if err != nil {
-		h.serverError(r.Context(), w, "minting session", err)
+		h.serverError(ctx, w, "minting session", err)
 
 		return
 	}
@@ -112,7 +112,7 @@ func (h *handlers) passkeyLoginFinish(w http.ResponseWriter, r *http.Request) {
 	)
 
 	redirect := safeNext(r.URL.Query().Get("next"))
-	writeJSON(r.Context(), w, map[string]string{"redirect": redirect})
+	writeJSON(ctx, w, map[string]string{"redirect": redirect})
 }
 
 // discoverableLoginHandler returns the WebAuthn userHandle resolver, recording
