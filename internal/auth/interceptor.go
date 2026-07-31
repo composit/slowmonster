@@ -45,6 +45,7 @@ const bumpLastUsedTimeout = 2 * time.Second
 var noAuth = []string{
 	"/api.SessionServ/Create",
 	"/api.UserServ/CreateUser",
+	"/api.VersionServ/GetVersion",
 	"/grpc.health.v1.Health/Check",
 }
 

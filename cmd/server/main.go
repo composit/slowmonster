@@ -144,6 +144,7 @@ func newGRPCServer(privateKeyFile, publicKeyFile string) *grpc.Server {
 	api.RegisterTicketServServer(grpcServer, &s)
 	api.RegisterTimeServServer(grpcServer, &s)
 	api.RegisterUserServServer(grpcServer, &s)
+	api.RegisterVersionServServer(grpcServer, &s)
 
 	healthSrv := health.NewServer()
 	healthpb.RegisterHealthServer(grpcServer, healthSrv)
