@@ -45,6 +45,7 @@ document.addEventListener('htmx:beforeSwap', function(event) {
 <div id="footer">
   {{template "bottomnav" .}}
   {{template "account_menu" .}}
+  <div class="app-version">{{appVersion}}{{with appBuildTime}} · {{.}}{{end}}</div>
 
   {{if not .TimezoneIsSet}}
   <script>
