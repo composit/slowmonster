@@ -41,7 +41,7 @@ if [ -z "$version" ]; then
     version="v${major}.${minor}.$((patch + 1))"
   fi
   echo "==> Tagging $version ($(git rev-parse --short HEAD))..."
-  git tag -a "$version" -m "deploy: $version ($(git rev-parse --short HEAD))"
+  git tag -a "$version" -m "deploy: $ENV $version ($(git rev-parse --short HEAD))"
   git push origin "$version"
 fi
 
