@@ -1,6 +1,7 @@
 package tickets
 
 import (
+	"context"
 	"fmt"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
@@ -9,8 +10,8 @@ import (
 )
 
 // EditNotes opens a ticket's notes in the user's editor and saves any changes.
-func EditNotes(c client.TicketClient, u ui.Interactor, ticketID string) error {
-	ticket, err := findTicket(c, ticketID)
+func EditNotes(ctx context.Context, c client.TicketClient, u ui.Interactor, ticketID string) error {
+	ticket, err := findTicket(ctx, c, ticketID)
 	if err != nil {
 		return err
 	}
@@ -39,7 +40,7 @@ func EditNotes(c client.TicketClient, u ui.Interactor, ticketID string) error {
 		DueDate:     ticket.DueDate,
 	}
 
-	if err := c.UpdateTicket(updated); err != nil {
+	if _, err := c.UpdateTicket(ctx, updated); err != nil {
 		return fmt.Errorf("updating notes: %w", err)
 	}
 

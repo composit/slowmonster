@@ -13,7 +13,7 @@ func newLogoutCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			app := appFromCmd(cmd)
 
-			return auth.Logout(app.Client, app.Client, app.UI)
+			return auth.Logout(cmd.Context(), app.Client, app.Client, app.UI)
 		},
 	}
 

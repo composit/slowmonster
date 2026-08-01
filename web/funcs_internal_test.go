@@ -121,7 +121,7 @@ func TestRenderWithLocAppliesUserTimezone(t *testing.T) {
 			h := &handlers{tmpl: tmpl}
 
 			rr := httptest.NewRecorder()
-			h.renderWithLoc(rr, "x", pageData{
+			h.renderWithLoc(t.Context(), rr, "x", pageData{
 				Time: &tickets.Time{StartedAt: &startedAt},
 			}, tc.loc, true)
 
@@ -153,7 +153,7 @@ func TestRenderWithLocAutoDetectScriptToggle(t *testing.T) {
 			t.Parallel()
 
 			rr := httptest.NewRecorder()
-			h.renderWithLoc(rr, "x", pageData{}, time.UTC, tc.isSet)
+			h.renderWithLoc(t.Context(), rr, "x", pageData{}, time.UTC, tc.isSet)
 
 			if got := rr.Body.String(); got != tc.want {
 				t.Fatalf("got = %q, want %q", got, tc.want)
@@ -171,7 +171,7 @@ func TestRunningBannerEmptyRendersNothing(t *testing.T) {
 	h := &handlers{tmpl: tmpl}
 
 	rr := httptest.NewRecorder()
-	h.renderWithLoc(rr, "running_banner", pageData{RunningTimers: nil}, time.UTC, true)
+	h.renderWithLoc(t.Context(), rr, "running_banner", pageData{RunningTimers: nil}, time.UTC, true)
 
 	if got := strings.TrimSpace(rr.Body.String()); got != "" {
 		t.Fatalf("running_banner with no timers = %q, want empty", got)
@@ -222,7 +222,7 @@ func TestRunningBannerPopulatedRendersRows(t *testing.T) {
 	}}
 
 	rr := httptest.NewRecorder()
-	h.renderWithLoc(rr, "running_banner", data, time.UTC, true)
+	h.renderWithLoc(t.Context(), rr, "running_banner", data, time.UTC, true)
 
 	body := rr.Body.String()
 

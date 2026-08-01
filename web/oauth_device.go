@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -37,7 +38,7 @@ func (h *handlers) oauthDeviceCode(w http.ResponseWriter, r *http.Request) {
 
 	result, err := devicecodes.Create(r.Context(), body.ClientName)
 	if err != nil {
-		h.serverError(w, "creating device code", err)
+		h.serverError(r.Context(), w, "creating device code", err)
 
 		return
 	}
@@ -59,7 +60,7 @@ func (h *handlers) oauthDeviceCode(w http.ResponseWriter, r *http.Request) {
 		"client_name", body.ClientName,
 	)
 
-	writeJSON(w, resp)
+	writeJSON(r.Context(), w, resp)
 }
 
 type tokenSuccess struct {
@@ -72,7 +73,7 @@ func (h *handlers) oauthTokenDeviceCode(w http.ResponseWriter, r *http.Request) 
 
 	deviceCode := r.FormValue("device_code")
 	if deviceCode == "" {
-		writeOAuthError(w, http.StatusBadRequest, "invalid_request", "")
+		writeOAuthError(r.Context(), w, http.StatusBadRequest, "invalid_request", "")
 
 		return
 	}
@@ -84,12 +85,12 @@ func (h *handlers) oauthTokenDeviceCode(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	if blocked := h.guardDevicePoll(w, hash); blocked {
+	if blocked := h.guardDevicePoll(r.Context(), w, hash); blocked {
 		return
 	}
 
 	if row.ApprovedAt == nil {
-		writeOAuthError(w, http.StatusBadRequest, "authorization_pending", "")
+		writeOAuthError(r.Context(), w, http.StatusBadRequest, "authorization_pending", "")
 
 		return
 	}
@@ -106,21 +107,21 @@ func (h *handlers) lookupDeviceCode(
 	row, err := devicecodes.LookupByDeviceCodeHash(r.Context(), hash)
 	switch {
 	case errors.Is(err, devicecodes.ErrNotFound):
-		writeOAuthError(w, http.StatusBadRequest, "expired_token", "")
+		writeOAuthError(r.Context(), w, http.StatusBadRequest, "expired_token", "")
 
 		return row, false
 	case errors.Is(err, devicecodes.ErrExpired):
 		h.deleteDeviceCode(r, row.ID, hash)
-		writeOAuthError(w, http.StatusBadRequest, "expired_token", "")
+		writeOAuthError(r.Context(), w, http.StatusBadRequest, "expired_token", "")
 
 		return row, false
 	case errors.Is(err, devicecodes.ErrAlreadyDenied):
 		h.deleteDeviceCode(r, row.ID, hash)
-		writeOAuthError(w, http.StatusBadRequest, "access_denied", "")
+		writeOAuthError(r.Context(), w, http.StatusBadRequest, "access_denied", "")
 
 		return row, false
 	case err != nil:
-		h.serverError(w, "looking up device code", err)
+		h.serverError(r.Context(), w, "looking up device code", err)
 
 		return row, false
 	}
@@ -139,10 +140,10 @@ func (h *handlers) deleteDeviceCode(r *http.Request, id uuid.UUID, hash []byte) 
 
 // guardDevicePoll enforces the polling interval. It returns true (and writes a
 // slow_down response) when the caller is polling too fast.
-func (h *handlers) guardDevicePoll(w http.ResponseWriter, hash []byte) bool {
+func (h *handlers) guardDevicePoll(ctx context.Context, w http.ResponseWriter, hash []byte) bool {
 	if ok, _ := h.pollGuard.Allow(string(hash)); !ok {
 		h.pollGuard.Bump(string(hash))
-		writeOAuthError(w, http.StatusBadRequest, "slow_down", "")
+		writeOAuthError(ctx, w, http.StatusBadRequest, "slow_down", "")
 
 		return true
 	}
@@ -158,13 +159,13 @@ func (h *handlers) completeDeviceToken(w http.ResponseWriter, r *http.Request, r
 	if redeemErr != nil {
 		switch {
 		case errors.Is(redeemErr, devicecodes.ErrExpired):
-			writeOAuthError(w, http.StatusBadRequest, "expired_token", "")
+			writeOAuthError(r.Context(), w, http.StatusBadRequest, "expired_token", "")
 		case errors.Is(redeemErr, devicecodes.ErrAlreadyDenied):
-			writeOAuthError(w, http.StatusBadRequest, "access_denied", "")
+			writeOAuthError(r.Context(), w, http.StatusBadRequest, "access_denied", "")
 		case errors.Is(redeemErr, devicecodes.ErrNotFound):
-			writeOAuthError(w, http.StatusBadRequest, "expired_token", "")
+			writeOAuthError(r.Context(), w, http.StatusBadRequest, "expired_token", "")
 		default:
-			h.serverError(w, "redeeming device code", redeemErr)
+			h.serverError(r.Context(), w, "redeeming device code", redeemErr)
 		}
 
 		return
@@ -179,7 +180,7 @@ func (h *handlers) completeDeviceToken(w http.ResponseWriter, r *http.Request, r
 		"user_id", tok.UserID,
 	)
 
-	writeJSON(w, tokenSuccess{
+	writeJSON(r.Context(), w, tokenSuccess{
 		AccessToken: plain,
 		TokenType:   "bearer",
 	})

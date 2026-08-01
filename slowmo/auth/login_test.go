@@ -1,6 +1,7 @@
 package auth_test
 
 import (
+	"context"
 	"errors"
 	"os"
 	"testing"
@@ -27,7 +28,7 @@ func TestLoginSuccessfully(t *testing.T) {
 
 	u := testhelper.NewReturner()
 
-	if err := auth.Login(c, u, "this", "that"); err != nil {
+	if err := auth.Login(t.Context(), c, u, "this", "that"); err != nil {
 		t.Error(err)
 	}
 
@@ -50,7 +51,7 @@ func TestBadUsername(t *testing.T) {
 
 	u := testhelper.NewReturner()
 
-	if err := auth.Login(c, u, "incorrect", "one"); err == nil {
+	if err := auth.Login(t.Context(), c, u, "incorrect", "one"); err == nil {
 		t.Error("bad login should produce an error")
 	}
 }
@@ -63,7 +64,7 @@ type TestSessionClient struct {
 }
 
 // Login implements client.SessionClient.
-func (s *TestSessionClient) Login(_ *api.Login) (*api.Session, error) {
+func (s *TestSessionClient) Login(_ context.Context, _ *api.Login) (*api.Session, error) {
 	return s.Session, s.Error
 }
 

@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"time"
@@ -24,7 +25,7 @@ func newStopCmd() *cobra.Command {
 			app := appFromCmd(cmd)
 
 			if timeID == "" {
-				selected, err := pickRunningTime(app)
+				selected, err := pickRunningTime(cmd.Context(), app)
 				if err != nil {
 					if errors.Is(err, ui.ErrSelectionCanceled) {
 						return nil
@@ -38,7 +39,7 @@ func newStopCmd() *cobra.Command {
 
 			stopTime := time.Now().UTC()
 
-			return tickets.Stop(app.Client, app.UI, timeID, &stopTime)
+			return tickets.Stop(cmd.Context(), app.Client, app.UI, timeID, &stopTime)
 		},
 	}
 
@@ -47,12 +48,12 @@ func newStopCmd() *cobra.Command {
 	return cmd
 }
 
-func pickRunningTime(app *App) (string, error) {
+func pickRunningTime(ctx context.Context, app *App) (string, error) {
 	q := api.TimeQuery{
 		OmitEnded: true,
 	}
 
-	apiTimes, err := app.Client.GetTimes(&q)
+	apiTimes, err := app.Client.GetTimes(ctx, &q)
 	if err != nil {
 		return "", fmt.Errorf("failed to fetch running times: %w", err)
 	}

@@ -14,7 +14,7 @@ func (h *handlers) reportsIndex(w http.ResponseWriter, r *http.Request) {
 
 	defs, err := reports.List(r.Context(), userID)
 	if err != nil {
-		h.serverError(w, "loading reports", err)
+		h.serverError(r.Context(), w, "loading reports", err)
 
 		return
 	}
@@ -45,14 +45,14 @@ func (h *handlers) reportDetail(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		h.serverError(w, "loading report", err)
+		h.serverError(r.Context(), w, "loading report", err)
 
 		return
 	}
 
 	executed, err := reports.RunOne(r.Context(), userID, def)
 	if err != nil {
-		h.serverError(w, "running report", err)
+		h.serverError(r.Context(), w, "running report", err)
 
 		return
 	}

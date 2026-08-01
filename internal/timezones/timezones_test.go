@@ -26,7 +26,7 @@ func TestLoad(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			got := timezones.Load(tc.in)
+			got := timezones.Load(t.Context(), tc.in)
 			if got == nil {
 				t.Fatalf("Load returned nil; want non-nil location")
 			}
@@ -41,7 +41,7 @@ func TestLoad(t *testing.T) {
 func TestLoadReturnsTimeUTCSentinelForUTC(t *testing.T) {
 	t.Parallel()
 
-	got := timezones.Load(new("UTC"))
+	got := timezones.Load(t.Context(), new("UTC"))
 	if got != time.UTC {
 		t.Fatalf("Load(\"UTC\") = %p, want time.UTC (%p)", got, time.UTC)
 	}

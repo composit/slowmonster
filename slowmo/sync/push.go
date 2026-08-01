@@ -2,6 +2,7 @@ package sync
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -34,20 +35,20 @@ type PushClient interface {
 
 // Push reads a ticket.slowmo.yaml file, diffs against the server, and pushes changes.
 // If dataDirOverride is non-empty it is used instead of the default XDG path.
-func Push(c PushClient, yamlPath string, loc *time.Location, dataDirOverride string) error {
+func Push(ctx context.Context, c PushClient, yamlPath string, loc *time.Location, dataDirOverride string) error {
 	absPath, err := filepath.Abs(yamlPath)
 	if err != nil {
 		return fmt.Errorf("resolving absolute path: %w", err)
 	}
 
 	if filepath.Base(absPath) == PrioritiesFileName {
-		applyErr := applyPriorities(c, absPath)
+		applyErr := applyPriorities(ctx, c, absPath)
 		writePrioritiesResult(absPath, applyErr)
 
 		return applyErr
 	}
 
-	pushErr := doPush(c, absPath, loc, dataDirOverride)
+	pushErr := doPush(ctx, c, absPath, loc, dataDirOverride)
 	if pushErr != nil {
 		writeSyncErrors(absPath, pushErr, loc)
 	}
@@ -58,13 +59,13 @@ func Push(c PushClient, yamlPath string, loc *time.Location, dataDirOverride str
 // applyPriorities reads the edited priorities page, resolves its ticket paths
 // against the live open-ticket set, and applies the reorder. The page uses the
 // same sectioned format as `slowmo reorder`.
-func applyPriorities(c PushClient, path string) error {
+func applyPriorities(ctx context.Context, c PushClient, path string) error {
 	content, err := os.ReadFile(path) //nolint:gosec // path is the user's local priorities page
 	if err != nil {
 		return fmt.Errorf("reading priorities page: %w", err)
 	}
 
-	allTickets, err := c.GetTickets()
+	allTickets, err := c.GetTickets(ctx)
 	if err != nil {
 		return fmt.Errorf("fetching tickets: %w", err)
 	}
@@ -95,7 +96,7 @@ func applyPriorities(c PushClient, path string) error {
 		fullClearIDs[i] = pathToFull[entryPath]
 	}
 
-	if err := c.ReorderTickets(orders, fullClearIDs); err != nil {
+	if err := c.ReorderTickets(ctx, orders, fullClearIDs); err != nil {
 		return fmt.Errorf("reordering tickets: %w", err)
 	}
 
@@ -117,7 +118,7 @@ func writePrioritiesResult(path string, applyErr error) {
 	_ = os.Remove(errPath) //nolint:errcheck // best-effort: nothing to clear if absent
 }
 
-func doPush(c PushClient, absPath string, loc *time.Location, dataDirOverride string) error {
+func doPush(ctx context.Context, c PushClient, absPath string, loc *time.Location, dataDirOverride string) error {
 	baseDir, err := ResolveDataDir(dataDirOverride)
 	if err != nil {
 		return fmt.Errorf("resolving data directory: %w", err)
@@ -141,7 +142,7 @@ func doPush(c PushClient, absPath string, loc *time.Location, dataDirOverride st
 		return err
 	}
 
-	allTickets, err := checkServerState(c, fullID, shortID, state)
+	allTickets, err := checkServerState(ctx, c, fullID, shortID, state)
 	if err != nil {
 		return err
 	}
@@ -154,21 +155,21 @@ func doPush(c PushClient, absPath string, loc *time.Location, dataDirOverride st
 	updated := FileTicketToAPI(&ft, fullID, parentFullID, loc)
 	updated.Notes = string(notesContent)
 
-	if err := c.UpdateTicket(updated); err != nil {
+	if _, err := c.UpdateTicket(ctx, updated); err != nil {
 		return fmt.Errorf("updating ticket: %w", err)
 	}
 
-	slog.Info("ticket updated", "id", shortID)
+	slog.InfoContext(ctx, "ticket updated", "id", shortID)
 
-	if err := pushChildChanges(c, &ft, fullID, allTickets, state, loc); err != nil {
+	if err := pushChildChanges(ctx, c, &ft, fullID, allTickets, state, loc); err != nil {
 		return fmt.Errorf("updating children: %w", err)
 	}
 
-	if err := pushTimeAndAmountChanges(c, &ft, fullID, loc); err != nil {
+	if err := pushTimeAndAmountChanges(ctx, c, &ft, fullID, loc); err != nil {
 		return err
 	}
 
-	return refreshAfterPush(c, absPath, ticketDir, baseDir, fullID, shortID, state, loc)
+	return refreshAfterPush(ctx, c, absPath, ticketDir, baseDir, fullID, shortID, state, loc)
 }
 
 // loadLocalTicket reads and parses the local ticket.slowmo.yaml plus its notes file.
@@ -195,8 +196,8 @@ func loadLocalTicket(absPath, ticketDir string, loc *time.Location) (FileTicket,
 
 // checkServerState fetches all tickets and verifies the target ticket still
 // exists and has not been modified on the server since the last pull.
-func checkServerState(c PushClient, fullID, shortID string, state *State) ([]*api.Ticket, error) {
-	allTickets, err := c.GetTickets()
+func checkServerState(ctx context.Context, c PushClient, fullID, shortID string, state *State) ([]*api.Ticket, error) {
+	allTickets, err := c.GetTickets(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("fetching tickets: %w", err)
 	}
@@ -242,12 +243,13 @@ func resolveParentFullID(baseDir, absPath string, state *State) (*string, error)
 // refreshAfterPush re-reads the server's canonical state, rewrites the local
 // ticket file, materializes any newly created children, and saves sync state.
 func refreshAfterPush(
+	ctx context.Context,
 	c PushClient,
 	absPath, ticketDir, baseDir, fullID, shortID string,
 	state *State,
 	loc *time.Location,
 ) error {
-	refreshed, err := c.GetTickets()
+	refreshed, err := c.GetTickets(ctx)
 	if err != nil {
 		return fmt.Errorf("re-fetching tickets after push: %w", err)
 	}
@@ -265,12 +267,12 @@ func refreshAfterPush(
 
 	tickets.SortByOrder(children)
 
-	refreshedTimes, err := c.GetTimes(&api.TimeQuery{TicketIds: []string{fullID}})
+	refreshedTimes, err := c.GetTimes(ctx, &api.TimeQuery{TicketIds: []string{fullID}})
 	if err != nil {
 		return fmt.Errorf("re-fetching times after push: %w", err)
 	}
 
-	refreshedAmounts, err := c.GetAmounts(&api.AmountQuery{TicketIds: []string{fullID}})
+	refreshedAmounts, err := c.GetAmounts(ctx, &api.AmountQuery{TicketIds: []string{fullID}})
 	if err != nil {
 		return fmt.Errorf("re-fetching amounts after push: %w", err)
 	}
@@ -284,14 +286,14 @@ func refreshAfterPush(
 		return fmt.Errorf("rewriting ticket file: %w", err)
 	}
 
-	if err := writeNewChildFiles(ticketDir, refreshedTicket, children, state, loc); err != nil {
+	if err := writeNewChildFiles(ctx, ticketDir, refreshedTicket, children, state, loc); err != nil {
 		return err
 	}
 
 	// A non-root push may have closed or renamed a child; regenerate the parent
 	// file so its child_tickets list reflects the change. Best-effort: a stale
 	// parent is only the pre-existing behavior, so never fail the child's push.
-	tryRefreshParentFile(c, ticketDir, parent, refreshed, state, loc)
+	tryRefreshParentFile(ctx, c, ticketDir, parent, refreshed, state, loc)
 
 	state.SetTicket(shortID, fullID, refreshedTicket.GetUpdatedAt())
 
@@ -307,6 +309,7 @@ func refreshAfterPush(
 // since a stale parent is only the pre-existing behavior. parent is nil for
 // root tickets, in which case this is a no-op.
 func tryRefreshParentFile(
+	ctx context.Context,
 	c PushClient,
 	ticketDir string,
 	parent *api.Ticket,
@@ -318,8 +321,8 @@ func tryRefreshParentFile(
 		return
 	}
 
-	if err := refreshParentFile(c, ticketDir, parent, refreshed, state, loc); err != nil {
-		slog.Warn("failed to refresh parent ticket file after push",
+	if err := refreshParentFile(ctx, c, ticketDir, parent, refreshed, state, loc); err != nil {
+		slog.WarnContext(ctx, "failed to refresh parent ticket file after push",
 			"parent", ShortID(parent.GetId()), "error", err)
 	}
 }
@@ -330,6 +333,7 @@ func tryRefreshParentFile(
 // rather than failing the child's push. parent must be the pushed ticket's
 // parent (nil-checked defensively).
 func refreshParentFile(
+	ctx context.Context,
 	c PushClient,
 	ticketDir string,
 	parent *api.Ticket,
@@ -357,12 +361,12 @@ func refreshParentFile(
 	siblings := tickets.FindChildren(refreshed, parentID)
 	tickets.SortByOrder(siblings)
 
-	parentTimes, err := c.GetTimes(&api.TimeQuery{TicketIds: []string{parentID}})
+	parentTimes, err := c.GetTimes(ctx, &api.TimeQuery{TicketIds: []string{parentID}})
 	if err != nil {
 		return fmt.Errorf("re-fetching parent times: %w", err)
 	}
 
-	parentAmounts, err := c.GetAmounts(&api.AmountQuery{TicketIds: []string{parentID}})
+	parentAmounts, err := c.GetAmounts(ctx, &api.AmountQuery{TicketIds: []string{parentID}})
 	if err != nil {
 		return fmt.Errorf("re-fetching parent amounts: %w", err)
 	}
@@ -410,7 +414,7 @@ func splitRefreshedTickets(refreshed []*api.Ticket, fullID string) (*api.Ticket,
 
 // writeNewChildFiles creates local directories and files for children that were
 // newly created on the server during this push, and records them in state.
-func writeNewChildFiles(ticketDir string, parent *api.Ticket, children []*api.Ticket, state *State, loc *time.Location) error {
+func writeNewChildFiles(ctx context.Context, ticketDir string, parent *api.Ticket, children []*api.Ticket, state *State, loc *time.Location) error {
 	for _, child := range children {
 		childShortID := ShortID(child.GetId())
 		childDir := filepath.Join(ticketDir, childShortID)
@@ -433,7 +437,7 @@ func writeNewChildFiles(ticketDir string, parent *api.Ticket, children []*api.Ti
 				return fmt.Errorf("writing child notes file %s: %w", childShortID, err)
 			}
 
-			slog.Info("created local files for new child", "id", childShortID)
+			slog.InfoContext(ctx, "created local files for new child", "id", childShortID)
 		}
 
 		state.SetTicket(childShortID, child.GetId(), child.GetUpdatedAt())
@@ -442,7 +446,7 @@ func writeNewChildFiles(ticketDir string, parent *api.Ticket, children []*api.Ti
 	return nil
 }
 
-func pushChildChanges(c PushClient, ft *FileTicket, ticketID string, allTickets []*api.Ticket, state *State, _ *time.Location) error {
+func pushChildChanges(ctx context.Context, c PushClient, ft *FileTicket, ticketID string, allTickets []*api.Ticket, state *State, _ *time.Location) error {
 	// allChildren includes closed children so that path entries referencing a
 	// child closed since the last pull still resolve to a real description.
 	// existingChildren (open only) is what BuildOrderedItems matches against, so
@@ -452,7 +456,7 @@ func pushChildChanges(c PushClient, ft *FileTicket, ticketID string, allTickets 
 	serverChildren := filterOpenAPI(allServerChildren)
 	existingChildren := tickets.APIChildrenToInfo(serverChildren)
 
-	entries := buildChildEntries(ft, allChildren, state)
+	entries := buildChildEntries(ctx, ft, allChildren, state)
 
 	// Compute ordering and identify new children.
 	items, newDescs := tickets.BuildOrderedItems(entries, existingChildren)
@@ -464,7 +468,7 @@ func pushChildChanges(c PushClient, ft *FileTicket, ticketID string, allTickets 
 		childByID[ch.GetId()] = ch
 	}
 
-	if err := tickets.ApplyOrderUpdates(c, results, childByID); err != nil {
+	if err := tickets.ApplyOrderUpdates(ctx, c, results, childByID); err != nil {
 		return fmt.Errorf("updating child order: %w", err)
 	}
 
@@ -483,11 +487,11 @@ func pushChildChanges(c PushClient, ft *FileTicket, ticketID string, allTickets 
 			Order:       &order,
 		}
 
-		if err := c.CreateTicket(t); err != nil {
+		if _, err := c.CreateTicket(ctx, t); err != nil {
 			return fmt.Errorf("creating child ticket %q: %w", desc, err)
 		}
 
-		slog.Info("created child ticket", "description", desc)
+		slog.InfoContext(ctx, "created child ticket", "description", desc)
 	}
 
 	return nil
@@ -497,7 +501,7 @@ func pushChildChanges(c PushClient, ft *FileTicket, ticketID string, allTickets 
 // format that BuildOrderedItems expects. File-path entries (e.g.
 // "./abcd1234/ticket.slowmo.yaml - Do something") are resolved to their server
 // description; plain-text entries are kept as-is (new child descriptions).
-func buildChildEntries(ft *FileTicket, allChildren []tickets.ChildInfo, state *State) []string {
+func buildChildEntries(ctx context.Context, ft *FileTicket, allChildren []tickets.ChildInfo, state *State) []string {
 	entries := make([]string, 0, len(ft.ChildTickets))
 
 	for _, entry := range ft.ChildTickets {
@@ -512,7 +516,7 @@ func buildChildEntries(ft *FileTicket, allChildren []tickets.ChildInfo, state *S
 
 		childFullID := state.FullID(childShortID)
 		if childFullID == "" {
-			slog.Warn("unknown child ticket, skipping", "shortID", childShortID)
+			slog.WarnContext(ctx, "unknown child ticket, skipping", "shortID", childShortID)
 
 			continue
 		}
@@ -544,14 +548,14 @@ func filterOpenAPI(all []*api.Ticket) []*api.Ticket {
 	return open
 }
 
-func pushTimeAndAmountChanges(c PushClient, ft *FileTicket, ticketID string, loc *time.Location) error {
+func pushTimeAndAmountChanges(ctx context.Context, c PushClient, ft *FileTicket, ticketID string, loc *time.Location) error {
 	// Fetch current times and amounts from server.
-	serverTimes, err := c.GetTimes(&api.TimeQuery{TicketIds: []string{ticketID}})
+	serverTimes, err := c.GetTimes(ctx, &api.TimeQuery{TicketIds: []string{ticketID}})
 	if err != nil {
 		return fmt.Errorf("fetching times: %w", err)
 	}
 
-	serverAmounts, err := c.GetAmounts(&api.AmountQuery{TicketIds: []string{ticketID}})
+	serverAmounts, err := c.GetAmounts(ctx, &api.AmountQuery{TicketIds: []string{ticketID}})
 	if err != nil {
 		return fmt.Errorf("fetching amounts: %w", err)
 	}
@@ -576,11 +580,11 @@ func pushTimeAndAmountChanges(c PushClient, ft *FileTicket, ticketID string, loc
 
 	hasTimeChanges := len(td.Creates)+len(td.Updates)+len(td.Deletes) > 0
 	if hasTimeChanges {
-		if err := tickets.SubmitTimeUpdates(c, td); err != nil {
+		if err := tickets.SubmitTimeUpdates(ctx, c, td); err != nil {
 			return fmt.Errorf("submitting time updates: %w", err)
 		}
 
-		slog.Info("time entries updated",
+		slog.InfoContext(ctx, "time entries updated",
 			"created", len(td.Creates),
 			"updated", len(td.Updates),
 			"deleted", len(td.Deletes))
@@ -590,11 +594,11 @@ func pushTimeAndAmountChanges(c PushClient, ft *FileTicket, ticketID string, loc
 
 	hasAmountChanges := len(ad.Creates)+len(ad.Updates)+len(ad.Deletes) > 0
 	if hasAmountChanges {
-		if err := tickets.SubmitAmountUpdates(c, ad); err != nil {
+		if err := tickets.SubmitAmountUpdates(ctx, c, ad); err != nil {
 			return fmt.Errorf("submitting amount updates: %w", err)
 		}
 
-		slog.Info("amount entries updated",
+		slog.InfoContext(ctx, "amount entries updated",
 			"created", len(ad.Creates),
 			"updated", len(ad.Updates),
 			"deleted", len(ad.Deletes))

@@ -17,7 +17,7 @@ func TestStartTime(t *testing.T) {
 	u := testhelper.NewReturner()
 
 	tm := time.Now().UTC()
-	if err := tickets.Start(c, u, "123", &tm); err != nil {
+	if err := tickets.Start(t.Context(), c, u, "123", &tm); err != nil {
 		t.Error(err)
 	}
 }
@@ -29,7 +29,7 @@ func TestStopTime(t *testing.T) {
 	u := testhelper.NewReturner()
 
 	tm := time.Now().UTC()
-	if err := tickets.Stop(c, u, "789", &tm); err != nil {
+	if err := tickets.Stop(t.Context(), c, u, "789", &tm); err != nil {
 		t.Error(err)
 	}
 }
@@ -68,7 +68,7 @@ func TestListTimes(t *testing.T) {
 	c := &testTimeClient{}
 	u := testhelper.NewReturner()
 
-	if err := tickets.ListTimes(c, u); err != nil {
+	if err := tickets.ListTimes(t.Context(), c, u); err != nil {
 		t.Error(err)
 	}
 }

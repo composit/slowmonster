@@ -1,6 +1,7 @@
 package sync //nolint:testpackage // tests need access to package internals
 
 import (
+	"context"
 	"os"
 	"slices"
 	"strings"
@@ -26,14 +27,15 @@ type mockPushClient struct {
 	clearedIDs      []string
 }
 
-func (m *mockPushClient) GetTickets() ([]*api.Ticket, error) { return m.tickets, nil }
-func (m *mockPushClient) CreateTicket(t *api.Ticket) error {
+func (m *mockPushClient) GetTickets(_ context.Context) ([]*api.Ticket, error) { return m.tickets, nil }
+
+func (m *mockPushClient) CreateTicket(_ context.Context, t *api.Ticket) (*api.Ticket, error) {
 	m.created = append(m.created, t)
 
-	return nil
+	return t, nil
 }
 
-func (m *mockPushClient) UpdateTicket(t *api.Ticket) error {
+func (m *mockPushClient) UpdateTicket(_ context.Context, t *api.Ticket) (*api.Ticket, error) {
 	m.updated = append(m.updated, t)
 
 	for i, existing := range m.tickets {
@@ -42,32 +44,38 @@ func (m *mockPushClient) UpdateTicket(t *api.Ticket) error {
 		}
 	}
 
-	return nil
+	return t, nil
 }
-func (m *mockPushClient) DeleteTicket(*api.Ticket) error { return nil }
-func (m *mockPushClient) ReorderTickets(orders []client.TicketOrder, clearIDs []string) error {
+func (m *mockPushClient) DeleteTicket(context.Context, *api.Ticket) error { return nil }
+func (m *mockPushClient) ReorderTickets(_ context.Context, orders []client.TicketOrder, clearIDs []string) error {
 	m.reorderedOrders = orders
 	m.clearedIDs = clearIDs
 
 	return nil
 }
 
-func (m *mockPushClient) GetTimes(*api.TimeQuery) ([]*api.Time, error) { return nil, nil }
-func (m *mockPushClient) CreateTime(*api.Time) error                   { return nil }
-func (m *mockPushClient) UpdateTime(*api.Time) error                   { return nil }
-func (m *mockPushClient) DeleteTime(*api.Time) error                   { return nil }
+func (m *mockPushClient) GetTimes(context.Context, *api.TimeQuery) ([]*api.Time, error) {
+	return nil, nil
+}
+func (m *mockPushClient) CreateTime(context.Context, *api.Time) error { return nil }
+func (m *mockPushClient) UpdateTime(context.Context, *api.Time) error { return nil }
+func (m *mockPushClient) DeleteTime(context.Context, *api.Time) error { return nil }
 
-func (m *mockPushClient) GetAmounts(*api.AmountQuery) ([]*api.Amount, error) { return nil, nil }
-func (m *mockPushClient) CreateAmount(*api.Amount) error                     { return nil }
-func (m *mockPushClient) UpdateAmount(*api.Amount) error                     { return nil }
-func (m *mockPushClient) DeleteAmount(*api.Amount) error                     { return nil }
+func (m *mockPushClient) GetAmounts(context.Context, *api.AmountQuery) ([]*api.Amount, error) {
+	return nil, nil
+}
+func (m *mockPushClient) CreateAmount(context.Context, *api.Amount) error { return nil }
+func (m *mockPushClient) UpdateAmount(context.Context, *api.Amount) error { return nil }
+func (m *mockPushClient) DeleteAmount(context.Context, *api.Amount) error { return nil }
 
-func (m *mockPushClient) CreateReport(string, []*api.ReportEntry) (*api.Report, error) {
+func (m *mockPushClient) CreateReport(context.Context, string, []*api.ReportEntry) (*api.Report, error) {
 	return nil, nil //nolint:nilnil // mock: no report and no error is the point
 }
-func (m *mockPushClient) ListReports() ([]*api.Report, error)        { return nil, nil }
-func (m *mockPushClient) DeleteReport(string) error                  { return nil }
-func (m *mockPushClient) RunReports() ([]*api.ExecutedReport, error) { return nil, nil }
+func (m *mockPushClient) ListReports(context.Context) ([]*api.Report, error) { return nil, nil }
+func (m *mockPushClient) DeleteReport(context.Context, string) error         { return nil }
+func (m *mockPushClient) RunReports(context.Context) ([]*api.ExecutedReport, error) {
+	return nil, nil
+}
 
 // TestPushChildChangesClosedChildNotResurrected reproduces the ghost-ticket bug:
 // when a parent's child_tickets references a child that has been closed on the
@@ -113,7 +121,7 @@ func TestPushChildChangesClosedChildNotResurrected(t *testing.T) {
 
 	c := &mockPushClient{}
 
-	if err := pushChildChanges(c, ft, parentID, allTickets, state, time.UTC); err != nil {
+	if err := pushChildChanges(t.Context(), c, ft, parentID, allTickets, state, time.UTC); err != nil {
 		t.Fatalf("pushChildChanges returned error: %v", err)
 	}
 
@@ -142,7 +150,7 @@ func TestApplyPrioritiesMapsShortToFull(t *testing.T) {
 		t.Fatalf("write page: %v", err)
 	}
 
-	if err := Push(c, path, time.UTC, baseDir); err != nil {
+	if err := Push(t.Context(), c, path, time.UTC, baseDir); err != nil {
 		t.Fatalf("Push: %v", err)
 	}
 
@@ -183,7 +191,7 @@ func TestApplyPrioritiesResolvesNestedTicketPath(t *testing.T) {
 		t.Fatalf("write page: %v", err)
 	}
 
-	if err := Push(c, path, time.UTC, baseDir); err != nil {
+	if err := Push(t.Context(), c, path, time.UTC, baseDir); err != nil {
 		t.Fatalf("Push: %v", err)
 	}
 
@@ -214,7 +222,7 @@ func TestApplyPrioritiesRemapsClearIDsToFull(t *testing.T) {
 		t.Fatalf("write page: %v", err)
 	}
 
-	if err := Push(c, path, time.UTC, baseDir); err != nil {
+	if err := Push(t.Context(), c, path, time.UTC, baseDir); err != nil {
 		t.Fatalf("Push: %v", err)
 	}
 
@@ -250,7 +258,7 @@ func TestApplyPrioritiesWritesErrorFileOnUnknownID(t *testing.T) {
 		t.Fatalf("write page: %v", err)
 	}
 
-	err := Push(c, path, time.UTC, baseDir)
+	err := Push(t.Context(), c, path, time.UTC, baseDir)
 	if err == nil {
 		t.Fatal("expected error for unknown short ID")
 	}
@@ -265,7 +273,7 @@ func TestApplyPrioritiesWritesErrorFileOnUnknownID(t *testing.T) {
 		t.Fatalf("rewrite page: %v", writeErr)
 	}
 
-	if pushErr := Push(c, path, time.UTC, baseDir); pushErr != nil {
+	if pushErr := Push(t.Context(), c, path, time.UTC, baseDir); pushErr != nil {
 		t.Fatalf("Push (good): %v", pushErr)
 	}
 
@@ -321,7 +329,7 @@ func TestPushClosedChildRefreshesParent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := Push(c, TicketYAMLPath(childDir), time.UTC, baseDir); err != nil {
+	if err := Push(t.Context(), c, TicketYAMLPath(childDir), time.UTC, baseDir); err != nil {
 		t.Fatalf("Push returned error: %v", err)
 	}
 
@@ -382,7 +390,7 @@ func TestPushRenamedChildRelabelsParent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := Push(c, TicketYAMLPath(childDir), time.UTC, baseDir); err != nil {
+	if err := Push(t.Context(), c, TicketYAMLPath(childDir), time.UTC, baseDir); err != nil {
 		t.Fatalf("Push returned error: %v", err)
 	}
 
@@ -455,7 +463,7 @@ func TestPushRootTicketWritesNoParentFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := Push(c, TicketYAMLPath(rootDir), time.UTC, baseDir); err != nil {
+	if err := Push(t.Context(), c, TicketYAMLPath(rootDir), time.UTC, baseDir); err != nil {
 		t.Fatalf("Push returned error: %v", err)
 	}
 

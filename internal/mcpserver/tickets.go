@@ -394,7 +394,7 @@ func listTicketsHandler(getSession getSessionFunc) func(context.Context, *mcp.Ca
 			return nil, ListTicketsOutput{}, internalErr(err)
 		}
 
-		tickets, err := sess.GetTicketsCtx(ctx)
+		tickets, err := sess.GetTickets(ctx)
 		if err != nil {
 			return nil, ListTicketsOutput{}, GRPCStatusToMCPError(err)
 		}
@@ -424,7 +424,7 @@ func findTicketsHandler(getSession getSessionFunc) func(context.Context, *mcp.Ca
 			return nil, FindTicketsOutput{}, internalErr(err)
 		}
 
-		matched, err := sess.SearchTicketsCtx(ctx, in.Query, in.Limit)
+		matched, err := sess.SearchTickets(ctx, in.Query, in.Limit)
 		if err != nil {
 			return nil, FindTicketsOutput{}, GRPCStatusToMCPError(err)
 		}
@@ -449,7 +449,7 @@ func getTicketHandler(getSession getSessionFunc) func(context.Context, *mcp.Call
 			return nil, GetTicketOutput{}, internalErr(err)
 		}
 
-		all, err := sess.GetTicketsCtx(ctx)
+		all, err := sess.GetTickets(ctx)
 		if err != nil {
 			return nil, GetTicketOutput{}, GRPCStatusToMCPError(err)
 		}
@@ -482,7 +482,7 @@ func createTicketHandler(getSession getSessionFunc) func(context.Context, *mcp.C
 			return nil, CreateTicketOutput{}, &Error{Code: "invalid_input", Message: err.Error()}
 		}
 
-		created, err := sess.CreateTicketCtx(ctx, t)
+		created, err := sess.CreateTicket(ctx, t)
 		if err != nil {
 			return nil, CreateTicketOutput{}, GRPCStatusToMCPError(err)
 		}
@@ -502,7 +502,7 @@ func updateTicketHandler(getSession getSessionFunc) func(context.Context, *mcp.C
 			return nil, UpdateTicketOutput{}, internalErr(err)
 		}
 
-		all, err := sess.GetTicketsCtx(ctx)
+		all, err := sess.GetTickets(ctx)
 		if err != nil {
 			return nil, UpdateTicketOutput{}, GRPCStatusToMCPError(err)
 		}
@@ -525,7 +525,7 @@ func updateTicketHandler(getSession getSessionFunc) func(context.Context, *mcp.C
 			return nil, UpdateTicketOutput{}, &Error{Code: "invalid_input", Message: err.Error()}
 		}
 
-		updated, err := sess.UpdateTicketCtx(ctx, existing)
+		updated, err := sess.UpdateTicket(ctx, existing)
 		if err != nil {
 			return nil, UpdateTicketOutput{}, GRPCStatusToMCPError(err)
 		}
@@ -570,7 +570,7 @@ func reorderTicketsHandler(getSession getSessionFunc) func(context.Context, *mcp
 			orders[i] = client.TicketOrder{TicketID: o.TicketID, Priority: o.Priority, Order: o.Order}
 		}
 
-		if err := sess.ReorderTicketsCtx(ctx, orders, in.ClearIDs); err != nil {
+		if err := sess.ReorderTickets(ctx, orders, in.ClearIDs); err != nil {
 			return nil, ReorderTicketsOutput{}, GRPCStatusToMCPError(err)
 		}
 
@@ -763,7 +763,7 @@ func setTicketTimestamp(ctx context.Context, getSession getSessionFunc, id, fiel
 		return nil, CreateTicketOutput{}, internalErr(err)
 	}
 
-	all, err := sess.GetTicketsCtx(ctx)
+	all, err := sess.GetTickets(ctx)
 	if err != nil {
 		return nil, CreateTicketOutput{}, GRPCStatusToMCPError(err)
 	}
@@ -793,7 +793,7 @@ func setTicketTimestamp(ctx context.Context, getSession getSessionFunc, id, fiel
 		return nil, CreateTicketOutput{}, &Error{Code: "internal", Message: "unknown field " + field}
 	}
 
-	updated, err := sess.UpdateTicketCtx(ctx, existing)
+	updated, err := sess.UpdateTicket(ctx, existing)
 	if err != nil {
 		return nil, CreateTicketOutput{}, GRPCStatusToMCPError(err)
 	}

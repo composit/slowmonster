@@ -9,15 +9,15 @@ import (
 
 // AuthClient is the slice of AuthServ used by the CLI commands.
 type AuthClient interface {
-	Whoami() (*api.WhoamiResponse, error)
-	ListTokens() (*api.ListTokensResponse, error)
-	RevokeToken(req *api.RevokeTokenRequest) error
-	RevokeCurrentToken() error
+	Whoami(ctx context.Context) (*api.WhoamiResponse, error)
+	ListTokens(ctx context.Context) (*api.ListTokensResponse, error)
+	RevokeToken(ctx context.Context, req *api.RevokeTokenRequest) error
+	RevokeCurrentToken(ctx context.Context) error
 }
 
 // Whoami calls AuthServ.Whoami.
-func (s *Session) Whoami() (*api.WhoamiResponse, error) {
-	resp, err := s.authsvc.Whoami(context.Background(), &api.Empty{})
+func (s *Session) Whoami(ctx context.Context) (*api.WhoamiResponse, error) {
+	resp, err := s.authsvc.Whoami(ctx, &api.Empty{})
 	if err != nil {
 		return nil, fmt.Errorf("whoami: %w", err)
 	}
@@ -26,8 +26,8 @@ func (s *Session) Whoami() (*api.WhoamiResponse, error) {
 }
 
 // ListTokens calls AuthServ.ListTokens.
-func (s *Session) ListTokens() (*api.ListTokensResponse, error) {
-	resp, err := s.authsvc.ListTokens(context.Background(), &api.Empty{})
+func (s *Session) ListTokens(ctx context.Context) (*api.ListTokensResponse, error) {
+	resp, err := s.authsvc.ListTokens(ctx, &api.Empty{})
 	if err != nil {
 		return nil, fmt.Errorf("list tokens: %w", err)
 	}
@@ -36,8 +36,8 @@ func (s *Session) ListTokens() (*api.ListTokensResponse, error) {
 }
 
 // RevokeToken calls AuthServ.RevokeToken.
-func (s *Session) RevokeToken(req *api.RevokeTokenRequest) error {
-	if _, err := s.authsvc.RevokeToken(context.Background(), req); err != nil {
+func (s *Session) RevokeToken(ctx context.Context, req *api.RevokeTokenRequest) error {
+	if _, err := s.authsvc.RevokeToken(ctx, req); err != nil {
 		return fmt.Errorf("revoke token: %w", err)
 	}
 
@@ -45,8 +45,8 @@ func (s *Session) RevokeToken(req *api.RevokeTokenRequest) error {
 }
 
 // RevokeCurrentToken calls AuthServ.RevokeCurrentToken.
-func (s *Session) RevokeCurrentToken() error {
-	if _, err := s.authsvc.RevokeCurrentToken(context.Background(), &api.Empty{}); err != nil {
+func (s *Session) RevokeCurrentToken(ctx context.Context) error {
+	if _, err := s.authsvc.RevokeCurrentToken(ctx, &api.Empty{}); err != nil {
 		return fmt.Errorf("revoke current token: %w", err)
 	}
 

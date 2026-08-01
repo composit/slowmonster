@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -35,7 +36,7 @@ func newInvoiceCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			app := appFromCmd(cmd)
 
-			return runInvoice(app.Client, app.UI, app.Client, ticketID, year, month)
+			return runInvoice(cmd.Context(), app.Client, app.UI, app.Client, ticketID, year, month)
 		},
 	}
 
@@ -46,8 +47,8 @@ func newInvoiceCmd() *cobra.Command {
 	return cmd
 }
 
-func runInvoice(tc client.TicketClient, u ui.Interactor, ic client.InvoiceClient, ticketID string, year, month int) error {
-	if err := gatherInvoiceInputs(tc, u, &ticketID, &year, &month); err != nil {
+func runInvoice(ctx context.Context, tc client.TicketClient, u ui.Interactor, ic client.InvoiceClient, ticketID string, year, month int) error {
+	if err := gatherInvoiceInputs(ctx, tc, u, &ticketID, &year, &month); err != nil {
 		if errors.Is(err, ui.ErrSelectionCanceled) {
 			return nil
 		}
@@ -56,7 +57,7 @@ func runInvoice(tc client.TicketClient, u ui.Interactor, ic client.InvoiceClient
 	}
 
 	//nolint:gosec // year and month are calendar values well within int32 range
-	inv, err := ic.GenerateInvoice(ticketID, int32(year), int32(month))
+	inv, err := ic.GenerateInvoice(ctx, ticketID, int32(year), int32(month))
 	if err != nil {
 		return fmt.Errorf("generating invoice: %w", err)
 	}
@@ -71,9 +72,9 @@ func runInvoice(tc client.TicketClient, u ui.Interactor, ic client.InvoiceClient
 // gatherInvoiceInputs prompts for any missing ticket/year/month values, updating
 // them in place. A ui.ErrSelectionCanceled is propagated so the caller can treat
 // it as a no-op.
-func gatherInvoiceInputs(tc client.TicketClient, u ui.Interactor, ticketID *string, year, month *int) error {
+func gatherInvoiceInputs(ctx context.Context, tc client.TicketClient, u ui.Interactor, ticketID *string, year, month *int) error {
 	if *ticketID == "" {
-		picked, err := pickTicket(tc, u)
+		picked, err := pickTicket(ctx, tc, u)
 		if err != nil {
 			return err
 		}

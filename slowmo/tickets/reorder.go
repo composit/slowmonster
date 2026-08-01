@@ -1,6 +1,7 @@
 package tickets
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -37,12 +38,12 @@ type ticketGroup struct {
 // ReorderTickets fetches open tickets, opens them in the user's editor
 // grouped by priority sections, then calls ReorderTickets RPC with the
 // new priority and order assignments.
-func ReorderTickets(c client.TicketClient, u ui.Interactor) error {
-	return reorderTickets(c, u, time.Now())
+func ReorderTickets(ctx context.Context, c client.TicketClient, u ui.Interactor) error {
+	return reorderTickets(ctx, c, u, time.Now())
 }
 
-func reorderTickets(c client.TicketClient, u ui.Interactor, now time.Time) error {
-	allTickets, err := c.GetTickets()
+func reorderTickets(ctx context.Context, c client.TicketClient, u ui.Interactor, now time.Time) error {
+	allTickets, err := c.GetTickets(ctx)
 	if err != nil {
 		return fmt.Errorf("fetching tickets: %w", err)
 	}
@@ -74,7 +75,7 @@ func reorderTickets(c client.TicketClient, u ui.Interactor, now time.Time) error
 		return err
 	}
 
-	if err := c.ReorderTickets(orders, clearIDs); err != nil {
+	if err := c.ReorderTickets(ctx, orders, clearIDs); err != nil {
 		return fmt.Errorf("reordering tickets: %w", err)
 	}
 

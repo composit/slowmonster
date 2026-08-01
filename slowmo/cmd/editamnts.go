@@ -28,7 +28,7 @@ func newEditAmountsCmd() *cobra.Command {
 				return err
 			}
 
-			return tickets.EditAmounts(app.Client, app.UI, ids, st, et)
+			return tickets.EditAmounts(cmd.Context(), app.Client, app.UI, ids, st, et)
 		},
 	}
 

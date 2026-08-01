@@ -43,7 +43,7 @@ legacy username + password login instead (useful for local dev).`,
 			syncDir := viper.GetString("sync_dir")
 
 			pullIfInitialized(app.UI, syncDir, "post-login sync", func() error {
-				return slowmosync.Pull(app.Client, app.UI.Location(), syncDir)
+				return slowmosync.Pull(cmd.Context(), app.Client, app.UI.Location(), syncDir)
 			})
 
 			return nil
@@ -61,7 +61,7 @@ legacy username + password login instead (useful for local dev).`,
 // the auth token has been written to the token file.
 func doLogin(ctx context.Context, app *App, passwordMode bool, username, password string) error {
 	if passwordMode {
-		if err := auth.Login(app.Client, app.UI, username, password); err != nil {
+		if err := auth.Login(ctx, app.Client, app.UI, username, password); err != nil {
 			return fmt.Errorf("password login: %w", err)
 		}
 

@@ -32,7 +32,7 @@ func newAuthStatusCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			app := appFromCmd(cmd)
 
-			resp, err := app.Client.Whoami()
+			resp, err := app.Client.Whoami(cmd.Context())
 			if err != nil {
 				return fmt.Errorf("whoami: %w", err)
 			}
@@ -59,7 +59,7 @@ func newAuthListCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			app := appFromCmd(cmd)
 
-			resp, err := app.Client.ListTokens()
+			resp, err := app.Client.ListTokens(cmd.Context())
 			if err != nil {
 				return fmt.Errorf("list tokens: %w", err)
 			}
@@ -114,7 +114,7 @@ func newAuthRevokeCmd() *cobra.Command {
 				req.Name = arg
 			}
 
-			if err := app.Client.RevokeToken(req); err != nil {
+			if err := app.Client.RevokeToken(cmd.Context(), req); err != nil {
 				return fmt.Errorf("revoke: %w", err)
 			}
 

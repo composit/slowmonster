@@ -10,7 +10,7 @@ import (
 // UserClient is the interface to the user-profile API.
 type UserClient interface {
 	GetCurrentUser(ctx context.Context) (*api.User, error)
-	Signup(u *api.User) (*api.User, error)
+	Signup(ctx context.Context, u *api.User) (*api.User, error)
 }
 
 // GetCurrentUser calls the API to fetch the authenticated user's profile.
@@ -24,8 +24,8 @@ func (s *Session) GetCurrentUser(ctx context.Context) (*api.User, error) {
 }
 
 // Signup calls the signup method on the API
-func (s *Session) Signup(u *api.User) (*api.User, error) {
-	resp, err := s.users.CreateUser(context.Background(), u)
+func (s *Session) Signup(ctx context.Context, u *api.User) (*api.User, error) {
+	resp, err := s.users.CreateUser(ctx, u)
 	if err != nil {
 		return &api.User{}, fmt.Errorf("failed creating user: %w", err)
 	}

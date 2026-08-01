@@ -16,7 +16,7 @@ func newSignupCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			app := appFromCmd(cmd)
 
-			return auth.Signup(app.Client, app.UI, username, password)
+			return auth.Signup(cmd.Context(), app.Client, app.UI, username, password)
 		},
 	}
 

@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"fmt"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
@@ -9,7 +10,7 @@ import (
 )
 
 // Signup calls the API to create a new user record
-func Signup(c client.UserClient, u ui.Interactor, name, pwd string) error {
+func Signup(ctx context.Context, c client.UserClient, u ui.Interactor, name, pwd string) error {
 	if name == "" {
 		var err error
 
@@ -33,7 +34,7 @@ func Signup(c client.UserClient, u ui.Interactor, name, pwd string) error {
 		Password: pwd,
 	}
 
-	_, err := c.Signup(&q)
+	_, err := c.Signup(ctx, &q)
 	if err != nil {
 		return fmt.Errorf("failed to create the new user record: %w", err)
 	}

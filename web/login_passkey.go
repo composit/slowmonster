@@ -15,10 +15,10 @@ import (
 	internalwa "git.sr.ht/~mr_mattr/slowmonster/internal/webauthn"
 )
 
-func (h *handlers) passkeyLoginBegin(w http.ResponseWriter, _ *http.Request) {
+func (h *handlers) passkeyLoginBegin(w http.ResponseWriter, r *http.Request) {
 	options, sessionData, err := h.wa.BeginDiscoverableLogin()
 	if err != nil {
-		h.serverError(w, "begin discoverable login", err)
+		h.serverError(r.Context(), w, "begin discoverable login", err)
 
 		return
 	}
@@ -37,7 +37,7 @@ func (h *handlers) passkeyLoginBegin(w http.ResponseWriter, _ *http.Request) {
 		MaxAge:   int(waSessionTTL.Seconds()),
 	})
 
-	writeJSON(w, options)
+	writeJSON(r.Context(), w, options)
 }
 
 // loginResolution captures the user resolved by the discoverable-login
@@ -90,14 +90,14 @@ func (h *handlers) passkeyLoginFinish(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if advErr := credentials.AdvanceSignCount(ctx, res.credentialDBID, newCount); advErr != nil {
-		h.serverError(w, "advancing sign_count", advErr)
+		h.serverError(ctx, w, "advancing sign_count", advErr)
 
 		return
 	}
 
 	session, err := auth.MintSession(ctx, res.userID, h.privateKeyFile)
 	if err != nil {
-		h.serverError(w, "minting session", err)
+		h.serverError(ctx, w, "minting session", err)
 
 		return
 	}
@@ -112,7 +112,7 @@ func (h *handlers) passkeyLoginFinish(w http.ResponseWriter, r *http.Request) {
 	)
 
 	redirect := safeNext(r.URL.Query().Get("next"))
-	writeJSON(w, map[string]string{"redirect": redirect})
+	writeJSON(ctx, w, map[string]string{"redirect": redirect})
 }
 
 // discoverableLoginHandler returns the WebAuthn userHandle resolver, recording

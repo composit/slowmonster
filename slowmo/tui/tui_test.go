@@ -33,7 +33,7 @@ func TestTopLevelTickets(t *testing.T) {
 		{Id: "child-1", Description: "Child", ParentId: &parentID},
 	}
 
-	m := tui.NewModel(tickets, nil, nil)
+	m := tui.NewModel(t.Context(), tickets, nil, nil)
 	visible := m.VisibleTickets()
 
 	if len(visible) != 1 {
@@ -55,7 +55,7 @@ func TestDrillIntoChildren(t *testing.T) {
 		{Id: "child-2", Description: "Child two", ParentId: &parentID},
 	}
 
-	m := tui.NewModel(tickets, nil, nil)
+	m := tui.NewModel(t.Context(), tickets, nil, nil)
 
 	// Press enter to drill into children of parent-1
 	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
@@ -80,7 +80,7 @@ func TestGoBack(t *testing.T) {
 		{Id: "child-1", Description: "Child", ParentId: &parentID},
 	}
 
-	m := tui.NewModel(tickets, nil, nil)
+	m := tui.NewModel(t.Context(), tickets, nil, nil)
 
 	// Drill in
 	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
@@ -106,7 +106,7 @@ func TestVisibleTicketsSortedByOrder(t *testing.T) {
 		{Id: "t-b", Description: "Second", Order: &o3},
 	}
 
-	m := tui.NewModel(tickets, nil, nil)
+	m := tui.NewModel(t.Context(), tickets, nil, nil)
 	visible := m.VisibleTickets()
 
 	want := []string{"t-a", "t-b", "t-c"}
@@ -130,7 +130,7 @@ func TestVisibleTicketsNilOrderSortLast(t *testing.T) {
 		{Id: "t-a", Description: "Has order", Order: &o1},
 	}
 
-	m := tui.NewModel(tickets, nil, nil)
+	m := tui.NewModel(t.Context(), tickets, nil, nil)
 
 	visible := m.VisibleTickets()
 	if len(visible) < 2 {
@@ -154,7 +154,7 @@ func TestCursorBounds(t *testing.T) {
 		{Id: "t-2", Description: "Second"},
 	}
 
-	m := tui.NewModel(tickets, nil, nil)
+	m := tui.NewModel(t.Context(), tickets, nil, nil)
 
 	// Move up at top should stay at 0
 	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyUp})

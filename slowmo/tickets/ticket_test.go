@@ -1,6 +1,7 @@
 package tickets_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -21,7 +22,7 @@ func TestCreateTicket(t *testing.T) {
 	s := &TestTicketClient{}
 	u := testhelper.NewReturner()
 
-	if err := tickets.Create(s, u, "good ole ticket", ""); err != nil {
+	if err := tickets.Create(t.Context(), s, u, "good ole ticket", ""); err != nil {
 		t.Error(err)
 	}
 }
@@ -35,7 +36,7 @@ func TestCreateBadTicket(t *testing.T) {
 	u := testhelper.NewReturner()
 	u.SetReads("prompted description", "")
 
-	err := tickets.Create(s, u, "", "")
+	err := tickets.Create(t.Context(), s, u, "", "")
 	if err == nil {
 		t.Fatal("should have failed to create bad ticket")
 	}
@@ -52,7 +53,7 @@ func TestCreatePromptsForDescription(t *testing.T) {
 	u := testhelper.NewReturner()
 	u.SetReads("prompted description", "")
 
-	if err := tickets.Create(s, u, "", ""); err != nil {
+	if err := tickets.Create(t.Context(), s, u, "", ""); err != nil {
 		t.Error(err)
 	}
 }
@@ -88,7 +89,7 @@ func TestListTickets(t *testing.T) {
 	}
 	u := testhelper.NewReturner()
 
-	if err := tickets.ListTickets(s, u); err != nil {
+	if err := tickets.ListTickets(t.Context(), s, u); err != nil {
 		t.Error(err)
 	}
 }
@@ -104,31 +105,31 @@ type TestTicketClient struct {
 }
 
 // GetTickets implements client.TicketClient.
-func (c *TestTicketClient) GetTickets() ([]*api.Ticket, error) {
+func (c *TestTicketClient) GetTickets(_ context.Context) ([]*api.Ticket, error) {
 	return c.Tickets, c.Error
 }
 
 // CreateTicket implements client.TicketClient.
-func (c *TestTicketClient) CreateTicket(t *api.Ticket) error {
+func (c *TestTicketClient) CreateTicket(_ context.Context, t *api.Ticket) (*api.Ticket, error) {
 	c.CreatedTickets = append(c.CreatedTickets, t)
 
-	return c.Error
+	return t, c.Error
 }
 
 // UpdateTicket implements client.TicketClient.
-func (c *TestTicketClient) UpdateTicket(t *api.Ticket) error {
+func (c *TestTicketClient) UpdateTicket(_ context.Context, t *api.Ticket) (*api.Ticket, error) {
 	c.UpdatedTickets = append(c.UpdatedTickets, t)
 
-	return c.Error
+	return t, c.Error
 }
 
 // DeleteTicket implements client.TicketClient.
-func (c *TestTicketClient) DeleteTicket(_ *api.Ticket) error {
+func (c *TestTicketClient) DeleteTicket(_ context.Context, _ *api.Ticket) error {
 	return c.Error
 }
 
 // ReorderTickets implements client.TicketClient.
-func (c *TestTicketClient) ReorderTickets(orders []client.TicketOrder, clearIDs []string) error {
+func (c *TestTicketClient) ReorderTickets(_ context.Context, orders []client.TicketOrder, clearIDs []string) error {
 	c.ReorderedOrders = orders
 	c.ClearedIDs = clearIDs
 

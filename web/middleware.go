@@ -41,7 +41,7 @@ func (h *handlers) requireAuth(next http.Handler) http.Handler {
 
 		userID, err := h.validateToken(cookie.Value)
 		if err != nil {
-			slog.Warn("invalid session token", "error", err)
+			slog.WarnContext(r.Context(), "invalid session token", "error", err)
 			h.clearSessionCookie(w)
 
 			target := "/login"
@@ -59,14 +59,13 @@ func (h *handlers) requireAuth(next http.Handler) http.Handler {
 
 		user, err := auth.GetUserByID(r.Context(), userID)
 		if err != nil {
-			//nolint:gosec // G706: structured slog attributes are escaped by the handler, not interpolated into the message.
-			slog.Error("loading user", "user_id", userID, "error", err)
+			slog.ErrorContext(r.Context(), "loading user", "user_id", userID, "error", err)
 			http.Error(w, "Something went wrong", http.StatusInternalServerError)
 
 			return
 		}
 
-		loc := timezones.Load(user.Timezone)
+		loc := timezones.Load(r.Context(), user.Timezone)
 
 		ctx := context.WithValue(r.Context(), keys.UserID{}, userID)
 		ctx = context.WithValue(ctx, keys.RequestID{}, keys.GenerateRequestID())
@@ -159,8 +158,7 @@ func (h *handlers) clearSessionCookie(w http.ResponseWriter) {
 
 func requestLogger(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		//nolint:gosec // G706: structured slog attributes are escaped by the handler, not interpolated into the message.
-		slog.Info("http request", "method", r.Method, "path", r.URL.Path)
+		slog.InfoContext(r.Context(), "http request", "method", r.Method, "path", r.URL.Path)
 		next.ServeHTTP(w, r)
 	})
 }

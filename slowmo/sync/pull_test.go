@@ -36,7 +36,7 @@ func TestWriteReportsCreatesFiles(t *testing.T) {
 		},
 	}
 
-	if err := writeReports(baseDir, executed, state, time.UTC); err != nil {
+	if err := writeReports(t.Context(), baseDir, executed, state, time.UTC); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
@@ -71,7 +71,7 @@ func TestWriteReportsTrashesRemoved(t *testing.T) {
 
 	state := &State{Reports: map[string]int64{"stale": 1}}
 
-	if err := writeReports(baseDir, nil, state, time.UTC); err != nil {
+	if err := writeReports(t.Context(), baseDir, nil, state, time.UTC); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
@@ -107,7 +107,7 @@ func TestWriteReportsRejectsInvalidName(t *testing.T) {
 		},
 	}
 
-	if err := writeReports(baseDir, executed, state, time.UTC); err != nil {
+	if err := writeReports(t.Context(), baseDir, executed, state, time.UTC); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
@@ -165,7 +165,7 @@ func TestTrashStaleTicketDirsMovesUnexpectedDirs(t *testing.T) {
 
 	expected := map[string]bool{rootDir: true, newDir: true}
 
-	if err := trashStaleTicketDirs(baseDir, expected); err != nil {
+	if err := trashStaleTicketDirs(t.Context(), baseDir, expected); err != nil {
 		t.Fatalf("trashStaleTicketDirs: %v", err)
 	}
 
@@ -212,7 +212,7 @@ func TestPullTrashesMovedTicketOldLocation(t *testing.T) {
 
 	c := &mockPushClient{tickets: []*api.Ticket{parent, child}}
 
-	if err := Pull(c, time.UTC, baseDir); err != nil {
+	if err := Pull(t.Context(), c, time.UTC, baseDir); err != nil {
 		t.Fatalf("first pull: %v", err)
 	}
 
@@ -226,7 +226,7 @@ func TestPullTrashesMovedTicketOldLocation(t *testing.T) {
 	parent.ClosedAt = &closedAt
 	child.ParentId = nil
 
-	if err := Pull(c, time.UTC, baseDir); err != nil {
+	if err := Pull(t.Context(), c, time.UTC, baseDir); err != nil {
 		t.Fatalf("second pull: %v", err)
 	}
 
@@ -274,7 +274,7 @@ func TestTrashStaleTicketDirsErrorsWhenTrashBlocked(t *testing.T) {
 		t.Fatalf("write .trash blocker: %v", err)
 	}
 
-	err := trashStaleTicketDirs(baseDir, map[string]bool{})
+	err := trashStaleTicketDirs(t.Context(), baseDir, map[string]bool{})
 	if err == nil {
 		t.Fatal("expected error when trash directory cannot be created, got nil")
 	}

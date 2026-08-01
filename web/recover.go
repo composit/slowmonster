@@ -51,7 +51,7 @@ func (h *handlers) recoverSubmit(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		h.serverError(w, "redeeming recovery code", redeemErr)
+		h.serverError(r.Context(), w, "redeeming recovery code", redeemErr)
 
 		return
 	}
@@ -60,7 +60,7 @@ func (h *handlers) recoverSubmit(w http.ResponseWriter, r *http.Request) {
 
 	session, err := auth.MintSession(r.Context(), user.ID, h.privateKeyFile)
 	if err != nil {
-		h.serverError(w, "minting session after recovery", err)
+		h.serverError(r.Context(), w, "minting session after recovery", err)
 
 		return
 	}

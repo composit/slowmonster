@@ -19,7 +19,7 @@ func newCreateCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			app := appFromCmd(cmd)
 
-			return tickets.Create(app.Client, app.UI, description, parentID)
+			return tickets.Create(cmd.Context(), app.Client, app.UI, description, parentID)
 		},
 	}
 

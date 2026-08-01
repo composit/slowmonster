@@ -92,12 +92,12 @@ func NewRootCmd() *cobra.Command {
 func runRootTUI(cmd *cobra.Command, _ []string) error {
 	app := appFromCmd(cmd)
 
-	allTickets, err := app.Client.GetTickets()
+	allTickets, err := app.Client.GetTickets(cmd.Context())
 	if err != nil {
 		return fmt.Errorf("fetching tickets: %w", err)
 	}
 
-	m := tui.NewModel(allTickets, app.Client, app.UI)
+	m := tui.NewModel(cmd.Context(), allTickets, app.Client, app.UI)
 
 	p := tea.NewProgram(m)
 	if _, err := p.Run(); err != nil {

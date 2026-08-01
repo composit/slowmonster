@@ -1,6 +1,7 @@
 package tickets_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -31,7 +32,7 @@ func TestEditTimesNoChange(t *testing.T) {
 	r := testhelper.NewReturner()
 	r.SetEdits([]byte(timeStr), []byte(timeStr))
 
-	if err := tickets.EditTimes(s, r, []string{}, time.Time{}, time.Time{}); err != nil {
+	if err := tickets.EditTimes(t.Context(), s, r, []string{}, time.Time{}, time.Time{}); err != nil {
 		t.Error(err)
 	}
 }
@@ -56,7 +57,7 @@ func TestEditTimesCreate(t *testing.T) {
 
 	ogCreateCount := s.createCount
 
-	if err := tickets.EditTimes(s, r, []string{}, time.Time{}, time.Time{}); err != nil {
+	if err := tickets.EditTimes(t.Context(), s, r, []string{}, time.Time{}, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -85,7 +86,7 @@ func TestEditTimesUpdate(t *testing.T) {
 
 	ogUpdateCount := s.updateCount
 
-	if err := tickets.EditTimes(s, r, []string{}, time.Time{}, time.Time{}); err != nil {
+	if err := tickets.EditTimes(t.Context(), s, r, []string{}, time.Time{}, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -112,7 +113,7 @@ func TestEditTimesDelete(t *testing.T) {
 
 	ogDeleteCount := s.deleteCount
 
-	if err := tickets.EditTimes(s, r, []string{}, time.Time{}, time.Time{}); err != nil {
+	if err := tickets.EditTimes(t.Context(), s, r, []string{}, time.Time{}, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -141,7 +142,7 @@ func TestLineErrors(t *testing.T) {
 
 	ogUpdateCount := s.updateCount
 
-	err := tickets.EditTimes(s, r, []string{}, time.Time{}, time.Time{})
+	err := tickets.EditTimes(t.Context(), s, r, []string{}, time.Time{}, time.Time{})
 	if err == nil {
 		t.Fatal("EditTimes should have returned an error")
 	}
@@ -163,23 +164,23 @@ type testTimeClient struct {
 	deleteCount int
 }
 
-func (c *testTimeClient) GetTimes(_ *api.TimeQuery) ([]*api.Time, error) {
+func (c *testTimeClient) GetTimes(_ context.Context, _ *api.TimeQuery) ([]*api.Time, error) {
 	return c.Times, c.Error
 }
 
-func (c *testTimeClient) CreateTime(_ *api.Time) error {
+func (c *testTimeClient) CreateTime(_ context.Context, _ *api.Time) error {
 	c.createCount++
 
 	return c.Error
 }
 
-func (c *testTimeClient) UpdateTime(_ *api.Time) error {
+func (c *testTimeClient) UpdateTime(_ context.Context, _ *api.Time) error {
 	c.updateCount++
 
 	return c.Error
 }
 
-func (c *testTimeClient) DeleteTime(_ *api.Time) error {
+func (c *testTimeClient) DeleteTime(_ context.Context, _ *api.Time) error {
 	c.deleteCount++
 
 	return c.Error

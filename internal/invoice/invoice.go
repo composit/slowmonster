@@ -75,7 +75,7 @@ func Generate(ctx context.Context, userID, parentTicketID uuid.UUID, year int, m
 		return Invoice{}, fmt.Errorf("loading user: %w", err)
 	}
 
-	loc := timezones.Load(user.Timezone)
+	loc := timezones.Load(ctx, user.Timezone)
 
 	start, end, err := MonthRange(loc, year, month)
 	if err != nil {
