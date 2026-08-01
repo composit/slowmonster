@@ -107,6 +107,14 @@ body:has(.login-page) { padding-top: 0; padding-bottom: 0; }
 .bottom-nav-item[aria-current="page"] { color: var(--color-primary); }
 .bottom-nav-icon { font-size: var(--fs-lg); line-height: 1; }
 
+/* App version line in the footer */
+.app-version {
+  text-align: center;
+  font-size: 0.72rem;
+  color: var(--color-muted);
+  padding: 0.5rem 0;
+}
+
 /* Floating action button */
 .fab {
   position: fixed; right: var(--s-4);
@@ -616,11 +624,4 @@ main { max-width: var(--max-width); margin: 0 auto; padding: var(--s-4) var(--s-
   /* account sheet becomes a centered modal */
   .sheet[open] { inset: 0; display: flex; align-items: center; justify-content: center; }
   .sheet-body { max-width: 420px; border-radius: var(--r-lg); border: 1px solid var(--color-border); }
-}
-
-.app-version {
-  text-align: center;
-  font-size: 0.72rem;
-  color: var(--color-muted);
-  padding: 0.5rem 0 4.5rem; /* bottom padding clears the fixed bottom nav */
 }

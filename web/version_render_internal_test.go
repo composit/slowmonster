@@ -23,16 +23,9 @@ func TestFooter_ShowsVersion(t *testing.T) {
 	h.render(w, r, "footer", pageData{})
 	body := w.Body.String()
 
-	if !strings.Contains(body, `class="app-version"`) {
-		t.Fatalf("expected footer to contain the app-version element; got %q", body)
-	}
-
-	if !strings.Contains(body, version.Version) {
-		t.Fatalf("expected footer to contain version %q; got %q", version.Version, body)
-	}
-
-	// BuildTime is unset in tests, so the separator must be absent.
-	if strings.Contains(body, "·") {
-		t.Fatalf("expected no build-time separator when BuildTime is empty; got %q", body)
+	// BuildTime is unset in tests, so the element must contain the bare
+	// version with no build-time suffix.
+	if !strings.Contains(body, `<div class="app-version">`+version.Version+`</div>`) {
+		t.Fatalf("expected footer to contain the app-version element with bare version (no build time); got %q", body)
 	}
 }
