@@ -1,6 +1,7 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
 compose_dir := justfile_directory() / "dev"
+version_pkg := "git.sr.ht/~mr_mattr/slowmonster/internal/version"
 
 # Format Go source files (excluding protobuf)
 format:
@@ -47,20 +48,19 @@ clear-dev:
 
 # Install slowmo CLI locally
 install:
-    go install ./cmd/slowmo
+    v="$(git describe --tags --match 'v*' --always --dirty)"; \
+    bt="$(date -u +%FT%TZ)"; \
+    go install -ldflags "-X {{ version_pkg }}.Version=$v -X {{ version_pkg }}.BuildTime=$bt" ./cmd/slowmo
 
 # Build server, migrate, and mcp binaries
 build:
     mkdir -p build
-    CGO_ENABLED=0 go build \
-        -ldflags '-extldflags "-static"' \
-        -o build/server ./cmd/server
-    CGO_ENABLED=0 go build \
-        -ldflags '-extldflags "-static"' \
-        -o build/migrate ./cmd/migrate
-    CGO_ENABLED=0 go build \
-        -ldflags '-extldflags "-static"' \
-        -o build/mcp ./cmd/mcp
+    v="$(git describe --tags --match 'v*' --always --dirty)"; \
+    bt="$(date -u +%FT%TZ)"; \
+    ldflags="-extldflags \"-static\" -X {{ version_pkg }}.Version=$v -X {{ version_pkg }}.BuildTime=$bt"; \
+    CGO_ENABLED=0 go build -ldflags "$ldflags" -o build/server ./cmd/server; \
+    CGO_ENABLED=0 go build -ldflags "$ldflags" -o build/migrate ./cmd/migrate; \
+    CGO_ENABLED=0 go build -ldflags "$ldflags" -o build/mcp ./cmd/mcp
 
 # Deploy to prod or staging (e.g. `just deploy staging`)
 deploy env:
