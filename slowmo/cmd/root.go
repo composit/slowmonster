@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 
+	"git.sr.ht/~mr_mattr/slowmonster/internal/version"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
 	slowmosync "git.sr.ht/~mr_mattr/slowmonster/slowmo/sync"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tui"
@@ -40,8 +41,9 @@ func NewRootCmd() *cobra.Command {
 	var verbose bool
 
 	cmd := &cobra.Command{
-		Use:   "slowmo",
-		Short: "A tracker of times and things",
+		Use:     "slowmo",
+		Short:   "A tracker of times and things",
+		Version: version.String(),
 		Long: `A tracker of the following:
   * times
   * things`,
@@ -68,6 +70,7 @@ func NewRootCmd() *cobra.Command {
 		newSignupCmd(),
 		newListCmd(),
 		newCurrentCmd(),
+		newVersionCmd(),
 		withTicketSync(newCreateCmd()),
 		withTicketSync(newNotesCmd()),
 		withTicketSync(newStartCmd()),
