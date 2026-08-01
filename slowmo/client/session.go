@@ -31,6 +31,7 @@ type Session struct {
 	users         api.UserServClient
 	sessions      api.SessionServClient
 	authsvc       api.AuthServClient
+	version       api.VersionServClient
 	Conn          *grpc.ClientConn
 	TokenProvider func() (string, error)
 	TokenFile     string
@@ -71,6 +72,7 @@ func NewSession(baseURL string, port int, tokenFile string, skipTLS bool) (*Sess
 	s.users = api.NewUserServClient(s.Conn)
 	s.sessions = api.NewSessionServClient(s.Conn)
 	s.authsvc = api.NewAuthServClient(s.Conn)
+	s.version = api.NewVersionServClient(s.Conn)
 
 	return s, nil
 }
@@ -86,6 +88,7 @@ func AttachClients(s *Session, conn *grpc.ClientConn) {
 	s.users = api.NewUserServClient(conn)
 	s.sessions = api.NewSessionServClient(conn)
 	s.authsvc = api.NewAuthServClient(conn)
+	s.version = api.NewVersionServClient(conn)
 }
 
 func normalizeAPIHost(baseURL string) string {
