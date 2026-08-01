@@ -23,9 +23,9 @@ This project uses `just` (see `justfile`). Common recipes:
 - `just generate` — regenerates `api/*.pb.go` and `api/*_grpc.pb.go` from `api/*.proto`
 - `just dev` — brings up the full local stack (Postgres + keygen + migrate + server with hot-reload via `air`)
 - `just seed` — loads `dev/seed.sql` into the dev db
-- `just install` — `go install ./cmd/slowmo`
-- `just build` — static Linux binaries for `server` and `migrate` into `build/`
-- `just deploy <prod|staging>` — calls `scripts/deploy`, which builds, uploads to S3, and runs migrations + restart on the bastion via SSM
+- `just install` — `go install ./cmd/slowmo`, stamping the semver version + build time via `git describe` ldflags
+- `just build` — static Linux binaries for `server`, `migrate`, and `mcp` into `build/`, stamping the semver version + build time via `git describe` ldflags
+- `just deploy <prod|staging>` — calls `scripts/deploy`, which auto-bumps the patch version by tagging HEAD (reuses HEAD's existing `v*` tag on re-deploy), pushes the tag, builds (stamping version + build time via ldflags), uploads to S3, and runs migrations + restart on the bastion via SSM
 - `just gen-zones` — regenerates `internal/timezones/zones.go` from system tzdata
 
 Run a single test: `just test -run TestName ./internal/tickets/...`. Tools like `air`, `nilaway`, and `golangci-lint` are pinned via Go's `tool` directive in `go.mod` — invoke them with `go tool <name>`.
@@ -85,7 +85,7 @@ The point of this package is to mirror the server's ticket tree onto disk as edi
 
 - `database/` — global `pgxpool.Pool` set once at startup by `SetPool`; queries throughout the codebase reference `database.Pool` directly (no per-request injection).
 - `tickets/`, `invoice/`, `reports/` — domain logic, called by both `api/` handlers and `web/` handlers.
-- `auth/` — `Login` issues ECDSA-signed JWTs (P-521); `Interceptor.Unary` / `Interceptor.Stream` validate the JWT on every gRPC call except those listed in the `noAuth` allowlist (currently `SessionServ/Create` and `UserServ/CreateUser`). The interceptor injects `userID` (a `uuid.UUID`) into the context — handlers read it via `getUserIDFromContext`.
+- `auth/` — `Login` issues ECDSA-signed JWTs (P-521); `Interceptor.Unary` / `Interceptor.Stream` validate the JWT on every gRPC call except those listed in the `noAuth` allowlist (see `internal/auth/interceptor.go`; currently session create, user create, version, and the gRPC health check). The interceptor injects `userID` (a `uuid.UUID`) into the context — handlers read it via `getUserIDFromContext`.
 - `keys/` — context keys (`RequestIDMetadataKey`, request ID generation) shared between auth and logging.
 - `logging/` — `slog` handler that pulls `request_id` and similar fields off the context.
 - `migrations/` — numbered `up`/`down` SQL migrations embedded into the `migrate` binary.
