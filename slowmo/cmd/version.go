@@ -3,15 +3,10 @@ package cmd
 import (
 	"github.com/spf13/cobra"
 
-	"git.sr.ht/~mr_mattr/slowmonster/api"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/version"
+	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
 )
-
-// versionClient is the slice of the API client needed by the version command.
-type versionClient interface {
-	ServerVersion() (*api.GetVersionResponse, error)
-}
 
 func newVersionCmd() *cobra.Command {
 	return &cobra.Command{
@@ -29,7 +24,7 @@ func newVersionCmd() *cobra.Command {
 // runVersion prints the client version, then the server's. A failure to reach
 // the server is reported as a warning line, never an error: the client half of
 // the output is still useful (spec: exit 0 when the server is unreachable).
-func runVersion(vc versionClient, u ui.Interactor) error {
+func runVersion(vc client.VersionClient, u ui.Interactor) error {
 	u.Displayln("slowmo (client):", version.String())
 
 	resp, err := vc.ServerVersion()
