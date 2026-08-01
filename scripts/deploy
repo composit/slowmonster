@@ -24,21 +24,42 @@ case "$ENV" in
     ;;
 esac
 
-# Resolve version from git
+# Resolve version: reuse HEAD's v* tag if present (re-deploy or manual
+# minor/major bump), otherwise bump the patch of the latest v* tag, tag HEAD,
+# and push the tag. A tag-push failure aborts before anything is built.
+# (Legacy prefixed tags like api/v0.0.1 don't match the v* pattern.)
 cd "$(git rev-parse --show-toplevel)"
-version="$(git rev-parse --short HEAD)"
+git fetch --tags origin
+
+version="$(git tag --points-at HEAD -l 'v*' | sort -V | tail -n1)"
+if [ -z "$version" ]; then
+  latest="$(git tag -l 'v*' --sort=-v:refname | head -n1)"
+  if [ -z "$latest" ]; then
+    version="v0.0.1"
+  else
+    IFS=. read -r major minor patch <<<"${latest#v}"
+    version="v${major}.${minor}.$((patch + 1))"
+  fi
+  echo "==> Tagging $version ($(git rev-parse --short HEAD))..."
+  git tag -a "$version" -m "deploy: $version ($(git rev-parse --short HEAD))"
+  git push origin "$version"
+fi
+
+build_time="$(date -u +%FT%TZ)"
+version_pkg="git.sr.ht/~mr_mattr/slowmonster/internal/version"
+ldflags="-extldflags '-static' -X ${version_pkg}.Version=${version} -X ${version_pkg}.BuildTime=${build_time}"
 
 # Build
 echo "==> Building binaries ($version)..."
 mkdir -p build
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
-  -ldflags '-extldflags "-static"' \
+  -ldflags "$ldflags" \
   -o build/server ./cmd/server
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
-  -ldflags '-extldflags "-static"' \
+  -ldflags "$ldflags" \
   -o build/migrate ./cmd/migrate
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
-  -ldflags '-extldflags "-static"' \
+  -ldflags "$ldflags" \
   -o build/mcp ./cmd/mcp
 
 # Upload to S3
