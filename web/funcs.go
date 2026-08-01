@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/reports"
+	"git.sr.ht/~mr_mattr/slowmonster/internal/version"
 )
 
 // dateLayout is the calendar-date display format used by formatDate.
@@ -26,6 +27,9 @@ const dictPairSize = 2
 // shortIDLength is the number of trailing characters retained by the "shortID"
 // template helper.
 const shortIDLength = 8
+
+// buildTimeLayout is the display format for the stamped build time in the footer.
+const buildTimeLayout = "2006-01-02 15:04"
 
 // templateFuncs is registered at parse time. The four format funcs here are
 // stubs returning empty strings — they exist so templates parse outside of a
@@ -77,7 +81,20 @@ func templateFuncs() template.FuncMap {
 		"formatGoal":    reports.FormatGoal,
 		"formatPercent": reports.FormatPercent,
 		"formatDelta":   reports.FormatDelta,
+		"appVersion":    func() string { return version.Version },
+		"appBuildTime":  func() string { return formatBuildTime(version.BuildTime) },
 	}
+}
+
+// formatBuildTime renders an RFC3339 build timestamp as "2026-07-29 18:04 UTC".
+// Returns "" for empty or unparseable input.
+func formatBuildTime(rfc3339 string) string {
+	t, err := time.Parse(time.RFC3339, rfc3339)
+	if err != nil {
+		return ""
+	}
+
+	return t.UTC().Format(buildTimeLayout) + " UTC"
 }
 
 // timezoneAwareFuncs returns a FuncMap that overrides the four format funcs

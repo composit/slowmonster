@@ -107,6 +107,14 @@ body:has(.login-page) { padding-top: 0; padding-bottom: 0; }
 .bottom-nav-item[aria-current="page"] { color: var(--color-primary); }
 .bottom-nav-icon { font-size: var(--fs-lg); line-height: 1; }
 
+/* App version line in the footer */
+.app-version {
+  text-align: center;
+  font-size: 0.72rem;
+  color: var(--color-muted);
+  padding: 0.5rem 0;
+}
+
 /* Floating action button */
 .fab {
   position: fixed; right: var(--s-4);

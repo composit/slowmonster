@@ -178,6 +178,31 @@ func TestRunningBannerEmptyRendersNothing(t *testing.T) {
 	}
 }
 
+func TestFormatBuildTime(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		input string
+		want  string
+	}{
+		{name: "valid RFC3339", input: "2026-07-29T18:04:11Z", want: "2026-07-29 18:04 UTC"},
+		{name: "non-UTC offset is normalized", input: "2026-07-29T20:04:11+02:00", want: "2026-07-29 18:04 UTC"},
+		{name: "empty", input: "", want: ""},
+		{name: "garbage", input: "not-a-time", want: ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := formatBuildTime(tt.input); got != tt.want {
+				t.Errorf("formatBuildTime(%q) = %q, want %q", tt.input, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestRunningBannerPopulatedRendersRows(t *testing.T) {
 	t.Parallel()
 

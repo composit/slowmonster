@@ -22,6 +22,7 @@ type Server struct {
 	UnimplementedTicketServServer
 	UnimplementedTimeServServer
 	UnimplementedUserServServer
+	UnimplementedVersionServServer
 
 	Auth           Authenticator
 	PrivateKeyFile string
