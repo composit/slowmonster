@@ -83,7 +83,7 @@ func TestRunCreateReportHappyPath(t *testing.T) {
 
 	u := testhelper.NewReturner()
 	// Sequence: name, metric, style, weeks, goal, "n" (no more entries), "y" (confirm save)
-	u.SetReadQueue("weekly", "t", "t", "4", "100", "n", "y")
+	u.SetReadQueue("weekly", "t", "t", "4", "1:30", "n", "y")
 	u.SetSelect(ticketID+" - Test ticket", nil)
 
 	if err := runCreateReport(t.Context(), fake, u, fake); err != nil {
@@ -111,8 +111,64 @@ func TestRunCreateReportHappyPath(t *testing.T) {
 		t.Errorf("entry fields wrong: %+v", got)
 	}
 
-	if got.GetGoal() != 100 {
-		t.Errorf("goal: got %v want 100", got.GetGoal())
+	if got.GetGoal() != 5400 {
+		t.Errorf("goal: got %v want 5400 (1:30 in seconds)", got.GetGoal())
+	}
+}
+
+func TestRunCreateReportTimeGoalRetriesBadInput(t *testing.T) {
+	t.Parallel()
+
+	ticketID := testTicketID
+
+	fake := &fakeReportAndTicketClient{
+		tickets:       []*api.Ticket{{Id: ticketID, Description: "Test ticket"}},
+		createReturns: &api.Report{Name: "weekly", Entries: []*api.ReportEntry{{}}},
+	}
+
+	u := testhelper.NewReturner()
+	// Goal "nope" is rejected, then "90m" is accepted.
+	u.SetReadQueue("weekly", "t", "t", "4", "nope", "90m", "n", "y")
+	u.SetSelect(ticketID+" - Test ticket", nil)
+
+	if err := runCreateReport(t.Context(), fake, u, fake); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if fake.createCall == nil || len(fake.createCall.entries) != 1 {
+		t.Fatalf("expected one created entry, got %+v", fake.createCall)
+	}
+
+	if got := fake.createCall.entries[0].GetGoal(); got != 5400 {
+		t.Errorf("goal: got %v want 5400 (90m in seconds)", got)
+	}
+}
+
+func TestRunCreateReportAmountGoalStaysNumeric(t *testing.T) {
+	t.Parallel()
+
+	ticketID := testTicketID
+
+	fake := &fakeReportAndTicketClient{
+		tickets:       []*api.Ticket{{Id: ticketID, Description: "Test ticket"}},
+		createReturns: &api.Report{Name: "weekly", Entries: []*api.ReportEntry{{}}},
+	}
+
+	u := testhelper.NewReturner()
+	// Metric [a]mount: goal is a plain float, "90m" would be invalid here.
+	u.SetReadQueue("weekly", "a", "t", "4", "12.5", "n", "y")
+	u.SetSelect(ticketID+" - Test ticket", nil)
+
+	if err := runCreateReport(t.Context(), fake, u, fake); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if fake.createCall == nil || len(fake.createCall.entries) != 1 {
+		t.Fatalf("expected one created entry, got %+v", fake.createCall)
+	}
+
+	if got := fake.createCall.entries[0].GetGoal(); got != 12.5 {
+		t.Errorf("goal: got %v want 12.5", got)
 	}
 }
 
@@ -155,7 +211,7 @@ func TestRunCreateReportRejectsBadGoal(t *testing.T) {
 	}
 
 	u := testhelper.NewReturner()
-	// goal: "abc" rejected, "1.5" accepted.
+	// goal: "abc" rejected, "1.5" accepted as 1.5 hours = 5400 seconds.
 	u.SetReadQueue("n", "t", "t", "1", "abc", "1.5", "n", "y")
 	u.SetSelect(ticketID+" - Test", nil)
 
@@ -163,11 +219,11 @@ func TestRunCreateReportRejectsBadGoal(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	if fake.createCall.entries[0].GetGoal() != 1.5 {
-		t.Errorf("goal: got %v want 1.5", fake.createCall.entries[0].GetGoal())
+	if fake.createCall.entries[0].GetGoal() != 5400 {
+		t.Errorf("goal: got %v want 5400 (1.5 hours in seconds)", fake.createCall.entries[0].GetGoal())
 	}
 
-	if !strings.Contains(u.Output(), "invalid number") {
+	if !strings.Contains(u.Output(), "invalid goal") {
 		t.Errorf("expected validation message; output:\n%s", u.Output())
 	}
 }

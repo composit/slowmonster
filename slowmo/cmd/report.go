@@ -241,7 +241,7 @@ func promptReportEntry(ctx context.Context, tickets client.TicketClient, u ui.In
 		return nil, err
 	}
 
-	goal, err := promptFloat(u, "Goal: ")
+	goal, err := promptGoal(u, metric)
 	if err != nil {
 		return nil, err
 	}
@@ -317,6 +317,40 @@ func promptFloat(u ui.Interactor, prompt string) (float64, error) {
 		v, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
 		if err != nil {
 			u.Displayln("invalid number")
+
+			continue
+		}
+
+		return v, nil
+	}
+}
+
+// promptGoal reads a goal for the given metric: time goals accept the
+// ParseTimeGoal formats (stored as seconds), amount goals are plain floats.
+func promptGoal(u ui.Interactor, metric string) (float64, error) {
+	if metric == "time" {
+		return promptTimeGoal(u)
+	}
+
+	return promptFloat(u, "Goal: ")
+}
+
+func promptTimeGoal(u ui.Interactor) (float64, error) {
+	for {
+		u.Display("Goal (e.g. 1:30, 90m, 2h, 1.5=hours): ")
+
+		s, err := u.Read()
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return 0, ui.ErrSelectionCanceled
+			}
+
+			return 0, fmt.Errorf("reading goal: %w", err)
+		}
+
+		v, err := reports.ParseTimeGoal(s)
+		if err != nil {
+			u.Displayln("invalid goal (try 1:30, 90m, 2h, or plain hours like 1.5)")
 
 			continue
 		}
