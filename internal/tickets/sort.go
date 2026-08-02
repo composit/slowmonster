@@ -6,14 +6,12 @@ import (
 )
 
 // SortForDisplay sorts tickets using the same grouping strategy as the CLI
-// reorder session: effective priority (considering explicit priority, due dates,
-// and start times), then by order within each group, then by ID.
+// reorder session: effective priority (considering explicit priority and start
+// times), then by order within each group, then by ID.
 func SortForDisplay(tix []Ticket, now time.Time) {
-	oneWeek := now.Add(7 * 24 * time.Hour)
-
 	sort.SliceStable(tix, func(i, j int) bool {
-		pi, hi := EffectivePriority(&tix[i], now, oneWeek)
-		pj, hj := EffectivePriority(&tix[j], now, oneWeek)
+		pi, hi := EffectivePriority(&tix[i], now)
+		pj, hj := EffectivePriority(&tix[j], now)
 
 		if hi != hj {
 			return hi
@@ -48,13 +46,13 @@ const (
 
 // EffectivePriority computes the display priority for an internal ticket,
 // mirroring the groupTickets logic from the CLI reorder session:
-//   - Priority 1: explicit priority=1 or due within 7 days
+//   - Priority 1: explicit priority=1
 //   - Priority 2: explicit priority=2 or start_time <= now
 //   - Priority N (N>=3): explicit priority=N
 //   - Unprioritized: everything else (hasPriority=false)
-func EffectivePriority(t *Ticket, now, oneWeek time.Time) (int64, bool) {
+func EffectivePriority(t *Ticket, now time.Time) (int64, bool) {
 	switch {
-	case isPriorityOne(t, oneWeek):
+	case t.Priority != nil && *t.Priority == priorityOne:
 		return priorityOne, true
 	case isPriorityTwo(t, now):
 		return priorityTwo, true
@@ -63,16 +61,6 @@ func EffectivePriority(t *Ticket, now, oneWeek time.Time) (int64, bool) {
 	default:
 		return 0, false
 	}
-}
-
-// isPriorityOne reports whether the ticket belongs to the highest display group:
-// explicit priority 1, or a due date within the lookahead window.
-func isPriorityOne(t *Ticket, oneWeek time.Time) bool {
-	if t.Priority != nil && *t.Priority == priorityOne {
-		return true
-	}
-
-	return t.DueDate != nil && !t.DueDate.After(oneWeek)
 }
 
 // isPriorityTwo reports whether the ticket belongs to the second display group:

@@ -18,19 +18,17 @@ func TestBucketByPriorityIgnoresUnprioritised(t *testing.T) {
 	now := time.Date(2026, 5, 5, 12, 0, 0, 0, time.UTC)
 
 	int64p := func(n int64) *int64 { return &n }
-	soon := now.Add(2 * 24 * time.Hour)
 
 	tix := []tickets.Ticket{
 		{ID: uuid.New(), Priority: int64p(1)},
 		{ID: uuid.New(), Priority: int64p(1)},
-		{ID: uuid.New(), DueDate: &soon}, // implicit P1
 		{ID: uuid.New(), Priority: int64p(3)},
 		{ID: uuid.New()}, // unprioritised, must not appear
 	}
 
 	got := bucketByPriority(tix, now)
 
-	wantP1, wantP3 := 3, 1
+	wantP1, wantP3 := 2, 1
 
 	var p1, p3 int
 
@@ -85,28 +83,25 @@ func TestUnprioritizedTickets(t *testing.T) {
 	now := time.Date(2026, 5, 5, 12, 0, 0, 0, time.UTC)
 
 	int64p := func(n int64) *int64 { return &n }
-	soon := now.Add(2 * 24 * time.Hour)
-	farFuture := now.Add(30 * 24 * time.Hour)
 	past := now.Add(-time.Hour)
 	future := now.Add(time.Hour)
 
 	noSignals := tickets.Ticket{ID: uuid.New()}
-	farDue := tickets.Ticket{ID: uuid.New(), DueDate: &farFuture}
+	noSignals2 := tickets.Ticket{ID: uuid.New()}
 	futureStart := tickets.Ticket{ID: uuid.New(), StartTime: &future}
 
 	tix := []tickets.Ticket{
 		{ID: uuid.New(), Priority: int64p(1)}, // explicit P1, excluded
-		{ID: uuid.New(), DueDate: &soon},      // implicit P1, excluded
 		{ID: uuid.New(), StartTime: &past},    // implicit P2, excluded
 		{ID: uuid.New(), Priority: int64p(7)}, // explicit P7, excluded
 		noSignals,
-		farDue,
+		noSignals2,
 		futureStart,
 	}
 
 	got := unprioritizedTickets(tix, now)
 
-	want := []uuid.UUID{noSignals.ID, farDue.ID, futureStart.ID}
+	want := []uuid.UUID{noSignals.ID, noSignals2.ID, futureStart.ID}
 
 	if len(got) != len(want) {
 		t.Fatalf("got %d tickets, want %d", len(got), len(want))
