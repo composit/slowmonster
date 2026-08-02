@@ -521,3 +521,41 @@ func TestPushTicketRefreshesPrioritiesPage(t *testing.T) {
 		t.Errorf("page missing entry %q:\n%s", wantLine, page)
 	}
 }
+
+func TestPushSucceedsWhenPrioritiesPageWriteFails(t *testing.T) {
+	t.Parallel()
+
+	baseDir := t.TempDir()
+
+	rootID := "019632ab-0000-7000-8000-00000000000b"
+	rootShort := ShortID(rootID)
+	rootDir := TicketDir(baseDir, rootShort)
+
+	if err := os.MkdirAll(rootDir, dirPerm); err != nil {
+		t.Fatal(err)
+	}
+
+	// A directory at the priorities.md path makes the page write fail.
+	if err := os.MkdirAll(PrioritiesPath(baseDir), dirPerm); err != nil {
+		t.Fatal(err)
+	}
+
+	root := &api.Ticket{Id: rootID, Description: "root"}
+	c := &mockPushClient{tickets: []*api.Ticket{root}}
+
+	rootYAML := "slowmo: true\ndescription: root\nnotes: ./notes.slowmo.md\nchild_tickets: []\n"
+	if err := os.WriteFile(TicketYAMLPath(rootDir), []byte(rootYAML), filePerm); err != nil {
+		t.Fatal(err)
+	}
+
+	state := &State{Tickets: map[string]TicketState{
+		rootShort: {FullID: rootID},
+	}}
+	if err := state.Save(baseDir); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := Push(t.Context(), c, TicketYAMLPath(rootDir), time.UTC, baseDir); err != nil {
+		t.Fatalf("push must succeed even when the priorities page cannot be written: %v", err)
+	}
+}
