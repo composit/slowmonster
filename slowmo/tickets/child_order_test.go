@@ -271,7 +271,7 @@ func TestApplyOrderUpdatesPreservesAllTicketFields(t *testing.T) {
 		},
 	}
 
-	if err := tickets.ApplyOrderUpdates(t.Context(), c, results, childByID); err != nil {
+	if err := tickets.ApplyOrderUpdates(t.Context(), c, results, childByID, nil); err != nil {
 		t.Fatalf("ApplyOrderUpdates: %v", err)
 	}
 
@@ -295,5 +295,166 @@ func TestApplyOrderUpdatesPreservesAllTicketFields(t *testing.T) {
 
 	if got.GetNotes() != "keep me" {
 		t.Errorf("Notes = %q, want %q", got.GetNotes(), "keep me")
+	}
+}
+
+func TestApplyOrderUpdatesPriorityOnlyChange(t *testing.T) {
+	t.Parallel()
+
+	childID := "019632ab-0000-7000-8000-000022316514"
+	order := float64(1)
+	oldPriority := int64(3)
+	newPriority := int64(1)
+
+	child := &api.Ticket{Id: childID, Description: "child", Order: &order, Priority: &oldPriority}
+	c := &TestTicketClient{}
+
+	// Order unchanged (Changed: false); only the priority differs.
+	results := []tickets.OrderItem{
+		{ID: childID, ExistingOrder: &order, NewOrder: order, Changed: false},
+	}
+	priorities := map[string]*int64{childID: &newPriority}
+
+	err := tickets.ApplyOrderUpdates(t.Context(), c, results, map[string]*api.Ticket{childID: child}, priorities)
+	if err != nil {
+		t.Fatalf("ApplyOrderUpdates: %v", err)
+	}
+
+	if len(c.UpdatedTickets) != 1 {
+		t.Fatalf("got %d updates, want 1", len(c.UpdatedTickets))
+	}
+
+	got := c.UpdatedTickets[0]
+
+	if got.Priority == nil || *got.Priority != newPriority {
+		t.Errorf("Priority: got %v, want %d", got.Priority, newPriority)
+	}
+
+	if got.Order == nil || *got.Order != order {
+		t.Errorf("Order must be preserved on a priority-only change: got %v, want %g", got.Order, order)
+	}
+}
+
+func TestApplyOrderUpdatesClearsPriority(t *testing.T) {
+	t.Parallel()
+
+	childID := "019632ab-0000-7000-8000-000022316514"
+	order := float64(1)
+	oldPriority := int64(3)
+
+	child := &api.Ticket{Id: childID, Description: "child", Order: &order, Priority: &oldPriority}
+	c := &TestTicketClient{}
+
+	results := []tickets.OrderItem{
+		{ID: childID, ExistingOrder: &order, NewOrder: order, Changed: false},
+	}
+
+	// Present in the map with a nil value = the entry's p<N> segment was
+	// deleted = clear the priority.
+	priorities := map[string]*int64{childID: nil}
+
+	err := tickets.ApplyOrderUpdates(t.Context(), c, results, map[string]*api.Ticket{childID: child}, priorities)
+	if err != nil {
+		t.Fatalf("ApplyOrderUpdates: %v", err)
+	}
+
+	if len(c.UpdatedTickets) != 1 {
+		t.Fatalf("got %d updates, want 1", len(c.UpdatedTickets))
+	}
+
+	if got := c.UpdatedTickets[0]; got.Priority != nil {
+		t.Errorf("Priority: got %d, want nil (cleared)", *got.Priority)
+	}
+}
+
+func TestApplyOrderUpdatesNoRPCWhenNothingChanged(t *testing.T) {
+	t.Parallel()
+
+	childID := "019632ab-0000-7000-8000-000022316514"
+	order := float64(1)
+	priority := int64(3)
+	samePriority := int64(3)
+
+	child := &api.Ticket{Id: childID, Description: "child", Order: &order, Priority: &priority}
+	c := &TestTicketClient{}
+
+	results := []tickets.OrderItem{
+		{ID: childID, ExistingOrder: &order, NewOrder: order, Changed: false},
+	}
+	priorities := map[string]*int64{childID: &samePriority}
+
+	err := tickets.ApplyOrderUpdates(t.Context(), c, results, map[string]*api.Ticket{childID: child}, priorities)
+	if err != nil {
+		t.Fatalf("ApplyOrderUpdates: %v", err)
+	}
+
+	if len(c.UpdatedTickets) != 0 {
+		t.Errorf("got %d updates, want 0 (order and priority both unchanged)", len(c.UpdatedTickets))
+	}
+}
+
+func TestApplyOrderUpdatesCombinesOrderAndPriorityInOneRPC(t *testing.T) {
+	t.Parallel()
+
+	childID := "019632ab-0000-7000-8000-000022316514"
+	oldOrder := float64(5)
+	newPriority := int64(1)
+
+	child := &api.Ticket{Id: childID, Description: "child", Order: &oldOrder}
+	c := &TestTicketClient{}
+
+	results := []tickets.OrderItem{
+		{ID: childID, ExistingOrder: &oldOrder, NewOrder: 1, Changed: true},
+	}
+	priorities := map[string]*int64{childID: &newPriority}
+
+	err := tickets.ApplyOrderUpdates(t.Context(), c, results, map[string]*api.Ticket{childID: child}, priorities)
+	if err != nil {
+		t.Fatalf("ApplyOrderUpdates: %v", err)
+	}
+
+	if len(c.UpdatedTickets) != 1 {
+		t.Fatalf("got %d updates, want exactly 1 combined update", len(c.UpdatedTickets))
+	}
+
+	got := c.UpdatedTickets[0]
+
+	if got.Order == nil || *got.Order != 1 {
+		t.Errorf("Order: got %v, want 1", got.Order)
+	}
+
+	if got.Priority == nil || *got.Priority != newPriority {
+		t.Errorf("Priority: got %v, want %d", got.Priority, newPriority)
+	}
+}
+
+func TestApplyOrderUpdatesUnlistedChildPriorityUntouched(t *testing.T) {
+	t.Parallel()
+
+	childID := "019632ab-0000-7000-8000-000022316514"
+	oldOrder := float64(5)
+	priority := int64(3)
+
+	child := &api.Ticket{Id: childID, Description: "child", Order: &oldOrder, Priority: &priority}
+	c := &TestTicketClient{}
+
+	// Order changes but the child has no entry in the priorities map (e.g.
+	// its whole line was deleted, or the caller passed nil): priority must
+	// ride through unchanged.
+	results := []tickets.OrderItem{
+		{ID: childID, ExistingOrder: &oldOrder, NewOrder: 1, Changed: true},
+	}
+
+	err := tickets.ApplyOrderUpdates(t.Context(), c, results, map[string]*api.Ticket{childID: child}, nil)
+	if err != nil {
+		t.Fatalf("ApplyOrderUpdates: %v", err)
+	}
+
+	if len(c.UpdatedTickets) != 1 {
+		t.Fatalf("got %d updates, want 1", len(c.UpdatedTickets))
+	}
+
+	if got := c.UpdatedTickets[0]; got.Priority == nil || *got.Priority != priority {
+		t.Errorf("Priority must be untouched for unlisted children: got %v, want %d", got.Priority, priority)
 	}
 }

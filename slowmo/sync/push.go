@@ -487,7 +487,7 @@ func pushChildChanges(ctx context.Context, c PushClient, ft *FileTicket, ticketI
 		childByID[ch.GetId()] = ch
 	}
 
-	if err := tickets.ApplyOrderUpdates(ctx, c, results, childByID); err != nil {
+	if err := tickets.ApplyOrderUpdates(ctx, c, results, childByID, nil); err != nil {
 		return fmt.Errorf("updating child order: %w", err)
 	}
 

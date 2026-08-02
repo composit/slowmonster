@@ -304,11 +304,15 @@ func BuildOrderedItems(entries []string, existingChildren []ChildInfo) ([]OrderI
 	return items, newDescs
 }
 
-// ApplyOrderUpdates sends order updates to the server for existing children
-// whose order has changed.
-func ApplyOrderUpdates(ctx context.Context, c client.TicketClient, results []OrderItem, childByID map[string]*api.Ticket) error {
+// ApplyOrderUpdates sends one combined update per existing child whose order
+// or priority changed. priorities maps a child's full ID to its desired
+// priority parsed from the parent file's child_tickets entry; a nil value
+// clears the priority, and an absent key means the entry carried no opinion
+// (leave the server value alone). Passing a nil map applies order changes
+// only.
+func ApplyOrderUpdates(ctx context.Context, c client.TicketClient, results []OrderItem, childByID map[string]*api.Ticket, priorities map[string]*int64) error {
 	for _, r := range results {
-		if r.ID == "" || !r.Changed {
+		if r.ID == "" {
 			continue
 		}
 
@@ -317,15 +321,40 @@ func ApplyOrderUpdates(ctx context.Context, c client.TicketClient, results []Ord
 			continue
 		}
 
-		order := r.NewOrder
-		update := cloneTicketWithOrder(child, &order)
+		desired, listed := priorities[r.ID]
+		priorityChanged := listed && !int64PtrEqual(desired, child.Priority)
+
+		if !r.Changed && !priorityChanged {
+			continue
+		}
+
+		order := child.Order
+
+		if r.Changed {
+			o := r.NewOrder
+			order = &o
+		}
+
+		update := cloneTicketWithOrder(child, order)
+		if priorityChanged {
+			update.Priority = desired
+		}
 
 		if _, err := c.UpdateTicket(ctx, update); err != nil {
-			return fmt.Errorf("updating order for ticket %s: %w", r.ID, err)
+			return fmt.Errorf("updating ticket %s: %w", r.ID, err)
 		}
 	}
 
 	return nil
+}
+
+// int64PtrEqual reports whether two nullable int64s hold the same value.
+func int64PtrEqual(a, b *int64) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+
+	return *a == *b
 }
 
 // cloneTicketWithOrder creates a new api.Ticket with all fields copied from
