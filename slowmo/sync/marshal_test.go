@@ -301,7 +301,9 @@ type childPriorityFixture struct {
 func newChildPriorityFixture() childPriorityFixture {
 	parentID := "00000000-0000-0000-0000-0000aaaaaaaa"
 	p1 := int64(1)
+	p2 := int64(2)
 	p99 := int64(99)
+	closedAt := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC).UnixNano()
 
 	return childPriorityFixture{
 		parent: &api.Ticket{Id: parentID, Description: "parent ticket"},
@@ -321,6 +323,13 @@ func newChildPriorityFixture() childPriorityFixture {
 			{
 				Id:          "00000000-0000-0000-0000-0000dddddddd",
 				Description: "unprioritized child",
+				ParentId:    &parentID,
+			},
+			{
+				Id:          "00000000-0000-0000-0000-0000eeeeeeee",
+				Description: "closed prioritized child",
+				Priority:    &p2,
+				ClosedAt:    &closedAt,
 				ParentId:    &parentID,
 			},
 		},
@@ -348,6 +357,10 @@ func TestMarshalFileTicketChildPriorities(t *testing.T) {
 		if !strings.Contains(string(out), want) {
 			t.Errorf("expected child entry %q in YAML output:\n%s", want, out)
 		}
+	}
+
+	if strings.Contains(string(out), "eeeeeeee") {
+		t.Errorf("closed child must be omitted from child_tickets:\n%s", out)
 	}
 
 	// The marshaled output must still parse, and path extraction must be
