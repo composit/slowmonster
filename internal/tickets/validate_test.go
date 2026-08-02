@@ -117,6 +117,17 @@ func TestValidateTicket(t *testing.T) { //nolint:funlen // exhaustive table-driv
 			wantErr: nil,
 		},
 		{
+			name: "recurrence with year unit and start_time is fine",
+			ticket: tickets.Ticket{
+				Description:     "x",
+				RecurrenceCount: int64p(1),
+				RecurrenceUnit:  strp("year"),
+				StartTime:       &now,
+				StartTimeAnchor: &now,
+			},
+			wantErr: nil,
+		},
+		{
 			name: "recurrence + start_time without start_time_anchor fails",
 			ticket: tickets.Ticket{
 				Description:     "x",
