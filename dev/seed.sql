@@ -12,36 +12,36 @@ DELETE FROM amounts WHERE user_id = (SELECT id FROM users WHERE username = 'dev'
 DELETE FROM tickets WHERE user_id = (SELECT id FROM users WHERE username = 'dev');
 
 -- Top-level tickets
-INSERT INTO tickets (id, user_id, description, days_in_week, priority) VALUES
-    (gen_random_uuid(), (SELECT id FROM users WHERE username = 'dev'), 'Project Alpha', 5, 1),
-    (gen_random_uuid(), (SELECT id FROM users WHERE username = 'dev'), 'Bug fixes', 3, 2),
-    (gen_random_uuid(), (SELECT id FROM users WHERE username = 'dev'), 'Documentation', 2, 3);
+INSERT INTO tickets (id, user_id, description, priority) VALUES
+    (gen_random_uuid(), (SELECT id FROM users WHERE username = 'dev'), 'Project Alpha', 1),
+    (gen_random_uuid(), (SELECT id FROM users WHERE username = 'dev'), 'Bug fixes', 2),
+    (gen_random_uuid(), (SELECT id FROM users WHERE username = 'dev'), 'Documentation', 3);
 
 -- Level 1 children
-INSERT INTO tickets (id, user_id, description, days_in_week, priority, parent_id) VALUES
-    (gen_random_uuid(), (SELECT id FROM users WHERE username = 'dev'), 'Alpha: backend API', 5, 1,
+INSERT INTO tickets (id, user_id, description, priority, parent_id) VALUES
+    (gen_random_uuid(), (SELECT id FROM users WHERE username = 'dev'), 'Alpha: backend API', 1,
      (SELECT id FROM tickets WHERE description = 'Project Alpha')),
-    (gen_random_uuid(), (SELECT id FROM users WHERE username = 'dev'), 'Alpha: frontend UI', 4, 2,
+    (gen_random_uuid(), (SELECT id FROM users WHERE username = 'dev'), 'Alpha: frontend UI', 2,
      (SELECT id FROM tickets WHERE description = 'Project Alpha')),
-    (gen_random_uuid(), (SELECT id FROM users WHERE username = 'dev'), 'Fix: login timeout', 3, 1,
+    (gen_random_uuid(), (SELECT id FROM users WHERE username = 'dev'), 'Fix: login timeout', 1,
      (SELECT id FROM tickets WHERE description = 'Bug fixes')),
-    (gen_random_uuid(), (SELECT id FROM users WHERE username = 'dev'), 'Fix: data export crash', 2, 2,
+    (gen_random_uuid(), (SELECT id FROM users WHERE username = 'dev'), 'Fix: data export crash', 2,
      (SELECT id FROM tickets WHERE description = 'Bug fixes'));
 
 -- Level 2 children (grandchildren)
-INSERT INTO tickets (id, user_id, description, days_in_week, priority, parent_id) VALUES
-    (gen_random_uuid(), (SELECT id FROM users WHERE username = 'dev'), 'API: auth endpoints', 5, 1,
+INSERT INTO tickets (id, user_id, description, priority, parent_id) VALUES
+    (gen_random_uuid(), (SELECT id FROM users WHERE username = 'dev'), 'API: auth endpoints', 1,
      (SELECT id FROM tickets WHERE description = 'Alpha: backend API')),
-    (gen_random_uuid(), (SELECT id FROM users WHERE username = 'dev'), 'API: data endpoints', 5, 2,
+    (gen_random_uuid(), (SELECT id FROM users WHERE username = 'dev'), 'API: data endpoints', 2,
      (SELECT id FROM tickets WHERE description = 'Alpha: backend API')),
-    (gen_random_uuid(), (SELECT id FROM users WHERE username = 'dev'), 'UI: dashboard page', 4, 1,
+    (gen_random_uuid(), (SELECT id FROM users WHERE username = 'dev'), 'UI: dashboard page', 1,
      (SELECT id FROM tickets WHERE description = 'Alpha: frontend UI'));
 
 -- Level 3 children (great-grandchildren)
-INSERT INTO tickets (id, user_id, description, days_in_week, priority, parent_id) VALUES
-    (gen_random_uuid(), (SELECT id FROM users WHERE username = 'dev'), 'Auth: JWT token refresh', 5, 1,
+INSERT INTO tickets (id, user_id, description, priority, parent_id) VALUES
+    (gen_random_uuid(), (SELECT id FROM users WHERE username = 'dev'), 'Auth: JWT token refresh', 1,
      (SELECT id FROM tickets WHERE description = 'API: auth endpoints')),
-    (gen_random_uuid(), (SELECT id FROM users WHERE username = 'dev'), 'Auth: password reset flow', 3, 2,
+    (gen_random_uuid(), (SELECT id FROM users WHERE username = 'dev'), 'Auth: password reset flow', 2,
      (SELECT id FROM tickets WHERE description = 'API: auth endpoints'));
 
 -- Times: spread across several tickets and dates
