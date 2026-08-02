@@ -17,8 +17,8 @@ func TestFormatValue(t *testing.T) {
 		want   string
 		value  float64
 	}{
-		{"time total hours+minutes", "time", "total", "1:30", 1.5},
-		{"time average per day", "time", "average", "0:15/day", 0.25},
+		{"time total hours+minutes", "time", "total", "1:30", 5400},
+		{"time average per day", "time", "average", "0:15/day", 900},
 		{"amount total two-decimal", "amount", "total", "12.50", 12.5},
 		{"amount average per day", "amount", "average", "1.25/day", 1.25},
 		{"unknown metric returns empty", "calories", "total", "", 99},
@@ -45,7 +45,7 @@ func TestFormatGoal(t *testing.T) {
 		want   string
 		goal   float64
 	}{
-		{"time renders hours+minutes", "time", "2:30", 2.5},
+		{"time renders hours+minutes", "time", "2:30", 9000},
 		{"amount renders two-decimal", "amount", "7.00", 7.0},
 	}
 
@@ -109,14 +109,14 @@ func TestFormatDelta(t *testing.T) {
 		value  float64
 		goal   float64
 	}{
-		{"time total positive", "time", "total", "0:30", 2.5, 2.0},
-		{"time total negative", "time", "total", "-1:00", 1.0, 2.0},
-		{"time average per-day", "time", "average", "0:15/day", 0.5, 0.25},
+		{"time total positive", "time", "total", "0:30", 9000, 7200},
+		{"time total negative", "time", "total", "-1:00", 3600, 7200},
+		{"time average per-day", "time", "average", "0:15/day", 1800, 900},
 		{"amount total positive", "amount", "total", "2.00", 12.0, 10.0},
 		{"amount total negative", "amount", "total", "-5.00", 5.0, 10.0},
 		{"amount average per-day", "amount", "average", "0.50/day", 1.5, 1.0},
 		{"unknown metric returns empty", "calories", "total", "", 1, 0},
-		{"delta zero renders unsigned", "time", "total", "0:00", 2.0, 2.0},
+		{"delta zero renders unsigned", "time", "total", "0:00", 7200, 7200},
 	}
 
 	for _, c := range cases {
