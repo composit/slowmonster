@@ -38,6 +38,8 @@ func TestParseNewChildEntry(t *testing.T) {
 		{name: "p without separator", entry: "p2- tight", wantDesc: "p2- tight", wantPriority: nil},
 		{name: "prefix only mid-string ignored", entry: "fix p2 - handling", wantDesc: "fix p2 - handling", wantPriority: nil},
 		{name: "empty description after prefix", entry: "p3 - ", wantDesc: "", wantPriority: func() *int64 { n := int64(3); return &n }()},
+		{name: "overflow digits", entry: "p99999999999999999999999999 - x", wantDesc: "p99999999999999999999999999 - x", wantPriority: nil},
+		{name: "empty entry", entry: "", wantDesc: "", wantPriority: nil},
 	}
 
 	for _, tt := range tests {
