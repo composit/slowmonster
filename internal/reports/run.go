@@ -19,6 +19,7 @@ type Executed struct {
 }
 
 // ExecutedEntry is one entry's evaluated result, paired with its definition.
+// Time-metric Goal and Value are seconds (seconds per day for "average" style).
 type ExecutedEntry struct {
 	TicketDescription string
 	Metric            string

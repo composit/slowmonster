@@ -43,6 +43,7 @@ type Report struct {
 }
 
 // Entry is one row in a report: ticket × metric × style × period_weeks × goal.
+// Time-metric goals are seconds (seconds per day for "average" style).
 type Entry struct {
 	CreatedAt   time.Time `db:"created_at"`
 	UpdatedAt   time.Time `db:"updated_at"`

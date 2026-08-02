@@ -27,7 +27,7 @@ var averageWindows = []time.Duration{ //nolint:gochecknoglobals // read-only win
 	30 * 24 * time.Hour,
 }
 
-// ReportTotal is the total time or amount between two times.
+// ReportTotal is the total time or amount between two times. Time totals are in seconds.
 type ReportTotal struct {
 	StartTime time.Time `db:"period_start"`
 	EndTime   time.Time `db:"period_end"`
