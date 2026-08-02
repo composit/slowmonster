@@ -265,9 +265,9 @@ func TestApplyOrderUpdatesPreservesAllTicketFields(t *testing.T) {
 	childByID := map[string]*api.Ticket{child.GetId(): child}
 	results := []tickets.OrderItem{
 		{
-			ID:      child.GetId(),
+			ID:       child.GetId(),
 			NewOrder: 2.0,
-			Changed: true,
+			Changed:  true,
 		},
 	}
 

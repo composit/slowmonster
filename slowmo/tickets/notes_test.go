@@ -46,23 +46,22 @@ func TestEditNotesPreservesAllTicketFields(t *testing.T) {
 		t.Errorf("Notes = %q, want %q", got.GetNotes(), "new notes")
 	}
 
-	if got.Order == nil || got.GetOrder() != order {
-		t.Errorf("Order was not preserved: %v", got.Order)
+	preserved := []struct {
+		got     any
+		want    any
+		name    string
+		missing bool
+	}{
+		{name: "Order", missing: got.Order == nil, got: got.GetOrder(), want: order},
+		{name: "CompletedAt", missing: got.CompletedAt == nil, got: got.GetCompletedAt(), want: completed},
+		{name: "RecurrenceCount", missing: got.RecurrenceCount == nil, got: got.GetRecurrenceCount(), want: count},
+		{name: "RecurrenceUnit", missing: got.RecurrenceUnit == nil, got: got.GetRecurrenceUnit(), want: unit},
+		{name: "Priority", missing: got.Priority == nil, got: got.GetPriority(), want: int64(1)},
 	}
 
-	if got.CompletedAt == nil || got.GetCompletedAt() != completed {
-		t.Errorf("CompletedAt was not preserved: %v", got.CompletedAt)
-	}
-
-	if got.RecurrenceCount == nil || got.GetRecurrenceCount() != count {
-		t.Errorf("RecurrenceCount was not preserved: %v", got.RecurrenceCount)
-	}
-
-	if got.RecurrenceUnit == nil || got.GetRecurrenceUnit() != unit {
-		t.Errorf("RecurrenceUnit was not preserved: %v", got.RecurrenceUnit)
-	}
-
-	if got.Priority == nil || got.GetPriority() != 1 {
-		t.Errorf("Priority was not preserved: %v", got.Priority)
+	for _, f := range preserved {
+		if f.missing || f.got != f.want {
+			t.Errorf("%s was not preserved: missing=%v got=%v want=%v", f.name, f.missing, f.got, f.want)
+		}
 	}
 }

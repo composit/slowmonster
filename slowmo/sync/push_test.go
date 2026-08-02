@@ -18,6 +18,9 @@ const (
 	fullIDB = "00000000-0000-0000-0000-0000bbbbbbbb"
 )
 
+// rootTicketYAML is a minimal on-disk ticket file for a root ticket named "root".
+const rootTicketYAML = "slowmo: true\ndescription: root\nnotes: ./notes.slowmo.md\nchild_tickets: []\n"
+
 type mockPushClient struct {
 	created []*api.Ticket
 	updated []*api.Ticket
@@ -451,7 +454,7 @@ func TestPushRootTicketWritesNoParentFile(t *testing.T) {
 	root := &api.Ticket{Id: rootID, Description: "root"}
 	c := &mockPushClient{tickets: []*api.Ticket{root}}
 
-	rootYAML := "slowmo: true\ndescription: root\nnotes: ./notes.slowmo.md\nchild_tickets: []\n"
+	rootYAML := rootTicketYAML
 	if err := os.WriteFile(TicketYAMLPath(rootDir), []byte(rootYAML), filePerm); err != nil {
 		t.Fatal(err)
 	}
@@ -543,7 +546,7 @@ func TestPushSucceedsWhenPrioritiesPageWriteFails(t *testing.T) {
 	root := &api.Ticket{Id: rootID, Description: "root"}
 	c := &mockPushClient{tickets: []*api.Ticket{root}}
 
-	rootYAML := "slowmo: true\ndescription: root\nnotes: ./notes.slowmo.md\nchild_tickets: []\n"
+	rootYAML := rootTicketYAML
 	if err := os.WriteFile(TicketYAMLPath(rootDir), []byte(rootYAML), filePerm); err != nil {
 		t.Fatal(err)
 	}
@@ -581,7 +584,7 @@ func TestPushPreservesServerOrder(t *testing.T) {
 	root := &api.Ticket{Id: rootID, Description: "root", Order: &order}
 	c := &mockPushClient{tickets: []*api.Ticket{root}}
 
-	rootYAML := "slowmo: true\ndescription: root\nnotes: ./notes.slowmo.md\nchild_tickets: []\n"
+	rootYAML := rootTicketYAML
 	if err := os.WriteFile(TicketYAMLPath(rootDir), []byte(rootYAML), filePerm); err != nil {
 		t.Fatal(err)
 	}
@@ -606,8 +609,8 @@ func TestPushPreservesServerOrder(t *testing.T) {
 		t.Fatal("expected Order to be non-nil; push clobbered the server-managed Order field")
 	}
 
-	if *got.Order != 2.5 {
-		t.Errorf("Order = %v, want 2.5", *got.Order)
+	if got.GetOrder() != 2.5 {
+		t.Errorf("Order = %v, want 2.5", got.GetOrder())
 	}
 }
 
@@ -655,6 +658,6 @@ func TestPushStillClearsEmptiedFields(t *testing.T) {
 
 	got := c.updated[0]
 	if got.StartTime != nil {
-		t.Errorf("StartTime = %v, want nil; an empty start_time in the YAML must clear the server value", *got.StartTime)
+		t.Errorf("StartTime = %v, want nil; an empty start_time in the YAML must clear the server value", got.GetStartTime())
 	}
 }

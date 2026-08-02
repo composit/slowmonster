@@ -201,6 +201,8 @@ func loadLocalTicket(absPath, ticketDir string, loc *time.Location) (FileTicket,
 // checkServerState fetches all tickets and verifies the target ticket still
 // exists and has not been modified on the server since the last pull.
 // It returns the matched server ticket alongside the full ticket list.
+//
+//nolint:gocritic // unnamedResult: (serverTicket, allTickets) result types are self-evident
 func checkServerState(ctx context.Context, c PushClient, fullID, shortID string, state *State) (*api.Ticket, []*api.Ticket, error) {
 	allTickets, err := c.GetTickets(ctx)
 	if err != nil {
