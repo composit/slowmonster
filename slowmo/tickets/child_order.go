@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 
+	"google.golang.org/protobuf/proto"
+
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
 )
@@ -329,14 +331,8 @@ func ApplyOrderUpdates(ctx context.Context, c client.TicketClient, results []Ord
 // cloneTicketWithOrder creates a new api.Ticket with all fields copied from
 // the source and the Order field replaced with the given value.
 func cloneTicketWithOrder(src *api.Ticket, order *float64) *api.Ticket {
-	return &api.Ticket{
-		Id:          src.GetId(),
-		Description: src.GetDescription(),
-		Notes:       src.GetNotes(),
-		Priority:    src.Priority,
-		ParentId:    src.ParentId,
-		ClosedAt:    src.ClosedAt,
-		StartTime:   src.StartTime,
-		Order:       order,
-	}
+	clone := proto.CloneOf(src)
+	clone.Order = order
+
+	return clone
 }

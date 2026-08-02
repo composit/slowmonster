@@ -3,7 +3,9 @@ package tickets_test
 import (
 	"sort"
 	"testing"
+	"time"
 
+	"git.sr.ht/~mr_mattr/slowmonster/api"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 )
 
@@ -240,5 +242,58 @@ func TestFormatChildEntries(t *testing.T) {
 
 	if entries[1] != "00000002: Add caching" {
 		t.Errorf("expected '00000002: Add caching', got %q", entries[1])
+	}
+}
+
+func TestApplyOrderUpdatesPreservesAllTicketFields(t *testing.T) {
+	t.Parallel()
+
+	completed := time.Date(2026, 7, 1, 12, 0, 0, 0, time.UTC).UnixNano()
+	count := int64(1)
+	unit := "day"
+
+	child := &api.Ticket{
+		Id:              "00000000-0000-0000-0000-0000bbbbbbbb",
+		Description:     "Child",
+		Notes:           "keep me",
+		CompletedAt:     &completed,
+		RecurrenceCount: &count,
+		RecurrenceUnit:  &unit,
+	}
+
+	c := &TestTicketClient{}
+	childByID := map[string]*api.Ticket{child.GetId(): child}
+	results := []tickets.OrderItem{
+		{
+			ID:      child.GetId(),
+			NewOrder: 2.0,
+			Changed: true,
+		},
+	}
+
+	if err := tickets.ApplyOrderUpdates(t.Context(), c, results, childByID); err != nil {
+		t.Fatalf("ApplyOrderUpdates: %v", err)
+	}
+
+	if len(c.UpdatedTickets) != 1 {
+		t.Fatalf("expected 1 update, got %d", len(c.UpdatedTickets))
+	}
+
+	got := c.UpdatedTickets[0]
+
+	if got.Order == nil || got.GetOrder() != 2.0 {
+		t.Errorf("Order = %v, want 2.0", got.Order)
+	}
+
+	if got.CompletedAt == nil || got.GetCompletedAt() != completed {
+		t.Errorf("CompletedAt was not preserved: %v", got.CompletedAt)
+	}
+
+	if got.GetRecurrenceCount() != count || got.GetRecurrenceUnit() != unit {
+		t.Errorf("recurrence was not preserved: %v %v", got.RecurrenceCount, got.RecurrenceUnit)
+	}
+
+	if got.GetNotes() != "keep me" {
+		t.Errorf("Notes = %q, want %q", got.GetNotes(), "keep me")
 	}
 }
