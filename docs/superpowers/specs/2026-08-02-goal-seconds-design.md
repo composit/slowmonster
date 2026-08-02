@@ -20,56 +20,19 @@ and sub-hour goals are awkward to enter.
    `H:MM` (`1:30`), and Go durations (`90m`, `2h`, `1h30m`, `1.5h`, `45s`).
 3. **MCP keeps a numeric `goal` field**, now meaning seconds for time lines;
    tool descriptions explain the unit. No string-typed goal input.
-4. **Storage splits the goal by metric**: `goal_seconds BIGINT` for time
-   lines, `goal_amount DOUBLE PRECISION` for amount lines. The split is
-   storage-only — the proto keeps its single `double goal` (interpreted via
-   `metric`) and the Go domain keeps `Goal float64`.
 
-Amount-metric lines keep fractional goals via their own column; time goals
-become true integers at rest.
+Amount-metric lines are untouched throughout: the `goal` column is shared
+between metrics, so it stays `DOUBLE PRECISION`; time goals are simply
+whole-second doubles by convention.
 
 ## 1. Schema migration
 
 New migration `29_goal_seconds`:
 
-`up.sql`:
+- `up.sql`: `UPDATE report_entries SET goal = goal * 3600 WHERE metric = 'time';`
+- `down.sql`: `UPDATE report_entries SET goal = goal / 3600 WHERE metric = 'time';`
 
-```sql
-ALTER TABLE report_entries
-    ADD COLUMN goal_seconds BIGINT,
-    ADD COLUMN goal_amount  DOUBLE PRECISION;
-
-UPDATE report_entries SET goal_seconds = ROUND(goal * 3600) WHERE metric = 'time';
-UPDATE report_entries SET goal_amount  = goal               WHERE metric = 'amount';
-
-ALTER TABLE report_entries
-    DROP COLUMN goal,
-    ADD CONSTRAINT report_entries_goal_matches_metric CHECK (
-        (metric = 'time'   AND goal_seconds IS NOT NULL AND goal_amount IS NULL) OR
-        (metric = 'amount' AND goal_amount  IS NOT NULL AND goal_seconds IS NULL)
-    );
-```
-
-`down.sql` reverses it: re-add `goal DOUBLE PRECISION`, populate from
-`goal_seconds / 3600.0` (time) and `goal_amount` (amount), drop the two
-columns and the constraint.
-
-### Persistence mapping (`internal/reports/report.go`)
-
-The domain type keeps a single `Goal float64`. The storage layer maps by
-metric:
-
-- **Write** (create/update line): time → `goal_seconds` (value cast to
-  BIGINT), amount → `goal_amount`, the other column NULL.
-- **Read**: one expression yields the domain value:
-  `CASE metric WHEN 'time' THEN goal_seconds::DOUBLE PRECISION ELSE goal_amount END AS goal`.
-
-### Validation
-
-Time-line goals must be whole, non-negative seconds. `ValidateGoal(metric,
-goal)` in `internal/reports/validate.go` enforces integral + `>= 0` for
-`time` (all write paths — gRPC, MCP — pass through it). `ParseTimeGoal`
-rounds to the nearest whole second, so CLI input always passes.
+No DDL — data conversion only.
 
 ## 2. Aggregation returns seconds (`internal/tickets/report.go`)
 
@@ -110,9 +73,8 @@ Invoice output is byte-for-byte unchanged.
 //   bare decimal — hours: "2" → 7200, "1.5" → 5400
 //   H:MM         — "1:30" → 5400, "0:45" → 2700 (MM must be 00–59)
 //   Go duration  — "90m", "2h", "1h30m", "1.5h", "45s" (time.ParseDuration)
-// The result is rounded to the nearest whole second. Negative and
-// unparseable inputs are rejected; zero is allowed (parity with the
-// current promptFloat behavior).
+// Negative and unparseable inputs are rejected; zero is allowed
+// (parity with the current promptFloat behavior).
 func ParseTimeGoal(s string) (float64, error)
 ```
 
@@ -156,12 +118,9 @@ Amount-metric lines keep `promptFloat` unchanged.
   (rendered output unchanged); new `ParseTimeGoal` table covering every
   accepted grammar and rejections (`""`, `1:75`, `-2h`, `abc`, `1:3:0`).
 - `run_test.go` / derive tests: unit expectations updated.
-- `validate_test.go`: `ValidateGoal` cases — integral/non-negative enforced
-  for time, fractional allowed for amount.
 - Invoice tests: `TimeHours` still hours from seconds totals.
 - Integration tests (`-tags integrationTest`) cover the seconds goal path
-  through create → run, including the column split (time and amount lines
-  round-trip through the right columns; the CHECK constraint holds).
+  through create → run.
 - Gates: full test suite and `just lint` (golangci-lint + nilaway).
 
 ## 7. Deployment / compatibility
