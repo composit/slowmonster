@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
@@ -172,6 +174,48 @@ func ShortIDFromChildPath(entry string) string {
 // suitable for use in ticket.slowmo.yaml child_tickets entries.
 func ChildPath(shortID string) string {
 	return fmt.Sprintf("./%s/ticket.slowmo.yaml", shortID)
+}
+
+// childEntryPriorityRe matches the "p<N> - " priority prefix used by
+// child_tickets entries, both on plain-text new-child lines and after the
+// path segment of existing-child lines.
+var childEntryPriorityRe = regexp.MustCompile(`^p(\d+) - `)
+
+// ParseNewChildEntry splits an optional "p<N> - " priority prefix off a
+// plain-text child_tickets entry (a new child to create). It returns the
+// description and the priority, or the whole entry and nil when no prefix is
+// present. A description that genuinely starts with "p2 - " is
+// indistinguishable from the priority syntax and is parsed as one (accepted
+// edge case; see the 2026-08-02 design spec).
+//
+//nolint:gocritic // unnamedResult: (description, priority) result types are self-evident
+func ParseNewChildEntry(entry string) (string, *int64) {
+	m := childEntryPriorityRe.FindStringSubmatch(entry)
+	if m == nil {
+		return entry, nil
+	}
+
+	n, err := strconv.ParseInt(m[1], 10, 64)
+	if err != nil {
+		return entry, nil
+	}
+
+	return entry[len(m[0]):], &n
+}
+
+// ChildEntryPriority extracts the optional p<N> segment from a path-format
+// child_tickets entry ("./<id>/ticket.slowmo.yaml[ - p<N>] - <description>").
+// It returns nil when the segment is absent, which on push means the child's
+// priority should be cleared.
+func ChildEntryPriority(entry string) *int64 {
+	_, rest, found := strings.Cut(entry, " - ")
+	if !found {
+		return nil
+	}
+
+	_, priority := ParseNewChildEntry(rest)
+
+	return priority
 }
 
 // ParentPath is the relative path from a ticket directory to its parent's
