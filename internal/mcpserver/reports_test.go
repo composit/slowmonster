@@ -102,13 +102,18 @@ func TestFormatRunReports(t *testing.T) {
 			Name:        "exercise",
 			GeneratedAt: "2026-06-26T12:00:00Z",
 			Lines: []mcpserver.ExecutedLineDTO{
-				{TicketDescription: "running", Metric: "time", Style: "total", PeriodWeeks: 1, Value: 3.5, Goal: 5},
+				{TicketDescription: "running", Metric: "time", Style: "total", PeriodWeeks: 1, Value: 5400, Goal: 7200},
+				{TicketDescription: "pushups", Metric: "amount", Style: "total", PeriodWeeks: 1, Value: 40, Goal: 100},
 			},
 		},
 	}
 
 	got := mcpserver.FormatRunReports(reports)
-	for _, want := range []string{"ran 1 reports", "exercise (generated 2026-06-26T12:00:00Z)", "running", "value 3.50", "goal 5.00"} {
+	for _, want := range []string{
+		"ran 1 reports", "exercise (generated 2026-06-26T12:00:00Z)",
+		"running", "value 1:30", "goal 2:00",
+		"pushups", "value 40.00", "goal 100.00",
+	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("output missing %q:\n%s", want, got)
 		}

@@ -8,6 +8,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
+	"git.sr.ht/~mr_mattr/slowmonster/internal/reports"
 )
 
 // ReportLineDTO is the MCP-side shape of a report entry ("line").
@@ -78,22 +79,23 @@ func executedToDTO(e *api.ExecutedReport) ExecutedReportDTO {
 // the MCP result's Content block. Clients that surface only Content — notably
 // the Claude.ai connector — read this and nothing else, so the evaluated
 // values must live here, not just in the structured output.
-func formatRunReports(reports []ExecutedReportDTO) string {
-	if len(reports) == 0 {
+func formatRunReports(executed []ExecutedReportDTO) string {
+	if len(executed) == 0 {
 		return "ran 0 reports"
 	}
 
 	var b strings.Builder
-	fmt.Fprintf(&b, "ran %d reports\n", len(reports))
+	fmt.Fprintf(&b, "ran %d reports\n", len(executed))
 
-	for i := range reports {
-		r := &reports[i]
+	for i := range executed {
+		r := &executed[i]
 		fmt.Fprintf(&b, "%s (generated %s)\n", r.Name, r.GeneratedAt)
 
 		for j := range r.Lines {
 			l := &r.Lines[j]
-			fmt.Fprintf(&b, "  %s\t%s\t%s\t%dw\tvalue %.2f\tgoal %.2f\n",
-				l.TicketDescription, l.Metric, l.Style, l.PeriodWeeks, l.Value, l.Goal)
+			fmt.Fprintf(&b, "  %s\t%s\t%s\t%dw\tvalue %s\tgoal %s\n",
+				l.TicketDescription, l.Metric, l.Style, l.PeriodWeeks,
+				reports.FormatValue(l.Metric, l.Style, l.Value), reports.FormatGoal(l.Metric, l.Goal))
 		}
 	}
 
@@ -109,8 +111,8 @@ func formatReportDetail(d *ReportDTO) string {
 
 	for i := range d.Lines {
 		l := &d.Lines[i]
-		fmt.Fprintf(&b, "  id %s\tticket %s\t%s\t%s\t%dw\tgoal %.2f\n",
-			l.ID, l.TicketID, l.Metric, l.Style, l.PeriodWeeks, l.Goal)
+		fmt.Fprintf(&b, "  id %s\tticket %s\t%s\t%s\t%dw\tgoal %s\n",
+			l.ID, l.TicketID, l.Metric, l.Style, l.PeriodWeeks, reports.FormatGoal(l.Metric, l.Goal))
 	}
 
 	return strings.TrimRight(b.String(), "\n")
@@ -252,7 +254,7 @@ func registerReportTools(s *mcp.Server, getSession getSessionFunc) {
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "create_report",
-		Description: "Create a report. name must match ^[a-z0-9][a-z0-9-]*$. Each line: ticket_id, metric (time|amount), style (total|average), period_weeks (>0), goal.",
+		Description: "Create a report. name must match ^[a-z0-9][a-z0-9-]*$. Each line: ticket_id, metric (time|amount), style (total|average), period_weeks (>0), goal. Time-metric goals are in seconds (2 hours → 7200); amount goals are plain quantities.",
 	}, createReportHandler(getSession))
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -268,12 +270,12 @@ func registerReportTools(s *mcp.Server, getSession getSessionFunc) {
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "add_report_line",
-		Description: "Append a line to an existing report. metric (time|amount), style (total|average), period_weeks (>0).",
+		Description: "Append a line to an existing report. metric (time|amount), style (total|average), period_weeks (>0). Time-metric goals are in seconds (2 hours → 7200); amount goals are plain quantities.",
 	}, addReportLineHandler(getSession))
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "update_report_line",
-		Description: "Partial update of a report line by id. Only provided fields change.",
+		Description: "Partial update of a report line by id. Only provided fields change. Time-metric goals are in seconds (2 hours → 7200).",
 	}, updateReportLineHandler(getSession))
 
 	mcp.AddTool(s, &mcp.Tool{
