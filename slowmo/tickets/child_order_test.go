@@ -1,7 +1,9 @@
 package tickets_test
 
 import (
+	"errors"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -456,5 +458,69 @@ func TestApplyOrderUpdatesUnlistedChildPriorityUntouched(t *testing.T) {
 
 	if got := c.UpdatedTickets[0]; got.Priority == nil || *got.Priority != priority {
 		t.Errorf("Priority must be untouched for unlisted children: got %v, want %d", got.Priority, priority)
+	}
+}
+
+func TestApplyOrderUpdatesSetsPriorityFromNil(t *testing.T) {
+	t.Parallel()
+
+	childID := "019632ab-0000-7000-8000-000022316514"
+	order := float64(1)
+	newPriority := int64(2)
+
+	// Child has no priority on the server; the entry now carries p2.
+	child := &api.Ticket{Id: childID, Description: "child", Order: &order}
+	c := &TestTicketClient{}
+
+	results := []tickets.OrderItem{
+		{ID: childID, ExistingOrder: &order, NewOrder: order, Changed: false},
+	}
+	priorities := map[string]*int64{childID: &newPriority}
+
+	err := tickets.ApplyOrderUpdates(t.Context(), c, results, map[string]*api.Ticket{childID: child}, priorities)
+	if err != nil {
+		t.Fatalf("ApplyOrderUpdates: %v", err)
+	}
+
+	if len(c.UpdatedTickets) != 1 {
+		t.Fatalf("got %d updates, want 1", len(c.UpdatedTickets))
+	}
+
+	got := c.UpdatedTickets[0]
+
+	if got.Priority == nil || *got.Priority != newPriority {
+		t.Errorf("Priority: got %v, want %d", got.Priority, newPriority)
+	}
+
+	if got.Order == nil || *got.Order != order {
+		t.Errorf("Order must be preserved when setting a priority: got %v, want %g", got.Order, order)
+	}
+}
+
+func TestApplyOrderUpdatesReturnsUpdateError(t *testing.T) {
+	t.Parallel()
+
+	childID := "019632ab-0000-7000-8000-000022316514"
+	oldOrder := float64(5)
+	sentinel := errors.New("boom")
+
+	child := &api.Ticket{Id: childID, Description: "child", Order: &oldOrder}
+	c := &TestTicketClient{Error: sentinel}
+
+	results := []tickets.OrderItem{
+		{ID: childID, ExistingOrder: &oldOrder, NewOrder: 1, Changed: true},
+	}
+
+	err := tickets.ApplyOrderUpdates(t.Context(), c, results, map[string]*api.Ticket{childID: child}, nil)
+	if err == nil {
+		t.Fatal("ApplyOrderUpdates: got nil error, want wrapped UpdateTicket error")
+	}
+
+	if !errors.Is(err, sentinel) {
+		t.Errorf("errors.Is: error %v does not wrap sentinel %v", err, sentinel)
+	}
+
+	if !strings.Contains(err.Error(), "updating ticket") {
+		t.Errorf("error message %q does not contain %q", err.Error(), "updating ticket")
 	}
 }
