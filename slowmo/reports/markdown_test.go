@@ -22,8 +22,8 @@ func allCombinationsReport() *api.ExecutedReport {
 				Metric:            "time",
 				Style:             "total",
 				PeriodWeeks:       4,
-				Goal:              100,
-				Value:             87.5,
+				Goal:              360000,
+				Value:             315000,
 			},
 			{
 				TicketId:          "00000000-0000-0000-0000-0000e5f6a7b8",
@@ -31,8 +31,8 @@ func allCombinationsReport() *api.ExecutedReport {
 				Metric:            "time",
 				Style:             "average",
 				PeriodWeeks:       1,
-				Goal:              3,
-				Value:             2.25,
+				Goal:              10800,
+				Value:             8100,
 			},
 			{
 				TicketId:          "00000000-0000-0000-0000-0000c9d0e1f2",
@@ -95,7 +95,7 @@ func TestRenderMarkdownEscapesPipes(t *testing.T) {
 				Metric:            "time",
 				Style:             "total",
 				PeriodWeeks:       1,
-				Goal:              1,
+				Goal:              3600,
 				Value:             0,
 			},
 		},
@@ -206,7 +206,7 @@ func TestRenderMarkdownRoundsMinutes(t *testing.T) {
 				Style:             "total",
 				PeriodWeeks:       1,
 				Goal:              0,
-				Value:             2.249999, // morally 2:15
+				Value:             8099.9964, // morally 2:15
 			},
 		},
 	}
