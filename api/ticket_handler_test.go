@@ -28,14 +28,12 @@ func TestAToTicket(t *testing.T) { //nolint:funlen // table-driven test
 				Id:          "00000000-0000-0000-0000-000000000001",
 				Description: "Test ticket",
 				ClosedAt:    &closedAtNanos,
-				DaysInWeek:  5.5,
 				Priority:    int64Ptr(2),
 			},
 			expected: &tickets.Ticket{
 				ID:          uuid.MustParse("00000000-0000-0000-0000-000000000001"),
 				Description: "Test ticket",
 				ClosedAt:    &closedAtTime,
-				DaysInWeek:  5.5,
 				Priority:    int64Ptr(2),
 			},
 		},
@@ -44,13 +42,11 @@ func TestAToTicket(t *testing.T) { //nolint:funlen // table-driven test
 			input: &Ticket{
 				Id:          "00000000-0000-0000-0000-000000000002",
 				Description: "Open ticket",
-				DaysInWeek:  7,
 				Priority:    int64Ptr(1),
 			},
 			expected: &tickets.Ticket{
 				ID:          uuid.MustParse("00000000-0000-0000-0000-000000000002"),
 				Description: "Open ticket",
-				DaysInWeek:  7,
 				Priority:    int64Ptr(1),
 			},
 		},
@@ -59,12 +55,10 @@ func TestAToTicket(t *testing.T) { //nolint:funlen // table-driven test
 			input: &Ticket{
 				Id:          "00000000-0000-0000-0000-000000000003",
 				Description: "",
-				DaysInWeek:  0,
 			},
 			expected: &tickets.Ticket{
 				ID:          uuid.MustParse("00000000-0000-0000-0000-000000000003"),
 				Description: "",
-				DaysInWeek:  0,
 			},
 		},
 		{
@@ -86,9 +80,7 @@ func TestAToTicket(t *testing.T) { //nolint:funlen // table-driven test
 				Id:              "00000000-0000-0000-0000-000000000005",
 				Description:     "Recurring ticket",
 				StartTime:       new(time.Date(2025, time.January, 30, 0, 0, 0, 0, time.UTC).UnixNano()),
-				DueDate:         new(time.Date(2025, time.February, 5, 0, 0, 0, 0, time.UTC).UnixNano()),
 				StartTimeAnchor: new(time.Date(2025, time.January, 30, 0, 0, 0, 0, time.UTC).UnixNano()),
-				DueDateAnchor:   new(time.Date(2025, time.February, 5, 0, 0, 0, 0, time.UTC).UnixNano()),
 				RecurrenceCount: int64Ptr(1),
 				RecurrenceUnit:  new("month"),
 			},
@@ -96,9 +88,7 @@ func TestAToTicket(t *testing.T) { //nolint:funlen // table-driven test
 				ID:              uuid.MustParse("00000000-0000-0000-0000-000000000005"),
 				Description:     "Recurring ticket",
 				StartTime:       new(time.Date(2025, time.January, 30, 0, 0, 0, 0, time.UTC)),
-				DueDate:         new(time.Date(2025, time.February, 5, 0, 0, 0, 0, time.UTC)),
 				StartTimeAnchor: new(time.Date(2025, time.January, 30, 0, 0, 0, 0, time.UTC)),
-				DueDateAnchor:   new(time.Date(2025, time.February, 5, 0, 0, 0, 0, time.UTC)),
 				RecurrenceCount: int64Ptr(1),
 				RecurrenceUnit:  new("month"),
 			},
@@ -155,10 +145,6 @@ func assertTicketFieldsMatch(t *testing.T, result, expected *tickets.Ticket) {
 		t.Errorf("Description mismatch: got %s, want %s", result.Description, expected.Description)
 	}
 
-	if result.DaysInWeek != expected.DaysInWeek {
-		t.Errorf("DaysInWeek mismatch: got %f, want %f", result.DaysInWeek, expected.DaysInWeek)
-	}
-
 	switch {
 	case result.Priority == nil && expected.Priority == nil:
 		// both nil, ok
@@ -204,14 +190,6 @@ func assertTicketFieldsMatch(t *testing.T, result, expected *tickets.Ticket) {
 	}
 
 	switch {
-	case result.DueDate == nil && expected.DueDate == nil:
-	case result.DueDate == nil || expected.DueDate == nil:
-		t.Errorf("DueDate mismatch: got %v, want %v", result.DueDate, expected.DueDate)
-	case !result.DueDate.Equal(*expected.DueDate):
-		t.Errorf("DueDate mismatch: got %v, want %v", *result.DueDate, *expected.DueDate)
-	}
-
-	switch {
 	case result.CompletedAt == nil && expected.CompletedAt == nil:
 	case result.CompletedAt == nil || expected.CompletedAt == nil:
 		t.Errorf("CompletedAt mismatch: got %v, want %v", result.CompletedAt, expected.CompletedAt)
@@ -225,14 +203,6 @@ func assertTicketFieldsMatch(t *testing.T, result, expected *tickets.Ticket) {
 		t.Errorf("StartTimeAnchor mismatch: got %v, want %v", result.StartTimeAnchor, expected.StartTimeAnchor)
 	case !result.StartTimeAnchor.Equal(*expected.StartTimeAnchor):
 		t.Errorf("StartTimeAnchor mismatch: got %v, want %v", *result.StartTimeAnchor, *expected.StartTimeAnchor)
-	}
-
-	switch {
-	case result.DueDateAnchor == nil && expected.DueDateAnchor == nil:
-	case result.DueDateAnchor == nil || expected.DueDateAnchor == nil:
-		t.Errorf("DueDateAnchor mismatch: got %v, want %v", result.DueDateAnchor, expected.DueDateAnchor)
-	case !result.DueDateAnchor.Equal(*expected.DueDateAnchor):
-		t.Errorf("DueDateAnchor mismatch: got %v, want %v", *result.DueDateAnchor, *expected.DueDateAnchor)
 	}
 
 	switch {
@@ -269,14 +239,12 @@ func TestTicketToA(t *testing.T) { //nolint:funlen // table-driven test
 				ID:          uuid.MustParse("00000000-0000-0000-0000-000000000001"),
 				Description: "Test ticket",
 				ClosedAt:    &closedTime,
-				DaysInWeek:  5.5,
 				Priority:    int64Ptr(2),
 			},
 			expected: &Ticket{
 				Id:          "00000000-0000-0000-0000-000000000001",
 				Description: "Test ticket",
 				ClosedAt:    &closedTimeNanos,
-				DaysInWeek:  5.5,
 				Priority:    int64Ptr(2),
 			},
 		},
@@ -285,13 +253,11 @@ func TestTicketToA(t *testing.T) { //nolint:funlen // table-driven test
 			input: &tickets.Ticket{
 				ID:          uuid.MustParse("00000000-0000-0000-0000-000000000002"),
 				Description: "Open ticket",
-				DaysInWeek:  7,
 				Priority:    int64Ptr(1),
 			},
 			expected: &Ticket{
 				Id:          "00000000-0000-0000-0000-000000000002",
 				Description: "Open ticket",
-				DaysInWeek:  7,
 				Priority:    int64Ptr(1),
 			},
 		},
@@ -300,12 +266,10 @@ func TestTicketToA(t *testing.T) { //nolint:funlen // table-driven test
 			input: &tickets.Ticket{
 				ID:          uuid.MustParse("00000000-0000-0000-0000-000000000003"),
 				Description: "",
-				DaysInWeek:  0,
 			},
 			expected: &Ticket{
 				Id:          "00000000-0000-0000-0000-000000000003",
 				Description: "",
-				DaysInWeek:  0,
 			},
 		},
 		{
@@ -351,23 +315,17 @@ func TestTicketToA(t *testing.T) { //nolint:funlen // table-driven test
 				ID:              uuid.MustParse("00000000-0000-0000-0000-000000000007"),
 				Description:     "Recurring",
 				StartTime:       new(time.Date(2025, 1, 30, 0, 0, 0, 0, time.UTC)),
-				DueDate:         new(time.Date(2025, 2, 5, 0, 0, 0, 0, time.UTC)),
 				StartTimeAnchor: new(time.Date(2025, 1, 30, 0, 0, 0, 0, time.UTC)),
-				DueDateAnchor:   new(time.Date(2025, 2, 5, 0, 0, 0, 0, time.UTC)),
 				RecurrenceCount: int64Ptr(1),
 				RecurrenceUnit:  new("month"),
-				DaysInWeek:      0,
 			},
 			expected: &Ticket{
 				Id:              "00000000-0000-0000-0000-000000000007",
 				Description:     "Recurring",
 				StartTime:       new(time.Date(2025, 1, 30, 0, 0, 0, 0, time.UTC).UnixNano()),
-				DueDate:         new(time.Date(2025, 2, 5, 0, 0, 0, 0, time.UTC).UnixNano()),
 				StartTimeAnchor: new(time.Date(2025, 1, 30, 0, 0, 0, 0, time.UTC).UnixNano()),
-				DueDateAnchor:   new(time.Date(2025, 2, 5, 0, 0, 0, 0, time.UTC).UnixNano()),
 				RecurrenceCount: int64Ptr(1),
 				RecurrenceUnit:  new("month"),
-				DaysInWeek:      0,
 			},
 		},
 	}
@@ -403,10 +361,6 @@ func assertTicketToAFieldsMatch(t *testing.T, result, expected *Ticket) {
 		t.Errorf("ClosedAt mismatch: got %d, want %d", result.GetClosedAt(), expected.GetClosedAt())
 	}
 
-	if result.GetDaysInWeek() != expected.GetDaysInWeek() {
-		t.Errorf("DaysInWeek mismatch: got %f, want %f", result.GetDaysInWeek(), expected.GetDaysInWeek())
-	}
-
 	if result.GetPriority() != expected.GetPriority() {
 		t.Errorf("Priority mismatch: got %d, want %d", result.GetPriority(), expected.GetPriority())
 	}
@@ -431,14 +385,6 @@ func assertTicketToAFieldsMatch(t *testing.T, result, expected *Ticket) {
 	}
 
 	switch {
-	case result.DueDate == nil && expected.DueDate == nil:
-	case result.DueDate == nil || expected.DueDate == nil:
-		t.Errorf("DueDate mismatch: got %v, want %v", result.DueDate, expected.DueDate)
-	case result.GetDueDate() != expected.GetDueDate():
-		t.Errorf("DueDate mismatch: got %d, want %d", result.GetDueDate(), expected.GetDueDate())
-	}
-
-	switch {
 	case result.CompletedAt == nil && expected.CompletedAt == nil:
 	case result.CompletedAt == nil || expected.CompletedAt == nil:
 		t.Errorf("CompletedAt mismatch: got %v, want %v", result.CompletedAt, expected.CompletedAt)
@@ -452,14 +398,6 @@ func assertTicketToAFieldsMatch(t *testing.T, result, expected *Ticket) {
 		t.Errorf("StartTimeAnchor mismatch: got %v, want %v", result.StartTimeAnchor, expected.StartTimeAnchor)
 	case result.GetStartTimeAnchor() != expected.GetStartTimeAnchor():
 		t.Errorf("StartTimeAnchor mismatch: got %d, want %d", result.GetStartTimeAnchor(), expected.GetStartTimeAnchor())
-	}
-
-	switch {
-	case result.DueDateAnchor == nil && expected.DueDateAnchor == nil:
-	case result.DueDateAnchor == nil || expected.DueDateAnchor == nil:
-		t.Errorf("DueDateAnchor mismatch: got %v, want %v", result.DueDateAnchor, expected.DueDateAnchor)
-	case result.GetDueDateAnchor() != expected.GetDueDateAnchor():
-		t.Errorf("DueDateAnchor mismatch: got %d, want %d", result.GetDueDateAnchor(), expected.GetDueDateAnchor())
 	}
 
 	switch {
@@ -559,26 +497,6 @@ func TestGetUserIDFromContext(t *testing.T) {
 
 func TestTicketHandlerEdgeCases(t *testing.T) {
 	t.Parallel()
-
-	t.Run("float32 to float64 conversion", func(t *testing.T) {
-		t.Parallel()
-
-		// Test precision handling in DaysInWeek conversion
-		ticket := &Ticket{
-			Id:         "00000000-0000-0000-0000-000000000001",
-			DaysInWeek: 5.123456789, // High precision
-		}
-
-		result, err := aToTicket(ticket)
-		if err != nil {
-			t.Fatalf("aToTicket returned error: %v", err)
-		}
-		// float32 will lose some precision
-		if result.DaysInWeek != float32(ticket.GetDaysInWeek()) {
-			t.Errorf("DaysInWeek conversion mismatch: got %f, want %f",
-				result.DaysInWeek, float32(ticket.GetDaysInWeek()))
-		}
-	})
 
 	t.Run("negative priority", func(t *testing.T) {
 		t.Parallel()

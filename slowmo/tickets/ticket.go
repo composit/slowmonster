@@ -15,9 +15,7 @@ type Ticket struct {
 	ParentID        *string    `json:"parent_id"`
 	RecurrenceUnit  *string    `json:"recurrence_unit"`
 	StartTime       *time.Time `json:"start_time"`
-	DueDate         *time.Time `json:"due_date"`
 	StartTimeAnchor *time.Time `json:"start_time_anchor"`
-	DueDateAnchor   *time.Time `json:"due_date_anchor"`
 	CompletedAt     *time.Time `json:"completed_at"`
 	Order           *float64   `json:"order"`
 	ClosedAt        *time.Time `json:"closed_at"`
@@ -26,7 +24,6 @@ type Ticket struct {
 	Description     string     `json:"description"`
 	ID              string     `json:"id"`
 	Notes           string     `json:"notes"`
-	DaysInWeek      float32    `json:"days_in_week"`
 }
 
 // Create adds a new ticket to the user's list of tickets
@@ -98,7 +95,6 @@ func AToTicket(a *api.Ticket) Ticket {
 		ID:              a.GetId(),
 		Description:     a.GetDescription(),
 		Notes:           a.GetNotes(),
-		DaysInWeek:      float32(a.GetDaysInWeek()),
 		Priority:        a.Priority,
 		Order:           a.Order,
 		ParentID:        a.ParentId,
@@ -121,19 +117,9 @@ func AToTicket(a *api.Ticket) Ticket {
 		t.StartTime = &st
 	}
 
-	if a.DueDate != nil {
-		dd := time.Unix(0, a.GetDueDate())
-		t.DueDate = &dd
-	}
-
 	if a.StartTimeAnchor != nil {
 		sta := time.Unix(0, a.GetStartTimeAnchor())
 		t.StartTimeAnchor = &sta
-	}
-
-	if a.DueDateAnchor != nil {
-		dda := time.Unix(0, a.GetDueDateAnchor())
-		t.DueDateAnchor = &dda
 	}
 
 	return t

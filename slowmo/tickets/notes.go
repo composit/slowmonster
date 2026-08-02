@@ -33,11 +33,9 @@ func EditNotes(ctx context.Context, c client.TicketClient, u ui.Interactor, tick
 		Description: ticket.GetDescription(),
 		Notes:       newNotes,
 		ClosedAt:    ticket.ClosedAt,
-		DaysInWeek:  ticket.GetDaysInWeek(),
 		Priority:    ticket.Priority,
 		ParentId:    ticket.ParentId,
 		StartTime:   ticket.StartTime,
-		DueDate:     ticket.DueDate,
 	}
 
 	if _, err := c.UpdateTicket(ctx, updated); err != nil {
