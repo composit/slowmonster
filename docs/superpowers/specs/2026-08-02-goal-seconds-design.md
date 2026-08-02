@@ -119,8 +119,10 @@ Amount-metric lines keep `promptFloat` unchanged.
   accepted grammar and rejections (`""`, `1:75`, `-2h`, `abc`, `1:3:0`).
 - `run_test.go` / derive tests: unit expectations updated.
 - Invoice tests: `TimeHours` still hours from seconds totals.
-- Integration tests (`-tags integrationTest`) cover the seconds goal path
-  through create → run.
+- Existing integration tests (`-tags integrationTest`) exercise report CRUD
+  with opaque goal values and remain valid under seconds semantics; an
+  end-to-end create → run integration test pinning the seconds unit is a
+  recommended follow-up (none exists yet).
 - Gates: full test suite and `just lint` (golangci-lint + nilaway).
 
 ## 7. Deployment / compatibility
