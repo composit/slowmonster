@@ -292,3 +292,86 @@ func TestValidateFileRecurrence(t *testing.T) {
 		})
 	}
 }
+
+type childPriorityFixture struct {
+	parent   *api.Ticket
+	children []*api.Ticket
+}
+
+func newChildPriorityFixture() childPriorityFixture {
+	parentID := "00000000-0000-0000-0000-0000aaaaaaaa"
+	p1 := int64(1)
+	p99 := int64(99)
+
+	return childPriorityFixture{
+		parent: &api.Ticket{Id: parentID, Description: "parent ticket"},
+		children: []*api.Ticket{
+			{
+				Id:          "00000000-0000-0000-0000-0000bbbbbbbb",
+				Description: "prioritized child",
+				Priority:    &p1,
+				ParentId:    &parentID,
+			},
+			{
+				Id:          "00000000-0000-0000-0000-0000cccccccc",
+				Description: "someday - learn sailing",
+				Priority:    &p99,
+				ParentId:    &parentID,
+			},
+			{
+				Id:          "00000000-0000-0000-0000-0000dddddddd",
+				Description: "unprioritized child",
+				ParentId:    &parentID,
+			},
+		},
+	}
+}
+
+func TestMarshalFileTicketChildPriorities(t *testing.T) {
+	t.Parallel()
+
+	loc := time.UTC
+	fix := newChildPriorityFixture()
+
+	out, err := MarshalFileTicket(fix.parent, fix.children, nil, nil, loc, nil)
+	if err != nil {
+		t.Fatalf("MarshalFileTicket: %v", err)
+	}
+
+	wantLines := []string{
+		"./bbbbbbbb/ticket.slowmo.yaml - p1 - prioritized child",
+		"./cccccccc/ticket.slowmo.yaml - p99 - someday - learn sailing",
+		"./dddddddd/ticket.slowmo.yaml - unprioritized child",
+	}
+
+	for _, want := range wantLines {
+		if !strings.Contains(string(out), want) {
+			t.Errorf("expected child entry %q in YAML output:\n%s", want, out)
+		}
+	}
+
+	// The marshaled output must still parse, and path extraction must be
+	// unaffected by the priority segment.
+	ft, err := ParseFileTicket(out, loc)
+	if err != nil {
+		t.Fatalf("ParseFileTicket: %v", err)
+	}
+
+	if len(ft.ChildTickets) != 3 {
+		t.Fatalf("expected 3 child entries, got %d: %v", len(ft.ChildTickets), ft.ChildTickets)
+	}
+
+	wantShortIDs := []string{"bbbbbbbb", "cccccccc", "dddddddd"}
+
+	for i, entry := range ft.ChildTickets {
+		path := ChildPathFromEntry(entry)
+
+		if !IsChildPath(path) {
+			t.Errorf("entry %q: extracted path %q is not a valid child path", entry, path)
+		}
+
+		if got := ShortIDFromChildPath(path); got != wantShortIDs[i] {
+			t.Errorf("entry %q: short ID = %q, want %q", entry, got, wantShortIDs[i])
+		}
+	}
+}
