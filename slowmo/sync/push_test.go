@@ -559,3 +559,102 @@ func TestPushSucceedsWhenPrioritiesPageWriteFails(t *testing.T) {
 		t.Fatalf("push must succeed even when the priorities page cannot be written: %v", err)
 	}
 }
+
+// TestPushPreservesServerOrder verifies that a push does not clear the
+// server-managed Order field on the ticket being pushed. Order is set via the
+// priorities page / reorder flow, not via the YAML file, so the push must
+// carry the server's current value forward rather than sending nil.
+func TestPushPreservesServerOrder(t *testing.T) {
+	t.Parallel()
+
+	baseDir := t.TempDir()
+
+	rootID := "019632ab-0000-7000-8000-00000000000c"
+	rootShort := ShortID(rootID)
+	rootDir := TicketDir(baseDir, rootShort)
+
+	if err := os.MkdirAll(rootDir, dirPerm); err != nil {
+		t.Fatal(err)
+	}
+
+	order := float64(2.5)
+	root := &api.Ticket{Id: rootID, Description: "root", Order: &order}
+	c := &mockPushClient{tickets: []*api.Ticket{root}}
+
+	rootYAML := "slowmo: true\ndescription: root\nnotes: ./notes.slowmo.md\nchild_tickets: []\n"
+	if err := os.WriteFile(TicketYAMLPath(rootDir), []byte(rootYAML), filePerm); err != nil {
+		t.Fatal(err)
+	}
+
+	state := &State{Tickets: map[string]TicketState{
+		rootShort: {FullID: rootID},
+	}}
+	if err := state.Save(baseDir); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := Push(t.Context(), c, TicketYAMLPath(rootDir), time.UTC, baseDir); err != nil {
+		t.Fatalf("Push returned error: %v", err)
+	}
+
+	if len(c.updated) == 0 {
+		t.Fatal("expected UpdateTicket to be called")
+	}
+
+	got := c.updated[0]
+	if got.Order == nil {
+		t.Fatal("expected Order to be non-nil; push clobbered the server-managed Order field")
+	}
+
+	if *got.Order != 2.5 {
+		t.Errorf("Order = %v, want 2.5", *got.Order)
+	}
+}
+
+// TestPushStillClearsEmptiedFields verifies that an empty start_time in the
+// YAML deliberately clears the server's StartTime value. The YAML file is the
+// source of truth for user-editable fields; only server-managed fields like
+// Order are carried over from the server.
+func TestPushStillClearsEmptiedFields(t *testing.T) {
+	t.Parallel()
+
+	baseDir := t.TempDir()
+
+	rootID := "019632ab-0000-7000-8000-00000000000d"
+	rootShort := ShortID(rootID)
+	rootDir := TicketDir(baseDir, rootShort)
+
+	if err := os.MkdirAll(rootDir, dirPerm); err != nil {
+		t.Fatal(err)
+	}
+
+	startTime := int64(1_000_000_000)
+	root := &api.Ticket{Id: rootID, Description: "root", StartTime: &startTime}
+	c := &mockPushClient{tickets: []*api.Ticket{root}}
+
+	// start_time is deliberately empty in the YAML — the user cleared it.
+	rootYAML := "slowmo: true\ndescription: root\nstart_time: \"\"\nnotes: ./notes.slowmo.md\nchild_tickets: []\n"
+	if err := os.WriteFile(TicketYAMLPath(rootDir), []byte(rootYAML), filePerm); err != nil {
+		t.Fatal(err)
+	}
+
+	state := &State{Tickets: map[string]TicketState{
+		rootShort: {FullID: rootID},
+	}}
+	if err := state.Save(baseDir); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := Push(t.Context(), c, TicketYAMLPath(rootDir), time.UTC, baseDir); err != nil {
+		t.Fatalf("Push returned error: %v", err)
+	}
+
+	if len(c.updated) == 0 {
+		t.Fatal("expected UpdateTicket to be called")
+	}
+
+	got := c.updated[0]
+	if got.StartTime != nil {
+		t.Errorf("StartTime = %v, want nil; an empty start_time in the YAML must clear the server value", *got.StartTime)
+	}
+}

@@ -142,7 +142,7 @@ func doPush(ctx context.Context, c PushClient, absPath string, loc *time.Locatio
 		return err
 	}
 
-	allTickets, err := checkServerState(ctx, c, fullID, shortID, state)
+	serverTicket, allTickets, err := checkServerState(ctx, c, fullID, shortID, state)
 	if err != nil {
 		return err
 	}
@@ -154,6 +154,10 @@ func doPush(ctx context.Context, c PushClient, absPath string, loc *time.Locatio
 
 	updated := FileTicketToAPI(&ft, fullID, parentFullID, loc)
 	updated.Notes = string(notesContent)
+
+	// Order is managed via the priorities page / reorder, not the YAML file;
+	// carry the server's value so a push doesn't clear it.
+	updated.Order = serverTicket.Order
 
 	if _, err := c.UpdateTicket(ctx, updated); err != nil {
 		return fmt.Errorf("updating ticket: %w", err)
@@ -196,10 +200,11 @@ func loadLocalTicket(absPath, ticketDir string, loc *time.Location) (FileTicket,
 
 // checkServerState fetches all tickets and verifies the target ticket still
 // exists and has not been modified on the server since the last pull.
-func checkServerState(ctx context.Context, c PushClient, fullID, shortID string, state *State) ([]*api.Ticket, error) {
+// It returns the matched server ticket alongside the full ticket list.
+func checkServerState(ctx context.Context, c PushClient, fullID, shortID string, state *State) (*api.Ticket, []*api.Ticket, error) {
 	allTickets, err := c.GetTickets(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("fetching tickets: %w", err)
+		return nil, nil, fmt.Errorf("fetching tickets: %w", err)
 	}
 
 	var serverTicket *api.Ticket
@@ -213,15 +218,15 @@ func checkServerState(ctx context.Context, c PushClient, fullID, shortID string,
 	}
 
 	if serverTicket == nil {
-		return nil, fmt.Errorf("ticket %s %w", shortID, ErrTicketGone)
+		return nil, nil, fmt.Errorf("ticket %s %w", shortID, ErrTicketGone)
 	}
 
 	storedState, ok := state.Tickets[shortID]
 	if ok && serverTicket.GetUpdatedAt() > storedState.UpdatedAt {
-		return nil, fmt.Errorf("ticket %s %w", shortID, ErrTicketConflict)
+		return nil, nil, fmt.Errorf("ticket %s %w", shortID, ErrTicketConflict)
 	}
 
-	return allTickets, nil
+	return serverTicket, allTickets, nil
 }
 
 // resolveParentFullID maps the parent directory's short ID to a full ticket ID.
