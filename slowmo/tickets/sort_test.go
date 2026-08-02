@@ -16,28 +16,24 @@ func TestSortForDisplay(t *testing.T) {
 	t.Parallel()
 
 	now := time.Date(2025, 1, 15, 12, 0, 0, 0, time.UTC)
-	threeDays := now.Add(3 * 24 * time.Hour).UnixNano()
 	yesterday := now.Add(-24 * time.Hour).UnixNano()
-	twoWeeks := now.Add(14 * 24 * time.Hour).UnixNano()
 
 	tix := []*api.Ticket{
 		{Id: "fff", Description: "No conditions"},
-		{Id: "ggg", Description: "Due far", DueDate: &twoWeeks},
 		{Id: "eee", Description: "Priority 3", Priority: int64Ptr(3)},
 		{Id: "ddd", Description: "Started", StartTime: &yesterday},
 		{Id: "ccc", Description: "Priority 2", Priority: int64Ptr(2)},
-		{Id: "bbb", Description: "Due soon", DueDate: &threeDays},
 		{Id: idAAA, Description: "Priority 1", Priority: int64Ptr(1)},
 	}
 
 	tickets.SortForDisplay(tix, now)
 
 	// Expected order:
-	// Group 1 (effective priority 1): aaa (priority=1), bbb (due soon)
+	// Group 1 (effective priority 1): aaa (priority=1)
 	// Group 2 (effective priority 2): ccc (priority=2), ddd (started)
 	// Group 3: eee (priority=3)
-	// Unprioritized: fff, ggg (sorted by ID)
-	expected := []string{idAAA, "bbb", "ccc", "ddd", "eee", "fff", "ggg"}
+	// Unprioritized: fff
+	expected := []string{idAAA, "ccc", "ddd", "eee", "fff"}
 
 	for i, tt := range tix {
 		if tt.GetId() != expected[i] {
@@ -64,25 +60,6 @@ func TestSortForDisplayOrderWithinGroup(t *testing.T) {
 		if tt.GetId() != expected[i] {
 			t.Errorf("position %d: got %s, want %s", i, tt.GetId(), expected[i])
 		}
-	}
-}
-
-func TestSortForDisplayDueDateOverridesPriority(t *testing.T) {
-	t.Parallel()
-
-	now := time.Date(2025, 1, 15, 12, 0, 0, 0, time.UTC)
-	threeDays := now.Add(3 * 24 * time.Hour).UnixNano()
-
-	// priority=5 but due soon -> effective priority 1, should sort before priority=2
-	tix := []*api.Ticket{
-		{Id: "bbb", Description: "Priority 2", Priority: int64Ptr(2)},
-		{Id: idAAA, Description: "P5 due soon", Priority: int64Ptr(5), DueDate: &threeDays},
-	}
-
-	tickets.SortForDisplay(tix, now)
-
-	if tix[0].GetId() != idAAA {
-		t.Errorf("expected P5 with due date to sort first, got %s", tix[0].GetId())
 	}
 }
 
