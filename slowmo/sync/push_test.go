@@ -16,6 +16,11 @@ import (
 const (
 	fullIDA = "00000000-0000-0000-0000-0000aaaaaaaa"
 	fullIDB = "00000000-0000-0000-0000-0000bbbbbbbb"
+
+	// childChangesParentID / childChangesChildID are the UUIDs used across the
+	// TestPushChildChanges* group (short IDs "00000001" and "22316514").
+	childChangesParentID = "019632ab-0000-7000-8000-000000000001"
+	childChangesChildID  = "019632ab-0000-7000-8000-000022316514"
 )
 
 // rootTicketYAML is a minimal on-disk ticket file for a root ticket named "root".
@@ -87,9 +92,9 @@ func (m *mockPushClient) RunReports(context.Context) ([]*api.ExecutedReport, err
 func TestPushChildChangesClosedChildNotResurrected(t *testing.T) {
 	t.Parallel()
 
-	parentID := "019632ab-0000-7000-8000-000000000001"
+	parentID := childChangesParentID
 	closedID := "019632ab-0000-7000-8000-00005a232911" // short ID 5a232911
-	openID := "019632ab-0000-7000-8000-000022316514"   // short ID 22316514
+	openID := childChangesChildID                      // short ID 22316514
 
 	closedAt := int64(1000)
 	openOrder := float64(1)
@@ -659,5 +664,211 @@ func TestPushStillClearsEmptiedFields(t *testing.T) {
 	got := c.updated[0]
 	if got.StartTime != nil {
 		t.Errorf("StartTime = %v, want nil; an empty start_time in the YAML must clear the server value", got.GetStartTime())
+	}
+}
+
+// TestPushChildChangesCreatesChildWithPriority: a plain-text entry with a
+// "p<N> - " prefix creates the child with that priority and the prefix
+// stripped from the description.
+func TestPushChildChangesCreatesChildWithPriority(t *testing.T) {
+	t.Parallel()
+
+	allTickets := []*api.Ticket{{Id: childChangesParentID, Description: "parent"}}
+	state := &State{Tickets: map[string]TicketState{}}
+
+	ft := &FileTicket{
+		ChildTickets: []string{
+			"p2 - write the quarterly report",
+			"buy milk",
+		},
+	}
+
+	c := &mockPushClient{tickets: allTickets}
+
+	if err := pushChildChanges(t.Context(), c, ft, childChangesParentID, allTickets, state, time.UTC); err != nil {
+		t.Fatalf("pushChildChanges: %v", err)
+	}
+
+	if len(c.created) != 2 {
+		t.Fatalf("got %d created tickets, want 2", len(c.created))
+	}
+
+	first := c.created[0]
+	if first.GetDescription() != "write the quarterly report" {
+		t.Errorf("description: got %q, want %q (prefix stripped)", first.GetDescription(), "write the quarterly report")
+	}
+
+	if first.Priority == nil || first.GetPriority() != 2 {
+		t.Errorf("priority: got %v, want 2", first.Priority)
+	}
+
+	second := c.created[1]
+	if second.GetDescription() != "buy milk" {
+		t.Errorf("description: got %q, want %q", second.GetDescription(), "buy milk")
+	}
+
+	if second.Priority != nil {
+		t.Errorf("priority: got %d, want nil", second.GetPriority())
+	}
+}
+
+// TestPushChildChangesUpdatesExistingChildPriority: editing the p<N> segment
+// of a path-format entry updates that child's priority on the server.
+func TestPushChildChangesUpdatesExistingChildPriority(t *testing.T) {
+	t.Parallel()
+
+	order := float64(1)
+	oldPriority := int64(3)
+	updatedAt := int64(100)
+
+	parentID := childChangesParentID
+	childID := childChangesChildID // short ID 22316514
+
+	allTickets := []*api.Ticket{
+		{Id: parentID, Description: "parent"},
+		{Id: childID, Description: "open child", ParentId: &parentID, Order: &order, Priority: &oldPriority, UpdatedAt: updatedAt},
+	}
+
+	state := &State{Tickets: map[string]TicketState{
+		"22316514": {FullID: childID, UpdatedAt: updatedAt},
+	}}
+
+	ft := &FileTicket{
+		ChildTickets: []string{
+			"./22316514/ticket.slowmo.yaml - p1 - open child",
+		},
+	}
+
+	c := &mockPushClient{tickets: allTickets}
+
+	if err := pushChildChanges(t.Context(), c, ft, parentID, allTickets, state, time.UTC); err != nil {
+		t.Fatalf("pushChildChanges: %v", err)
+	}
+
+	if len(c.updated) != 1 {
+		t.Fatalf("got %d updates, want 1", len(c.updated))
+	}
+
+	if got := c.updated[0]; got.Priority == nil || got.GetPriority() != 1 {
+		t.Errorf("priority: got %v, want 1", got.Priority)
+	}
+}
+
+// TestPushChildChangesClearsPriorityWhenSegmentRemoved: a path entry present
+// without a p<N> segment clears the child's priority.
+func TestPushChildChangesClearsPriorityWhenSegmentRemoved(t *testing.T) {
+	t.Parallel()
+
+	parentID := childChangesParentID
+	childID := childChangesChildID
+
+	order := float64(1)
+	oldPriority := int64(3)
+	updatedAt := int64(100)
+
+	allTickets := []*api.Ticket{
+		{Id: parentID, Description: "parent"},
+		{Id: childID, Description: "open child", ParentId: &parentID, Order: &order, Priority: &oldPriority, UpdatedAt: updatedAt},
+	}
+
+	state := &State{Tickets: map[string]TicketState{
+		"22316514": {FullID: childID, UpdatedAt: updatedAt},
+	}}
+
+	ft := &FileTicket{
+		ChildTickets: []string{
+			"./22316514/ticket.slowmo.yaml - open child",
+		},
+	}
+
+	c := &mockPushClient{tickets: allTickets}
+
+	if err := pushChildChanges(t.Context(), c, ft, parentID, allTickets, state, time.UTC); err != nil {
+		t.Fatalf("pushChildChanges: %v", err)
+	}
+
+	if len(c.updated) != 1 {
+		t.Fatalf("got %d updates, want 1", len(c.updated))
+	}
+
+	if got := c.updated[0]; got.Priority != nil {
+		t.Errorf("priority: got %d, want nil (cleared)", got.GetPriority())
+	}
+}
+
+// TestPushChildChangesRoundTripIsNoOp: pushing entries exactly as marshaled
+// (path - p<N> - description, in server order) sends no child RPCs at all.
+func TestPushChildChangesRoundTripIsNoOp(t *testing.T) {
+	t.Parallel()
+
+	parentID := childChangesParentID
+	childID := childChangesChildID
+
+	order := float64(1)
+	priority := int64(3)
+	updatedAt := int64(100)
+
+	allTickets := []*api.Ticket{
+		{Id: parentID, Description: "parent"},
+		{Id: childID, Description: "open child", ParentId: &parentID, Order: &order, Priority: &priority, UpdatedAt: updatedAt},
+	}
+
+	state := &State{Tickets: map[string]TicketState{
+		"22316514": {FullID: childID, UpdatedAt: updatedAt},
+	}}
+
+	ft := &FileTicket{
+		ChildTickets: []string{
+			"./22316514/ticket.slowmo.yaml - p3 - open child",
+		},
+	}
+
+	c := &mockPushClient{tickets: allTickets}
+
+	if err := pushChildChanges(t.Context(), c, ft, parentID, allTickets, state, time.UTC); err != nil {
+		t.Fatalf("pushChildChanges: %v", err)
+	}
+
+	if len(c.updated) != 0 || len(c.created) != 0 {
+		t.Errorf("round-trip must be a no-op: %d updates, %d creates", len(c.updated), len(c.created))
+	}
+}
+
+// TestPushChildChangesSkipsStalePriority: when the child moved on the server
+// since the last pull, its priority change is skipped (the stale parent file
+// must not revert a priority set via the child file, priorities.md, or MCP).
+func TestPushChildChangesSkipsStalePriority(t *testing.T) {
+	t.Parallel()
+
+	parentID := childChangesParentID
+	childID := childChangesChildID
+
+	order := float64(1)
+	serverPriority := int64(5)
+
+	allTickets := []*api.Ticket{
+		{Id: parentID, Description: "parent"},
+		// Server updated_at (200) is newer than the state's record (100).
+		{Id: childID, Description: "open child", ParentId: &parentID, Order: &order, Priority: &serverPriority, UpdatedAt: 200},
+	}
+
+	state := &State{Tickets: map[string]TicketState{
+		"22316514": {FullID: childID, UpdatedAt: 100},
+	}}
+
+	ft := &FileTicket{
+		ChildTickets: []string{
+			"./22316514/ticket.slowmo.yaml - p1 - open child",
+		},
+	}
+
+	c := &mockPushClient{tickets: allTickets}
+
+	if err := pushChildChanges(t.Context(), c, ft, parentID, allTickets, state, time.UTC); err != nil {
+		t.Fatalf("pushChildChanges: %v", err)
+	}
+
+	if len(c.updated) != 0 {
+		t.Errorf("stale child priority must be skipped, got %d updates: %+v", len(c.updated), c.updated)
 	}
 }

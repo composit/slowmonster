@@ -475,35 +475,39 @@ func pushChildChanges(ctx context.Context, c PushClient, ft *FileTicket, ticketI
 	serverChildren := filterOpenAPI(allServerChildren)
 	existingChildren := tickets.APIChildrenToInfo(serverChildren)
 
-	entries := buildChildEntries(ctx, ft, allChildren, state)
+	entries, priorities := buildChildEntries(ctx, ft, allChildren, state)
 
 	// Compute ordering and identify new children.
 	items, newDescs := tickets.BuildOrderedItems(entries, existingChildren)
 	results := tickets.CalculateOrderValues(items)
 
-	// Apply order changes to existing children.
+	// Apply order and priority changes to existing children.
 	childByID := make(map[string]*api.Ticket, len(serverChildren))
 	for _, ch := range serverChildren {
 		childByID[ch.GetId()] = ch
 	}
 
-	if err := tickets.ApplyOrderUpdates(ctx, c, results, childByID, nil); err != nil {
+	dropStalePriorities(ctx, priorities, childByID, state)
+
+	if err := tickets.ApplyOrderUpdates(ctx, c, results, childByID, priorities); err != nil {
 		return fmt.Errorf("updating child order: %w", err)
 	}
 
 	// Create new child tickets with computed order values.
 	for i, r := range results {
-		desc, isNew := newDescs[i]
+		entry, isNew := newDescs[i]
 		if !isNew {
 			continue
 		}
 
 		order := r.NewOrder
+		desc, priority := ParseNewChildEntry(entry)
 
 		t := &api.Ticket{
 			Description: desc,
 			ParentId:    &ticketID,
 			Order:       &order,
+			Priority:    priority,
 		}
 
 		if _, err := c.CreateTicket(ctx, t); err != nil {
@@ -517,11 +521,17 @@ func pushChildChanges(ctx context.Context, c PushClient, ft *FileTicket, ticketI
 }
 
 // buildChildEntries converts child_tickets entries into the "shortID: description"
-// format that BuildOrderedItems expects. File-path entries (e.g.
-// "./abcd1234/ticket.slowmo.yaml - Do something") are resolved to their server
-// description; plain-text entries are kept as-is (new child descriptions).
-func buildChildEntries(ctx context.Context, ft *FileTicket, allChildren []tickets.ChildInfo, state *State) []string {
+// format that BuildOrderedItems expects, and collects the desired priority per
+// child full ID parsed from each path entry (nil = the p<N> segment was absent,
+// meaning clear). File-path entries (e.g.
+// "./abcd1234/ticket.slowmo.yaml - p2 - Do something") are resolved to their
+// server description; plain-text entries are kept as-is (new child
+// descriptions, parsed by ParseNewChildEntry at creation time).
+//
+//nolint:gocritic // unnamedResult: (entries, priorities) result types are self-evident
+func buildChildEntries(ctx context.Context, ft *FileTicket, allChildren []tickets.ChildInfo, state *State) ([]string, map[string]*int64) {
 	entries := make([]string, 0, len(ft.ChildTickets))
+	priorities := make(map[string]*int64)
 
 	for _, entry := range ft.ChildTickets {
 		path := ChildPathFromEntry(entry)
@@ -540,10 +550,34 @@ func buildChildEntries(ctx context.Context, ft *FileTicket, allChildren []ticket
 			continue
 		}
 
+		priorities[childFullID] = ChildEntryPriority(entry)
 		entries = append(entries, fmt.Sprintf("%s: %s", childShortID, childDescription(allChildren, childFullID)))
 	}
 
-	return entries
+	return entries, priorities
+}
+
+// dropStalePriorities removes priority changes for children whose server
+// updated_at has moved since the last pull. The parent-level conflict check
+// cannot catch these: a child's priority change does not bump the parent's
+// updated_at, so a stale parent file could silently revert a priority set via
+// the child's own file, priorities.md, or MCP. Skipped changes are applied on
+// the next pull-then-push cycle.
+func dropStalePriorities(ctx context.Context, priorities map[string]*int64, childByID map[string]*api.Ticket, state *State) {
+	for fullID := range priorities {
+		child, ok := childByID[fullID]
+		if !ok {
+			delete(priorities, fullID)
+
+			continue
+		}
+
+		st, ok := state.Tickets[ShortID(fullID)]
+		if ok && child.GetUpdatedAt() > st.UpdatedAt {
+			slog.WarnContext(ctx, "child updated on server since last pull; skipping priority change", "shortID", ShortID(fullID))
+			delete(priorities, fullID)
+		}
+	}
 }
 
 func childDescription(allChildren []tickets.ChildInfo, childFullID string) string {
