@@ -220,14 +220,14 @@ type GetTicketOutput struct {
 
 // CreateTicketInput is the input for create_ticket.
 type CreateTicketInput struct {
-	Priority        *int64  `json:"priority,omitempty"`
-	RecurrenceCount *int64  `json:"recurrence_count,omitempty"`
-	Description     string  `json:"description"`
-	ParentID        string  `json:"parent_id,omitempty"`
-	StartTime       string  `json:"start_time,omitempty"`
-	Notes           string  `json:"notes,omitempty"`
-	RecurrenceUnit  string  `json:"recurrence_unit,omitempty"`
-	StartTimeAnchor string  `json:"start_time_anchor,omitempty"`
+	Priority        *int64 `json:"priority,omitempty"`
+	RecurrenceCount *int64 `json:"recurrence_count,omitempty"`
+	Description     string `json:"description"`
+	ParentID        string `json:"parent_id,omitempty"`
+	StartTime       string `json:"start_time,omitempty"`
+	Notes           string `json:"notes,omitempty"`
+	RecurrenceUnit  string `json:"recurrence_unit,omitempty"`
+	StartTimeAnchor string `json:"start_time_anchor,omitempty"`
 }
 
 // CreateTicketOutput is the output for create_ticket.

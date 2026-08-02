@@ -133,7 +133,7 @@ func TestAToTicket(t *testing.T) { //nolint:funlen // table-driven test
 	}
 }
 
-//nolint:gocognit,gocyclo,cyclop,funlen // sequential field-by-field assertions; splitting adds no clarity
+//nolint:gocyclo,cyclop,funlen // sequential field-by-field assertions; splitting adds no clarity
 func assertTicketFieldsMatch(t *testing.T, result, expected *tickets.Ticket) {
 	t.Helper()
 
@@ -340,7 +340,7 @@ func TestTicketToA(t *testing.T) { //nolint:funlen // table-driven test
 	}
 }
 
-//nolint:gocognit,gocyclo,cyclop,funlen // sequential field-by-field assertions; splitting adds no clarity
+//nolint:gocyclo,cyclop,funlen // sequential field-by-field assertions; splitting adds no clarity
 func assertTicketToAFieldsMatch(t *testing.T, result, expected *Ticket) {
 	t.Helper()
 
