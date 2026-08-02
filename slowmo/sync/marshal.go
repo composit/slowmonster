@@ -28,13 +28,11 @@ const (
 // Validation errors returned by ParseFileTicket / validateFileTicket.
 var (
 	ErrEmptyDescription      = errors.New("description must not be empty")
-	ErrDaysInWeekRange       = errors.New("days_in_week must be between 0 and 7")
-	ErrDueDateBeforeStart    = errors.New("due_date must be strictly after start_time")
 	ErrEmptyChildTicket      = errors.New("child ticket entries must not be empty")
 	ErrRecurrencePairing     = errors.New("recurrence_count and recurrence_unit must be set together")
 	ErrRecurrenceCountMin    = errors.New("recurrence_count must be at least 1")
 	ErrRecurrenceUnitInvalid = errors.New("recurrence_unit must be one of: day, week, month, year")
-	ErrRecurrenceNeedsAnchor = errors.New("a recurring ticket requires start_time or due_date")
+	ErrRecurrenceNeedsAnchor = errors.New("a recurring ticket requires start_time")
 )
 
 // FileTicket is the YAML representation of a ticket stored on the filesystem.
@@ -57,8 +55,6 @@ type FileTicket struct { //nolint:govet // fieldalignment: declaration order is 
 	Times           []tickets.EditableTime   `yaml:"times"`
 	Amounts         []tickets.EditableAmount `yaml:"amounts"`
 	StartTime       string                   `yaml:"start_time"`
-	DueDate         string                   `yaml:"due_date"`
-	DaysInWeek      float32                  `yaml:"days_in_week"`
 	SyncErrors      []string                 `yaml:"sync_errors,omitempty"`
 }
 
@@ -119,7 +115,6 @@ func resolveNowFields(ft *FileTicket, loc *time.Location) {
 	}
 
 	resolve(&ft.StartTime)
-	resolve(&ft.DueDate)
 	resolve(&ft.ClosedAt)
 	resolve(&ft.CompletedAt)
 
@@ -139,7 +134,6 @@ func FileTicketToAPI(ft *FileTicket, fullID string, parentFullID *string, loc *t
 		Id:          fullID,
 		Description: ft.Description,
 		Priority:    ft.Priority,
-		DaysInWeek:  float64(ft.DaysInWeek),
 		ParentId:    parentFullID,
 	}
 
@@ -156,7 +150,6 @@ func FileTicketToAPI(ft *FileTicket, fullID string, parentFullID *string, loc *t
 	}
 
 	setOptionalNanos(ft.StartTime, &t.StartTime)
-	setOptionalNanos(ft.DueDate, &t.DueDate)
 	setOptionalNanos(ft.ClosedAt, &t.ClosedAt)
 	setOptionalNanos(ft.CompletedAt, &t.CompletedAt)
 
@@ -180,9 +173,7 @@ func apiToFileTicket(t *api.Ticket, loc *time.Location) FileTicket {
 		Description:     internal.Description,
 		Notes:           "./notes.slowmo.md",
 		Priority:        internal.Priority,
-		DaysInWeek:      internal.DaysInWeek,
 		StartTime:       tickets.OptionalTimeStr(internal.StartTime, loc),
-		DueDate:         tickets.OptionalTimeStr(internal.DueDate, loc),
 		ClosedAt:        tickets.OptionalTimeStr(internal.ClosedAt, loc),
 		CompletedAt:     tickets.OptionalTimeStr(internal.CompletedAt, loc),
 		RecurrenceCount: internal.RecurrenceCount,
@@ -265,10 +256,6 @@ func validateFileTicket(ft *FileTicket, loc *time.Location) error {
 		return ErrEmptyDescription
 	}
 
-	if ft.DaysInWeek < 0 || ft.DaysInWeek > 7 {
-		return ErrDaysInWeekRange
-	}
-
 	if err := validateFileTicketTimes(ft, loc); err != nil {
 		return err
 	}
@@ -286,7 +273,6 @@ func validateFileTicketTimes(ft *FileTicket, loc *time.Location) error {
 		name  string
 	}{
 		{ft.StartTime, "start_time"},
-		{ft.DueDate, "due_date"},
 		{ft.ClosedAt, "closed_at"},
 		{ft.CompletedAt, "completed_at"},
 	}
@@ -299,24 +285,6 @@ func validateFileTicketTimes(ft *FileTicket, loc *time.Location) error {
 		if _, err := time.ParseInLocation(display.EditFormat, f.value, loc); err != nil {
 			return fmt.Errorf("invalid %s %q: %w", f.name, f.value, err)
 		}
-	}
-
-	if ft.StartTime == "" || ft.DueDate == "" {
-		return nil
-	}
-
-	st, err := time.ParseInLocation(display.EditFormat, ft.StartTime, loc)
-	if err != nil {
-		return fmt.Errorf("invalid start_time %q: %w", ft.StartTime, err)
-	}
-
-	dd, err := time.ParseInLocation(display.EditFormat, ft.DueDate, loc)
-	if err != nil {
-		return fmt.Errorf("invalid due_date %q: %w", ft.DueDate, err)
-	}
-
-	if !dd.After(st) {
-		return ErrDueDateBeforeStart
 	}
 
 	return nil
@@ -354,7 +322,7 @@ func validateFileRecurrence(ft *FileTicket) error {
 		return ErrRecurrenceUnitInvalid
 	}
 
-	if ft.StartTime == "" && ft.DueDate == "" {
+	if ft.StartTime == "" {
 		return ErrRecurrenceNeedsAnchor
 	}
 
