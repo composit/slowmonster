@@ -53,8 +53,6 @@
   <div class="ticket-meta">
     {{if .Ticket.Priority}}<span class="badge priority">Priority {{.Ticket.Priority}}</span>{{end}}
     {{if .Ticket.StartTime}}<span class="badge">Starts {{formatDate .Ticket.StartTime}}</span>{{end}}
-    {{if .Ticket.DueDate}}<span class="badge due">Due {{formatDate .Ticket.DueDate}}</span>{{end}}
-    {{if gt .Ticket.DaysInWeek 0.0}}<span class="badge">{{printf "%.1f" .Ticket.DaysInWeek}} days/week</span>{{end}}
   </div>
 
   {{template "ticket_notes" .}}

@@ -299,19 +299,11 @@ func applyTicketFormValues(w http.ResponseWriter, r *http.Request, ticket *ticke
 	ticket.Description = r.FormValue("description")
 	ticket.Notes = r.FormValue("notes")
 	ticket.StartTime = parseFormDateTime(r.FormValue("start_time"), loc)
-	ticket.DueDate = parseFormDateTime(r.FormValue("due_date"), loc)
 
 	if priStr := r.FormValue("priority"); priStr != "" {
 		var pri int64
 		if _, scanErr := fmt.Sscanf(priStr, "%d", &pri); scanErr == nil {
 			ticket.Priority = &pri
-		}
-	}
-
-	if daysStr := r.FormValue("days_in_week"); daysStr != "" {
-		var days float32
-		if _, scanErr := fmt.Sscanf(daysStr, "%f", &days); scanErr == nil {
-			ticket.DaysInWeek = days
 		}
 	}
 

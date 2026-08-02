@@ -14,8 +14,6 @@
   --color-danger-hover: #e0463b;
   --color-success: #3ba55d;
   --color-badge: #1d2025;
-  --color-badge-due-bg: #3a2c00;
-  --color-badge-due-tx: #f5c451;
   --color-badge-priority-bg: #16263f;
   --color-badge-priority-tx: #7fb0ff;
   --color-running-bg: #103024;
@@ -218,7 +216,6 @@ main { max-width: var(--max-width); margin: 0 auto; padding: var(--s-4) var(--s-
   font-size: var(--fs-xs); font-weight: 600; background: var(--color-badge); color: var(--color-muted); white-space: nowrap;
 }
 .badge.priority { background: var(--color-badge-priority-bg); color: var(--color-badge-priority-tx); }
-.badge.due { background: var(--color-badge-due-bg); color: var(--color-badge-due-tx); }
 
 /* Ticket detail */
 .ticket-detail h1 {

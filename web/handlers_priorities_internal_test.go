@@ -114,7 +114,7 @@ func TestUnprioritizedTickets(t *testing.T) {
 	}
 }
 
-func TestSortPriorityRowsDueThenStartThenID(t *testing.T) {
+func TestSortPriorityRowsStartThenID(t *testing.T) {
 	t.Parallel()
 
 	id := func(b byte) uuid.UUID {
@@ -132,15 +132,15 @@ func TestSortPriorityRowsDueThenStartThenID(t *testing.T) {
 	}
 
 	rows := []priorityRow{
-		{Ticket: tickets.Ticket{ID: id(3), DueDate: timeAt(20)}},
-		{Ticket: tickets.Ticket{ID: id(1)}}, // no due date, no start time
-		{Ticket: tickets.Ticket{ID: id(2), DueDate: timeAt(10)}},
-		{Ticket: tickets.Ticket{ID: id(4), StartTime: timeAt(5)}},
+		{Ticket: tickets.Ticket{ID: id(3), StartTime: timeAt(20)}},
+		{Ticket: tickets.Ticket{ID: id(4)}}, // no start time — sorts last, after id 1 by ID
+		{Ticket: tickets.Ticket{ID: id(1)}}, // no start time — sorts last
+		{Ticket: tickets.Ticket{ID: id(2), StartTime: timeAt(10)}},
 	}
 
 	sortPriorityRows(rows)
 
-	wantOrder := []byte{2, 3, 4, 1}
+	wantOrder := []byte{2, 3, 1, 4}
 
 	for i, want := range wantOrder {
 		if rows[i].Ticket.ID[0] != want {

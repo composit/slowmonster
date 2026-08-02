@@ -220,16 +220,11 @@ func bucketByPriority(tix []tickets.Ticket, now time.Time) []priorityCount {
 }
 
 // sortPriorityRows orders rows for display within one priority bucket:
-// due_date asc (nil last), then start_time asc (nil last), then id asc.
-// `order` is intentionally ignored — it is per-parent and not comparable
-// across the tree.
+// start_time asc (nil last), then id asc. `order` is intentionally ignored —
+// it is per-parent and not comparable across the tree.
 func sortPriorityRows(rows []priorityRow) {
 	sort.SliceStable(rows, func(i, j int) bool {
 		ti, tj := rows[i].Ticket, rows[j].Ticket
-
-		if v := compareNilLast(ti.DueDate, tj.DueDate); v != 0 {
-			return v < 0
-		}
 
 		if v := compareNilLast(ti.StartTime, tj.StartTime); v != 0 {
 			return v < 0
