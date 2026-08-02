@@ -12,6 +12,7 @@ import (
 )
 
 // ReportLineDTO is the MCP-side shape of a report entry ("line").
+// Time-metric Goal is seconds (per day when style=average).
 type ReportLineDTO struct {
 	ID          string  `json:"id"`
 	TicketID    string  `json:"ticket_id"`
@@ -29,6 +30,7 @@ type ReportDTO struct {
 }
 
 // ExecutedLineDTO is one evaluated line in a run result.
+// Time-metric Goal and Value are seconds (per day when style=average).
 type ExecutedLineDTO struct {
 	TicketID          string  `json:"ticket_id"`
 	TicketDescription string  `json:"ticket_description"`
@@ -254,7 +256,7 @@ func registerReportTools(s *mcp.Server, getSession getSessionFunc) {
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "create_report",
-		Description: "Create a report. name must match ^[a-z0-9][a-z0-9-]*$. Each line: ticket_id, metric (time|amount), style (total|average), period_weeks (>0), goal. Time-metric goals are in seconds (2 hours → 7200); amount goals are plain quantities.",
+		Description: "Create a report. name must match ^[a-z0-9][a-z0-9-]*$. Each line: ticket_id, metric (time|amount), style (total|average), period_weeks (>0), goal. Time-metric goals are in seconds (2 hours → 7200; per day when style=average); amount goals are plain quantities.",
 	}, createReportHandler(getSession))
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -270,12 +272,12 @@ func registerReportTools(s *mcp.Server, getSession getSessionFunc) {
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "add_report_line",
-		Description: "Append a line to an existing report. metric (time|amount), style (total|average), period_weeks (>0). Time-metric goals are in seconds (2 hours → 7200); amount goals are plain quantities.",
+		Description: "Append a line to an existing report. metric (time|amount), style (total|average), period_weeks (>0). Time-metric goals are in seconds (2 hours → 7200; per day when style=average); amount goals are plain quantities.",
 	}, addReportLineHandler(getSession))
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "update_report_line",
-		Description: "Partial update of a report line by id. Only provided fields change. Time-metric goals are in seconds (2 hours → 7200).",
+		Description: "Partial update of a report line by id. Only provided fields change. Time-metric goals are in seconds (2 hours → 7200; per day when style=average).",
 	}, updateReportLineHandler(getSession))
 
 	mcp.AddTool(s, &mcp.Tool{
