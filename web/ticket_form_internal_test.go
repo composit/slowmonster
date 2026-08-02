@@ -11,9 +11,9 @@ import (
 )
 
 // TestTicketFormHasDateClearButtons ensures the edit form renders a Clear
-// button for each datetime-local input. datetime-local inputs are hard to
-// empty natively (especially on mobile pickers); without these buttons users
-// cannot reliably clear a start time or due date once set.
+// button for the datetime-local input. datetime-local inputs are hard to
+// empty natively (especially on mobile pickers); without this button users
+// cannot reliably clear a start time once set.
 func TestTicketFormHasDateClearButtons(t *testing.T) {
 	t.Parallel()
 
@@ -25,12 +25,12 @@ func TestTicketFormHasDateClearButtons(t *testing.T) {
 	now := time.Now()
 	h.render(w, r, "ticket_form.html", pageData{
 		Title:  "Edit Ticket",
-		Ticket: &tickets.Ticket{Description: "has dates", StartTime: &now, DueDate: &now},
+		Ticket: &tickets.Ticket{Description: "has dates", StartTime: &now},
 	})
 
 	body := w.Body.String()
 
-	for _, id := range []string{"start_time", "due_date"} {
+	for _, id := range []string{"start_time"} {
 		want := `document.getElementById('` + id + `').value=''`
 		if !strings.Contains(body, want) {
 			t.Errorf("ticket form must render a Clear button that empties #%s; want substring %q in body", id, want)

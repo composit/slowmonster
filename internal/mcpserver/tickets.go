@@ -24,34 +24,28 @@ type TicketDTO struct {
 	UpdatedAt       string   `json:"updated_at"`
 	ParentID        string   `json:"parent_id,omitempty"`
 	StartTime       string   `json:"start_time,omitempty"`
-	DueDate         string   `json:"due_date,omitempty"`
 	ID              string   `json:"id"`
 	CreatedAt       string   `json:"created_at"`
-	DueDateAnchor   string   `json:"due_date_anchor,omitempty"`
 	ClosedAt        string   `json:"closed_at,omitempty"`
 	CompletedAt     string   `json:"completed_at,omitempty"`
 	Description     string   `json:"description"`
 	RecurrenceUnit  string   `json:"recurrence_unit,omitempty"`
 	StartTimeAnchor string   `json:"start_time_anchor,omitempty"`
-	DaysInWeek      float64  `json:"days_in_week"`
 }
 
 func ticketToDTO(t *api.Ticket) TicketDTO {
 	d := TicketDTO{
 		ID:              t.GetId(),
 		Description:     t.GetDescription(),
-		DaysInWeek:      t.GetDaysInWeek(),
 		ParentID:        derefStringPtr(t.ParentId),
 		Notes:           t.GetNotes(),
 		CreatedAt:       formatUnixNano(t.GetCreatedAt()),
 		UpdatedAt:       formatUnixNano(t.GetUpdatedAt()),
 		ClosedAt:        formatUnixNano(derefInt64(t.ClosedAt)),
 		StartTime:       formatUnixNano(derefInt64(t.StartTime)),
-		DueDate:         formatUnixNano(derefInt64(t.DueDate)),
 		CompletedAt:     formatUnixNano(derefInt64(t.CompletedAt)),
 		RecurrenceUnit:  derefStringPtr(t.RecurrenceUnit),
 		StartTimeAnchor: formatUnixNano(derefInt64(t.StartTimeAnchor)),
-		DueDateAnchor:   formatUnixNano(derefInt64(t.DueDateAnchor)),
 	}
 	if t.Priority != nil {
 		v := t.GetPriority()
@@ -82,12 +76,10 @@ type TicketListItem struct {
 	Description string   `json:"description"`
 	ParentID    string   `json:"parent_id,omitempty"`
 	StartTime   string   `json:"start_time,omitempty"`
-	DueDate     string   `json:"due_date,omitempty"`
 	ClosedAt    string   `json:"closed_at,omitempty"`
 	CompletedAt string   `json:"completed_at,omitempty"`
 	CreatedAt   string   `json:"created_at"`
 	UpdatedAt   string   `json:"updated_at"`
-	DaysInWeek  float64  `json:"days_in_week"`
 }
 
 // ticketToListItem projects a ticket into the notes-free list shape, reusing
@@ -100,9 +92,7 @@ func ticketToListItem(t *api.Ticket) TicketListItem {
 		Description: d.Description,
 		Priority:    d.Priority,
 		ParentID:    d.ParentID,
-		DaysInWeek:  d.DaysInWeek,
 		StartTime:   d.StartTime,
-		DueDate:     d.DueDate,
 		Order:       d.Order,
 		ClosedAt:    d.ClosedAt,
 		CompletedAt: d.CompletedAt,
@@ -154,10 +144,6 @@ func formatTicketDetail(d *TicketDTO) string {
 
 	if d.StartTime != "" {
 		fmt.Fprintf(&b, "start_time: %s\n", d.StartTime)
-	}
-
-	if d.DueDate != "" {
-		fmt.Fprintf(&b, "due_date: %s\n", d.DueDate)
 	}
 
 	if d.CompletedAt != "" {
@@ -234,17 +220,14 @@ type GetTicketOutput struct {
 
 // CreateTicketInput is the input for create_ticket.
 type CreateTicketInput struct {
-	Priority        *int64  `json:"priority,omitempty"`
-	RecurrenceCount *int64  `json:"recurrence_count,omitempty"`
-	Description     string  `json:"description"`
-	ParentID        string  `json:"parent_id,omitempty"`
-	StartTime       string  `json:"start_time,omitempty"`
-	DueDate         string  `json:"due_date,omitempty"`
-	Notes           string  `json:"notes,omitempty"`
-	RecurrenceUnit  string  `json:"recurrence_unit,omitempty"`
-	StartTimeAnchor string  `json:"start_time_anchor,omitempty"`
-	DueDateAnchor   string  `json:"due_date_anchor,omitempty"`
-	DaysInWeek      float64 `json:"days_in_week,omitempty"`
+	Priority        *int64 `json:"priority,omitempty"`
+	RecurrenceCount *int64 `json:"recurrence_count,omitempty"`
+	Description     string `json:"description"`
+	ParentID        string `json:"parent_id,omitempty"`
+	StartTime       string `json:"start_time,omitempty"`
+	Notes           string `json:"notes,omitempty"`
+	RecurrenceUnit  string `json:"recurrence_unit,omitempty"`
+	StartTimeAnchor string `json:"start_time_anchor,omitempty"`
 }
 
 // CreateTicketOutput is the output for create_ticket.
@@ -259,9 +242,7 @@ type UpdateTicketInput struct {
 	Description     *string          `json:"description,omitempty"`
 	ParentID        Nullable[string] `json:"parent_id,omitzero"`
 	Priority        *int64           `json:"priority,omitempty"`
-	DaysInWeek      *float64         `json:"days_in_week,omitempty"`
 	StartTime       *string          `json:"start_time,omitempty"`
-	DueDate         *string          `json:"due_date,omitempty"`
 	Notes           *string          `json:"notes,omitempty"`
 	RecurrenceCount *int64           `json:"recurrence_count,omitempty"`
 	RecurrenceUnit  *string          `json:"recurrence_unit,omitempty"`
@@ -647,7 +628,6 @@ func buildTicketForCreate(in *CreateTicketInput) (*api.Ticket, error) {
 	t := &api.Ticket{
 		Description:     in.Description,
 		Notes:           in.Notes,
-		DaysInWeek:      in.DaysInWeek,
 		Priority:        in.Priority,
 		RecurrenceCount: in.RecurrenceCount,
 	}
@@ -666,9 +646,7 @@ func buildTicketForCreate(in *CreateTicketInput) (*api.Ticket, error) {
 		s   string
 	}{
 		{s: in.StartTime, out: &t.StartTime},
-		{s: in.DueDate, out: &t.DueDate},
 		{s: in.StartTimeAnchor, out: &t.StartTimeAnchor},
-		{s: in.DueDateAnchor, out: &t.DueDateAnchor},
 	} {
 		if p.s == "" {
 			continue
@@ -692,10 +670,6 @@ func mergeTicketUpdate(existing *api.Ticket, in *UpdateTicketInput) error {
 
 	if in.Notes != nil {
 		existing.Notes = *in.Notes
-	}
-
-	if in.DaysInWeek != nil {
-		existing.DaysInWeek = *in.DaysInWeek
 	}
 
 	if in.Priority != nil {
@@ -723,7 +697,7 @@ func mergeTicketUpdate(existing *api.Ticket, in *UpdateTicketInput) error {
 	return applyTicketTimeUpdates(existing, in)
 }
 
-// applyTicketTimeUpdates applies the start_time / due_date timestamp fields
+// applyTicketTimeUpdates applies the start_time timestamp field
 // from in onto existing. An explicit empty string clears the timestamp.
 func applyTicketTimeUpdates(existing *api.Ticket, in *UpdateTicketInput) error {
 	for _, p := range []struct {
@@ -731,7 +705,6 @@ func applyTicketTimeUpdates(existing *api.Ticket, in *UpdateTicketInput) error {
 		out **int64
 	}{
 		{in.StartTime, &existing.StartTime},
-		{in.DueDate, &existing.DueDate},
 	} {
 		if p.s == nil {
 			continue

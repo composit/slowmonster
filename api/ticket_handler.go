@@ -139,7 +139,6 @@ func aToTicket(a *Ticket) (*tickets.Ticket, error) {
 		ID:              id,
 		Description:     a.GetDescription(),
 		Notes:           a.GetNotes(),
-		DaysInWeek:      float32(a.GetDaysInWeek()),
 		Priority:        a.Priority,
 		ParentID:        parentID,
 		Order:           a.Order,
@@ -148,9 +147,7 @@ func aToTicket(a *Ticket) (*tickets.Ticket, error) {
 		ClosedAt:        nanoToTimePtr(a.ClosedAt),
 		CompletedAt:     nanoToTimePtr(a.CompletedAt),
 		StartTime:       nanoToTimePtr(a.StartTime),
-		DueDate:         nanoToTimePtr(a.DueDate),
 		StartTimeAnchor: nanoToTimePtr(a.StartTimeAnchor),
-		DueDateAnchor:   nanoToTimePtr(a.DueDateAnchor),
 	}
 
 	return t, nil
@@ -161,7 +158,6 @@ func ticketToA(t *tickets.Ticket) *Ticket {
 		Id:              t.ID.String(),
 		Description:     t.Description,
 		Notes:           t.Notes,
-		DaysInWeek:      float64(t.DaysInWeek),
 		Priority:        t.Priority,
 		CreatedAt:       t.CreatedAt.UnixNano(),
 		UpdatedAt:       t.UpdatedAt.UnixNano(),
@@ -190,19 +186,9 @@ func ticketToA(t *tickets.Ticket) *Ticket {
 		a.StartTime = &st
 	}
 
-	if t.DueDate != nil {
-		dd := t.DueDate.UnixNano()
-		a.DueDate = &dd
-	}
-
 	if t.StartTimeAnchor != nil {
 		sta := t.StartTimeAnchor.UnixNano()
 		a.StartTimeAnchor = &sta
-	}
-
-	if t.DueDateAnchor != nil {
-		dda := t.DueDateAnchor.UnixNano()
-		a.DueDateAnchor = &dda
 	}
 
 	return a

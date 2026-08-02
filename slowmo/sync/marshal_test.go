@@ -19,7 +19,6 @@ func TestResolveNowFields(t *testing.T) {
 	ft := FileTicket{
 		Description: "test",
 		StartTime:   "NOW",
-		DueDate:     "now",
 		ClosedAt:    "  Now  ",
 		CompletedAt: "2025-01-01 12:00:00",
 		Times: []tickets.EditableTime{
@@ -40,7 +39,6 @@ func TestResolveNowFields(t *testing.T) {
 		value string
 	}{
 		{"StartTime", ft.StartTime},
-		{"DueDate", ft.DueDate},
 		{"ClosedAt", ft.ClosedAt},
 		{"Times[0].StartedAt", ft.Times[0].StartedAt},
 		{"Times[0].EndedAt", ft.Times[0].EndedAt},
@@ -72,10 +70,8 @@ func TestParseFileTicketResolvesNow(t *testing.T) {
 	yaml := `
 description: test ticket
 start_time: NOW
-due_date: ""
 closed_at: ""
 completed_at: ""
-days_in_week: 5
 `
 
 	ft, err := ParseFileTicket([]byte(yaml), loc)
@@ -133,7 +129,7 @@ func TestMarshalFileTicketParent(t *testing.T) {
 func assertNoAnchorKeys(t *testing.T, out []byte) {
 	t.Helper()
 
-	for _, key := range []string{"start_time_anchor", "due_date_anchor"} {
+	for _, key := range []string{"start_time_anchor"} {
 		if strings.Contains(string(out), key) {
 			t.Errorf("anchor key %q leaked into YAML output:\n%s", key, string(out))
 		}

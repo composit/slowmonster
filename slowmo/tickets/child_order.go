@@ -333,12 +333,10 @@ func cloneTicketWithOrder(src *api.Ticket, order *float64) *api.Ticket {
 		Id:          src.GetId(),
 		Description: src.GetDescription(),
 		Notes:       src.GetNotes(),
-		DaysInWeek:  src.GetDaysInWeek(),
 		Priority:    src.Priority,
 		ParentId:    src.ParentId,
 		ClosedAt:    src.ClosedAt,
 		StartTime:   src.StartTime,
-		DueDate:     src.DueDate,
 		Order:       order,
 	}
 }

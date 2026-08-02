@@ -10,14 +10,15 @@ service TicketServ {
 }
 
 message Ticket {
+  reserved 4, 8, 17;
+  reserved "days_in_week", "due_date", "due_date_anchor";
+
   string id = 1;
   string description = 2;
   optional int64 closed_at = 3;
-  double days_in_week = 4;
   optional int64 priority = 5;
   optional string parent_id = 6;
   optional int64 start_time = 7;
-  optional int64 due_date = 8;
   string notes = 9;
   int64 created_at = 10;
   int64 updated_at = 11;
@@ -26,7 +27,6 @@ message Ticket {
   optional int64 recurrence_count = 14;
   optional string recurrence_unit = 15;
   optional int64 start_time_anchor = 16;
-  optional int64 due_date_anchor = 17;
 }
 
 message TicketQuery {

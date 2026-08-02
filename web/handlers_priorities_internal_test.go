@@ -18,19 +18,17 @@ func TestBucketByPriorityIgnoresUnprioritised(t *testing.T) {
 	now := time.Date(2026, 5, 5, 12, 0, 0, 0, time.UTC)
 
 	int64p := func(n int64) *int64 { return &n }
-	soon := now.Add(2 * 24 * time.Hour)
 
 	tix := []tickets.Ticket{
 		{ID: uuid.New(), Priority: int64p(1)},
 		{ID: uuid.New(), Priority: int64p(1)},
-		{ID: uuid.New(), DueDate: &soon}, // implicit P1
 		{ID: uuid.New(), Priority: int64p(3)},
 		{ID: uuid.New()}, // unprioritised, must not appear
 	}
 
 	got := bucketByPriority(tix, now)
 
-	wantP1, wantP3 := 3, 1
+	wantP1, wantP3 := 2, 1
 
 	var p1, p3 int
 
@@ -85,28 +83,25 @@ func TestUnprioritizedTickets(t *testing.T) {
 	now := time.Date(2026, 5, 5, 12, 0, 0, 0, time.UTC)
 
 	int64p := func(n int64) *int64 { return &n }
-	soon := now.Add(2 * 24 * time.Hour)
-	farFuture := now.Add(30 * 24 * time.Hour)
 	past := now.Add(-time.Hour)
 	future := now.Add(time.Hour)
 
 	noSignals := tickets.Ticket{ID: uuid.New()}
-	farDue := tickets.Ticket{ID: uuid.New(), DueDate: &farFuture}
+	noSignals2 := tickets.Ticket{ID: uuid.New()}
 	futureStart := tickets.Ticket{ID: uuid.New(), StartTime: &future}
 
 	tix := []tickets.Ticket{
 		{ID: uuid.New(), Priority: int64p(1)}, // explicit P1, excluded
-		{ID: uuid.New(), DueDate: &soon},      // implicit P1, excluded
 		{ID: uuid.New(), StartTime: &past},    // implicit P2, excluded
 		{ID: uuid.New(), Priority: int64p(7)}, // explicit P7, excluded
 		noSignals,
-		farDue,
+		noSignals2,
 		futureStart,
 	}
 
 	got := unprioritizedTickets(tix, now)
 
-	want := []uuid.UUID{noSignals.ID, farDue.ID, futureStart.ID}
+	want := []uuid.UUID{noSignals.ID, noSignals2.ID, futureStart.ID}
 
 	if len(got) != len(want) {
 		t.Fatalf("got %d tickets, want %d", len(got), len(want))
@@ -119,7 +114,7 @@ func TestUnprioritizedTickets(t *testing.T) {
 	}
 }
 
-func TestSortPriorityRowsDueThenStartThenID(t *testing.T) {
+func TestSortPriorityRowsStartThenID(t *testing.T) {
 	t.Parallel()
 
 	id := func(b byte) uuid.UUID {
@@ -137,15 +132,15 @@ func TestSortPriorityRowsDueThenStartThenID(t *testing.T) {
 	}
 
 	rows := []priorityRow{
-		{Ticket: tickets.Ticket{ID: id(3), DueDate: timeAt(20)}},
-		{Ticket: tickets.Ticket{ID: id(1)}}, // no due date, no start time
-		{Ticket: tickets.Ticket{ID: id(2), DueDate: timeAt(10)}},
-		{Ticket: tickets.Ticket{ID: id(4), StartTime: timeAt(5)}},
+		{Ticket: tickets.Ticket{ID: id(3), StartTime: timeAt(20)}},
+		{Ticket: tickets.Ticket{ID: id(4)}}, // no start time — sorts last, after id 1 by ID
+		{Ticket: tickets.Ticket{ID: id(1)}}, // no start time — sorts last
+		{Ticket: tickets.Ticket{ID: id(2), StartTime: timeAt(10)}},
 	}
 
 	sortPriorityRows(rows)
 
-	wantOrder := []byte{2, 3, 4, 1}
+	wantOrder := []byte{2, 3, 1, 4}
 
 	for i, want := range wantOrder {
 		if rows[i].Ticket.ID[0] != want {

@@ -146,12 +146,10 @@ func (h *handlers) unprioritizedPage(w http.ResponseWriter, r *http.Request) {
 // matchingPriorityTickets returns the open tickets whose effective priority
 // equals level.
 func matchingPriorityTickets(open []tickets.Ticket, level int64, now time.Time) []tickets.Ticket {
-	oneWeek := now.Add(7 * 24 * time.Hour)
-
 	matches := make([]tickets.Ticket, 0)
 
 	for i := range open {
-		p, has := tickets.EffectivePriority(&open[i], now, oneWeek)
+		p, has := tickets.EffectivePriority(&open[i], now)
 		if has && p == level {
 			matches = append(matches, open[i])
 		}
@@ -163,12 +161,10 @@ func matchingPriorityTickets(open []tickets.Ticket, level int64, now time.Time) 
 // unprioritizedTickets returns the open tickets with no effective priority —
 // the complement of matchingPriorityTickets across all levels.
 func unprioritizedTickets(open []tickets.Ticket, now time.Time) []tickets.Ticket {
-	oneWeek := now.Add(7 * 24 * time.Hour)
-
 	matches := make([]tickets.Ticket, 0)
 
 	for i := range open {
-		if _, has := tickets.EffectivePriority(&open[i], now, oneWeek); !has {
+		if _, has := tickets.EffectivePriority(&open[i], now); !has {
 			matches = append(matches, open[i])
 		}
 	}
@@ -200,12 +196,10 @@ func buildPriorityRows(matches []tickets.Ticket, ancestorsByID map[uuid.UUID][]t
 // non-empty buckets sorted by level ascending. Tickets with no effective
 // priority are dropped.
 func bucketByPriority(tix []tickets.Ticket, now time.Time) []priorityCount {
-	oneWeek := now.Add(7 * 24 * time.Hour)
-
 	counts := make(map[int64]int)
 
 	for i := range tix {
-		p, has := tickets.EffectivePriority(&tix[i], now, oneWeek)
+		p, has := tickets.EffectivePriority(&tix[i], now)
 		if !has {
 			continue
 		}
@@ -226,16 +220,11 @@ func bucketByPriority(tix []tickets.Ticket, now time.Time) []priorityCount {
 }
 
 // sortPriorityRows orders rows for display within one priority bucket:
-// due_date asc (nil last), then start_time asc (nil last), then id asc.
-// `order` is intentionally ignored — it is per-parent and not comparable
-// across the tree.
+// start_time asc (nil last), then id asc. `order` is intentionally ignored —
+// it is per-parent and not comparable across the tree.
 func sortPriorityRows(rows []priorityRow) {
 	sort.SliceStable(rows, func(i, j int) bool {
 		ti, tj := rows[i].Ticket, rows[j].Ticket
-
-		if v := compareNilLast(ti.DueDate, tj.DueDate); v != 0 {
-			return v < 0
-		}
 
 		if v := compareNilLast(ti.StartTime, tj.StartTime); v != 0 {
 			return v < 0

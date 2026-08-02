@@ -266,66 +266,32 @@ func TestApplyRecurrence(t *testing.T) { //nolint:funlen,cyclop // many independ
 		}
 	})
 
-	t.Run("both fields advance by the same N preserving relative gap", func(t *testing.T) {
+	t.Run("nil anchor skips advance, still clears state", func(t *testing.T) {
 		t.Parallel()
 
-		startAnchor := time.Date(2025, time.January, 1, 0, 0, 0, 0, time.UTC)
-		dueAnchor := time.Date(2025, time.January, 16, 0, 0, 0, 0, time.UTC)
-		now := time.Date(2025, time.January, 20, 0, 0, 0, 0, time.UTC)
-
-		ticket := tickets.Ticket{
-			StartTime:       timep(startAnchor),
-			StartTimeAnchor: timep(startAnchor),
-			DueDate:         timep(dueAnchor),
-			DueDateAnchor:   timep(dueAnchor),
-			RecurrenceCount: int64p(1),
-			RecurrenceUnit:  strp("week"),
-			CompletedAt:     timep(now),
-		}
-		tickets.ApplyRecurrence(&ticket, now)
-
-		// Start needs N=3 (Jan 22) to be > Jan 20; due is fine at N=1 (Jan 23).
-		// We pick the larger N=3, so both advance by 3 weeks.
-		wantStart := time.Date(2025, time.January, 22, 0, 0, 0, 0, time.UTC)
-		wantDue := time.Date(2025, time.February, 6, 0, 0, 0, 0, time.UTC)
-
-		if !ticket.StartTime.Equal(wantStart) {
-			t.Errorf("StartTime: got %v, want %v", ticket.StartTime, wantStart)
-		}
-
-		if !ticket.DueDate.Equal(wantDue) {
-			t.Errorf("DueDate: got %v, want %v", ticket.DueDate, wantDue)
-		}
-
-		// Relative gap was 15 days; should still be 15 days.
-		gap := ticket.DueDate.Sub(*ticket.StartTime)
-		if gap != 15*24*time.Hour {
-			t.Errorf("gap: got %v, want 15d", gap)
-		}
-	})
-
-	t.Run("due-only ticket advances due, leaves start nil", func(t *testing.T) {
-		t.Parallel()
-
-		anchor := time.Date(2025, time.January, 1, 0, 0, 0, 0, time.UTC)
+		start := time.Date(2025, time.January, 1, 9, 0, 0, 0, time.UTC)
 		now := time.Date(2025, time.January, 5, 0, 0, 0, 0, time.UTC)
 
 		ticket := tickets.Ticket{
-			DueDate:         timep(anchor),
-			DueDateAnchor:   timep(anchor),
+			StartTime:       timep(start),
 			RecurrenceCount: int64p(1),
 			RecurrenceUnit:  strp("day"),
 			CompletedAt:     timep(now),
+			Priority:        int64p(3),
 		}
+
 		tickets.ApplyRecurrence(&ticket, now)
 
-		if ticket.StartTime != nil {
-			t.Errorf("StartTime should stay nil, got %v", ticket.StartTime)
+		if ticket.StartTime == nil || !ticket.StartTime.Equal(start) {
+			t.Errorf("StartTime: got %v, want unchanged %v", ticket.StartTime, start)
 		}
 
-		want := time.Date(2025, time.January, 6, 0, 0, 0, 0, time.UTC)
-		if !ticket.DueDate.Equal(want) {
-			t.Errorf("DueDate: got %v, want %v", ticket.DueDate, want)
+		if ticket.CompletedAt != nil {
+			t.Errorf("CompletedAt not cleared: %v", ticket.CompletedAt)
+		}
+
+		if ticket.Priority != nil {
+			t.Errorf("Priority not cleared: %v", *ticket.Priority)
 		}
 	})
 }
@@ -342,7 +308,6 @@ func TestApplyAnchorLifecycle(t *testing.T) { //nolint:funlen // exhaustive tabl
 
 	tests := []struct {
 		wantStartAnchor *time.Time
-		wantDueAnchor   *time.Time
 		name            string
 		old             tickets.Ticket
 		merged          tickets.Ticket
@@ -356,18 +321,6 @@ func TestApplyAnchorLifecycle(t *testing.T) { //nolint:funlen // exhaustive tabl
 				RecurrenceUnit:  strp("month"),
 			},
 			wantStartAnchor: timep(jan1),
-			wantDueAnchor:   nil,
-		},
-		{
-			name: "recurrence newly added with due_date snapshots anchor",
-			old:  tickets.Ticket{DueDate: timep(feb1)},
-			merged: tickets.Ticket{
-				DueDate:         timep(feb1),
-				RecurrenceCount: int64p(2),
-				RecurrenceUnit:  strp("week"),
-			},
-			wantStartAnchor: nil,
-			wantDueAnchor:   timep(feb1),
 		},
 		{
 			name: "recurrence removed clears anchors",
@@ -382,7 +335,6 @@ func TestApplyAnchorLifecycle(t *testing.T) { //nolint:funlen // exhaustive tabl
 				StartTimeAnchor: timep(jan1), // stale carryover from old, should be cleared
 			},
 			wantStartAnchor: nil,
-			wantDueAnchor:   nil,
 		},
 		{
 			name: "start_time changed under active recurrence updates anchor",
@@ -399,43 +351,21 @@ func TestApplyAnchorLifecycle(t *testing.T) { //nolint:funlen // exhaustive tabl
 				RecurrenceUnit:  strp("month"),
 			},
 			wantStartAnchor: timep(feb1),
-			wantDueAnchor:   nil,
 		},
 		{
-			name: "start_time cleared under active recurrence clears its anchor only",
+			name: "start_time cleared under active recurrence clears its anchor",
 			old: tickets.Ticket{
 				StartTime:       timep(jan1),
 				StartTimeAnchor: timep(jan1),
-				DueDate:         timep(feb1),
-				DueDateAnchor:   timep(feb1),
 				RecurrenceCount: int64p(1),
 				RecurrenceUnit:  strp("month"),
 			},
 			merged: tickets.Ticket{
-				DueDate:         timep(feb1),
+				StartTimeAnchor: timep(jan1), // user input never carries anchor; it's old's value pre-lifecycle
 				RecurrenceCount: int64p(1),
 				RecurrenceUnit:  strp("month"),
 			},
 			wantStartAnchor: nil,
-			wantDueAnchor:   timep(feb1),
-		},
-		{
-			name: "due_date cleared under active recurrence clears its anchor only",
-			old: tickets.Ticket{
-				StartTime:       timep(jan1),
-				StartTimeAnchor: timep(jan1),
-				DueDate:         timep(feb1),
-				DueDateAnchor:   timep(feb1),
-				RecurrenceCount: int64p(1),
-				RecurrenceUnit:  strp("month"),
-			},
-			merged: tickets.Ticket{
-				StartTime:       timep(jan1),
-				RecurrenceCount: int64p(1),
-				RecurrenceUnit:  strp("month"),
-			},
-			wantStartAnchor: timep(jan1),
-			wantDueAnchor:   nil,
 		},
 		{
 			name: "unchanged ticket keeps anchors",
@@ -452,7 +382,6 @@ func TestApplyAnchorLifecycle(t *testing.T) { //nolint:funlen // exhaustive tabl
 				RecurrenceUnit:  strp("month"),
 			},
 			wantStartAnchor: timep(jan1),
-			wantDueAnchor:   nil,
 		},
 		{
 			name: "no recurrence and no anchors stays clean",
@@ -461,7 +390,6 @@ func TestApplyAnchorLifecycle(t *testing.T) { //nolint:funlen // exhaustive tabl
 				StartTime: timep(feb1),
 			},
 			wantStartAnchor: nil,
-			wantDueAnchor:   nil,
 		},
 	}
 
@@ -474,10 +402,6 @@ func TestApplyAnchorLifecycle(t *testing.T) { //nolint:funlen // exhaustive tabl
 
 			if !tickets.TimeEqualPtr(merged.StartTimeAnchor, tc.wantStartAnchor) {
 				t.Errorf("StartTimeAnchor: got %v, want %v", merged.StartTimeAnchor, tc.wantStartAnchor)
-			}
-
-			if !tickets.TimeEqualPtr(merged.DueDateAnchor, tc.wantDueAnchor) {
-				t.Errorf("DueDateAnchor: got %v, want %v", merged.DueDateAnchor, tc.wantDueAnchor)
 			}
 		})
 	}

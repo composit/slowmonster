@@ -11,10 +11,7 @@ func TestEffectivePriority(t *testing.T) { //nolint:funlen // exhaustive table-d
 	t.Parallel()
 
 	now := time.Date(2026, 5, 5, 12, 0, 0, 0, time.UTC)
-	oneWeek := now.Add(7 * 24 * time.Hour)
 
-	soon := now.Add(2 * 24 * time.Hour)
-	farFuture := now.Add(30 * 24 * time.Hour)
 	past := now.Add(-1 * time.Hour)
 	future := now.Add(1 * time.Hour)
 
@@ -31,18 +28,6 @@ func TestEffectivePriority(t *testing.T) { //nolint:funlen // exhaustive table-d
 			ticket:    tickets.Ticket{Priority: int64p(1)},
 			wantLevel: 1,
 			wantHas:   true,
-		},
-		{
-			name:      "due within a week becomes P1",
-			ticket:    tickets.Ticket{DueDate: &soon},
-			wantLevel: 1,
-			wantHas:   true,
-		},
-		{
-			name:      "due far future is not P1 alone",
-			ticket:    tickets.Ticket{DueDate: &farFuture},
-			wantLevel: 0,
-			wantHas:   false,
 		},
 		{
 			name:      "explicit P2",
@@ -86,7 +71,7 @@ func TestEffectivePriority(t *testing.T) { //nolint:funlen // exhaustive table-d
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 
-			gotLevel, gotHas := tickets.EffectivePriority(&c.ticket, now, oneWeek)
+			gotLevel, gotHas := tickets.EffectivePriority(&c.ticket, now)
 
 			if gotLevel != c.wantLevel || gotHas != c.wantHas {
 				t.Errorf("EffectivePriority = (%d,%v), want (%d,%v)",

@@ -98,16 +98,15 @@ func FilterOpen(tickets []*api.Ticket) []*api.Ticket {
 }
 
 // groupTickets assigns open tickets to priority groups:
-//   - Priority 1: tickets with priority=1, plus tickets due within the next week
+//   - Priority 1: tickets with explicit priority=1
 //   - Priority 2: tickets with priority=2 (not yet assigned), plus tickets with start_time <= now (not yet assigned)
 //   - Priority 3: tickets with priority=3 (not yet assigned)
 //   - Priority N (for N>3): tickets with priority=N (not yet assigned)
 //   - Unprioritized: any remaining tickets
 func groupTickets(tickets []*api.Ticket, now time.Time) []ticketGroup {
 	assigned := make(map[string]bool, len(tickets))
-	oneWeek := now.Add(7 * 24 * time.Hour)
 
-	group1 := assignGroup1(tickets, assigned, oneWeek)
+	group1 := assignGroup1(tickets, assigned)
 	group2 := assignGroup2(tickets, assigned, now)
 	higherGroups := assignHigherGroups(tickets, assigned)
 	unprioritized := remainingTickets(tickets, assigned)
@@ -115,8 +114,8 @@ func groupTickets(tickets []*api.Ticket, now time.Time) []ticketGroup {
 	return assembleGroups(group1, group2, higherGroups, unprioritized)
 }
 
-// assignGroup1 collects priority-1 tickets plus tickets due within the next week.
-func assignGroup1(tickets []*api.Ticket, assigned map[string]bool, oneWeek time.Time) []*api.Ticket {
+// assignGroup1 collects tickets with explicit priority 1.
+func assignGroup1(tickets []*api.Ticket, assigned map[string]bool) []*api.Ticket {
 	var group1 []*api.Ticket
 
 	for _, t := range tickets {
@@ -127,20 +126,6 @@ func assignGroup1(tickets []*api.Ticket, assigned map[string]bool, oneWeek time.
 		if t.Priority != nil && t.GetPriority() == priorityOne {
 			group1 = append(group1, t)
 			assigned[t.GetId()] = true
-		}
-	}
-
-	for _, t := range tickets {
-		if assigned[t.GetId()] {
-			continue
-		}
-
-		if t.DueDate != nil {
-			dd := time.Unix(0, t.GetDueDate())
-			if !dd.After(oneWeek) {
-				group1 = append(group1, t)
-				assigned[t.GetId()] = true
-			}
 		}
 	}
 

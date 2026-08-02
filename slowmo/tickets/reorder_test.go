@@ -291,45 +291,6 @@ func TestReorderNoOpenTickets(t *testing.T) {
 	}
 }
 
-func TestReorderDueDateWithinWeekGoesToPriority1(t *testing.T) {
-	t.Parallel()
-
-	now := time.Now()
-	threeDays := now.Add(3 * 24 * time.Hour).UnixNano()
-
-	c := &TestTicketClient{
-		Tickets: []*api.Ticket{
-			{Id: idAAA, Description: "No priority but due soon", DueDate: &threeDays},
-			{Id: "bbb", Description: "Priority 3 ticket", Priority: int64Ptr(3)},
-		},
-	}
-	u := testhelper.NewReturner()
-
-	// Verify grouping: input should have aaa in P1, bbb in P3
-	// Return without blank line between sections to trigger change detection
-	u.SetEditQueue([]byte("# Priority 1\naaa: No priority but due soon\n# Priority 3\nbbb: Priority 3 ticket\n"))
-
-	if err := tickets.ReorderTickets(t.Context(), c, u); err != nil {
-		t.Fatalf("ReorderTickets failed: %v", err)
-	}
-
-	if len(c.ReorderedOrders) != 2 {
-		t.Fatalf("expected 2 orders, got %d", len(c.ReorderedOrders))
-	}
-
-	if c.ReorderedOrders[0].Priority != 1 {
-		t.Errorf("expected first ticket priority=1, got %d", c.ReorderedOrders[0].Priority)
-	}
-
-	if c.ReorderedOrders[0].TicketID != idAAA {
-		t.Errorf("expected first ticket to be aaa, got %s", c.ReorderedOrders[0].TicketID)
-	}
-
-	if c.ReorderedOrders[1].Priority != 3 {
-		t.Errorf("expected second ticket priority=3, got %d", c.ReorderedOrders[1].Priority)
-	}
-}
-
 func TestReorderStartTimeBeforeNowGoesToPriority2(t *testing.T) {
 	t.Parallel()
 
@@ -361,41 +322,6 @@ func TestReorderStartTimeBeforeNowGoesToPriority2(t *testing.T) {
 
 	if c.ReorderedOrders[0].TicketID != idAAA {
 		t.Errorf("expected first ticket to be aaa, got %s", c.ReorderedOrders[0].TicketID)
-	}
-}
-
-func TestReorderDueDateOverridesHigherPriority(t *testing.T) {
-	t.Parallel()
-
-	now := time.Now()
-	threeDays := now.Add(3 * 24 * time.Hour).UnixNano()
-
-	// Ticket has priority=5 but is due within a week — should go to Priority 1
-	// Verify via SetEdits: input should be "# Priority 1\naaa: ...\n" (confirms grouping),
-	// then user moves it to Priority 2 to trigger change detection
-	c := &TestTicketClient{
-		Tickets: []*api.Ticket{
-			{Id: idAAA, Description: "Due soon with priority 5", Priority: int64Ptr(5), DueDate: &threeDays},
-		},
-	}
-	u := testhelper.NewReturner()
-
-	u.SetEdits(
-		[]byte("# Priority 1\naaa: Due soon with priority 5\n"),
-		[]byte("# Priority 2\naaa: Due soon with priority 5\n"),
-	)
-
-	if err := tickets.ReorderTickets(t.Context(), c, u); err != nil {
-		t.Fatalf("ReorderTickets failed: %v", err)
-	}
-
-	if len(c.ReorderedOrders) != 1 {
-		t.Fatalf("expected 1 order, got %d", len(c.ReorderedOrders))
-	}
-
-	// User moved it to Priority 2 in the editor
-	if c.ReorderedOrders[0].Priority != 2 {
-		t.Errorf("expected priority=2, got %d", c.ReorderedOrders[0].Priority)
 	}
 }
 
@@ -473,29 +399,25 @@ func TestReorderGroupingWithMixedConditions(t *testing.T) {
 	t.Parallel()
 
 	now := time.Now()
-	threeDays := now.Add(3 * 24 * time.Hour).UnixNano()
 	yesterday := now.Add(-24 * time.Hour).UnixNano()
-	twoWeeks := now.Add(14 * 24 * time.Hour).UnixNano()
 
 	c := &TestTicketClient{
 		Tickets: []*api.Ticket{
 			{Id: idAAA, Description: "Priority 1", Priority: int64Ptr(1)},
-			{Id: "bbb", Description: "Due soon", DueDate: &threeDays},
 			{Id: "ccc", Description: "Priority 2", Priority: int64Ptr(2)},
 			{Id: "ddd", Description: "Started", StartTime: &yesterday},
 			{Id: "eee", Description: "Priority 3", Priority: int64Ptr(3)},
 			{Id: "fff", Description: "No conditions"},
-			{Id: "ggg", Description: "Due far", DueDate: &twoWeeks},
 		},
 	}
 	u := testhelper.NewReturner()
 
 	// Expected groups:
-	// Priority 1: aaa (priority=1), bbb (due within week)
+	// Priority 1: aaa (priority=1)
 	// Priority 2: ccc (priority=2), ddd (started)
 	// Priority 3: eee (priority=3)
-	// Unprioritized: fff, ggg
-	expectedContent := "# Priority 1\naaa: Priority 1\nbbb: Due soon\n\n# Priority 2\nccc: Priority 2\nddd: Started\n\n# Priority 3\neee: Priority 3\n\n# Unprioritized\nfff: No conditions\nggg: Due far\n"
+	// Unprioritized: fff
+	expectedContent := "# Priority 1\naaa: Priority 1\n\n# Priority 2\nccc: Priority 2\nddd: Started\n\n# Priority 3\neee: Priority 3\n\n# Unprioritized\nfff: No conditions\n"
 	u.SetEdits([]byte(expectedContent), []byte(expectedContent))
 
 	if err := tickets.ReorderTickets(t.Context(), c, u); err != nil {
@@ -508,21 +430,26 @@ func TestReorderGroupingWithMixedConditions(t *testing.T) {
 	}
 }
 
-func TestReorderPriority1TicketWithDueDateNotDuplicated(t *testing.T) {
+func TestReorderPriority1StartedTicketNotDuplicated(t *testing.T) {
 	t.Parallel()
 
 	now := time.Now()
-	threeDays := now.Add(3 * 24 * time.Hour).UnixNano()
+	yesterday := now.Add(-24 * time.Hour).UnixNano()
 
-	// Ticket has both priority=1 AND due within week — should appear once in Priority 1
+	// Ticket has both priority=1 AND a past start time — should appear exactly
+	// once, in Priority 1, not again in Priority 2 alongside the started ticket.
 	c := &TestTicketClient{
 		Tickets: []*api.Ticket{
-			{Id: idAAA, Description: "P1 and due soon", Priority: int64Ptr(1), DueDate: &threeDays},
+			{Id: idAAA, Description: "P1 and started", Priority: int64Ptr(1), StartTime: &yesterday},
+			{Id: "bbb", Description: "Started", StartTime: &yesterday},
 		},
 	}
 	u := testhelper.NewReturner()
 
-	u.SetEdits([]byte("# Priority 1\naaa: P1 and due soon\n"), []byte("# Priority 1\naaa: P1 and due soon\n"))
+	// SetEdits asserts the generated page matches exactly: aaa only in
+	// Priority 1, bbb alone in Priority 2.
+	expectedContent := "# Priority 1\naaa: P1 and started\n\n# Priority 2\nbbb: Started\n"
+	u.SetEdits([]byte(expectedContent), []byte(expectedContent))
 
 	if err := tickets.ReorderTickets(t.Context(), c, u); err != nil {
 		t.Fatalf("ReorderTickets failed: %v", err)

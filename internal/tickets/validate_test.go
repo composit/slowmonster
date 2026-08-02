@@ -12,7 +12,6 @@ func TestValidateTicket(t *testing.T) { //nolint:funlen // exhaustive table-driv
 	t.Parallel()
 
 	now := time.Date(2025, time.January, 1, 0, 0, 0, 0, time.UTC)
-	later := now.Add(24 * time.Hour)
 
 	int64p := func(i int64) *int64 { return &i }
 	strp := func(s string) *string { return &s }
@@ -96,17 +95,6 @@ func TestValidateTicket(t *testing.T) { //nolint:funlen // exhaustive table-driv
 			wantErr: nil,
 		},
 		{
-			name: "recurrence with due_date only is fine",
-			ticket: tickets.Ticket{
-				Description:     "x",
-				RecurrenceCount: int64p(1),
-				RecurrenceUnit:  strp("day"),
-				DueDate:         &now,
-				DueDateAnchor:   &now,
-			},
-			wantErr: nil,
-		},
-		{
 			name: "recurrence with month unit and start_time is fine",
 			ticket: tickets.Ticket{
 				Description:     "x",
@@ -129,33 +117,15 @@ func TestValidateTicket(t *testing.T) { //nolint:funlen // exhaustive table-driv
 			wantErr: nil,
 		},
 		{
-			name: "recurrence with year unit and due_date is fine",
+			name: "recurrence with year unit and start_time is fine",
 			ticket: tickets.Ticket{
 				Description:     "x",
 				RecurrenceCount: int64p(1),
 				RecurrenceUnit:  strp("year"),
-				DueDate:         &now,
-				DueDateAnchor:   &now,
+				StartTime:       &now,
+				StartTimeAnchor: &now,
 			},
 			wantErr: nil,
-		},
-		{
-			name: "due_date before start_time fails",
-			ticket: tickets.Ticket{
-				Description: "x",
-				StartTime:   &later,
-				DueDate:     &now,
-			},
-			wantErr: tickets.ErrDueBeforeStart,
-		},
-		{
-			name: "due_date equal to start_time fails (must be strictly after)",
-			ticket: tickets.Ticket{
-				Description: "x",
-				StartTime:   &now,
-				DueDate:     &now,
-			},
-			wantErr: tickets.ErrDueBeforeStart,
 		},
 		{
 			name: "recurrence + start_time without start_time_anchor fails",
@@ -165,17 +135,6 @@ func TestValidateTicket(t *testing.T) { //nolint:funlen // exhaustive table-driv
 				RecurrenceUnit:  strp("day"),
 				StartTime:       &now,
 				// StartTimeAnchor missing — bug
-			},
-			wantErr: tickets.ErrAnchorMissing,
-		},
-		{
-			name: "recurrence + due_date without due_date_anchor fails",
-			ticket: tickets.Ticket{
-				Description:     "x",
-				RecurrenceCount: int64p(1),
-				RecurrenceUnit:  strp("day"),
-				DueDate:         &now,
-				// DueDateAnchor missing — bug
 			},
 			wantErr: tickets.ErrAnchorMissing,
 		},
