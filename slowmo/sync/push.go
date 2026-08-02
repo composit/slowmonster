@@ -301,6 +301,8 @@ func refreshAfterPush(
 		return fmt.Errorf("saving state: %w", err)
 	}
 
+	tryWritePrioritiesPage(ctx, baseDir, refreshed)
+
 	return nil
 }
 
@@ -324,6 +326,16 @@ func tryRefreshParentFile(
 	if err := refreshParentFile(ctx, c, ticketDir, parent, refreshed, state, loc); err != nil {
 		slog.WarnContext(ctx, "failed to refresh parent ticket file after push",
 			"parent", ShortID(parent.GetId()), "error", err)
+	}
+}
+
+// tryWritePrioritiesPage regenerates the priorities page from the freshly
+// fetched ticket list. Best-effort: a stale page is only the pre-existing
+// behavior, so a write failure never fails a push that already succeeded
+// server-side.
+func tryWritePrioritiesPage(ctx context.Context, baseDir string, refreshed []*api.Ticket) {
+	if err := writePrioritiesPage(baseDir, refreshed, time.Now()); err != nil {
+		slog.WarnContext(ctx, "failed to refresh priorities page after push", "error", err)
 	}
 }
 

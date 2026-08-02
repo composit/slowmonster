@@ -471,3 +471,53 @@ func TestPushRootTicketWritesNoParentFile(t *testing.T) {
 		t.Errorf("root push created a stray parent file at %s (err=%v)", TicketYAMLPath(baseDir), err)
 	}
 }
+
+func TestPushTicketRefreshesPrioritiesPage(t *testing.T) {
+	t.Parallel()
+
+	baseDir := t.TempDir()
+
+	rootID := "019632ab-0000-7000-8000-00000000000a"
+	rootShort := ShortID(rootID) // "0000000a"
+	rootDir := TicketDir(baseDir, rootShort)
+
+	if err := os.MkdirAll(rootDir, dirPerm); err != nil {
+		t.Fatal(err)
+	}
+
+	root := &api.Ticket{Id: rootID, Description: "root"}
+	c := &mockPushClient{tickets: []*api.Ticket{root}}
+
+	// The pushed yaml assigns priority 2; the refreshed server state must be
+	// reflected in a regenerated priorities page.
+	rootYAML := "slowmo: true\ndescription: root\npriority: 2\nnotes: ./notes.slowmo.md\nchild_tickets: []\n"
+	if err := os.WriteFile(TicketYAMLPath(rootDir), []byte(rootYAML), filePerm); err != nil {
+		t.Fatal(err)
+	}
+
+	state := &State{Tickets: map[string]TicketState{
+		rootShort: {FullID: rootID},
+	}}
+	if err := state.Save(baseDir); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := Push(t.Context(), c, TicketYAMLPath(rootDir), time.UTC, baseDir); err != nil {
+		t.Fatalf("Push returned error: %v", err)
+	}
+
+	got, readErr := os.ReadFile(PrioritiesPath(baseDir))
+	if readErr != nil {
+		t.Fatalf("priorities page not regenerated after push: %v", readErr)
+	}
+
+	page := string(got)
+	if !strings.Contains(page, "# Priority 2") {
+		t.Errorf("page missing '# Priority 2' section:\n%s", page)
+	}
+
+	wantLine := "./" + rootShort + "/ticket.slowmo.yaml: root"
+	if !strings.Contains(page, wantLine) {
+		t.Errorf("page missing entry %q:\n%s", wantLine, page)
+	}
+}
