@@ -31,7 +31,7 @@ var ErrCannotCloseRecurring = errors.New(
 // because it does not exist or is not owned by the authenticated user.
 var ErrNotFound = errors.New("not found")
 
-const ticketColumns = `id, user_id, description, notes, closed_at, completed_at, days_in_week, priority, "order", parent_id, start_time, due_date, recurrence_count, recurrence_unit, start_time_anchor, due_date_anchor, created_at, updated_at`
+const ticketColumns = `id, user_id, description, notes, closed_at, completed_at, priority, "order", parent_id, start_time, recurrence_count, recurrence_unit, start_time_anchor, created_at, updated_at`
 
 // Ticket is an activity that a user can log time or amounts against.
 type Ticket struct {
@@ -40,17 +40,14 @@ type Ticket struct {
 	ParentID        *uuid.UUID `db:"parent_id" json:"parent_id"`
 	Priority        *int64     `db:"priority" json:"priority"`
 	StartTimeAnchor *time.Time `db:"start_time_anchor" json:"start_time_anchor"`
-	DueDateAnchor   *time.Time `db:"due_date_anchor" json:"due_date_anchor"`
 	StartTime       *time.Time `db:"start_time" json:"start_time"`
 	CompletedAt     *time.Time `db:"completed_at" json:"completed_at"`
 	ClosedAt        *time.Time `db:"closed_at" json:"closed_at"`
-	DueDate         *time.Time `db:"due_date" json:"due_date"`
 	Order           *float64   `db:"order" json:"order"`
 	RecurrenceUnit  *string    `db:"recurrence_unit" json:"recurrence_unit"`
 	RecurrenceCount *int64     `db:"recurrence_count" json:"recurrence_count"`
 	Description     string     `db:"description" json:"description"`
 	Notes           string     `db:"notes" json:"notes"`
-	DaysInWeek      float32    `db:"days_in_week" json:"days_in_week"`
 	UserID          uuid.UUID  `db:"user_id" json:"user_id"`
 	ID              uuid.UUID  `db:"id" json:"id"`
 }
@@ -168,7 +165,7 @@ func GetAncestors(ctx context.Context, userID, ticketID uuid.UUID) ([]Ticket, er
 			SELECT `+ticketColumns+`
 			FROM tickets WHERE id = (SELECT parent_id FROM tickets WHERE id = @ticket_id AND user_id = @user_id)
 			UNION ALL
-			SELECT t.id, t.user_id, t.description, t.notes, t.closed_at, t.completed_at, t.days_in_week, t.priority, t."order", t.parent_id, t.start_time, t.due_date, t.recurrence_count, t.recurrence_unit, t.start_time_anchor, t.due_date_anchor, t.created_at, t.updated_at
+			SELECT t.id, t.user_id, t.description, t.notes, t.closed_at, t.completed_at, t.priority, t."order", t.parent_id, t.start_time, t.recurrence_count, t.recurrence_unit, t.start_time_anchor, t.created_at, t.updated_at
 			FROM tickets t JOIN ancestors a ON t.id = a.parent_id
 		)
 		SELECT `+ticketColumns+` FROM ancestors`,
@@ -212,8 +209,8 @@ func GetAncestorsForMany(ctx context.Context, userID uuid.UUID, ticketIDs []uuid
 		`WITH RECURSIVE walk AS (
 			SELECT t.id AS leaf_id,
 			       p.id, p.user_id, p.description, p.notes, p.closed_at, p.completed_at,
-			       p.days_in_week, p.priority, p."order", p.parent_id, p.start_time, p.due_date,
-			       p.recurrence_count, p.recurrence_unit, p.start_time_anchor, p.due_date_anchor,
+			       p.priority, p."order", p.parent_id, p.start_time,
+			       p.recurrence_count, p.recurrence_unit, p.start_time_anchor,
 			       p.created_at, p.updated_at,
 			       1 AS depth
 			FROM tickets t
@@ -222,16 +219,16 @@ func GetAncestorsForMany(ctx context.Context, userID uuid.UUID, ticketIDs []uuid
 			UNION ALL
 			SELECT w.leaf_id,
 			       p.id, p.user_id, p.description, p.notes, p.closed_at, p.completed_at,
-			       p.days_in_week, p.priority, p."order", p.parent_id, p.start_time, p.due_date,
-			       p.recurrence_count, p.recurrence_unit, p.start_time_anchor, p.due_date_anchor,
+			       p.priority, p."order", p.parent_id, p.start_time,
+			       p.recurrence_count, p.recurrence_unit, p.start_time_anchor,
 			       p.created_at, p.updated_at,
 			       w.depth + 1
 			FROM walk w
 			JOIN tickets p ON p.id = w.parent_id AND p.user_id = @user_id
 		)
 		SELECT leaf_id, id, user_id, description, notes, closed_at, completed_at,
-		       days_in_week, priority, "order", parent_id, start_time, due_date,
-		       recurrence_count, recurrence_unit, start_time_anchor, due_date_anchor,
+		       priority, "order", parent_id, start_time,
+		       recurrence_count, recurrence_unit, start_time_anchor,
 		       created_at, updated_at, depth
 		FROM walk
 		ORDER BY leaf_id, depth ASC`,
@@ -252,8 +249,8 @@ func GetAncestorsForMany(ctx context.Context, userID uuid.UUID, ticketIDs []uuid
 		if err := rows.Scan(
 			&leafID,
 			&t.ID, &t.UserID, &t.Description, &t.Notes, &t.ClosedAt, &t.CompletedAt,
-			&t.DaysInWeek, &t.Priority, &t.Order, &t.ParentID, &t.StartTime, &t.DueDate,
-			&t.RecurrenceCount, &t.RecurrenceUnit, &t.StartTimeAnchor, &t.DueDateAnchor,
+			&t.Priority, &t.Order, &t.ParentID, &t.StartTime,
+			&t.RecurrenceCount, &t.RecurrenceUnit, &t.StartTimeAnchor,
 			&t.CreatedAt, &t.UpdatedAt,
 			&depth,
 		); err != nil {
@@ -277,7 +274,7 @@ func CreateTicket(ctx context.Context, userID uuid.UUID, ticket *Ticket) (*Ticke
 
 	// On create, treat "old" as an empty ticket — recurrence going from
 	// nil to set is an "add", which snapshots anchors from the current
-	// start_time / due_date.
+	// start_time.
 	applyAnchorLifecycle(&Ticket{}, ticket)
 
 	if err := validateTicket(ticket); err != nil {
@@ -286,7 +283,7 @@ func CreateTicket(ctx context.Context, userID uuid.UUID, ticket *Ticket) (*Ticke
 
 	err := database.Pool.QueryRow(
 		ctx,
-		`INSERT INTO tickets (id, user_id, description, notes, closed_at, completed_at, days_in_week, priority, "order", parent_id, start_time, due_date, recurrence_count, recurrence_unit, start_time_anchor, due_date_anchor) VALUES (@id, @user_id, @description, @notes, @closed_at, @completed_at, @days_in_week, @priority, @order, @parent_id, @start_time, @due_date, @recurrence_count, @recurrence_unit, @start_time_anchor, @due_date_anchor) RETURNING created_at, updated_at`,
+		`INSERT INTO tickets (id, user_id, description, notes, closed_at, completed_at, priority, "order", parent_id, start_time, recurrence_count, recurrence_unit, start_time_anchor) VALUES (@id, @user_id, @description, @notes, @closed_at, @completed_at, @priority, @order, @parent_id, @start_time, @recurrence_count, @recurrence_unit, @start_time_anchor) RETURNING created_at, updated_at`,
 		pgx.NamedArgs{
 			"id":                ticket.ID,
 			"user_id":           ticket.UserID,
@@ -294,16 +291,13 @@ func CreateTicket(ctx context.Context, userID uuid.UUID, ticket *Ticket) (*Ticke
 			"notes":             ticket.Notes,
 			"closed_at":         ticket.ClosedAt,
 			"completed_at":      ticket.CompletedAt,
-			"days_in_week":      ticket.DaysInWeek,
 			"priority":          ticket.Priority,
 			"order":             ticket.Order,
 			"parent_id":         ticket.ParentID,
 			"start_time":        ticket.StartTime,
-			"due_date":          ticket.DueDate,
 			"recurrence_count":  ticket.RecurrenceCount,
 			"recurrence_unit":   ticket.RecurrenceUnit,
 			"start_time_anchor": ticket.StartTimeAnchor,
-			"due_date_anchor":   ticket.DueDateAnchor,
 		},
 	).Scan(&ticket.CreatedAt, &ticket.UpdatedAt)
 	if err != nil {
@@ -374,22 +368,19 @@ func UpdateTicket(ctx context.Context, userID uuid.UUID, ticket *Ticket) (*Ticke
 // refreshes the ticket's updated_at timestamp in place.
 func persistTicketUpdate(ctx context.Context, t *Ticket) error {
 	err := database.Pool.QueryRow(ctx,
-		`UPDATE tickets SET description = @description, notes = @notes, closed_at = @closed_at, completed_at = @completed_at, days_in_week = @days_in_week, priority = @priority, "order" = @order, parent_id = @parent_id, start_time = @start_time, due_date = @due_date, recurrence_count = @recurrence_count, recurrence_unit = @recurrence_unit, start_time_anchor = @start_time_anchor, due_date_anchor = @due_date_anchor WHERE user_id = @user_id AND id = @id RETURNING updated_at`,
+		`UPDATE tickets SET description = @description, notes = @notes, closed_at = @closed_at, completed_at = @completed_at, priority = @priority, "order" = @order, parent_id = @parent_id, start_time = @start_time, recurrence_count = @recurrence_count, recurrence_unit = @recurrence_unit, start_time_anchor = @start_time_anchor WHERE user_id = @user_id AND id = @id RETURNING updated_at`,
 		pgx.NamedArgs{
 			"description":       t.Description,
 			"notes":             t.Notes,
 			"closed_at":         t.ClosedAt,
 			"completed_at":      t.CompletedAt,
-			"days_in_week":      t.DaysInWeek,
 			"priority":          t.Priority,
 			"order":             t.Order,
 			"parent_id":         t.ParentID,
 			"start_time":        t.StartTime,
-			"due_date":          t.DueDate,
 			"recurrence_count":  t.RecurrenceCount,
 			"recurrence_unit":   t.RecurrenceUnit,
 			"start_time_anchor": t.StartTimeAnchor,
-			"due_date_anchor":   t.DueDateAnchor,
 			"user_id":           t.UserID,
 			"id":                t.ID,
 		}).Scan(&t.UpdatedAt)
@@ -462,12 +453,10 @@ func mergeTicket(old, updated *Ticket) *Ticket {
 	old.Notes = updated.Notes
 	old.Priority = updated.Priority
 	old.Order = updated.Order
-	old.DaysInWeek = updated.DaysInWeek
 	old.ParentID = updated.ParentID
 	old.ClosedAt = updated.ClosedAt
 	old.CompletedAt = updated.CompletedAt
 	old.StartTime = updated.StartTime
-	old.DueDate = updated.DueDate
 	old.RecurrenceCount = updated.RecurrenceCount
 	old.RecurrenceUnit = updated.RecurrenceUnit
 	// Anchors are server-owned and not merged from user input.
