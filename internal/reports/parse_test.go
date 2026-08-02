@@ -51,6 +51,7 @@ func TestParseTimeGoalRejects(t *testing.T) {
 
 	for _, input := range []string{
 		"", "abc", "-2", "-2h", "-1:30", "1:75", "1:-5", "1:3:0", "1:", ":30", "1h x",
+		"inf", "nan", "3e307",
 	} {
 		t.Run(input, func(t *testing.T) {
 			t.Parallel()

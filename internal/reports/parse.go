@@ -3,6 +3,7 @@ package reports
 import (
 	"errors"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -42,11 +43,13 @@ func ParseTimeGoal(s string) (float64, error) {
 	}
 
 	hours, err := strconv.ParseFloat(s, 64)
-	if err != nil || hours < 0 {
+
+	seconds := hours * secondsPerHour
+	if err != nil || hours < 0 || math.IsNaN(seconds) || math.IsInf(seconds, 0) {
 		return 0, fmt.Errorf("%w: %q", ErrInvalidGoal, s)
 	}
 
-	return hours * secondsPerHour, nil
+	return seconds, nil
 }
 
 // parseColonGoal parses the "H:MM" form.
@@ -66,5 +69,5 @@ func parseColonGoal(s string) (float64, error) {
 		return 0, fmt.Errorf("%w: %q", ErrInvalidGoal, s)
 	}
 
-	return float64(h*secondsPerHour + m*secondsPerMinute), nil
+	return float64(h)*secondsPerHour + float64(m)*secondsPerMinute, nil
 }
