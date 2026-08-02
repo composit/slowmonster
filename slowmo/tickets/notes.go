@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"git.sr.ht/~mr_mattr/slowmonster/api"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/ui"
 )
@@ -28,17 +27,9 @@ func EditNotes(ctx context.Context, c client.TicketClient, u ui.Interactor, tick
 		return nil
 	}
 
-	updated := &api.Ticket{
-		Id:          ticket.GetId(),
-		Description: ticket.GetDescription(),
-		Notes:       newNotes,
-		ClosedAt:    ticket.ClosedAt,
-		Priority:    ticket.Priority,
-		ParentId:    ticket.ParentId,
-		StartTime:   ticket.StartTime,
-	}
+	ticket.Notes = newNotes
 
-	if _, err := c.UpdateTicket(ctx, updated); err != nil {
+	if _, err := c.UpdateTicket(ctx, ticket); err != nil {
 		return fmt.Errorf("updating notes: %w", err)
 	}
 
