@@ -509,10 +509,9 @@ func TestApplyOrderUpdatesReturnsUpdateError(t *testing.T) {
 
 	childID := applyUpdatesChildID
 	oldOrder := float64(5)
-	sentinel := errBoom
 
 	child := &api.Ticket{Id: childID, Description: "child", Order: &oldOrder}
-	c := &TestTicketClient{Error: sentinel}
+	c := &TestTicketClient{Error: errBoom}
 
 	results := []tickets.OrderItem{
 		{ID: childID, ExistingOrder: &oldOrder, NewOrder: 1, Changed: true},
@@ -523,8 +522,8 @@ func TestApplyOrderUpdatesReturnsUpdateError(t *testing.T) {
 		t.Fatal("ApplyOrderUpdates: got nil error, want wrapped UpdateTicket error")
 	}
 
-	if !errors.Is(err, sentinel) {
-		t.Errorf("errors.Is: error %v does not wrap sentinel %v", err, sentinel)
+	if !errors.Is(err, errBoom) {
+		t.Errorf("errors.Is: error %v does not wrap sentinel %v", err, errBoom)
 	}
 
 	if !strings.Contains(err.Error(), "updating ticket") {

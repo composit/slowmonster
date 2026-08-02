@@ -565,6 +565,8 @@ func buildChildEntries(ctx context.Context, ft *FileTicket, allChildren []ticket
 // the next pull-then-push cycle.
 func dropStalePriorities(ctx context.Context, priorities map[string]*int64, childByID map[string]*api.Ticket, state *State) {
 	for fullID := range priorities {
+		shortID := ShortID(fullID)
+
 		child, ok := childByID[fullID]
 		if !ok {
 			delete(priorities, fullID)
@@ -572,9 +574,9 @@ func dropStalePriorities(ctx context.Context, priorities map[string]*int64, chil
 			continue
 		}
 
-		st, ok := state.Tickets[ShortID(fullID)]
+		st, ok := state.Tickets[shortID]
 		if ok && child.GetUpdatedAt() > st.UpdatedAt {
-			slog.WarnContext(ctx, "child updated on server since last pull; skipping priority change", "shortID", ShortID(fullID))
+			slog.WarnContext(ctx, "child updated on server since last pull; skipping priority change; run 'slowmo sync pull' then push again", "shortID", shortID)
 			delete(priorities, fullID)
 		}
 	}
