@@ -14,6 +14,8 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/internal/timezones"
 )
 
+const secondsPerHour = 3600
+
 // Line is one invoice row: a direct child ticket with non-zero activity in
 // the invoice period.
 type Line struct {
@@ -46,7 +48,7 @@ func BuildLines(totals []tickets.TicketTotals) []Line {
 		out = append(out, Line{
 			TicketID:    t.TicketID,
 			Description: t.Description,
-			TimeHours:   t.TimeTotal,
+			TimeHours:   t.TimeTotal / secondsPerHour,
 			AmountTotal: t.AmountTotal,
 		})
 	}

@@ -78,7 +78,7 @@ func TestBuildLinesCopiesTotals(t *testing.T) {
 	id := uuid.MustParse("00000000-0000-0000-0000-000000000001")
 
 	in := []tickets.TicketTotals{
-		{TicketID: id, Description: "x", TimeTotal: 3.5, AmountTotal: 200.0},
+		{TicketID: id, Description: "x", TimeTotal: 12600, AmountTotal: 200.0},
 	}
 
 	got := invoice.BuildLines(in)

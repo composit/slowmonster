@@ -35,12 +35,13 @@ type ReportTotal struct {
 }
 
 // TicketTotals holds the aggregated time and amount data for a single ticket.
+// Time values (TimeTotal and TimeTotals entries) are in seconds.
 type TicketTotals struct {
 	Description  string
 	TimeTotals   []ReportTotal
 	AmountTotals []ReportTotal
 	TicketID     uuid.UUID
-	TimeTotal    float64
+	TimeTotal    float64 // seconds
 	AmountTotal  float64
 }
 
@@ -65,7 +66,7 @@ func timeAggCfg() reportAggConfig {
 	return reportAggConfig{
 		table:   "times",
 		dateCol: "started_at",
-		sumExpr: "SUM(EXTRACT(EPOCH FROM (COALESCE(ended_at, NOW()) - started_at)) / 3600)",
+		sumExpr: "SUM(EXTRACT(EPOCH FROM (COALESCE(ended_at, NOW()) - started_at)))",
 		apply: func(tt *TicketTotals, row ticketRowTotal) {
 			tt.TimeTotal += row.Total
 			tt.TimeTotals = append(tt.TimeTotals, ReportTotal{
@@ -93,7 +94,8 @@ func amountAggCfg() reportAggConfig {
 	}
 }
 
-// GetTotals returns aggregated time and amount totals for tickets within a date range.
+// GetTotals returns aggregated time and amount totals for tickets within a
+// date range. Time totals are in seconds.
 func GetTotals(ctx context.Context, userID uuid.UUID, ticketIDs []uuid.UUID, start, end time.Time, reportType string) ([]TicketTotals, error) {
 	results := map[uuid.UUID]*TicketTotals{}
 
