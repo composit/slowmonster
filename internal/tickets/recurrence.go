@@ -87,31 +87,29 @@ func isLeapYear(year int) bool {
 	return year%4 == 0
 }
 
-// applyAnchorLifecycle maintains the start_time_anchor and due_date_anchor
-// fields on `merged` according to the rules in the spec. Must be called
-// after merging user input but before validateTicket and any recurrence
-// shift. `old` is the ticket as loaded from the DB. `merged` is what the
-// user is asking us to write.
+// applyAnchorLifecycle maintains the start_time_anchor field on `merged`
+// according to the rules in the spec. Must be called after merging user
+// input but before validateTicket and any recurrence shift. `old` is the
+// ticket as loaded from the DB. `merged` is what the user is asking us to
+// write.
 func applyAnchorLifecycle(old, merged *Ticket) {
 	mergedHasRecurrence := merged.RecurrenceCount != nil
 	oldHadRecurrence := old.RecurrenceCount != nil
 
 	if !mergedHasRecurrence {
 		merged.StartTimeAnchor = nil
-		merged.DueDateAnchor = nil
 
 		return
 	}
 
 	if !oldHadRecurrence {
 		merged.StartTimeAnchor = clonePtr(merged.StartTime)
-		merged.DueDateAnchor = clonePtr(merged.DueDate)
 
 		return
 	}
 
 	// Recurrence active in both old and merged. Re-anchor on retarget; else
-	// preserve the existing anchors.
+	// preserve the existing anchor.
 	switch {
 	case merged.StartTime == nil:
 		merged.StartTimeAnchor = nil
@@ -119,15 +117,6 @@ func applyAnchorLifecycle(old, merged *Ticket) {
 		merged.StartTimeAnchor = clonePtr(merged.StartTime)
 	default:
 		merged.StartTimeAnchor = clonePtr(old.StartTimeAnchor)
-	}
-
-	switch {
-	case merged.DueDate == nil:
-		merged.DueDateAnchor = nil
-	case !timeEqualPtr(old.DueDate, merged.DueDate):
-		merged.DueDateAnchor = clonePtr(merged.DueDate)
-	default:
-		merged.DueDateAnchor = clonePtr(old.DueDateAnchor)
 	}
 }
 
@@ -153,44 +142,26 @@ func timeEqualPtr(a, b *time.Time) bool {
 	return a.Equal(*b)
 }
 
-// applyRecurrence shifts start_time / due_date forward to the next future
-// occurrence relative to `now`, then clears completed_at, priority, and
-// order. Anchors are not touched. Caller must have already verified the
-// trigger fires (old.CompletedAt nil, merged.CompletedAt non-nil, recurrence
-// set).
+// applyRecurrence shifts start_time forward to the next future occurrence
+// relative to `now`, then clears completed_at, priority, and order. The
+// anchor is not touched. Caller must have already verified the trigger
+// fires (old.CompletedAt nil, merged.CompletedAt non-nil, recurrence set).
 func applyRecurrence(t *Ticket, now time.Time) {
 	if t.RecurrenceCount == nil || t.RecurrenceUnit == nil {
 		return
 	}
 
-	count := *t.RecurrenceCount
-	unit := *t.RecurrenceUnit
+	if t.StartTimeAnchor != nil {
+		count := *t.RecurrenceCount
+		unit := *t.RecurrenceUnit
 
-	for n := int64(1); ; n++ {
-		var startNext, dueNext time.Time
+		for n := int64(1); ; n++ {
+			next := advance(*t.StartTimeAnchor, n, count, unit)
+			if next.After(now) {
+				t.StartTime = &next
 
-		startOK := t.StartTimeAnchor == nil
-		if !startOK {
-			startNext = advance(*t.StartTimeAnchor, n, count, unit)
-			startOK = startNext.After(now)
-		}
-
-		dueOK := t.DueDateAnchor == nil
-		if !dueOK {
-			dueNext = advance(*t.DueDateAnchor, n, count, unit)
-			dueOK = dueNext.After(now)
-		}
-
-		if startOK && dueOK {
-			if t.StartTimeAnchor != nil {
-				t.StartTime = &startNext
+				break
 			}
-
-			if t.DueDateAnchor != nil {
-				t.DueDate = &dueNext
-			}
-
-			break
 		}
 	}
 
