@@ -47,7 +47,7 @@ message UpdateReportEntryRequest {
   optional string metric = 3;
   optional string style = 4;
   optional int32 period_weeks = 5;
-  optional double goal = 6;
+  optional double goal = 6;  // seconds for time metric; plain quantity for amount
 }
 
 message DeleteReportEntryRequest {
@@ -74,7 +74,7 @@ message ReportEntry {
   string metric = 3;
   string style = 4;
   int32 period_weeks = 5;
-  double goal = 6;
+  double goal = 6;  // seconds for time metric (per day when style=average); plain quantity for amount
 }
 
 message ExecutedReports {
@@ -93,6 +93,6 @@ message ExecutedEntry {
   string metric = 3;
   string style = 4;
   int32 period_weeks = 5;
-  double goal = 6;
-  double value = 7;
+  double goal = 6;   // seconds for time metric; plain quantity for amount
+  double value = 7;  // same unit as goal
 }
