@@ -11,6 +11,13 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 )
 
+// applyUpdatesChildID is the child UUID shared by the TestApplyOrderUpdates*
+// group (short ID 22316514).
+const applyUpdatesChildID = "019632ab-0000-7000-8000-000022316514"
+
+// errBoom is the static sentinel returned by the failing mock client.
+var errBoom = errors.New("boom")
+
 // resolvedOrder returns the IDs of items sorted the way the rest of the codebase
 // resolves display order: ascending NewOrder, breaking ties by ascending ID
 // (matching SortByOrder / APIChildrenToInfo).
@@ -303,7 +310,7 @@ func TestApplyOrderUpdatesPreservesAllTicketFields(t *testing.T) {
 func TestApplyOrderUpdatesPriorityOnlyChange(t *testing.T) {
 	t.Parallel()
 
-	childID := "019632ab-0000-7000-8000-000022316514"
+	childID := applyUpdatesChildID
 	order := float64(1)
 	oldPriority := int64(3)
 	newPriority := int64(1)
@@ -328,11 +335,11 @@ func TestApplyOrderUpdatesPriorityOnlyChange(t *testing.T) {
 
 	got := c.UpdatedTickets[0]
 
-	if got.Priority == nil || *got.Priority != newPriority {
+	if got.Priority == nil || got.GetPriority() != newPriority {
 		t.Errorf("Priority: got %v, want %d", got.Priority, newPriority)
 	}
 
-	if got.Order == nil || *got.Order != order {
+	if got.Order == nil || got.GetOrder() != order {
 		t.Errorf("Order must be preserved on a priority-only change: got %v, want %g", got.Order, order)
 	}
 }
@@ -340,7 +347,7 @@ func TestApplyOrderUpdatesPriorityOnlyChange(t *testing.T) {
 func TestApplyOrderUpdatesClearsPriority(t *testing.T) {
 	t.Parallel()
 
-	childID := "019632ab-0000-7000-8000-000022316514"
+	childID := applyUpdatesChildID
 	order := float64(1)
 	oldPriority := int64(3)
 
@@ -365,14 +372,14 @@ func TestApplyOrderUpdatesClearsPriority(t *testing.T) {
 	}
 
 	if got := c.UpdatedTickets[0]; got.Priority != nil {
-		t.Errorf("Priority: got %d, want nil (cleared)", *got.Priority)
+		t.Errorf("Priority: got %d, want nil (cleared)", got.GetPriority())
 	}
 }
 
 func TestApplyOrderUpdatesNoRPCWhenNothingChanged(t *testing.T) {
 	t.Parallel()
 
-	childID := "019632ab-0000-7000-8000-000022316514"
+	childID := applyUpdatesChildID
 	order := float64(1)
 	priority := int64(3)
 	samePriority := int64(3)
@@ -398,7 +405,7 @@ func TestApplyOrderUpdatesNoRPCWhenNothingChanged(t *testing.T) {
 func TestApplyOrderUpdatesCombinesOrderAndPriorityInOneRPC(t *testing.T) {
 	t.Parallel()
 
-	childID := "019632ab-0000-7000-8000-000022316514"
+	childID := applyUpdatesChildID
 	oldOrder := float64(5)
 	newPriority := int64(1)
 
@@ -421,11 +428,11 @@ func TestApplyOrderUpdatesCombinesOrderAndPriorityInOneRPC(t *testing.T) {
 
 	got := c.UpdatedTickets[0]
 
-	if got.Order == nil || *got.Order != 1 {
+	if got.Order == nil || got.GetOrder() != 1 {
 		t.Errorf("Order: got %v, want 1", got.Order)
 	}
 
-	if got.Priority == nil || *got.Priority != newPriority {
+	if got.Priority == nil || got.GetPriority() != newPriority {
 		t.Errorf("Priority: got %v, want %d", got.Priority, newPriority)
 	}
 }
@@ -433,7 +440,7 @@ func TestApplyOrderUpdatesCombinesOrderAndPriorityInOneRPC(t *testing.T) {
 func TestApplyOrderUpdatesUnlistedChildPriorityUntouched(t *testing.T) {
 	t.Parallel()
 
-	childID := "019632ab-0000-7000-8000-000022316514"
+	childID := applyUpdatesChildID
 	oldOrder := float64(5)
 	priority := int64(3)
 
@@ -456,7 +463,7 @@ func TestApplyOrderUpdatesUnlistedChildPriorityUntouched(t *testing.T) {
 		t.Fatalf("got %d updates, want 1", len(c.UpdatedTickets))
 	}
 
-	if got := c.UpdatedTickets[0]; got.Priority == nil || *got.Priority != priority {
+	if got := c.UpdatedTickets[0]; got.Priority == nil || got.GetPriority() != priority {
 		t.Errorf("Priority must be untouched for unlisted children: got %v, want %d", got.Priority, priority)
 	}
 }
@@ -464,7 +471,7 @@ func TestApplyOrderUpdatesUnlistedChildPriorityUntouched(t *testing.T) {
 func TestApplyOrderUpdatesSetsPriorityFromNil(t *testing.T) {
 	t.Parallel()
 
-	childID := "019632ab-0000-7000-8000-000022316514"
+	childID := applyUpdatesChildID
 	order := float64(1)
 	newPriority := int64(2)
 
@@ -488,11 +495,11 @@ func TestApplyOrderUpdatesSetsPriorityFromNil(t *testing.T) {
 
 	got := c.UpdatedTickets[0]
 
-	if got.Priority == nil || *got.Priority != newPriority {
+	if got.Priority == nil || got.GetPriority() != newPriority {
 		t.Errorf("Priority: got %v, want %d", got.Priority, newPriority)
 	}
 
-	if got.Order == nil || *got.Order != order {
+	if got.Order == nil || got.GetOrder() != order {
 		t.Errorf("Order must be preserved when setting a priority: got %v, want %g", got.Order, order)
 	}
 }
@@ -500,9 +507,9 @@ func TestApplyOrderUpdatesSetsPriorityFromNil(t *testing.T) {
 func TestApplyOrderUpdatesReturnsUpdateError(t *testing.T) {
 	t.Parallel()
 
-	childID := "019632ab-0000-7000-8000-000022316514"
+	childID := applyUpdatesChildID
 	oldOrder := float64(5)
-	sentinel := errors.New("boom")
+	sentinel := errBoom
 
 	child := &api.Ticket{Id: childID, Description: "child", Order: &oldOrder}
 	c := &TestTicketClient{Error: sentinel}

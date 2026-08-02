@@ -23,13 +23,14 @@ func TestParseNewChildEntry(t *testing.T) {
 	t.Parallel()
 
 	two := int64(2)
+	three := int64(3)
 	ninetyNine := int64(99)
 
 	tests := []struct {
+		wantPriority *int64
 		name         string
 		entry        string
 		wantDesc     string
-		wantPriority *int64
 	}{
 		{name: "no prefix", entry: "buy milk", wantDesc: "buy milk", wantPriority: nil},
 		{name: "priority prefix", entry: "p2 - write the report", wantDesc: "write the report", wantPriority: &two},
@@ -37,7 +38,7 @@ func TestParseNewChildEntry(t *testing.T) {
 		{name: "p without number", entry: "p - not a priority", wantDesc: "p - not a priority", wantPriority: nil},
 		{name: "p without separator", entry: "p2- tight", wantDesc: "p2- tight", wantPriority: nil},
 		{name: "prefix only mid-string ignored", entry: "fix p2 - handling", wantDesc: "fix p2 - handling", wantPriority: nil},
-		{name: "empty description after prefix", entry: "p3 - ", wantDesc: "", wantPriority: func() *int64 { n := int64(3); return &n }()},
+		{name: "empty description after prefix", entry: "p3 - ", wantDesc: "", wantPriority: &three},
 		{name: "overflow digits", entry: "p99999999999999999999999999 - x", wantDesc: "p99999999999999999999999999 - x", wantPriority: nil},
 		{name: "empty entry", entry: "", wantDesc: "", wantPriority: nil},
 	}
@@ -63,9 +64,9 @@ func TestChildEntryPriority(t *testing.T) {
 	one := int64(1)
 
 	tests := []struct {
+		wantPriority *int64
 		name         string
 		entry        string
-		wantPriority *int64
 	}{
 		{name: "with priority", entry: "./1a2b3c4d/ticket.slowmo.yaml - p1 - clean up resume", wantPriority: &one},
 		{name: "without priority", entry: "./1a2b3c4d/ticket.slowmo.yaml - clean up resume", wantPriority: nil},
