@@ -385,7 +385,7 @@ func TestMarshalFileTicketChildPriorities(t *testing.T) {
 	}
 }
 
-func TestMarshalFileTicketNotesPreview(t *testing.T) {
+func TestMarshalFileTicketNotesPreview(t *testing.T) { //nolint:funlen // exhaustive table-driven test
 	t.Parallel()
 
 	loc := time.UTC

@@ -27,6 +27,9 @@ const (
 // rootTicketYAML is a minimal on-disk ticket file for a root ticket named "root".
 const rootTicketYAML = "slowmo: true\ndescription: root\nnotes: ./notes.slowmo.md\nchild_tickets: []\n"
 
+// errBoom is the static push error used by writeSyncErrors tests.
+var errBoom = errors.New("boom")
+
 type mockPushClient struct {
 	created []*api.Ticket
 	updated []*api.Ticket
@@ -892,19 +895,19 @@ func TestWriteSyncErrorsPreservesNotesPreview(t *testing.T) {
 	}
 
 	yamlPath := TicketYAMLPath(dir)
-	if err := os.WriteFile(yamlPath, data, filePerm); err != nil {
-		t.Fatalf("writing yaml: %v", err)
+	if writeErr := os.WriteFile(yamlPath, data, filePerm); writeErr != nil {
+		t.Fatalf("writing yaml: %v", writeErr)
 	}
 
-	if err := os.WriteFile(NotesPath(dir), []byte(ticket.GetNotes()), filePerm); err != nil {
-		t.Fatalf("writing notes: %v", err)
+	if writeErr := os.WriteFile(NotesPath(dir), []byte(ticket.GetNotes()), filePerm); writeErr != nil {
+		t.Fatalf("writing notes: %v", writeErr)
 	}
 
-	writeSyncErrors(yamlPath, errors.New("boom"), loc)
+	writeSyncErrors(yamlPath, errBoom, loc)
 
-	out, err := os.ReadFile(yamlPath)
-	if err != nil {
-		t.Fatalf("reading yaml: %v", err)
+	out, readErr := os.ReadFile(yamlPath) //nolint:gosec // path built from test temp dir
+	if readErr != nil {
+		t.Fatalf("reading yaml: %v", readErr)
 	}
 
 	if !strings.Contains(string(out), "- boom") {

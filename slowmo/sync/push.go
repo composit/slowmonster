@@ -689,7 +689,7 @@ func writeSyncErrors(yamlPath string, pushErr error, _ *time.Location) {
 		return
 	}
 
-	notesData, notesErr := os.ReadFile(NotesPath(filepath.Dir(yamlPath))) //nolint:gosec // path derived from the user's local sync tree
+	notesData, notesErr := os.ReadFile(NotesPath(filepath.Dir(yamlPath)))
 	if notesErr != nil {
 		notesData = nil // best-effort: unreadable notes just omit the preview
 	}

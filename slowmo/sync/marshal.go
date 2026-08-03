@@ -196,7 +196,7 @@ func apiToFileTicket(t *api.Ticket, loc *time.Location) FileTicket {
 func notesPreviewLines(notes string) []string {
 	var preview []string
 
-	for _, line := range strings.Split(notes, "\n") {
+	for line := range strings.SplitSeq(notes, "\n") {
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
