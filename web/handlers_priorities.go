@@ -104,10 +104,10 @@ func (h *handlers) priorityPage(w http.ResponseWriter, r *http.Request) {
 // display group.
 func (h *handlers) unprioritizedPage(w http.ResponseWriter, r *http.Request) {
 	h.groupPage(w, r, groupPageConfig{
-		title:       "Unprioritized",
-		filter:      unprioritizedTickets,
-		partialName: "unprioritized_swap",
-		pageName:    "unprioritized_page.html",
+		title:    "Unprioritized",
+		filter:   unprioritizedTickets,
+		swapName: "unprioritized_swap",
+		pageName: "unprioritized_page.html",
 	})
 }
 
@@ -115,24 +115,24 @@ func (h *handlers) unprioritizedPage(w http.ResponseWriter, r *http.Request) {
 // in the future, soonest first.
 func (h *handlers) unstartedPage(w http.ResponseWriter, r *http.Request) {
 	h.groupPage(w, r, groupPageConfig{
-		title:       "Unstarted",
-		filter:      unstartedTickets,
-		partialName: "unstarted_swap",
-		pageName:    "unstarted_page.html",
+		title:    "Unstarted",
+		filter:   unstartedTickets,
+		swapName: "unstarted_swap",
+		pageName: "unstarted_page.html",
 	})
 }
 
 // groupPageConfig parameterises groupPage for a specific priority-group display.
 type groupPageConfig struct {
-	title       string
-	filter      func(open []tickets.Ticket, now time.Time) []tickets.Ticket
-	partialName string
-	pageName    string
+	title    string
+	filter   func(open []tickets.Ticket, now time.Time) []tickets.Ticket
+	swapName string
+	pageName string
 }
 
 // groupPage is the shared implementation for priority-group pages (unprioritized,
 // unstarted). It loads all open tickets, applies the group filter, fetches
-// ancestors, and renders either the htmx partial or the full page.
+// ancestors, and renders either the htmx swap template or the full page.
 func (h *handlers) groupPage(w http.ResponseWriter, r *http.Request, cfg groupPageConfig) {
 	userID := userIDFromRequest(r)
 
@@ -167,7 +167,7 @@ func (h *handlers) groupPage(w http.ResponseWriter, r *http.Request, cfg groupPa
 	}
 
 	if isHTMX(r) {
-		h.render(w, r, cfg.partialName, data)
+		h.render(w, r, cfg.swapName, data)
 
 		return
 	}

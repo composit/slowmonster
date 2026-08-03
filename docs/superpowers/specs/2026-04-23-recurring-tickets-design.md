@@ -1,5 +1,7 @@
 # Recurring Tickets — Design
 
+> **Superseded (2026-08-03):** completion no longer clears `priority`/`order`, and past-start tickets are no longer promoted to priority 2 — see [2026-08-03-unstarted-priority-group-design.md](2026-08-03-unstarted-priority-group-design.md).
+
 ## Overview
 
 A ticket may optionally carry a recurrence interval (count + unit). When a

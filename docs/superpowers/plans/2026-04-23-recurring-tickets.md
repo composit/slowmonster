@@ -1,5 +1,7 @@
 # Recurring Tickets Implementation Plan
 
+> **Superseded (2026-08-03):** completion no longer clears `priority`/`order`, and past-start tickets are no longer promoted to priority 2 — see [2026-08-03-unstarted-priority-group-design.md](../specs/2026-08-03-unstarted-priority-group-design.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Add an optional recurrence interval to tickets. When a recurring ticket is marked complete, the server shifts `start_time`/`due_date` forward to the next future occurrence using a hidden anchor for "sticky" day-of-month, then clears `completed_at`, `priority`, and `order`.

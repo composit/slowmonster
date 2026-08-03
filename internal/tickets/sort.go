@@ -92,6 +92,7 @@ type DisplayGroup struct {
 // future is Unstarted regardless of its stored priority; otherwise it falls
 // under its explicit priority, or Unprioritized without one. Classification
 // never modifies the ticket.
+// Mirrored by slowmo/tickets.apiGroup — keep the two in sync.
 func Group(t *Ticket, now time.Time) DisplayGroup {
 	switch {
 	case t.StartTime != nil && t.StartTime.After(now):

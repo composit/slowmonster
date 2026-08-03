@@ -601,3 +601,45 @@ func TestParseReorderPageDeletedUnstartedLineStillClears(t *testing.T) {
 		t.Errorf("expected bbb cleared, got %v", clearIDs)
 	}
 }
+
+func TestParseReorderPageOrderedWinsOverUnstarted(t *testing.T) {
+	t.Parallel()
+
+	// The same ID under both a numbered section and # Unstarted: the
+	// numbered assignment wins and nothing is cleared.
+	content := "# Priority 1\naaa: X\n\n# Unstarted\naaa: X\n"
+
+	orders, clearIDs, err := tickets.ParseReorderPage(content, map[string]bool{idAAA: true})
+	if err != nil {
+		t.Fatalf("ParseReorderPage failed: %v", err)
+	}
+
+	if len(orders) != 1 || orders[0].TicketID != idAAA || orders[0].Priority != 1 {
+		t.Errorf("expected one P1 order for aaa, got %+v", orders)
+	}
+
+	if len(clearIDs) != 0 {
+		t.Errorf("expected no cleared IDs, got %v", clearIDs)
+	}
+}
+
+func TestParseReorderPageUntouchedWinsOverClear(t *testing.T) {
+	t.Parallel()
+
+	// The same ID under both # Unstarted and # Unprioritized: untouched
+	// beats clear — the ticket is neither ordered nor cleared.
+	content := "# Unstarted\naaa: X\n\n# Unprioritized\naaa: X\n"
+
+	orders, clearIDs, err := tickets.ParseReorderPage(content, map[string]bool{idAAA: true})
+	if err != nil {
+		t.Fatalf("ParseReorderPage failed: %v", err)
+	}
+
+	if len(orders) != 0 {
+		t.Errorf("expected no orders, got %+v", orders)
+	}
+
+	if len(clearIDs) != 0 {
+		t.Errorf("expected no cleared IDs, got %v", clearIDs)
+	}
+}

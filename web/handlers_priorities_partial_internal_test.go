@@ -203,3 +203,67 @@ func TestPrioritiesListPage_UnprioritizedLink(t *testing.T) {
 		t.Fatalf("index shows unprioritized link with zero count; got %q", w.Body.String())
 	}
 }
+
+func TestPrioritiesListPage_UnstartedAfterUnprioritized(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandlers(t, time.Now)
+
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/priority", http.NoBody)
+	w := httptest.NewRecorder()
+
+	h.render(w, r, "priorities_list_page.html", pageData{
+		Title:              "Priorities",
+		UnprioritizedCount: 1,
+		UnstartedCount:     2,
+	})
+
+	body := w.Body.String()
+
+	unprioritized := strings.Index(body, "/priority/unprioritized")
+	unstarted := strings.Index(body, "/priority/unstarted")
+
+	if unprioritized == -1 || unstarted == -1 {
+		t.Fatalf("expected both links present; got %q", body)
+	}
+
+	if unprioritized > unstarted {
+		t.Errorf("expected Unprioritized link before Unstarted; got %q", body)
+	}
+}
+
+func TestPrioritiesListPage_OmitsUnstartedWhenZero(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandlers(t, time.Now)
+
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/priority", http.NoBody)
+	w := httptest.NewRecorder()
+
+	h.render(w, r, "priorities_list_page.html", pageData{
+		Title:              "Priorities",
+		UnprioritizedCount: 1,
+	})
+
+	if body := w.Body.String(); strings.Contains(body, "/priority/unstarted") {
+		t.Errorf("unstarted link rendered despite zero count; got %q", body)
+	}
+}
+
+// TestUnstartedPage_SingleNavHeader ensures the full page renders the
+// header exactly once.
+func TestUnstartedPage_SingleNavHeader(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandlers(t, time.Now)
+
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/priority/unstarted", http.NoBody)
+	w := httptest.NewRecorder()
+
+	h.render(w, r, "unstarted_page.html", pageData{Title: "Unstarted"})
+
+	body := w.Body.String()
+	if n := strings.Count(body, navMarker); n != 1 {
+		t.Fatalf("nav header count=%d want 1; got %q", n, body)
+	}
+}

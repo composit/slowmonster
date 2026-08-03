@@ -4,8 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 	"github.com/google/uuid"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
 
 func TestGroup(t *testing.T) { //nolint:funlen // exhaustive table-driven test
