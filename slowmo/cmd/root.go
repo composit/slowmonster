@@ -70,6 +70,7 @@ func NewRootCmd() *cobra.Command {
 		newSignupCmd(),
 		newListCmd(),
 		newCurrentCmd(),
+		newTimesCmd(),
 		newVersionCmd(),
 		withTicketSync(newCreateCmd()),
 		withTicketSync(newNotesCmd()),
