@@ -6,6 +6,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
 
 // TestPriorityPartial_OmitsNavHeader guards the doubled-header bug: the htmx
@@ -99,6 +103,74 @@ func TestUnprioritizedPage_SingleNavHeader(t *testing.T) {
 	}
 }
 
+func TestUnstartedPartial_RendersRows(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandlers(t, time.Now)
+
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/priority/unstarted", http.NoBody)
+	w := httptest.NewRecorder()
+
+	child := tickets.Ticket{ID: uuid.New(), Description: "future ticket"}
+
+	h.render(w, r, "unstarted_partial.html", pageData{
+		Title:        "Unstarted",
+		PriorityRows: []priorityRow{{Ticket: child}},
+	})
+
+	body := w.Body.String()
+
+	for _, want := range []string{"future ticket", "/tickets/" + child.ID.String()} {
+		if !strings.Contains(body, want) {
+			t.Errorf("partial missing %q; got %q", want, body)
+		}
+	}
+
+	if strings.Contains(body, "No unstarted tickets.") {
+		t.Errorf("empty state rendered despite rows; got %q", body)
+	}
+}
+
+func TestUnstartedSwap_IncludesOOBTitle(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandlers(t, time.Now)
+
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/priority/unstarted", http.NoBody)
+	w := httptest.NewRecorder()
+
+	h.render(w, r, "unstarted_swap", pageData{Title: "Unstarted"})
+
+	body := w.Body.String()
+	if !strings.Contains(body, `hx-swap-oob="true"`) {
+		t.Fatalf("swap missing oob title; got %q", body)
+	}
+}
+
+func TestPrioritiesListPage_UnstartedLink(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandlers(t, time.Now)
+
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/priority", http.NoBody)
+	w := httptest.NewRecorder()
+
+	h.render(w, r, "priorities_list_page.html", pageData{
+		Title:          "Priorities",
+		UnstartedCount: 2,
+	})
+
+	body := w.Body.String()
+
+	if !strings.Contains(body, "/priority/unstarted") {
+		t.Errorf("index missing unstarted link; got %q", body)
+	}
+
+	if !strings.Contains(body, "(2)") {
+		t.Errorf("index missing unstarted count; got %q", body)
+	}
+}
+
 // TestPrioritiesListPage_UnprioritizedLink verifies the index links to the
 // unprioritized page when the count is positive and omits it when zero.
 func TestPrioritiesListPage_UnprioritizedLink(t *testing.T) {
@@ -129,5 +201,69 @@ func TestPrioritiesListPage_UnprioritizedLink(t *testing.T) {
 
 	if strings.Contains(w.Body.String(), "/priority/unprioritized") {
 		t.Fatalf("index shows unprioritized link with zero count; got %q", w.Body.String())
+	}
+}
+
+func TestPrioritiesListPage_UnstartedAfterUnprioritized(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandlers(t, time.Now)
+
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/priority", http.NoBody)
+	w := httptest.NewRecorder()
+
+	h.render(w, r, "priorities_list_page.html", pageData{
+		Title:              "Priorities",
+		UnprioritizedCount: 1,
+		UnstartedCount:     2,
+	})
+
+	body := w.Body.String()
+
+	unprioritized := strings.Index(body, "/priority/unprioritized")
+	unstarted := strings.Index(body, "/priority/unstarted")
+
+	if unprioritized == -1 || unstarted == -1 {
+		t.Fatalf("expected both links present; got %q", body)
+	}
+
+	if unprioritized > unstarted {
+		t.Errorf("expected Unprioritized link before Unstarted; got %q", body)
+	}
+}
+
+func TestPrioritiesListPage_OmitsUnstartedWhenZero(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandlers(t, time.Now)
+
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/priority", http.NoBody)
+	w := httptest.NewRecorder()
+
+	h.render(w, r, "priorities_list_page.html", pageData{
+		Title:              "Priorities",
+		UnprioritizedCount: 1,
+	})
+
+	if body := w.Body.String(); strings.Contains(body, "/priority/unstarted") {
+		t.Errorf("unstarted link rendered despite zero count; got %q", body)
+	}
+}
+
+// TestUnstartedPage_SingleNavHeader ensures the full page renders the
+// header exactly once.
+func TestUnstartedPage_SingleNavHeader(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandlers(t, time.Now)
+
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/priority/unstarted", http.NoBody)
+	w := httptest.NewRecorder()
+
+	h.render(w, r, "unstarted_page.html", pageData{Title: "Unstarted"})
+
+	body := w.Body.String()
+	if n := strings.Count(body, navMarker); n != 1 {
+		t.Fatalf("nav header count=%d want 1; got %q", n, body)
 	}
 }

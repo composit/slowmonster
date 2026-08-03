@@ -143,9 +143,11 @@ func timeEqualPtr(a, b *time.Time) bool {
 }
 
 // applyRecurrence shifts start_time forward to the next future occurrence
-// relative to `now`, then clears completed_at, priority, and order. The
-// anchor is not touched. Caller must have already verified the trigger
-// fires (old.CompletedAt nil, merged.CompletedAt non-nil, recurrence set).
+// relative to `now`, then clears completed_at. The stored priority and order
+// are preserved — the ticket displays as Unstarted until the new start_time
+// arrives, then reappears under its retained priority. The anchor is not
+// touched. Caller must have already verified the trigger fires
+// (old.CompletedAt nil, merged.CompletedAt non-nil, recurrence set).
 func applyRecurrence(t *Ticket, now time.Time) {
 	if t.RecurrenceCount == nil || t.RecurrenceUnit == nil {
 		return
@@ -166,6 +168,4 @@ func applyRecurrence(t *Ticket, now time.Time) {
 	}
 
 	t.CompletedAt = nil
-	t.Priority = nil
-	t.Order = nil
 }

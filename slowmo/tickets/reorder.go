@@ -20,19 +20,15 @@ var ErrUnknownTicketID = errors.New("unrecognized ticket ID")
 const (
 	sectionPrefix       = "# Priority "
 	unprioritizedHeader = "# Unprioritized"
+	unstartedHeader     = "# Unstarted"
 )
 
-// Effective priority levels used when grouping tickets for display and reorder.
-const (
-	priorityOne   int64 = 1
-	priorityTwo   int64 = 2
-	priorityThree int64 = 3
-)
-
-// ticketGroup holds a section header label and the tickets in that group.
+// ticketGroup holds one rendered section: its kind, the priority level for
+// numbered sections, and the tickets in the group.
 type ticketGroup struct {
-	Priority *int64 // nil for unprioritized
 	Tickets  []*api.Ticket
+	Kind     groupKind
+	Priority int64 // meaningful only when Kind == groupNumbered
 }
 
 // ReorderTickets fetches open tickets, opens them in the user's editor
@@ -97,153 +93,64 @@ func FilterOpen(tickets []*api.Ticket) []*api.Ticket {
 	return open
 }
 
-// groupTickets assigns open tickets to priority groups:
-//   - Priority 1: tickets with explicit priority=1
-//   - Priority 2: tickets with priority=2 (not yet assigned), plus tickets with start_time <= now (not yet assigned)
-//   - Priority 3: tickets with priority=3 (not yet assigned)
-//   - Priority N (for N>3): tickets with priority=N (not yet assigned)
-//   - Unprioritized: any remaining tickets
+// groupTickets assigns open tickets to display groups: numbered priorities
+// ascending, then unprioritized, then unstarted (future start_time).
 func groupTickets(tickets []*api.Ticket, now time.Time) []ticketGroup {
-	assigned := make(map[string]bool, len(tickets))
+	numbered := make(map[int64][]*api.Ticket)
 
-	group1 := assignGroup1(tickets, assigned)
-	group2 := assignGroup2(tickets, assigned, now)
-	higherGroups := assignHigherGroups(tickets, assigned)
-	unprioritized := remainingTickets(tickets, assigned)
-
-	return assembleGroups(group1, group2, higherGroups, unprioritized)
-}
-
-// assignGroup1 collects tickets with explicit priority 1.
-func assignGroup1(tickets []*api.Ticket, assigned map[string]bool) []*api.Ticket {
-	var group1 []*api.Ticket
+	var unprioritized, unstarted []*api.Ticket
 
 	for _, t := range tickets {
-		if assigned[t.GetId()] {
-			continue
-		}
-
-		if t.Priority != nil && t.GetPriority() == priorityOne {
-			group1 = append(group1, t)
-			assigned[t.GetId()] = true
-		}
-	}
-
-	return group1
-}
-
-// assignGroup2 collects priority-2 tickets plus tickets already started.
-func assignGroup2(tickets []*api.Ticket, assigned map[string]bool, now time.Time) []*api.Ticket {
-	var group2 []*api.Ticket
-
-	for _, t := range tickets {
-		if assigned[t.GetId()] {
-			continue
-		}
-
-		if t.Priority != nil && t.GetPriority() == priorityTwo {
-			group2 = append(group2, t)
-			assigned[t.GetId()] = true
-		}
-	}
-
-	for _, t := range tickets {
-		if assigned[t.GetId()] {
-			continue
-		}
-
-		if t.StartTime != nil {
-			st := time.Unix(0, t.GetStartTime())
-			if !st.After(now) {
-				group2 = append(group2, t)
-				assigned[t.GetId()] = true
-			}
-		}
-	}
-
-	return group2
-}
-
-// assignHigherGroups collects the remaining explicitly-prioritized tickets at
-// priority levels >= 3, keyed by their priority.
-func assignHigherGroups(tickets []*api.Ticket, assigned map[string]bool) map[int64][]*api.Ticket {
-	maxPriority := int64(0)
-	for _, t := range tickets {
-		if t.Priority != nil && t.GetPriority() > maxPriority {
-			maxPriority = t.GetPriority()
-		}
-	}
-
-	higherGroups := make(map[int64][]*api.Ticket)
-
-	for p := priorityThree; p <= maxPriority; p++ {
-		for _, t := range tickets {
-			if assigned[t.GetId()] {
-				continue
-			}
-
-			if t.Priority != nil && t.GetPriority() == p {
-				higherGroups[p] = append(higherGroups[p], t)
-				assigned[t.GetId()] = true
-			}
-		}
-	}
-
-	return higherGroups
-}
-
-// remainingTickets returns the tickets that were not assigned to any group.
-func remainingTickets(tickets []*api.Ticket, assigned map[string]bool) []*api.Ticket {
-	var unprioritized []*api.Ticket
-
-	for _, t := range tickets {
-		if !assigned[t.GetId()] {
+		g := apiGroup(t, now)
+		switch g.kind {
+		case groupNumbered:
+			numbered[g.level] = append(numbered[g.level], t)
+		case groupUnprioritized:
 			unprioritized = append(unprioritized, t)
+		case groupUnstarted:
+			unstarted = append(unstarted, t)
 		}
 	}
 
-	return unprioritized
+	return assembleGroups(numbered, unprioritized, unstarted)
 }
 
 // assembleGroups builds the ordered, non-empty list of ticket groups.
-func assembleGroups(group1, group2 []*api.Ticket, higherGroups map[int64][]*api.Ticket, unprioritized []*api.Ticket) []ticketGroup {
+func assembleGroups(numbered map[int64][]*api.Ticket, unprioritized, unstarted []*api.Ticket) []ticketGroup {
+	levels := make([]int64, 0, len(numbered))
+	for p := range numbered {
+		levels = append(levels, p)
+	}
+
+	slices.Sort(levels)
+
 	var groups []ticketGroup
 
-	if len(group1) > 0 {
-		p := priorityOne
-
-		SortByOrder(group1)
-		groups = append(groups, ticketGroup{Priority: &p, Tickets: group1})
-	}
-
-	if len(group2) > 0 {
-		p := priorityTwo
-
-		SortByOrder(group2)
-		groups = append(groups, ticketGroup{Priority: &p, Tickets: group2})
-	}
-
-	priorities := make([]int64, 0, len(higherGroups))
-	for p := range higherGroups {
-		priorities = append(priorities, p)
-	}
-
-	slices.Sort(priorities)
-
-	for _, p := range priorities {
-		tix := higherGroups[p]
+	for _, p := range levels {
+		tix := numbered[p]
 		SortByOrder(tix)
-
-		pp := p
-		groups = append(groups, ticketGroup{Priority: &pp, Tickets: tix})
+		groups = append(groups, ticketGroup{Kind: groupNumbered, Priority: p, Tickets: tix})
 	}
 
 	if len(unprioritized) > 0 {
 		SortByOrder(unprioritized)
-		groups = append(groups, ticketGroup{Priority: nil, Tickets: unprioritized})
+		groups = append(groups, ticketGroup{Kind: groupUnprioritized, Tickets: unprioritized})
+	}
+
+	if len(unstarted) > 0 {
+		sortByStartTime(unstarted)
+		groups = append(groups, ticketGroup{Kind: groupUnstarted, Tickets: unstarted})
 	}
 
 	return groups
+}
+
+// sortByStartTime sorts unstarted tickets the same way SortForDisplay does:
+// start time ascending, then ID.
+func sortByStartTime(tickets []*api.Ticket) {
+	sort.SliceStable(tickets, func(i, j int) bool {
+		return lessWithinAPIGroup(groupUnstarted, tickets[i], tickets[j])
+	})
 }
 
 // SortByOrder sorts tickets by their Order field, falling back to ID for stability.
@@ -282,10 +189,13 @@ func formatGroupedTickets(groups []ticketGroup, renderID func(*api.Ticket) strin
 			b.WriteString("\n")
 		}
 
-		if g.Priority != nil {
-			fmt.Fprintf(&b, "%s%d\n", sectionPrefix, *g.Priority)
-		} else {
+		switch g.Kind {
+		case groupNumbered:
+			fmt.Fprintf(&b, "%s%d\n", sectionPrefix, g.Priority)
+		case groupUnprioritized:
 			fmt.Fprintln(&b, unprioritizedHeader)
+		case groupUnstarted:
+			fmt.Fprintln(&b, unstartedHeader)
 		}
 
 		for _, t := range g.Tickets {
@@ -306,20 +216,38 @@ func buildIDSet(tickets []*api.Ticket) map[string]bool {
 	return ids
 }
 
+// sectionKind identifies how ticket lines in the current section are
+// treated on push.
+type sectionKind int
+
+const (
+	// sectionClear covers the # Unprioritized section and lines before any
+	// header: tickets here get their priority cleared.
+	sectionClear sectionKind = iota
+	// sectionNumbered covers # Priority N sections: tickets are assigned
+	// that priority and a global order.
+	sectionNumbered
+	// sectionUntouched covers the # Unstarted section: tickets here are
+	// left exactly as they are — the section is a display grouping, not an
+	// assignment.
+	sectionUntouched
+)
+
 // ParseReorderPage parses edited reorder-page content with section headers.
-// Returns ticket orders (with priority from section and overall order) and the
-// IDs of tickets that were removed (to be cleared). The IDs in the result are
-// whatever identifier appeared in the content (full UUID or short ID); callers
-// using short IDs are responsible for mapping them back to full IDs.
+// Returns ticket orders (with priority from section and overall order) and
+// the IDs of tickets to be cleared: those whose lines were deleted, plus
+// those listed under # Unprioritized. Lines under # Unstarted are left
+// untouched — no order, no clear — so pushing an unedited page never
+// modifies unstarted tickets. The IDs in the result are whatever identifier
+// appeared in the content (full UUID or short ID); callers using short IDs
+// are responsible for mapping them back to full IDs.
 func ParseReorderPage(content string, validIDs map[string]bool) ([]client.TicketOrder, []string, error) {
 	lines := strings.Split(strings.TrimRight(content, "\n"), "\n")
 
-	var (
-		orders         []client.TicketOrder
-		currentSection *int64 // nil means unprioritized section or before any header
-		orderCounter   int64
-		seenIDs        = make(map[string]bool)
-	)
+	p := &reorderParser{
+		seenIDs:      make(map[string]bool),
+		untouchedIDs: make(map[string]bool),
+	}
 
 	for _, line := range lines {
 		line = strings.TrimSpace(line)
@@ -329,54 +257,86 @@ func ParseReorderPage(content string, validIDs map[string]bool) ([]client.Ticket
 
 		// Check for section header
 		if strings.HasPrefix(line, sectionPrefix) {
-			p, err := parsePriorityHeader(line)
+			level, err := parsePriorityHeader(line)
 			if err != nil {
 				continue // skip unrecognized headers
 			}
 
-			currentSection = &p
+			p.section = sectionNumbered
+			p.sectionLevel = level
 
 			continue
 		}
 
 		if line == unprioritizedHeader {
-			currentSection = nil
+			p.section = sectionClear
 
 			continue
 		}
 
-		// Parse ticket line
-		id, _, found := strings.Cut(line, ":")
-		if !found {
-			continue // skip non-ticket lines
+		if line == unstartedHeader {
+			p.section = sectionUntouched
+
+			continue
 		}
 
-		id = strings.TrimSpace(id)
-		if !validIDs[id] {
-			return nil, nil, fmt.Errorf("%w: %s", ErrUnknownTicketID, id)
+		if err := p.ticketLine(line, validIDs); err != nil {
+			return nil, nil, err
 		}
-
-		orderCounter++
-		seenIDs[id] = true
-
-		if currentSection != nil {
-			orders = append(orders, client.TicketOrder{
-				TicketID: id,
-				Priority: *currentSection,
-				Order:    orderCounter,
-			})
-		}
-		// Tickets in unprioritized section (currentSection == nil) or before any header
-		// are not added to orders — they will be in clearIDs
 	}
 
-	return orders, collectClearIDs(validIDs, seenIDs, orders), nil
+	return p.orders, collectClearIDs(validIDs, p.seenIDs, p.untouchedIDs, p.orders), nil
 }
 
-// collectClearIDs returns the IDs whose priority should be cleared: tickets in
-// the valid set that were never seen, plus tickets that were seen only in the
-// unprioritized section (and so have no entry in orders).
-func collectClearIDs(validIDs, seenIDs map[string]bool, orders []client.TicketOrder) []string {
+// reorderParser accumulates state while walking the lines of a reorder page.
+type reorderParser struct {
+	seenIDs      map[string]bool
+	untouchedIDs map[string]bool
+	orders       []client.TicketOrder
+	section      sectionKind
+	sectionLevel int64 // meaningful only when section == sectionNumbered
+	orderCounter int64
+}
+
+// ticketLine handles a single ticket line according to the current section:
+// numbered sections assign priority and order, the unstarted section marks
+// the ticket untouched, and clearing sections leave it for collectClearIDs.
+// Non-ticket lines are skipped; unknown IDs are an error.
+func (p *reorderParser) ticketLine(line string, validIDs map[string]bool) error {
+	id, _, found := strings.Cut(line, ":")
+	if !found {
+		return nil // skip non-ticket lines
+	}
+
+	id = strings.TrimSpace(id)
+	if !validIDs[id] {
+		return fmt.Errorf("%w: %s", ErrUnknownTicketID, id)
+	}
+
+	p.orderCounter++
+	p.seenIDs[id] = true
+
+	switch p.section {
+	case sectionNumbered:
+		p.orders = append(p.orders, client.TicketOrder{
+			TicketID: id,
+			Priority: p.sectionLevel,
+			Order:    p.orderCounter,
+		})
+	case sectionUntouched:
+		p.untouchedIDs[id] = true
+	case sectionClear:
+		// Falls through to clearIDs via collectClearIDs.
+	}
+
+	return nil
+}
+
+// collectClearIDs returns the IDs whose priority should be cleared: tickets
+// in the valid set that were never seen, plus tickets seen only in a
+// clearing section (unprioritized or before any header). Tickets in the
+// untouched set are never cleared.
+func collectClearIDs(validIDs, seenIDs, untouchedIDs map[string]bool, orders []client.TicketOrder) []string {
 	clearIDs := findMissingIDs(validIDs, seenIDs)
 
 	orderedSet := make(map[string]bool, len(orders))
@@ -385,7 +345,7 @@ func collectClearIDs(validIDs, seenIDs map[string]bool, orders []client.TicketOr
 	}
 
 	for id := range seenIDs {
-		if !orderedSet[id] {
+		if !orderedSet[id] && !untouchedIDs[id] {
 			clearIDs = append(clearIDs, id)
 		}
 	}

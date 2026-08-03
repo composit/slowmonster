@@ -45,10 +45,11 @@ func (h *handlers) prioritiesIndex(w http.ResponseWriter, r *http.Request) {
 		ActiveNav:          "priorities",
 		PriorityLevels:     levels,
 		UnprioritizedCount: len(unprioritizedTickets(open, now)),
+		UnstartedCount:     len(unstartedTickets(open, now)),
 	})
 }
 
-// priorityPage renders a flat list of all open tickets at effective priority N.
+// priorityPage renders a flat list of all open tickets displayed at priority level N.
 func (h *handlers) priorityPage(w http.ResponseWriter, r *http.Request) {
 	userID := userIDFromRequest(r)
 
@@ -99,9 +100,40 @@ func (h *handlers) priorityPage(w http.ResponseWriter, r *http.Request) {
 	h.render(w, r, "priority_page.html", data)
 }
 
-// unprioritizedPage renders a flat list of all open tickets with no effective
-// priority.
+// unprioritizedPage renders a flat list of all open tickets in the unprioritized
+// display group.
 func (h *handlers) unprioritizedPage(w http.ResponseWriter, r *http.Request) {
+	h.groupPage(w, r, groupPageConfig{
+		title:    "Unprioritized",
+		filter:   unprioritizedTickets,
+		swapName: "unprioritized_swap",
+		pageName: "unprioritized_page.html",
+	})
+}
+
+// unstartedPage renders a flat list of all open tickets whose start_time is
+// in the future, soonest first.
+func (h *handlers) unstartedPage(w http.ResponseWriter, r *http.Request) {
+	h.groupPage(w, r, groupPageConfig{
+		title:    "Unstarted",
+		filter:   unstartedTickets,
+		swapName: "unstarted_swap",
+		pageName: "unstarted_page.html",
+	})
+}
+
+// groupPageConfig parameterises groupPage for a specific priority-group display.
+type groupPageConfig struct {
+	title    string
+	filter   func(open []tickets.Ticket, now time.Time) []tickets.Ticket
+	swapName string
+	pageName string
+}
+
+// groupPage is the shared implementation for priority-group pages (unprioritized,
+// unstarted). It loads all open tickets, applies the group filter, fetches
+// ancestors, and renders either the htmx swap template or the full page.
+func (h *handlers) groupPage(w http.ResponseWriter, r *http.Request, cfg groupPageConfig) {
 	userID := userIDFromRequest(r)
 
 	all, err := tickets.GetTicketsByUserID(r.Context(), userID)
@@ -111,7 +143,7 @@ func (h *handlers) unprioritizedPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	matches := unprioritizedTickets(filterOpen(all), time.Now())
+	matches := cfg.filter(filterOpen(all), time.Now())
 
 	ids := make([]uuid.UUID, 0, len(matches))
 	for i := range matches {
@@ -129,28 +161,28 @@ func (h *handlers) unprioritizedPage(w http.ResponseWriter, r *http.Request) {
 	sortPriorityRows(rows)
 
 	data := pageData{
-		Title:        "Unprioritized",
+		Title:        cfg.title,
 		ActiveNav:    "priorities",
 		PriorityRows: rows,
 	}
 
 	if isHTMX(r) {
-		h.render(w, r, "unprioritized_swap", data)
+		h.render(w, r, cfg.swapName, data)
 
 		return
 	}
 
-	h.render(w, r, "unprioritized_page.html", data)
+	h.render(w, r, cfg.pageName, data)
 }
 
-// matchingPriorityTickets returns the open tickets whose effective priority
-// equals level.
+// matchingPriorityTickets returns the open tickets displayed at priority
+// level.
 func matchingPriorityTickets(open []tickets.Ticket, level int64, now time.Time) []tickets.Ticket {
 	matches := make([]tickets.Ticket, 0)
 
 	for i := range open {
-		p, has := tickets.EffectivePriority(&open[i], now)
-		if has && p == level {
+		g := tickets.Group(&open[i], now)
+		if g.Kind == tickets.GroupNumbered && g.Level == level {
 			matches = append(matches, open[i])
 		}
 	}
@@ -158,13 +190,24 @@ func matchingPriorityTickets(open []tickets.Ticket, level int64, now time.Time) 
 	return matches
 }
 
-// unprioritizedTickets returns the open tickets with no effective priority —
-// the complement of matchingPriorityTickets across all levels.
+// unprioritizedTickets returns the open, started tickets with no explicit
+// priority.
 func unprioritizedTickets(open []tickets.Ticket, now time.Time) []tickets.Ticket {
+	return ticketsInGroup(open, tickets.GroupUnprioritized, now)
+}
+
+// unstartedTickets returns the open tickets whose start_time is in the
+// future, regardless of stored priority.
+func unstartedTickets(open []tickets.Ticket, now time.Time) []tickets.Ticket {
+	return ticketsInGroup(open, tickets.GroupUnstarted, now)
+}
+
+// ticketsInGroup returns the open tickets classified into kind.
+func ticketsInGroup(open []tickets.Ticket, kind tickets.GroupKind, now time.Time) []tickets.Ticket {
 	matches := make([]tickets.Ticket, 0)
 
 	for i := range open {
-		if _, has := tickets.EffectivePriority(&open[i], now); !has {
+		if tickets.Group(&open[i], now).Kind == kind {
 			matches = append(matches, open[i])
 		}
 	}
@@ -192,19 +235,19 @@ func buildPriorityRows(matches []tickets.Ticket, ancestorsByID map[uuid.UUID][]t
 	return rows
 }
 
-// bucketByPriority groups tickets by effective priority and returns the
-// non-empty buckets sorted by level ascending. Tickets with no effective
-// priority are dropped.
+// bucketByPriority groups tickets by displayed priority level and returns the
+// non-empty buckets sorted by level ascending. Tickets outside the numbered
+// group (unprioritized, unstarted) are dropped.
 func bucketByPriority(tix []tickets.Ticket, now time.Time) []priorityCount {
 	counts := make(map[int64]int)
 
 	for i := range tix {
-		p, has := tickets.EffectivePriority(&tix[i], now)
-		if !has {
+		g := tickets.Group(&tix[i], now)
+		if g.Kind != tickets.GroupNumbered {
 			continue
 		}
 
-		counts[p]++
+		counts[g.Level]++
 	}
 
 	out := make([]priorityCount, 0, len(counts))
