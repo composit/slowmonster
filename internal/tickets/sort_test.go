@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
+	"github.com/google/uuid"
 )
 
 func TestEffectivePriority(t *testing.T) { //nolint:funlen // exhaustive table-driven test
@@ -136,6 +137,11 @@ func TestGroup(t *testing.T) { //nolint:funlen // exhaustive table-driven test
 			ticket: tickets.Ticket{Priority: int64p(0)},
 			want:   tickets.DisplayGroup{Kind: tickets.GroupUnprioritized},
 		},
+		{
+			name:   "negative priority is unprioritized",
+			ticket: tickets.Ticket{Priority: int64p(-1)},
+			want:   tickets.DisplayGroup{Kind: tickets.GroupUnprioritized},
+		},
 	}
 
 	for _, c := range cases {
@@ -148,5 +154,45 @@ func TestGroup(t *testing.T) { //nolint:funlen // exhaustive table-driven test
 				t.Errorf("Group = %+v, want %+v", got, c.want)
 			}
 		})
+	}
+}
+
+func TestSortForDisplayGroupOrder(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 8, 3, 12, 0, 0, 0, time.UTC)
+
+	past := now.Add(-1 * time.Hour)
+	soon := now.Add(1 * time.Hour)
+	later := now.Add(2 * time.Hour)
+
+	int64p := func(n int64) *int64 { return &n }
+
+	id := func(b byte) uuid.UUID {
+		var u uuid.UUID
+
+		u[0] = b
+
+		return u
+	}
+
+	tix := []tickets.Ticket{
+		{ID: id(6), StartTime: &later},                     // unstarted, later
+		{ID: id(4), StartTime: &past},                      // started, no priority -> unprioritized
+		{ID: id(5), StartTime: &soon, Priority: int64p(1)}, // unstarted despite P1, sooner
+		{ID: id(2), Priority: int64p(3)},                   // P3
+		{ID: id(3)},                                        // unprioritized
+		{ID: id(1), Priority: int64p(1), StartTime: &past}, // started P1
+	}
+
+	tickets.SortForDisplay(tix, now)
+
+	// P1, P3, unprioritized (by ID), unstarted (by start_time asc).
+	wantOrder := []byte{1, 2, 3, 4, 5, 6}
+
+	for i, want := range wantOrder {
+		if tix[i].ID[0] != want {
+			t.Errorf("position %d: got id starting %d, want %d", i, tix[i].ID[0], want)
+		}
 	}
 }
