@@ -30,3 +30,32 @@ func parseTime(t string, l *time.Location) (time.Time, error) {
 
 	return parsed, nil
 }
+
+// timesRange resolves --since/--until flag values into started_at query
+// bounds. An empty since defaults to one week before now; an empty until
+// means no upper bound.
+func timesRange(since, until string, now time.Time, l *time.Location) (*time.Time, *time.Time, error) { //nolint:gocritic // two *time.Time returns are intentional; naming them triggers nonamedreturns
+	s := now.AddDate(0, 0, -7)
+
+	if since != "" {
+		parsed, err := parseTime(since, l)
+		if err != nil {
+			return nil, nil, fmt.Errorf("--since: %w", err)
+		}
+
+		s = parsed
+	}
+
+	var u *time.Time
+
+	if until != "" {
+		parsed, err := parseTime(until, l)
+		if err != nil {
+			return nil, nil, fmt.Errorf("--until: %w", err)
+		}
+
+		u = &parsed
+	}
+
+	return &s, u, nil
+}
