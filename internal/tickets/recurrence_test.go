@@ -167,7 +167,7 @@ func TestApplyRecurrence(t *testing.T) { //nolint:funlen,cyclop // many independ
 	timep := func(tt time.Time) *time.Time { return &tt }
 	float64p := func(f float64) *float64 { return &f }
 
-	t.Run("daily start-only ticket advances to first future day and clears state", func(t *testing.T) {
+	t.Run("daily start-only ticket advances to first future day and clears completed_at", func(t *testing.T) {
 		t.Parallel()
 
 		anchor := time.Date(2025, time.January, 1, 9, 0, 0, 0, time.UTC)
@@ -197,12 +197,12 @@ func TestApplyRecurrence(t *testing.T) { //nolint:funlen,cyclop // many independ
 			t.Errorf("CompletedAt not cleared: %v", ticket.CompletedAt)
 		}
 
-		if ticket.Priority != nil {
-			t.Errorf("Priority not cleared: %v", *ticket.Priority)
+		if ticket.Priority == nil || *ticket.Priority != 3 {
+			t.Errorf("Priority not preserved: %v", ticket.Priority)
 		}
 
-		if ticket.Order != nil {
-			t.Errorf("Order not cleared: %v", *ticket.Order)
+		if ticket.Order == nil || *ticket.Order != 1.5 {
+			t.Errorf("Order not preserved: %v", ticket.Order)
 		}
 	})
 
@@ -266,7 +266,7 @@ func TestApplyRecurrence(t *testing.T) { //nolint:funlen,cyclop // many independ
 		}
 	})
 
-	t.Run("nil anchor skips advance, still clears state", func(t *testing.T) {
+	t.Run("nil anchor skips advance, still clears completed_at", func(t *testing.T) {
 		t.Parallel()
 
 		start := time.Date(2025, time.January, 1, 9, 0, 0, 0, time.UTC)
@@ -290,8 +290,8 @@ func TestApplyRecurrence(t *testing.T) { //nolint:funlen,cyclop // many independ
 			t.Errorf("CompletedAt not cleared: %v", ticket.CompletedAt)
 		}
 
-		if ticket.Priority != nil {
-			t.Errorf("Priority not cleared: %v", *ticket.Priority)
+		if ticket.Priority == nil || *ticket.Priority != 3 {
+			t.Errorf("Priority not preserved: %v", ticket.Priority)
 		}
 	})
 }
