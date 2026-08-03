@@ -26,7 +26,8 @@ last_synced: 2026-08-03 10:12
 - The preview takes the first 4 lines of the ticket's notes whose content is
   non-empty after `strings.TrimSpace` — blank lines are skipped, not counted.
 - Each preview line is emitted as a full-line YAML comment: `#   ` followed by
-  the line's original text.
+  the line's original text (a trailing `\r` is stripped so CRLF notes don't
+  leave stray carriage returns in the yaml).
 - Notes with fewer than 4 non-empty lines emit fewer comment lines; empty (or
   all-blank) notes emit none. No truncation marker is added — the `notes:`
   path already points at the full file.
