@@ -689,5 +689,12 @@ func writeSyncErrors(yamlPath string, pushErr error, _ *time.Location) {
 		return
 	}
 
-	_ = os.WriteFile(yamlPath, buf.Bytes(), filePerm) //nolint:errcheck // best-effort: recording sync errors is non-critical
+	notesData, notesErr := os.ReadFile(NotesPath(filepath.Dir(yamlPath))) //nolint:gosec // path derived from the user's local sync tree
+	if notesErr != nil {
+		notesData = nil // best-effort: unreadable notes just omit the preview
+	}
+
+	refreshed := insertNotesPreview(buf.Bytes(), notesPreviewLines(string(notesData)))
+
+	_ = os.WriteFile(yamlPath, refreshed, filePerm) //nolint:errcheck // best-effort: recording sync errors is non-critical
 }

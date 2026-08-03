@@ -2,6 +2,7 @@ package sync //nolint:testpackage // tests need access to package internals
 
 import (
 	"context"
+	"errors"
 	"os"
 	"slices"
 	"strings"
@@ -870,5 +871,48 @@ func TestPushChildChangesSkipsStalePriority(t *testing.T) {
 
 	if len(c.updated) != 0 {
 		t.Errorf("stale child priority must be skipped, got %d updates: %+v", len(c.updated), c.updated)
+	}
+}
+
+func TestWriteSyncErrorsPreservesNotesPreview(t *testing.T) {
+	t.Parallel()
+
+	loc := time.UTC
+	dir := t.TempDir()
+
+	ticket := &api.Ticket{
+		Id:          "00000000-0000-0000-0000-0000eeeeeeee",
+		Description: "sync error ticket",
+		Notes:       "first line\nsecond line",
+	}
+
+	data, err := MarshalFileTicket(ticket, nil, nil, nil, loc, nil)
+	if err != nil {
+		t.Fatalf("MarshalFileTicket: %v", err)
+	}
+
+	yamlPath := TicketYAMLPath(dir)
+	if err := os.WriteFile(yamlPath, data, filePerm); err != nil {
+		t.Fatalf("writing yaml: %v", err)
+	}
+
+	if err := os.WriteFile(NotesPath(dir), []byte(ticket.GetNotes()), filePerm); err != nil {
+		t.Fatalf("writing notes: %v", err)
+	}
+
+	writeSyncErrors(yamlPath, errors.New("boom"), loc)
+
+	out, err := os.ReadFile(yamlPath)
+	if err != nil {
+		t.Fatalf("reading yaml: %v", err)
+	}
+
+	if !strings.Contains(string(out), "- boom") {
+		t.Errorf("expected sync error in output:\n%s", out)
+	}
+
+	want := "notes: ./notes.slowmo.md\n#   first line\n#   second line\n"
+	if !strings.Contains(string(out), want) {
+		t.Errorf("expected notes preview %q preserved in output:\n%s", want, out)
 	}
 }

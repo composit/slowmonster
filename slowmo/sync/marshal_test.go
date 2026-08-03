@@ -422,6 +422,16 @@ func TestMarshalFileTicketNotesPreview(t *testing.T) {
 			notes:      "\n   \n\t\n",
 			wantAbsent: []string{"#   "},
 		},
+		{
+			name:  "crlf line endings trimmed",
+			notes: "one\r\ntwo\r\n",
+			want:  "notes: ./notes.slowmo.md\n#   one\n#   two\n",
+		},
+		{
+			name:  "notes line starting with hash stays a comment",
+			notes: "# heading\nbody",
+			want:  "notes: ./notes.slowmo.md\n#   # heading\n#   body\n",
+		},
 	}
 
 	for _, tc := range tests {

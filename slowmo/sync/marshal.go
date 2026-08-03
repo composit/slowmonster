@@ -201,8 +201,7 @@ func notesPreviewLines(notes string) []string {
 			continue
 		}
 
-		preview = append(preview, "#   "+line)
-
+		preview = append(preview, "#   "+strings.TrimRight(line, "\r"))
 		if len(preview) == notesPreviewMaxLines {
 			break
 		}
