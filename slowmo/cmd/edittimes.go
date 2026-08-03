@@ -1,9 +1,7 @@
 package cmd
 
 import (
-	"fmt"
 	"strings"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -58,17 +56,4 @@ func parseIDs(tIDs string) []string {
 	}
 
 	return ids
-}
-
-func parseTime(t string, l *time.Location) (time.Time, error) {
-	if t == "" {
-		return time.Time{}, nil
-	}
-
-	parsed, err := time.ParseInLocation("2006-01-02T15:04:05", t, l)
-	if err != nil {
-		return time.Time{}, fmt.Errorf("failed to parse time %q: %w", t, err)
-	}
-
-	return parsed, nil
 }
