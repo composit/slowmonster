@@ -291,7 +291,7 @@ func TestReorderNoOpenTickets(t *testing.T) {
 	}
 }
 
-func TestReorderStartTimeBeforeNowGoesToPriority2(t *testing.T) {
+func TestReorderStartedTicketIsUnprioritized(t *testing.T) {
 	t.Parallel()
 
 	now := time.Now()
@@ -305,8 +305,12 @@ func TestReorderStartTimeBeforeNowGoesToPriority2(t *testing.T) {
 	}
 	u := testhelper.NewReturner()
 
-	// Return without blank line between sections to trigger change detection
-	u.SetEditQueue([]byte("# Priority 2\naaa: Already started\n# Priority 3\nbbb: Priority 3 ticket\n"))
+	// The started ticket has no explicit priority, so it renders under
+	// Unprioritized; the user promotes it to Priority 1 by moving the line.
+	u.SetEdits(
+		[]byte("# Priority 3\nbbb: Priority 3 ticket\n\n# Unprioritized\naaa: Already started\n"),
+		[]byte("# Priority 1\naaa: Already started\n\n# Priority 3\nbbb: Priority 3 ticket\n"),
+	)
 
 	if err := tickets.ReorderTickets(t.Context(), c, u); err != nil {
 		t.Fatalf("ReorderTickets failed: %v", err)
@@ -316,12 +320,8 @@ func TestReorderStartTimeBeforeNowGoesToPriority2(t *testing.T) {
 		t.Fatalf("expected 2 orders, got %d", len(c.ReorderedOrders))
 	}
 
-	if c.ReorderedOrders[0].Priority != 2 {
-		t.Errorf("expected first ticket priority=2, got %d", c.ReorderedOrders[0].Priority)
-	}
-
-	if c.ReorderedOrders[0].TicketID != idAAA {
-		t.Errorf("expected first ticket to be aaa, got %s", c.ReorderedOrders[0].TicketID)
+	if c.ReorderedOrders[0].TicketID != idAAA || c.ReorderedOrders[0].Priority != 1 {
+		t.Errorf("expected aaa promoted to priority 1, got %+v", c.ReorderedOrders[0])
 	}
 }
 
@@ -414,10 +414,10 @@ func TestReorderGroupingWithMixedConditions(t *testing.T) {
 
 	// Expected groups:
 	// Priority 1: aaa (priority=1)
-	// Priority 2: ccc (priority=2), ddd (started)
+	// Priority 2: ccc (priority=2)
 	// Priority 3: eee (priority=3)
-	// Unprioritized: fff
-	expectedContent := "# Priority 1\naaa: Priority 1\n\n# Priority 2\nccc: Priority 2\nddd: Started\n\n# Priority 3\neee: Priority 3\n\n# Unprioritized\nfff: No conditions\n"
+	// Unprioritized: ddd (started, no priority), fff (no conditions)
+	expectedContent := "# Priority 1\naaa: Priority 1\n\n# Priority 2\nccc: Priority 2\n\n# Priority 3\neee: Priority 3\n\n# Unprioritized\nddd: Started\nfff: No conditions\n"
 	u.SetEdits([]byte(expectedContent), []byte(expectedContent))
 
 	if err := tickets.ReorderTickets(t.Context(), c, u); err != nil {
@@ -446,12 +446,35 @@ func TestReorderPriority1StartedTicketNotDuplicated(t *testing.T) {
 	}
 	u := testhelper.NewReturner()
 
-	// SetEdits asserts the generated page matches exactly: aaa only in
-	// Priority 1, bbb alone in Priority 2.
-	expectedContent := "# Priority 1\naaa: P1 and started\n\n# Priority 2\nbbb: Started\n"
+	// aaa is started, so its explicit priority 1 applies; bbb has no
+	// priority and renders under Unprioritized.
+	expectedContent := "# Priority 1\naaa: P1 and started\n\n# Unprioritized\nbbb: Started\n"
 	u.SetEdits([]byte(expectedContent), []byte(expectedContent))
 
 	if err := tickets.ReorderTickets(t.Context(), c, u); err != nil {
 		t.Fatalf("ReorderTickets failed: %v", err)
+	}
+}
+
+func TestBuildReorderPageUnstartedSection(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 8, 3, 12, 0, 0, 0, time.UTC)
+	soon := now.Add(1 * time.Hour).UnixNano()
+	later := now.Add(2 * time.Hour).UnixNano()
+
+	openTickets := []*api.Ticket{
+		{Id: "ccc", Description: "Later", StartTime: &later},
+		{Id: "bbb", Description: "Soon but prioritized", StartTime: &soon, Priority: int64Ptr(4)},
+		{Id: idAAA, Description: "Priority 1", Priority: int64Ptr(1)},
+	}
+
+	got := tickets.BuildReorderPage(openTickets, now, func(t *api.Ticket) string { return t.GetId() })
+
+	// Unstarted renders last, sorted by start time ascending — including the
+	// ticket that carries an explicit priority.
+	want := "# Priority 1\naaa: Priority 1\n\n# Unstarted\nbbb: Soon but prioritized\nccc: Later\n"
+	if got != want {
+		t.Errorf("BuildReorderPage:\n got: %q\nwant: %q", got, want)
 	}
 }

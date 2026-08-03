@@ -68,6 +68,8 @@ func SortForDisplay(tix []*api.Ticket, now time.Time) {
 // lessWithinAPIGroup breaks ties between two tickets in the same group:
 // start_time then ID for unstarted; order (nil last) then ID otherwise.
 func lessWithinAPIGroup(kind groupKind, a, b *api.Ticket) bool {
+	// Unstarted tickets always have a start time (that's what makes them
+	// unstarted), so GetStartTime's zero-for-nil never misorders here.
 	if kind == groupUnstarted {
 		if a.GetStartTime() != b.GetStartTime() {
 			return a.GetStartTime() < b.GetStartTime()

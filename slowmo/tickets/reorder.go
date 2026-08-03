@@ -20,19 +20,15 @@ var ErrUnknownTicketID = errors.New("unrecognized ticket ID")
 const (
 	sectionPrefix       = "# Priority "
 	unprioritizedHeader = "# Unprioritized"
+	unstartedHeader     = "# Unstarted"
 )
 
-// Effective priority levels used when grouping tickets for display and reorder.
-const (
-	priorityOne   int64 = 1
-	priorityTwo   int64 = 2
-	priorityThree int64 = 3
-)
-
-// ticketGroup holds a section header label and the tickets in that group.
+// ticketGroup holds one rendered section: its kind, the priority level for
+// numbered sections, and the tickets in the group.
 type ticketGroup struct {
-	Priority *int64 // nil for unprioritized
 	Tickets  []*api.Ticket
+	Kind     groupKind
+	Priority int64 // meaningful only when Kind == groupNumbered
 }
 
 // ReorderTickets fetches open tickets, opens them in the user's editor
@@ -97,153 +93,76 @@ func FilterOpen(tickets []*api.Ticket) []*api.Ticket {
 	return open
 }
 
-// groupTickets assigns open tickets to priority groups:
-//   - Priority 1: tickets with explicit priority=1
-//   - Priority 2: tickets with priority=2 (not yet assigned), plus tickets with start_time <= now (not yet assigned)
-//   - Priority 3: tickets with priority=3 (not yet assigned)
-//   - Priority N (for N>3): tickets with priority=N (not yet assigned)
-//   - Unprioritized: any remaining tickets
+// groupTickets assigns open tickets to display groups: numbered priorities
+// ascending, then unprioritized, then unstarted (future start_time).
 func groupTickets(tickets []*api.Ticket, now time.Time) []ticketGroup {
-	assigned := make(map[string]bool, len(tickets))
+	numbered := make(map[int64][]*api.Ticket)
 
-	group1 := assignGroup1(tickets, assigned)
-	group2 := assignGroup2(tickets, assigned, now)
-	higherGroups := assignHigherGroups(tickets, assigned)
-	unprioritized := remainingTickets(tickets, assigned)
-
-	return assembleGroups(group1, group2, higherGroups, unprioritized)
-}
-
-// assignGroup1 collects tickets with explicit priority 1.
-func assignGroup1(tickets []*api.Ticket, assigned map[string]bool) []*api.Ticket {
-	var group1 []*api.Ticket
+	var unprioritized, unstarted []*api.Ticket
 
 	for _, t := range tickets {
-		if assigned[t.GetId()] {
-			continue
-		}
-
-		if t.Priority != nil && t.GetPriority() == priorityOne {
-			group1 = append(group1, t)
-			assigned[t.GetId()] = true
-		}
-	}
-
-	return group1
-}
-
-// assignGroup2 collects priority-2 tickets plus tickets already started.
-func assignGroup2(tickets []*api.Ticket, assigned map[string]bool, now time.Time) []*api.Ticket {
-	var group2 []*api.Ticket
-
-	for _, t := range tickets {
-		if assigned[t.GetId()] {
-			continue
-		}
-
-		if t.Priority != nil && t.GetPriority() == priorityTwo {
-			group2 = append(group2, t)
-			assigned[t.GetId()] = true
-		}
-	}
-
-	for _, t := range tickets {
-		if assigned[t.GetId()] {
-			continue
-		}
-
-		if t.StartTime != nil {
-			st := time.Unix(0, t.GetStartTime())
-			if !st.After(now) {
-				group2 = append(group2, t)
-				assigned[t.GetId()] = true
-			}
-		}
-	}
-
-	return group2
-}
-
-// assignHigherGroups collects the remaining explicitly-prioritized tickets at
-// priority levels >= 3, keyed by their priority.
-func assignHigherGroups(tickets []*api.Ticket, assigned map[string]bool) map[int64][]*api.Ticket {
-	maxPriority := int64(0)
-	for _, t := range tickets {
-		if t.Priority != nil && t.GetPriority() > maxPriority {
-			maxPriority = t.GetPriority()
-		}
-	}
-
-	higherGroups := make(map[int64][]*api.Ticket)
-
-	for p := priorityThree; p <= maxPriority; p++ {
-		for _, t := range tickets {
-			if assigned[t.GetId()] {
-				continue
-			}
-
-			if t.Priority != nil && t.GetPriority() == p {
-				higherGroups[p] = append(higherGroups[p], t)
-				assigned[t.GetId()] = true
-			}
-		}
-	}
-
-	return higherGroups
-}
-
-// remainingTickets returns the tickets that were not assigned to any group.
-func remainingTickets(tickets []*api.Ticket, assigned map[string]bool) []*api.Ticket {
-	var unprioritized []*api.Ticket
-
-	for _, t := range tickets {
-		if !assigned[t.GetId()] {
+		g := apiGroup(t, now)
+		switch g.kind {
+		case groupNumbered:
+			numbered[g.level] = append(numbered[g.level], t)
+		case groupUnprioritized:
 			unprioritized = append(unprioritized, t)
+		case groupUnstarted:
+			unstarted = append(unstarted, t)
 		}
 	}
 
-	return unprioritized
+	return assembleGroups(numbered, unprioritized, unstarted)
 }
 
 // assembleGroups builds the ordered, non-empty list of ticket groups.
-func assembleGroups(group1, group2 []*api.Ticket, higherGroups map[int64][]*api.Ticket, unprioritized []*api.Ticket) []ticketGroup {
+func assembleGroups(numbered map[int64][]*api.Ticket, unprioritized, unstarted []*api.Ticket) []ticketGroup {
+	levels := make([]int64, 0, len(numbered))
+	for p := range numbered {
+		levels = append(levels, p)
+	}
+
+	slices.Sort(levels)
+
 	var groups []ticketGroup
 
-	if len(group1) > 0 {
-		p := priorityOne
-
-		SortByOrder(group1)
-		groups = append(groups, ticketGroup{Priority: &p, Tickets: group1})
-	}
-
-	if len(group2) > 0 {
-		p := priorityTwo
-
-		SortByOrder(group2)
-		groups = append(groups, ticketGroup{Priority: &p, Tickets: group2})
-	}
-
-	priorities := make([]int64, 0, len(higherGroups))
-	for p := range higherGroups {
-		priorities = append(priorities, p)
-	}
-
-	slices.Sort(priorities)
-
-	for _, p := range priorities {
-		tix := higherGroups[p]
+	for _, p := range levels {
+		tix := numbered[p]
 		SortByOrder(tix)
-
-		pp := p
-		groups = append(groups, ticketGroup{Priority: &pp, Tickets: tix})
+		groups = append(groups, ticketGroup{Kind: groupNumbered, Priority: p, Tickets: tix})
 	}
 
 	if len(unprioritized) > 0 {
 		SortByOrder(unprioritized)
-		groups = append(groups, ticketGroup{Priority: nil, Tickets: unprioritized})
+		groups = append(groups, ticketGroup{Kind: groupUnprioritized, Tickets: unprioritized})
+	}
+
+	if len(unstarted) > 0 {
+		sortByStartTime(unstarted)
+		groups = append(groups, ticketGroup{Kind: groupUnstarted, Tickets: unstarted})
 	}
 
 	return groups
+}
+
+// sortByStartTime sorts tickets by start time ascending (nil last), falling
+// back to ID.
+func sortByStartTime(tickets []*api.Ticket) {
+	sort.SliceStable(tickets, func(i, j int) bool {
+		si, sj := tickets[i].StartTime, tickets[j].StartTime
+		switch {
+		case si != nil && sj != nil:
+			if *si != *sj {
+				return *si < *sj
+			}
+		case si != nil:
+			return true
+		case sj != nil:
+			return false
+		}
+
+		return tickets[i].GetId() < tickets[j].GetId()
+	})
 }
 
 // SortByOrder sorts tickets by their Order field, falling back to ID for stability.
@@ -282,10 +201,13 @@ func formatGroupedTickets(groups []ticketGroup, renderID func(*api.Ticket) strin
 			b.WriteString("\n")
 		}
 
-		if g.Priority != nil {
-			fmt.Fprintf(&b, "%s%d\n", sectionPrefix, *g.Priority)
-		} else {
+		switch g.Kind {
+		case groupNumbered:
+			fmt.Fprintf(&b, "%s%d\n", sectionPrefix, g.Priority)
+		case groupUnprioritized:
 			fmt.Fprintln(&b, unprioritizedHeader)
+		case groupUnstarted:
+			fmt.Fprintln(&b, unstartedHeader)
 		}
 
 		for _, t := range g.Tickets {
