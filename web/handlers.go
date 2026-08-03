@@ -80,6 +80,7 @@ type pageData struct {
 	SearchResults      []searchResultView
 	ChildCount         int
 	UnprioritizedCount int
+	UnstartedCount     int
 	RecoveryCodeCount  int
 	PriorityLevel      int64
 	TimezoneIsSet      bool

@@ -6,6 +6,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
+
+	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
 
 // TestPriorityPartial_OmitsNavHeader guards the doubled-header bug: the htmx
@@ -96,6 +100,74 @@ func TestUnprioritizedPage_SingleNavHeader(t *testing.T) {
 	body := w.Body.String()
 	if n := strings.Count(body, navMarker); n != 1 {
 		t.Fatalf("nav header count=%d want 1; got %q", n, body)
+	}
+}
+
+func TestUnstartedPartial_RendersRows(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandlers(t, time.Now)
+
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/priority/unstarted", http.NoBody)
+	w := httptest.NewRecorder()
+
+	child := tickets.Ticket{ID: uuid.New(), Description: "future ticket"}
+
+	h.render(w, r, "unstarted_partial.html", pageData{
+		Title:        "Unstarted",
+		PriorityRows: []priorityRow{{Ticket: child}},
+	})
+
+	body := w.Body.String()
+
+	for _, want := range []string{"future ticket", "/tickets/" + child.ID.String()} {
+		if !strings.Contains(body, want) {
+			t.Errorf("partial missing %q; got %q", want, body)
+		}
+	}
+
+	if strings.Contains(body, "No unstarted tickets.") {
+		t.Errorf("empty state rendered despite rows; got %q", body)
+	}
+}
+
+func TestUnstartedSwap_IncludesOOBTitle(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandlers(t, time.Now)
+
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/priority/unstarted", http.NoBody)
+	w := httptest.NewRecorder()
+
+	h.render(w, r, "unstarted_swap", pageData{Title: "Unstarted"})
+
+	body := w.Body.String()
+	if !strings.Contains(body, `hx-swap-oob="true"`) {
+		t.Fatalf("swap missing oob title; got %q", body)
+	}
+}
+
+func TestPrioritiesListPage_UnstartedLink(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandlers(t, time.Now)
+
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/priority", http.NoBody)
+	w := httptest.NewRecorder()
+
+	h.render(w, r, "priorities_list_page.html", pageData{
+		Title:          "Priorities",
+		UnstartedCount: 2,
+	})
+
+	body := w.Body.String()
+
+	if !strings.Contains(body, "/priority/unstarted") {
+		t.Errorf("index missing unstarted link; got %q", body)
+	}
+
+	if !strings.Contains(body, "(2)") {
+		t.Errorf("index missing unstarted count; got %q", body)
 	}
 }
 

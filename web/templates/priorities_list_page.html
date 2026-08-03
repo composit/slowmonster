@@ -12,7 +12,7 @@
     <div class="page-header">
       <h1 class="page-title-desktop">Priorities</h1>
     </div>
-    {{if or .PriorityLevels .UnprioritizedCount}}
+    {{if or .PriorityLevels .UnprioritizedCount .UnstartedCount}}
     <ul class="priorities-list">
       {{range .PriorityLevels}}
       <li>
@@ -24,6 +24,12 @@
       <li>
         <a href="/priority/unprioritized" hx-get="/priority/unprioritized" hx-target="main" hx-push-url="true">Unprioritized</a>
         <span class="muted">({{.UnprioritizedCount}})</span>
+      </li>
+      {{end}}
+      {{if .UnstartedCount}}
+      <li>
+        <a href="/priority/unstarted" hx-get="/priority/unstarted" hx-target="main" hx-push-url="true">Unstarted</a>
+        <span class="muted">({{.UnstartedCount}})</span>
       </li>
       {{end}}
     </ul>
