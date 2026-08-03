@@ -919,3 +919,42 @@ func TestWriteSyncErrorsPreservesNotesPreview(t *testing.T) {
 		t.Errorf("expected notes preview %q preserved in output:\n%s", want, out)
 	}
 }
+
+func TestWriteSyncErrorsMissingNotesFileOmitsPreview(t *testing.T) {
+	t.Parallel()
+
+	loc := time.UTC
+	dir := t.TempDir()
+
+	ticket := &api.Ticket{
+		Id:          "00000000-0000-0000-0000-0000ffffffff",
+		Description: "sync error ticket",
+		Notes:       "first line\nsecond line",
+	}
+
+	data, err := MarshalFileTicket(ticket, nil, nil, nil, loc, nil)
+	if err != nil {
+		t.Fatalf("MarshalFileTicket: %v", err)
+	}
+
+	yamlPath := TicketYAMLPath(dir)
+	if writeErr := os.WriteFile(yamlPath, data, filePerm); writeErr != nil {
+		t.Fatalf("writing yaml: %v", writeErr)
+	}
+
+	// No notes.slowmo.md is written: the preview must degrade to omitted.
+	writeSyncErrors(yamlPath, errBoom, loc)
+
+	out, readErr := os.ReadFile(yamlPath) //nolint:gosec // path built from test temp dir
+	if readErr != nil {
+		t.Fatalf("reading yaml: %v", readErr)
+	}
+
+	if !strings.Contains(string(out), "- boom") {
+		t.Errorf("expected sync error in output:\n%s", out)
+	}
+
+	if strings.Contains(string(out), "#   ") {
+		t.Errorf("expected no notes preview when notes file is missing:\n%s", out)
+	}
+}
