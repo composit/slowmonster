@@ -145,23 +145,11 @@ func assembleGroups(numbered map[int64][]*api.Ticket, unprioritized, unstarted [
 	return groups
 }
 
-// sortByStartTime sorts tickets by start time ascending (nil last), falling
-// back to ID.
+// sortByStartTime sorts unstarted tickets the same way SortForDisplay does:
+// start time ascending, then ID.
 func sortByStartTime(tickets []*api.Ticket) {
 	sort.SliceStable(tickets, func(i, j int) bool {
-		si, sj := tickets[i].StartTime, tickets[j].StartTime
-		switch {
-		case si != nil && sj != nil:
-			if *si != *sj {
-				return *si < *sj
-			}
-		case si != nil:
-			return true
-		case sj != nil:
-			return false
-		}
-
-		return tickets[i].GetId() < tickets[j].GetId()
+		return lessWithinAPIGroup(groupUnstarted, tickets[i], tickets[j])
 	})
 }
 
@@ -228,20 +216,38 @@ func buildIDSet(tickets []*api.Ticket) map[string]bool {
 	return ids
 }
 
+// sectionKind identifies how ticket lines in the current section are
+// treated on push.
+type sectionKind int
+
+const (
+	// sectionClear covers the # Unprioritized section and lines before any
+	// header: tickets here get their priority cleared.
+	sectionClear sectionKind = iota
+	// sectionNumbered covers # Priority N sections: tickets are assigned
+	// that priority and a global order.
+	sectionNumbered
+	// sectionUntouched covers the # Unstarted section: tickets here are
+	// left exactly as they are — the section is a display grouping, not an
+	// assignment.
+	sectionUntouched
+)
+
 // ParseReorderPage parses edited reorder-page content with section headers.
-// Returns ticket orders (with priority from section and overall order) and the
-// IDs of tickets that were removed (to be cleared). The IDs in the result are
-// whatever identifier appeared in the content (full UUID or short ID); callers
-// using short IDs are responsible for mapping them back to full IDs.
+// Returns ticket orders (with priority from section and overall order) and
+// the IDs of tickets to be cleared: those whose lines were deleted, plus
+// those listed under # Unprioritized. Lines under # Unstarted are left
+// untouched — no order, no clear — so pushing an unedited page never
+// modifies unstarted tickets. The IDs in the result are whatever identifier
+// appeared in the content (full UUID or short ID); callers using short IDs
+// are responsible for mapping them back to full IDs.
 func ParseReorderPage(content string, validIDs map[string]bool) ([]client.TicketOrder, []string, error) {
 	lines := strings.Split(strings.TrimRight(content, "\n"), "\n")
 
-	var (
-		orders         []client.TicketOrder
-		currentSection *int64 // nil means unprioritized section or before any header
-		orderCounter   int64
-		seenIDs        = make(map[string]bool)
-	)
+	p := &reorderParser{
+		seenIDs:      make(map[string]bool),
+		untouchedIDs: make(map[string]bool),
+	}
 
 	for _, line := range lines {
 		line = strings.TrimSpace(line)
@@ -251,54 +257,86 @@ func ParseReorderPage(content string, validIDs map[string]bool) ([]client.Ticket
 
 		// Check for section header
 		if strings.HasPrefix(line, sectionPrefix) {
-			p, err := parsePriorityHeader(line)
+			level, err := parsePriorityHeader(line)
 			if err != nil {
 				continue // skip unrecognized headers
 			}
 
-			currentSection = &p
+			p.section = sectionNumbered
+			p.sectionLevel = level
 
 			continue
 		}
 
 		if line == unprioritizedHeader {
-			currentSection = nil
+			p.section = sectionClear
 
 			continue
 		}
 
-		// Parse ticket line
-		id, _, found := strings.Cut(line, ":")
-		if !found {
-			continue // skip non-ticket lines
+		if line == unstartedHeader {
+			p.section = sectionUntouched
+
+			continue
 		}
 
-		id = strings.TrimSpace(id)
-		if !validIDs[id] {
-			return nil, nil, fmt.Errorf("%w: %s", ErrUnknownTicketID, id)
+		if err := p.ticketLine(line, validIDs); err != nil {
+			return nil, nil, err
 		}
-
-		orderCounter++
-		seenIDs[id] = true
-
-		if currentSection != nil {
-			orders = append(orders, client.TicketOrder{
-				TicketID: id,
-				Priority: *currentSection,
-				Order:    orderCounter,
-			})
-		}
-		// Tickets in unprioritized section (currentSection == nil) or before any header
-		// are not added to orders — they will be in clearIDs
 	}
 
-	return orders, collectClearIDs(validIDs, seenIDs, orders), nil
+	return p.orders, collectClearIDs(validIDs, p.seenIDs, p.untouchedIDs, p.orders), nil
 }
 
-// collectClearIDs returns the IDs whose priority should be cleared: tickets in
-// the valid set that were never seen, plus tickets that were seen only in the
-// unprioritized section (and so have no entry in orders).
-func collectClearIDs(validIDs, seenIDs map[string]bool, orders []client.TicketOrder) []string {
+// reorderParser accumulates state while walking the lines of a reorder page.
+type reorderParser struct {
+	seenIDs      map[string]bool
+	untouchedIDs map[string]bool
+	orders       []client.TicketOrder
+	section      sectionKind
+	sectionLevel int64 // meaningful only when section == sectionNumbered
+	orderCounter int64
+}
+
+// ticketLine handles a single ticket line according to the current section:
+// numbered sections assign priority and order, the unstarted section marks
+// the ticket untouched, and clearing sections leave it for collectClearIDs.
+// Non-ticket lines are skipped; unknown IDs are an error.
+func (p *reorderParser) ticketLine(line string, validIDs map[string]bool) error {
+	id, _, found := strings.Cut(line, ":")
+	if !found {
+		return nil // skip non-ticket lines
+	}
+
+	id = strings.TrimSpace(id)
+	if !validIDs[id] {
+		return fmt.Errorf("%w: %s", ErrUnknownTicketID, id)
+	}
+
+	p.orderCounter++
+	p.seenIDs[id] = true
+
+	switch p.section {
+	case sectionNumbered:
+		p.orders = append(p.orders, client.TicketOrder{
+			TicketID: id,
+			Priority: p.sectionLevel,
+			Order:    p.orderCounter,
+		})
+	case sectionUntouched:
+		p.untouchedIDs[id] = true
+	case sectionClear:
+		// Falls through to clearIDs via collectClearIDs.
+	}
+
+	return nil
+}
+
+// collectClearIDs returns the IDs whose priority should be cleared: tickets
+// in the valid set that were never seen, plus tickets seen only in a
+// clearing section (unprioritized or before any header). Tickets in the
+// untouched set are never cleared.
+func collectClearIDs(validIDs, seenIDs, untouchedIDs map[string]bool, orders []client.TicketOrder) []string {
 	clearIDs := findMissingIDs(validIDs, seenIDs)
 
 	orderedSet := make(map[string]bool, len(orders))
@@ -307,7 +345,7 @@ func collectClearIDs(validIDs, seenIDs map[string]bool, orders []client.TicketOr
 	}
 
 	for id := range seenIDs {
-		if !orderedSet[id] {
+		if !orderedSet[id] && !untouchedIDs[id] {
 			clearIDs = append(clearIDs, id)
 		}
 	}

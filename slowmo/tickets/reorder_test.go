@@ -11,7 +11,10 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 )
 
-const idAAA = "aaa"
+const (
+	idAAA = "aaa"
+	idBBB = "bbb"
+)
 
 func int64Ptr(i int64) *int64 {
 	return new(i)
@@ -47,7 +50,7 @@ func TestReorderHappyPath(t *testing.T) {
 	c := &TestTicketClient{
 		Tickets: []*api.Ticket{
 			{Id: idAAA, Description: "First", Priority: int64Ptr(1)},
-			{Id: "bbb", Description: "Second", Priority: int64Ptr(2)},
+			{Id: idBBB, Description: "Second", Priority: int64Ptr(2)},
 			{Id: "ccc", Description: "Third", Priority: int64Ptr(3)},
 		},
 	}
@@ -66,7 +69,7 @@ func TestReorderHappyPath(t *testing.T) {
 
 	expected := []client.TicketOrder{
 		{TicketID: "ccc", Priority: 1, Order: 1},
-		{TicketID: "bbb", Priority: 1, Order: 2},
+		{TicketID: idBBB, Priority: 1, Order: 2},
 		{TicketID: idAAA, Priority: 1, Order: 3},
 	}
 	for i, o := range c.ReorderedOrders {
@@ -86,7 +89,7 @@ func TestReorderPreservesSections(t *testing.T) {
 	c := &TestTicketClient{
 		Tickets: []*api.Ticket{
 			{Id: idAAA, Description: "First", Priority: int64Ptr(1)},
-			{Id: "bbb", Description: "Second", Priority: int64Ptr(2)},
+			{Id: idBBB, Description: "Second", Priority: int64Ptr(2)},
 			{Id: "ccc", Description: "Third", Priority: int64Ptr(3)},
 		},
 	}
@@ -113,7 +116,7 @@ func TestReorderMovesBetweenSections(t *testing.T) {
 	c := &TestTicketClient{
 		Tickets: []*api.Ticket{
 			{Id: idAAA, Description: "First", Priority: int64Ptr(1)},
-			{Id: "bbb", Description: "Second", Priority: int64Ptr(2)},
+			{Id: idBBB, Description: "Second", Priority: int64Ptr(2)},
 			{Id: "ccc", Description: "Third", Priority: int64Ptr(3)},
 		},
 	}
@@ -132,7 +135,7 @@ func TestReorderMovesBetweenSections(t *testing.T) {
 
 	expected := []client.TicketOrder{
 		{TicketID: "ccc", Priority: 1, Order: 1},
-		{TicketID: "bbb", Priority: 2, Order: 2},
+		{TicketID: idBBB, Priority: 2, Order: 2},
 		{TicketID: idAAA, Priority: 3, Order: 3},
 	}
 	for i, o := range c.ReorderedOrders {
@@ -148,7 +151,7 @@ func TestReorderRemoveTicketClearsPriority(t *testing.T) {
 	c := &TestTicketClient{
 		Tickets: []*api.Ticket{
 			{Id: idAAA, Description: "First", Priority: int64Ptr(1)},
-			{Id: "bbb", Description: "Second", Priority: int64Ptr(2)},
+			{Id: idBBB, Description: "Second", Priority: int64Ptr(2)},
 			{Id: "ccc", Description: "Third", Priority: int64Ptr(3)},
 		},
 	}
@@ -173,7 +176,7 @@ func TestReorderRemoveTicketClearsPriority(t *testing.T) {
 		t.Fatalf("expected 1 cleared ID, got %d: %v", len(c.ClearedIDs), c.ClearedIDs)
 	}
 
-	if c.ClearedIDs[0] != "bbb" {
+	if c.ClearedIDs[0] != idBBB {
 		t.Errorf("expected bbb to be cleared, got %v", c.ClearedIDs)
 	}
 }
@@ -184,7 +187,7 @@ func TestReorderNoChanges(t *testing.T) {
 	c := &TestTicketClient{
 		Tickets: []*api.Ticket{
 			{Id: idAAA, Description: "First", Priority: int64Ptr(1)},
-			{Id: "bbb", Description: "Second", Priority: int64Ptr(2)},
+			{Id: idBBB, Description: "Second", Priority: int64Ptr(2)},
 		},
 	}
 	u := testhelper.NewReturner()
@@ -208,7 +211,7 @@ func TestReorderEmptyEditorClearsAll(t *testing.T) {
 	c := &TestTicketClient{
 		Tickets: []*api.Ticket{
 			{Id: idAAA, Description: "First", Priority: int64Ptr(1)},
-			{Id: "bbb", Description: "Second", Priority: int64Ptr(2)},
+			{Id: idBBB, Description: "Second", Priority: int64Ptr(2)},
 		},
 	}
 	u := testhelper.NewReturner()
@@ -262,7 +265,7 @@ func TestReorderClosedTicketsExcluded(t *testing.T) {
 	c := &TestTicketClient{
 		Tickets: []*api.Ticket{
 			{Id: idAAA, Description: "Open", Priority: int64Ptr(1)},
-			{Id: "bbb", Description: "Closed", ClosedAt: &closedAt},
+			{Id: idBBB, Description: "Closed", ClosedAt: &closedAt},
 		},
 	}
 	u := testhelper.NewReturner()
@@ -300,7 +303,7 @@ func TestReorderStartedTicketIsUnprioritized(t *testing.T) {
 	c := &TestTicketClient{
 		Tickets: []*api.Ticket{
 			{Id: idAAA, Description: "Already started", StartTime: &yesterday},
-			{Id: "bbb", Description: "Priority 3 ticket", Priority: int64Ptr(3)},
+			{Id: idBBB, Description: "Priority 3 ticket", Priority: int64Ptr(3)},
 		},
 	}
 	u := testhelper.NewReturner()
@@ -331,7 +334,7 @@ func TestReorderUnprioritizedSection(t *testing.T) {
 	c := &TestTicketClient{
 		Tickets: []*api.Ticket{
 			{Id: idAAA, Description: "Has priority", Priority: int64Ptr(1)},
-			{Id: "bbb", Description: "No priority"},
+			{Id: idBBB, Description: "No priority"},
 		},
 	}
 	u := testhelper.NewReturner()
@@ -359,7 +362,7 @@ func TestReorderOrderIsGlobalAcrossSections(t *testing.T) {
 	c := &TestTicketClient{
 		Tickets: []*api.Ticket{
 			{Id: idAAA, Description: "First", Priority: int64Ptr(1)},
-			{Id: "bbb", Description: "Second", Priority: int64Ptr(1)},
+			{Id: idBBB, Description: "Second", Priority: int64Ptr(1)},
 			{Id: "ccc", Description: "Third", Priority: int64Ptr(2)},
 			{Id: "ddd", Description: "Fourth", Priority: int64Ptr(2)},
 		},
@@ -441,7 +444,7 @@ func TestReorderPriority1StartedTicketNotDuplicated(t *testing.T) {
 	c := &TestTicketClient{
 		Tickets: []*api.Ticket{
 			{Id: idAAA, Description: "P1 and started", Priority: int64Ptr(1), StartTime: &yesterday},
-			{Id: "bbb", Description: "Started", StartTime: &yesterday},
+			{Id: idBBB, Description: "Started", StartTime: &yesterday},
 		},
 	}
 	u := testhelper.NewReturner()
@@ -465,7 +468,7 @@ func TestBuildReorderPageUnstartedSection(t *testing.T) {
 
 	openTickets := []*api.Ticket{
 		{Id: "ccc", Description: "Later", StartTime: &later},
-		{Id: "bbb", Description: "Soon but prioritized", StartTime: &soon, Priority: int64Ptr(4)},
+		{Id: idBBB, Description: "Soon but prioritized", StartTime: &soon, Priority: int64Ptr(4)},
 		{Id: idAAA, Description: "Priority 1", Priority: int64Ptr(1)},
 	}
 
@@ -476,5 +479,125 @@ func TestBuildReorderPageUnstartedSection(t *testing.T) {
 	want := "# Priority 1\naaa: Priority 1\n\n# Unstarted\nbbb: Soon but prioritized\nccc: Later\n"
 	if got != want {
 		t.Errorf("BuildReorderPage:\n got: %q\nwant: %q", got, want)
+	}
+}
+
+func TestParseReorderPageUnstartedSectionIsUntouched(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 8, 3, 12, 0, 0, 0, time.UTC)
+	soon := now.Add(1 * time.Hour).UnixNano()
+
+	// An unstarted ticket carrying priority 4: an unedited round trip must
+	// neither reorder nor clear it.
+	openTickets := []*api.Ticket{
+		{Id: idAAA, Description: "Priority 1", Priority: int64Ptr(1)},
+		{Id: idBBB, Description: "Unstarted P4", StartTime: &soon, Priority: int64Ptr(4)},
+	}
+
+	page := tickets.BuildReorderPage(openTickets, now, func(t *api.Ticket) string { return t.GetId() })
+
+	orders, clearIDs, err := tickets.ParseReorderPage(page, map[string]bool{idAAA: true, idBBB: true})
+	if err != nil {
+		t.Fatalf("ParseReorderPage failed: %v", err)
+	}
+
+	if len(orders) != 1 || orders[0].TicketID != idAAA {
+		t.Errorf("expected only aaa in orders, got %+v", orders)
+	}
+
+	if len(clearIDs) != 0 {
+		t.Errorf("expected no cleared IDs, got %v", clearIDs)
+	}
+}
+
+func TestParseReorderPageUnstartedOnlyRoundTripIsNoOp(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 8, 3, 12, 0, 0, 0, time.UTC)
+	soon := now.Add(1 * time.Hour).UnixNano()
+	later := now.Add(2 * time.Hour).UnixNano()
+
+	// A page consisting solely of an # Unstarted section parses to nothing:
+	// no orders, no clears.
+	openTickets := []*api.Ticket{
+		{Id: idAAA, Description: "Soon P2", StartTime: &soon, Priority: int64Ptr(2)},
+		{Id: idBBB, Description: "Later", StartTime: &later},
+	}
+
+	page := tickets.BuildReorderPage(openTickets, now, func(t *api.Ticket) string { return t.GetId() })
+
+	orders, clearIDs, err := tickets.ParseReorderPage(page, map[string]bool{idAAA: true, idBBB: true})
+	if err != nil {
+		t.Fatalf("ParseReorderPage failed: %v", err)
+	}
+
+	if len(orders) != 0 {
+		t.Errorf("expected no orders, got %+v", orders)
+	}
+
+	if len(clearIDs) != 0 {
+		t.Errorf("expected no cleared IDs, got %v", clearIDs)
+	}
+}
+
+func TestParseReorderPageMoveOutOfUnstartedAssignsPriority(t *testing.T) {
+	t.Parallel()
+
+	content := "# Priority 1\nbbb: Unstarted P4\n\n# Unstarted\n"
+
+	orders, clearIDs, err := tickets.ParseReorderPage(content, map[string]bool{idBBB: true})
+	if err != nil {
+		t.Fatalf("ParseReorderPage failed: %v", err)
+	}
+
+	if len(orders) != 1 || orders[0].TicketID != idBBB || orders[0].Priority != 1 {
+		t.Errorf("expected bbb assigned priority 1, got %+v", orders)
+	}
+
+	if len(clearIDs) != 0 {
+		t.Errorf("expected no cleared IDs, got %v", clearIDs)
+	}
+}
+
+func TestParseReorderPageMoveIntoUnstartedLeavesTicketAlone(t *testing.T) {
+	t.Parallel()
+
+	// A started P1 ticket moved under # Unstarted: the section carries no
+	// assignment, so the ticket is neither reordered nor cleared.
+	content := "# Unstarted\naaa: Was P1\n"
+
+	orders, clearIDs, err := tickets.ParseReorderPage(content, map[string]bool{idAAA: true})
+	if err != nil {
+		t.Fatalf("ParseReorderPage failed: %v", err)
+	}
+
+	if len(orders) != 0 {
+		t.Errorf("expected no orders, got %+v", orders)
+	}
+
+	if len(clearIDs) != 0 {
+		t.Errorf("expected no cleared IDs, got %v", clearIDs)
+	}
+}
+
+func TestParseReorderPageDeletedUnstartedLineStillClears(t *testing.T) {
+	t.Parallel()
+
+	// Deleting a line entirely keeps the existing removal semantics: the
+	// ticket's priority is cleared, unstarted or not.
+	content := "# Priority 1\naaa: Priority 1\n"
+
+	orders, clearIDs, err := tickets.ParseReorderPage(content, map[string]bool{idAAA: true, idBBB: true})
+	if err != nil {
+		t.Fatalf("ParseReorderPage failed: %v", err)
+	}
+
+	if len(orders) != 1 {
+		t.Errorf("expected 1 order, got %+v", orders)
+	}
+
+	if len(clearIDs) != 1 || clearIDs[0] != idBBB {
+		t.Errorf("expected bbb cleared, got %v", clearIDs)
 	}
 }
