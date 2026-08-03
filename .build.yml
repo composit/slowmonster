@@ -19,6 +19,15 @@ tasks:
   - deploy: |
       cd slowmonster
       # Sources are cloned over anonymous HTTPS; tag pushes need the SSH deploy key.
+      # The image has no known_hosts entry for git.sr.ht, so pin its published
+      # host keys (https://man.sr.ht/git.sr.ht/) or the tag push fails with
+      # "Host key verification failed".
+      mkdir -p ~/.ssh
+      {
+        echo 'git.sr.ht ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMZvRd4EtM7R+IHVMWmDkVU3VLQTSwQDSAvW0t2Tkj60'
+        echo 'git.sr.ht ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBCj6y+cJlqK3BHZRLZuM+KP2zGPrh4H66DacfliU1E2DHAd1GGwF4g1jwu3L8gOZUTIvUptqWTkmglpYhFp4Iy4='
+        echo 'git.sr.ht ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQDZ+l/lvYmaeOAPeijHL8d4794Am0MOvmXPyvHTtrqvgmvCJB8pen/qkQX2S1fgl9VkMGSNxbp7NF7HmKgs5ajTGV9mB5A5zq+161lcp5+f1qmn3Dp1MWKp/AzejWXKW+dwPBd3kkudDBA1fa3uK6g1gK5nLw3qcuv/V4emX9zv3P2ZNlq9XRvBxGY2KzaCyCXVkL48RVTTJJnYbVdRuq8/jQkDRA8lHvGvKI+jqnljmZi2aIrK9OGT2gkCtfyTw2GvNDV6aZ0bEza7nDLU/I+xmByAOO79R1Uk4EYCvSc1WXDZqhiuO2sZRmVxa0pQSBDn1DB3rpvqPYW+UvKB3SOz'
+      } >>~/.ssh/known_hosts
       git remote set-url --push origin git@git.sr.ht:~mr_mattr/slowmonster
       branch="${GIT_REF##*/}"
       case "$branch" in
