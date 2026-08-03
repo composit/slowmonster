@@ -1,8 +1,11 @@
 package tickets
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"math"
+	"slices"
 	"time"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
@@ -83,6 +86,68 @@ func ListTimes(ctx context.Context, c client.TimeClient, u ui.Interactor) error 
 	}
 
 	return nil
+}
+
+// ListTimesRange lists times started within [since, until), newest first.
+// A nil bound leaves that side of the range open.
+func ListTimesRange(ctx context.Context, c client.TimeClient, u ui.Interactor, since, until *time.Time) error {
+	q := api.TimeQuery{}
+
+	if since != nil {
+		q.StartedAfter = since.UnixNano()
+	}
+
+	if until != nil {
+		q.StartedBefore = until.UnixNano()
+	}
+
+	r, err := c.GetTimes(ctx, &q)
+	if err != nil {
+		return fmt.Errorf("API error: %w", err)
+	}
+
+	times := make([]Time, 0, len(r))
+	for _, a := range r {
+		times = append(times, AToTime(a))
+	}
+
+	slices.SortFunc(times, func(a, b Time) int {
+		return cmp.Compare(startedNano(b), startedNano(a))
+	})
+
+	for _, t := range times {
+		renderTimeEntry(u, t)
+	}
+
+	return nil
+}
+
+// startedNano orders times by start; entries with no start sort last (descending).
+func startedNano(t Time) int64 {
+	if t.StartedAt == nil {
+		return math.MinInt64
+	}
+
+	return t.StartedAt.UnixNano()
+}
+
+func renderTimeEntry(u ui.Interactor, t Time) {
+	u.Displayf("%s\n", t.Description)
+
+	if t.StartedAt != nil {
+		u.Displayf("Started: %s\n", display.TimeStr(t.StartedAt, u.Location()))
+	}
+
+	switch {
+	case t.EndedAt != nil && t.StartedAt != nil:
+		u.Displayf("Ended: %s (%s)\n", display.TimeStr(t.EndedAt, u.Location()), t.EndedAt.Sub(*t.StartedAt).Round(time.Second))
+	case t.EndedAt != nil:
+		u.Displayf("Ended: %s\n", display.TimeStr(t.EndedAt, u.Location()))
+	default:
+		u.Displayln("(running)")
+	}
+
+	u.Displayln()
 }
 
 // AToTime converts an API time into the domain Time type.
