@@ -37,6 +37,40 @@ func SortForDisplay(tix []Ticket, now time.Time) {
 	})
 }
 
+// GroupKind identifies which display group a ticket belongs to. Declaration
+// order is display order: numbered priorities, then unprioritized, then
+// unstarted.
+type GroupKind int
+
+// Display group kinds, in display order.
+const (
+	GroupNumbered GroupKind = iota
+	GroupUnprioritized
+	GroupUnstarted
+)
+
+// DisplayGroup is the display classification of a ticket. Level is the
+// priority level and is meaningful only when Kind is GroupNumbered.
+type DisplayGroup struct {
+	Kind  GroupKind
+	Level int64
+}
+
+// Group classifies a ticket for display. A ticket whose start_time is in the
+// future is Unstarted regardless of its stored priority; otherwise it falls
+// under its explicit priority, or Unprioritized without one. Classification
+// never modifies the ticket.
+func Group(t *Ticket, now time.Time) DisplayGroup {
+	switch {
+	case t.StartTime != nil && t.StartTime.After(now):
+		return DisplayGroup{Kind: GroupUnstarted}
+	case t.Priority != nil && *t.Priority >= 1:
+		return DisplayGroup{Kind: GroupNumbered, Level: *t.Priority}
+	default:
+		return DisplayGroup{Kind: GroupUnprioritized}
+	}
+}
+
 // Priority group levels used by EffectivePriority.
 const (
 	priorityOne           int64 = 1
