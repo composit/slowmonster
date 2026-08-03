@@ -19,6 +19,10 @@ const (
 	// yamlIndent is the indentation width used when encoding FileTickets.
 	yamlIndent = 2
 
+	// notesPreviewMaxLines caps how many non-empty notes lines are echoed as
+	// a comment preview under the notes: field.
+	notesPreviewMaxLines = 4
+
 	recurrenceDay   = "day"
 	recurrenceWeek  = "week"
 	recurrenceMonth = "month"
@@ -82,7 +86,7 @@ func MarshalFileTicket(t *api.Ticket, children []*api.Ticket, times []*api.Time,
 		return nil, fmt.Errorf("marshaling file ticket: %w", err)
 	}
 
-	return buf.Bytes(), nil
+	return insertNotesPreview(buf.Bytes(), notesPreviewLines(t.GetNotes())), nil
 }
 
 // ParseFileTicket unmarshals YAML bytes into a FileTicket and validates it.
@@ -184,6 +188,50 @@ func apiToFileTicket(t *api.Ticket, loc *time.Location) FileTicket {
 	}
 
 	return ft
+}
+
+// notesPreviewLines returns up to notesPreviewMaxLines non-empty lines of
+// notes, each formatted as a full-line YAML comment. Blank lines are skipped,
+// not counted. Returns nil when notes have no content.
+func notesPreviewLines(notes string) []string {
+	var preview []string
+
+	for _, line := range strings.Split(notes, "\n") {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+
+		preview = append(preview, "#   "+line)
+
+		if len(preview) == notesPreviewMaxLines {
+			break
+		}
+	}
+
+	return preview
+}
+
+// insertNotesPreview splices preview comment lines into encoded YAML
+// immediately after the top-level notes: line. Nested keys are indented, so
+// matching the "notes:" prefix at column 0 is unambiguous. ParseFileTicket
+// strips full-line comments, so the preview is invisible to parsing.
+func insertNotesPreview(encoded []byte, preview []string) []byte {
+	if len(preview) == 0 {
+		return encoded
+	}
+
+	lines := strings.Split(string(encoded), "\n")
+	out := make([]string, 0, len(lines)+len(preview))
+
+	for _, line := range lines {
+		out = append(out, line)
+
+		if strings.HasPrefix(line, "notes:") {
+			out = append(out, preview...)
+		}
+	}
+
+	return []byte(strings.Join(out, "\n"))
 }
 
 // formatParentPath renders the parent reference stored on a child ticket: the

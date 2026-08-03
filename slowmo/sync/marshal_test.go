@@ -384,3 +384,99 @@ func TestMarshalFileTicketChildPriorities(t *testing.T) {
 		}
 	}
 }
+
+func TestMarshalFileTicketNotesPreview(t *testing.T) {
+	t.Parallel()
+
+	loc := time.UTC
+
+	tests := []struct {
+		name       string
+		notes      string
+		want       string
+		wantAbsent []string
+	}{
+		{
+			name:  "short notes shown in full",
+			notes: "line one\nline two",
+			want:  "notes: ./notes.slowmo.md\n#   line one\n#   line two\n",
+		},
+		{
+			name:       "more than four lines truncated to four",
+			notes:      "one\ntwo\nthree\nfour\nfive",
+			want:       "notes: ./notes.slowmo.md\n#   one\n#   two\n#   three\n#   four\n",
+			wantAbsent: []string{"#   five"},
+		},
+		{
+			name:  "blank lines skipped not counted",
+			notes: "title\n\nbody one\nbody two\n\nbody three",
+			want:  "notes: ./notes.slowmo.md\n#   title\n#   body one\n#   body two\n#   body three\n",
+		},
+		{
+			name:       "empty notes emit no preview",
+			notes:      "",
+			wantAbsent: []string{"#   "},
+		},
+		{
+			name:       "all-blank notes emit no preview",
+			notes:      "\n   \n\t\n",
+			wantAbsent: []string{"#   "},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			ticket := &api.Ticket{
+				Id:          "00000000-0000-0000-0000-0000cccccccc",
+				Description: "notes ticket",
+				Notes:       tc.notes,
+			}
+
+			out, err := MarshalFileTicket(ticket, nil, nil, nil, loc, nil)
+			if err != nil {
+				t.Fatalf("MarshalFileTicket: %v", err)
+			}
+
+			if tc.want != "" && !strings.Contains(string(out), tc.want) {
+				t.Errorf("expected block %q in output:\n%s", tc.want, out)
+			}
+
+			for _, absent := range tc.wantAbsent {
+				if strings.Contains(string(out), absent) {
+					t.Errorf("unexpected content %q in output:\n%s", absent, out)
+				}
+			}
+		})
+	}
+}
+
+func TestMarshalNotesPreviewRoundTrip(t *testing.T) {
+	t.Parallel()
+
+	loc := time.UTC
+	ticket := &api.Ticket{
+		Id:          "00000000-0000-0000-0000-0000dddddddd",
+		Description: "round trip",
+		Notes:       "one\ntwo\nthree\nfour\nfive",
+	}
+
+	out, err := MarshalFileTicket(ticket, nil, nil, nil, loc, nil)
+	if err != nil {
+		t.Fatalf("MarshalFileTicket: %v", err)
+	}
+
+	ft, err := ParseFileTicket(out, loc)
+	if err != nil {
+		t.Fatalf("ParseFileTicket: %v", err)
+	}
+
+	if ft.Description != "round trip" {
+		t.Errorf("description = %q, want %q", ft.Description, "round trip")
+	}
+
+	if ft.Notes != "./notes.slowmo.md" {
+		t.Errorf("notes = %q, want %q", ft.Notes, "./notes.slowmo.md")
+	}
+}
