@@ -143,14 +143,14 @@ func (h *handlers) unprioritizedPage(w http.ResponseWriter, r *http.Request) {
 	h.render(w, r, "unprioritized_page.html", data)
 }
 
-// matchingPriorityTickets returns the open tickets whose effective priority
-// equals level.
+// matchingPriorityTickets returns the open tickets displayed at priority
+// level.
 func matchingPriorityTickets(open []tickets.Ticket, level int64, now time.Time) []tickets.Ticket {
 	matches := make([]tickets.Ticket, 0)
 
 	for i := range open {
-		p, has := tickets.EffectivePriority(&open[i], now)
-		if has && p == level {
+		g := tickets.Group(&open[i], now)
+		if g.Kind == tickets.GroupNumbered && g.Level == level {
 			matches = append(matches, open[i])
 		}
 	}
@@ -158,13 +158,24 @@ func matchingPriorityTickets(open []tickets.Ticket, level int64, now time.Time) 
 	return matches
 }
 
-// unprioritizedTickets returns the open tickets with no effective priority —
-// the complement of matchingPriorityTickets across all levels.
+// unprioritizedTickets returns the open, started tickets with no explicit
+// priority.
 func unprioritizedTickets(open []tickets.Ticket, now time.Time) []tickets.Ticket {
+	return ticketsInGroup(open, tickets.GroupUnprioritized, now)
+}
+
+// unstartedTickets returns the open tickets whose start_time is in the
+// future, regardless of stored priority.
+func unstartedTickets(open []tickets.Ticket, now time.Time) []tickets.Ticket {
+	return ticketsInGroup(open, tickets.GroupUnstarted, now)
+}
+
+// ticketsInGroup returns the open tickets classified into kind.
+func ticketsInGroup(open []tickets.Ticket, kind tickets.GroupKind, now time.Time) []tickets.Ticket {
 	matches := make([]tickets.Ticket, 0)
 
 	for i := range open {
-		if _, has := tickets.EffectivePriority(&open[i], now); !has {
+		if tickets.Group(&open[i], now).Kind == kind {
 			matches = append(matches, open[i])
 		}
 	}
@@ -192,19 +203,19 @@ func buildPriorityRows(matches []tickets.Ticket, ancestorsByID map[uuid.UUID][]t
 	return rows
 }
 
-// bucketByPriority groups tickets by effective priority and returns the
-// non-empty buckets sorted by level ascending. Tickets with no effective
-// priority are dropped.
+// bucketByPriority groups tickets by displayed priority level and returns the
+// non-empty buckets sorted by level ascending. Tickets outside the numbered
+// group (unprioritized, unstarted) are dropped.
 func bucketByPriority(tix []tickets.Ticket, now time.Time) []priorityCount {
 	counts := make(map[int64]int)
 
 	for i := range tix {
-		p, has := tickets.EffectivePriority(&tix[i], now)
-		if !has {
+		g := tickets.Group(&tix[i], now)
+		if g.Kind != tickets.GroupNumbered {
 			continue
 		}
 
-		counts[p]++
+		counts[g.Level]++
 	}
 
 	out := make([]priorityCount, 0, len(counts))

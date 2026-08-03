@@ -8,80 +8,6 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestEffectivePriority(t *testing.T) { //nolint:funlen // exhaustive table-driven test
-	t.Parallel()
-
-	now := time.Date(2026, 5, 5, 12, 0, 0, 0, time.UTC)
-
-	past := now.Add(-1 * time.Hour)
-	future := now.Add(1 * time.Hour)
-
-	int64p := func(n int64) *int64 { return &n }
-
-	cases := []struct {
-		name      string
-		ticket    tickets.Ticket
-		wantLevel int64
-		wantHas   bool
-	}{
-		{
-			name:      "explicit P1",
-			ticket:    tickets.Ticket{Priority: int64p(1)},
-			wantLevel: 1,
-			wantHas:   true,
-		},
-		{
-			name:      "explicit P2",
-			ticket:    tickets.Ticket{Priority: int64p(2)},
-			wantLevel: 2,
-			wantHas:   true,
-		},
-		{
-			name:      "start_time in the past becomes P2",
-			ticket:    tickets.Ticket{StartTime: &past},
-			wantLevel: 2,
-			wantHas:   true,
-		},
-		{
-			name:      "start_time in the future does not promote",
-			ticket:    tickets.Ticket{StartTime: &future},
-			wantLevel: 0,
-			wantHas:   false,
-		},
-		{
-			name:      "explicit P3",
-			ticket:    tickets.Ticket{Priority: int64p(3)},
-			wantLevel: 3,
-			wantHas:   true,
-		},
-		{
-			name:      "explicit P5",
-			ticket:    tickets.Ticket{Priority: int64p(5)},
-			wantLevel: 5,
-			wantHas:   true,
-		},
-		{
-			name:      "no priority signals returns hasPriority=false",
-			ticket:    tickets.Ticket{},
-			wantLevel: 0,
-			wantHas:   false,
-		},
-	}
-
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-
-			gotLevel, gotHas := tickets.EffectivePriority(&c.ticket, now)
-
-			if gotLevel != c.wantLevel || gotHas != c.wantHas {
-				t.Errorf("EffectivePriority = (%d,%v), want (%d,%v)",
-					gotLevel, gotHas, c.wantLevel, c.wantHas)
-			}
-		})
-	}
-}
-
 func TestGroup(t *testing.T) { //nolint:funlen // exhaustive table-driven test
 	t.Parallel()
 
@@ -189,6 +115,40 @@ func TestSortForDisplayGroupOrder(t *testing.T) {
 
 	// P1, P3, unprioritized (by ID), unstarted (by start_time asc).
 	wantOrder := []byte{1, 2, 3, 4, 5, 6}
+
+	for i, want := range wantOrder {
+		if tix[i].ID[0] != want {
+			t.Errorf("position %d: got id starting %d, want %d", i, tix[i].ID[0], want)
+		}
+	}
+}
+
+func TestSortForDisplayOrderTiebreakWithinGroup(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 8, 3, 12, 0, 0, 0, time.UTC)
+
+	int64p := func(n int64) *int64 { return &n }
+	float64p := func(f float64) *float64 { return &f }
+
+	id := func(b byte) uuid.UUID {
+		var u uuid.UUID
+
+		u[0] = b
+
+		return u
+	}
+
+	// Same numbered level: order ascending, nil order last.
+	tix := []tickets.Ticket{
+		{ID: id(3), Priority: int64p(2)},                     // nil order sorts last
+		{ID: id(2), Priority: int64p(2), Order: float64p(5)}, // higher order
+		{ID: id(1), Priority: int64p(2), Order: float64p(1)}, // lowest order first
+	}
+
+	tickets.SortForDisplay(tix, now)
+
+	wantOrder := []byte{1, 2, 3}
 
 	for i, want := range wantOrder {
 		if tix[i].ID[0] != want {
