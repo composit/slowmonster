@@ -103,6 +103,34 @@ func TestUnprioritizedPage_SingleNavHeader(t *testing.T) {
 	}
 }
 
+func TestUnstartedPartial_ShowsPriorityBadge(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandlers(t, time.Now)
+
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/priority/unstarted", http.NoBody)
+	w := httptest.NewRecorder()
+
+	priority := int64(3)
+	prioritized := tickets.Ticket{ID: uuid.New(), Description: "landing at P3", Priority: &priority}
+	plain := tickets.Ticket{ID: uuid.New(), Description: "no landing priority"}
+
+	h.render(w, r, "unstarted_partial.html", pageData{
+		Title:        "Unstarted",
+		PriorityRows: []priorityRow{{Ticket: prioritized}, {Ticket: plain}},
+	})
+
+	body := w.Body.String()
+
+	if !strings.Contains(body, `<span class="badge priority">P3</span>`) {
+		t.Errorf("partial missing priority badge; got %q", body)
+	}
+
+	if n := strings.Count(body, "badge priority"); n != 1 {
+		t.Errorf("badge count=%d want 1 (no badge for unprioritized row); got %q", n, body)
+	}
+}
+
 func TestUnstartedPartial_RendersRows(t *testing.T) {
 	t.Parallel()
 
