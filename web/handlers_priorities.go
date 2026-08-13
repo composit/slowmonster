@@ -264,10 +264,13 @@ func bucketByPriority(tix []tickets.Ticket, now time.Time) []priorityCount {
 
 // sortPriorityRowsByOrder orders rows within one priority level for display:
 // explicit order asc (nil last), then start_time asc (nil last), then id asc.
-// Unlike sortPriorityRows it honors the `order` assigned by drag-reordering:
-// SetTicketOrders writes a flat sequence across the whole level, so the values
-// are comparable within this page. Rows never reordered (nil order) fall back
-// to the same start_time/id rule sortPriorityRows uses.
+// Unlike sortPriorityRows it honors the `order` field, so a drag-reorder on
+// this page (SetTicketOrders writes a fresh 1..N sequence across the level)
+// sticks on reload. Any pre-existing order values (from the CLI/priorities.md
+// global sequence or per-parent child ordering) still sort deterministically;
+// the first web drag replaces them with the clean per-level sequence. Rows
+// with no order (nil) fall back to the same start_time/id rule sortPriorityRows
+// uses.
 func sortPriorityRowsByOrder(rows []priorityRow) {
 	sort.SliceStable(rows, func(i, j int) bool {
 		ti, tj := rows[i].Ticket, rows[j].Ticket
