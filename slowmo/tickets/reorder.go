@@ -198,6 +198,11 @@ func formatGroupedTickets(groups []ticketGroup, renderID func(*api.Ticket) strin
 			fmt.Fprintln(&b, unstartedHeader)
 		}
 
+		// Blank line after every section header: markdown formatters insert
+		// one on save, so emitting it up front avoids diff churn. The parser
+		// skips blank lines, so this is round-trip safe.
+		b.WriteString("\n")
+
 		for _, t := range g.Tickets {
 			fmt.Fprintf(&b, "%s: %s\n", renderID(t), t.GetDescription())
 		}

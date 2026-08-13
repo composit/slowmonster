@@ -38,7 +38,7 @@ func TestBuildReorderPageShortIDs(t *testing.T) {
 
 	got := tickets.BuildReorderPage(openTickets, now, renderShort)
 
-	want := "# Priority 1\naaaaaaaa: First\n\n# Priority 2\nbbbbbbbb: Second\n"
+	want := "# Priority 1\n\naaaaaaaa: First\n\n# Priority 2\n\nbbbbbbbb: Second\n"
 	if got != want {
 		t.Errorf("BuildReorderPage:\n got: %q\nwant: %q", got, want)
 	}
@@ -193,7 +193,7 @@ func TestReorderNoChanges(t *testing.T) {
 	u := testhelper.NewReturner()
 
 	// Return identical content (matches what groupTickets produces)
-	u.SetEditQueue([]byte("# Priority 1\naaa: First\n\n# Priority 2\nbbb: Second\n"))
+	u.SetEditQueue([]byte("# Priority 1\n\naaa: First\n\n# Priority 2\n\nbbb: Second\n"))
 
 	if err := tickets.ReorderTickets(t.Context(), c, u); err != nil {
 		t.Fatalf("ReorderTickets failed: %v", err)
@@ -271,7 +271,7 @@ func TestReorderClosedTicketsExcluded(t *testing.T) {
 	u := testhelper.NewReturner()
 
 	// Only aaa should be shown
-	u.SetEdits([]byte("# Priority 1\naaa: Open\n"), []byte("# Priority 1\naaa: Open\n"))
+	u.SetEdits([]byte("# Priority 1\n\naaa: Open\n"), []byte("# Priority 1\n\naaa: Open\n"))
 
 	if err := tickets.ReorderTickets(t.Context(), c, u); err != nil {
 		t.Fatalf("ReorderTickets failed: %v", err)
@@ -311,7 +311,7 @@ func TestReorderStartedTicketIsUnprioritized(t *testing.T) {
 	// The started ticket has no explicit priority, so it renders under
 	// Unprioritized; the user promotes it to Priority 1 by moving the line.
 	u.SetEdits(
-		[]byte("# Priority 3\nbbb: Priority 3 ticket\n\n# Unprioritized\naaa: Already started\n"),
+		[]byte("# Priority 3\n\nbbb: Priority 3 ticket\n\n# Unprioritized\n\naaa: Already started\n"),
 		[]byte("# Priority 1\naaa: Already started\n\n# Priority 3\nbbb: Priority 3 ticket\n"),
 	)
 
@@ -420,7 +420,7 @@ func TestReorderGroupingWithMixedConditions(t *testing.T) {
 	// Priority 2: ccc (priority=2)
 	// Priority 3: eee (priority=3)
 	// Unprioritized: ddd (started, no priority), fff (no conditions)
-	expectedContent := "# Priority 1\naaa: Priority 1\n\n# Priority 2\nccc: Priority 2\n\n# Priority 3\neee: Priority 3\n\n# Unprioritized\nddd: Started\nfff: No conditions\n"
+	expectedContent := "# Priority 1\n\naaa: Priority 1\n\n# Priority 2\n\nccc: Priority 2\n\n# Priority 3\n\neee: Priority 3\n\n# Unprioritized\n\nddd: Started\nfff: No conditions\n"
 	u.SetEdits([]byte(expectedContent), []byte(expectedContent))
 
 	if err := tickets.ReorderTickets(t.Context(), c, u); err != nil {
@@ -451,7 +451,7 @@ func TestReorderPriority1StartedTicketNotDuplicated(t *testing.T) {
 
 	// aaa is started, so its explicit priority 1 applies; bbb has no
 	// priority and renders under Unprioritized.
-	expectedContent := "# Priority 1\naaa: P1 and started\n\n# Unprioritized\nbbb: Started\n"
+	expectedContent := "# Priority 1\n\naaa: P1 and started\n\n# Unprioritized\n\nbbb: Started\n"
 	u.SetEdits([]byte(expectedContent), []byte(expectedContent))
 
 	if err := tickets.ReorderTickets(t.Context(), c, u); err != nil {
@@ -476,7 +476,7 @@ func TestBuildReorderPageUnstartedSection(t *testing.T) {
 
 	// Unstarted renders last, sorted by start time ascending — including the
 	// ticket that carries an explicit priority.
-	want := "# Priority 1\naaa: Priority 1\n\n# Unstarted\nbbb: Soon but prioritized\nccc: Later\n"
+	want := "# Priority 1\n\naaa: Priority 1\n\n# Unstarted\n\nbbb: Soon but prioritized\nccc: Later\n"
 	if got != want {
 		t.Errorf("BuildReorderPage:\n got: %q\nwant: %q", got, want)
 	}
