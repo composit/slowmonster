@@ -159,7 +159,7 @@ func doPush(ctx context.Context, c PushClient, absPath string, loc *time.Locatio
 	// carry the server's value so a push doesn't clear it.
 	updated.Order = serverTicket.Order
 
-	if _, err := c.UpdateTicket(ctx, updated); err != nil {
+	if _, err = c.UpdateTicket(ctx, updated); err != nil {
 		return fmt.Errorf("updating ticket: %w", err)
 	}
 
