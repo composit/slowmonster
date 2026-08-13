@@ -1020,3 +1020,51 @@ func TestPushParentRefreshesChangedChildFile(t *testing.T) {
 		t.Errorf("child file not refreshed with new priority:\n%s", got)
 	}
 }
+
+func TestPushParentSucceedsWhenChildRefreshFails(t *testing.T) {
+	t.Parallel()
+
+	baseDir := t.TempDir()
+
+	parentID := "019632ab-0000-7000-8000-0000000000d2"
+	childID := "019632ab-0000-7000-8000-0000d2c24514"
+	parentShort := ShortID(parentID) // "000000d2"
+	childShort := ShortID(childID)   // "d2c24514"
+
+	parentDir := TicketDir(baseDir, parentShort)
+	childDir := TicketDir(baseDir, parentShort, childShort)
+
+	// A directory at the child's ticket.slowmo.yaml path makes the child file
+	// write fail; refreshChildFile must swallow it.
+	if err := os.MkdirAll(TicketYAMLPath(childDir), dirPerm); err != nil {
+		t.Fatal(err)
+	}
+
+	childOrder := float64(1)
+	childUpdatedAt := int64(100)
+	parent := &api.Ticket{Id: parentID, Description: "parent"}
+	child := &api.Ticket{
+		Id: childID, Description: "open child", ParentId: &parentID,
+		Order: &childOrder, UpdatedAt: childUpdatedAt,
+	}
+
+	c := &mockPushClient{tickets: []*api.Ticket{parent, child}}
+
+	parentYAML := "slowmo: true\ndescription: parent\nnotes: ./notes.slowmo.md\n" +
+		"child_tickets:\n  - ./" + childShort + "/ticket.slowmo.yaml - p2 - open child\n"
+	if err := os.WriteFile(TicketYAMLPath(parentDir), []byte(parentYAML), filePerm); err != nil {
+		t.Fatal(err)
+	}
+
+	state := &State{Tickets: map[string]TicketState{
+		parentShort: {FullID: parentID},
+		childShort:  {FullID: childID, UpdatedAt: childUpdatedAt},
+	}}
+	if err := state.Save(baseDir); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := Push(t.Context(), c, TicketYAMLPath(parentDir), time.UTC, baseDir); err != nil {
+		t.Fatalf("push must succeed even when a child file cannot be written: %v", err)
+	}
+}
