@@ -437,6 +437,9 @@ func tryRefreshChildFiles(
 		changed[id] = true
 	}
 
+	// children may include closed tickets, but changedChildIDs is derived from
+	// open children only (dropStalePriorities/filterOpenAPI), so the guard below
+	// skips any closed child.
 	for _, child := range children {
 		if !changed[child.GetId()] {
 			continue

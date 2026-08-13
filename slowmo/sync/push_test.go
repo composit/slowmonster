@@ -1019,6 +1019,11 @@ func TestPushParentRefreshesChangedChildFile(t *testing.T) {
 	if !strings.Contains(string(got), "priority: 2") {
 		t.Errorf("child file not refreshed with new priority:\n%s", got)
 	}
+
+	// Full regeneration must preserve the child's parent linkage.
+	if !strings.Contains(string(got), "parent:") {
+		t.Errorf("child file lost its parent line after refresh:\n%s", got)
+	}
 }
 
 func TestPushParentSucceedsWhenChildRefreshFails(t *testing.T) {
