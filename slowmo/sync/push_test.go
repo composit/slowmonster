@@ -133,7 +133,7 @@ func TestPushChildChangesClosedChildNotResurrected(t *testing.T) {
 
 	c := &mockPushClient{}
 
-	if err := pushChildChanges(t.Context(), c, ft, parentID, allTickets, state, time.UTC); err != nil {
+	if _, err := pushChildChanges(t.Context(), c, ft, parentID, allTickets, state, time.UTC); err != nil {
 		t.Fatalf("pushChildChanges returned error: %v", err)
 	}
 
@@ -689,7 +689,7 @@ func TestPushChildChangesCreatesChildWithPriority(t *testing.T) {
 
 	c := &mockPushClient{tickets: allTickets}
 
-	if err := pushChildChanges(t.Context(), c, ft, childChangesParentID, allTickets, state, time.UTC); err != nil {
+	if _, err := pushChildChanges(t.Context(), c, ft, childChangesParentID, allTickets, state, time.UTC); err != nil {
 		t.Fatalf("pushChildChanges: %v", err)
 	}
 
@@ -745,7 +745,7 @@ func TestPushChildChangesUpdatesExistingChildPriority(t *testing.T) {
 
 	c := &mockPushClient{tickets: allTickets}
 
-	if err := pushChildChanges(t.Context(), c, ft, parentID, allTickets, state, time.UTC); err != nil {
+	if _, err := pushChildChanges(t.Context(), c, ft, parentID, allTickets, state, time.UTC); err != nil {
 		t.Fatalf("pushChildChanges: %v", err)
 	}
 
@@ -787,7 +787,7 @@ func TestPushChildChangesClearsPriorityWhenSegmentRemoved(t *testing.T) {
 
 	c := &mockPushClient{tickets: allTickets}
 
-	if err := pushChildChanges(t.Context(), c, ft, parentID, allTickets, state, time.UTC); err != nil {
+	if _, err := pushChildChanges(t.Context(), c, ft, parentID, allTickets, state, time.UTC); err != nil {
 		t.Fatalf("pushChildChanges: %v", err)
 	}
 
@@ -829,7 +829,7 @@ func TestPushChildChangesRoundTripIsNoOp(t *testing.T) {
 
 	c := &mockPushClient{tickets: allTickets}
 
-	if err := pushChildChanges(t.Context(), c, ft, parentID, allTickets, state, time.UTC); err != nil {
+	if _, err := pushChildChanges(t.Context(), c, ft, parentID, allTickets, state, time.UTC); err != nil {
 		t.Fatalf("pushChildChanges: %v", err)
 	}
 
@@ -868,7 +868,7 @@ func TestPushChildChangesSkipsStalePriority(t *testing.T) {
 
 	c := &mockPushClient{tickets: allTickets}
 
-	if err := pushChildChanges(t.Context(), c, ft, parentID, allTickets, state, time.UTC); err != nil {
+	if _, err := pushChildChanges(t.Context(), c, ft, parentID, allTickets, state, time.UTC); err != nil {
 		t.Fatalf("pushChildChanges: %v", err)
 	}
 
@@ -956,5 +956,120 @@ func TestWriteSyncErrorsMissingNotesFileOmitsPreview(t *testing.T) {
 
 	if strings.Contains(string(out), "#   ") {
 		t.Errorf("expected no notes preview when notes file is missing:\n%s", out)
+	}
+}
+
+func TestPushParentRefreshesChangedChildFile(t *testing.T) {
+	t.Parallel()
+
+	baseDir := t.TempDir()
+
+	parentID := "019632ab-0000-7000-8000-0000000000d1"
+	childID := "019632ab-0000-7000-8000-0000d1c14514"
+	parentShort := ShortID(parentID) // "000000d1"
+	childShort := ShortID(childID)   // "d1c14514"
+
+	parentDir := TicketDir(baseDir, parentShort)
+	childDir := TicketDir(baseDir, parentShort, childShort)
+
+	if err := os.MkdirAll(childDir, dirPerm); err != nil {
+		t.Fatal(err)
+	}
+
+	childOrder := float64(1)
+	childUpdatedAt := int64(100)
+	parent := &api.Ticket{Id: parentID, Description: "parent"}
+	child := &api.Ticket{
+		Id: childID, Description: "open child", ParentId: &parentID,
+		Order: &childOrder, UpdatedAt: childUpdatedAt,
+	}
+
+	c := &mockPushClient{tickets: []*api.Ticket{parent, child}}
+
+	// Parent file lists the child with a new priority (p2).
+	parentYAML := "slowmo: true\ndescription: parent\nnotes: ./notes.slowmo.md\n" +
+		"child_tickets:\n  - ./" + childShort + "/ticket.slowmo.yaml - p2 - open child\n"
+	if err := os.WriteFile(TicketYAMLPath(parentDir), []byte(parentYAML), filePerm); err != nil {
+		t.Fatal(err)
+	}
+
+	// Child file currently has no priority.
+	childYAML := "slowmo: true\ndescription: open child\nnotes: ./notes.slowmo.md\nchild_tickets: []\n"
+	if err := os.WriteFile(TicketYAMLPath(childDir), []byte(childYAML), filePerm); err != nil {
+		t.Fatal(err)
+	}
+
+	state := &State{Tickets: map[string]TicketState{
+		parentShort: {FullID: parentID},
+		childShort:  {FullID: childID, UpdatedAt: childUpdatedAt},
+	}}
+	if err := state.Save(baseDir); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := Push(t.Context(), c, TicketYAMLPath(parentDir), time.UTC, baseDir); err != nil {
+		t.Fatalf("Push returned error: %v", err)
+	}
+
+	got, readErr := os.ReadFile(TicketYAMLPath(childDir))
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+
+	if !strings.Contains(string(got), "priority: 2") {
+		t.Errorf("child file not refreshed with new priority:\n%s", got)
+	}
+
+	// Full regeneration must preserve the child's parent linkage.
+	if !strings.Contains(string(got), "parent:") {
+		t.Errorf("child file lost its parent line after refresh:\n%s", got)
+	}
+}
+
+func TestPushParentSucceedsWhenChildRefreshFails(t *testing.T) {
+	t.Parallel()
+
+	baseDir := t.TempDir()
+
+	parentID := "019632ab-0000-7000-8000-0000000000d2"
+	childID := "019632ab-0000-7000-8000-0000d2c24514"
+	parentShort := ShortID(parentID) // "000000d2"
+	childShort := ShortID(childID)   // "d2c24514"
+
+	parentDir := TicketDir(baseDir, parentShort)
+	childDir := TicketDir(baseDir, parentShort, childShort)
+
+	// A directory at the child's ticket.slowmo.yaml path makes the child file
+	// write fail; refreshChildFile must swallow it.
+	if err := os.MkdirAll(TicketYAMLPath(childDir), dirPerm); err != nil {
+		t.Fatal(err)
+	}
+
+	childOrder := float64(1)
+	childUpdatedAt := int64(100)
+	parent := &api.Ticket{Id: parentID, Description: "parent"}
+	child := &api.Ticket{
+		Id: childID, Description: "open child", ParentId: &parentID,
+		Order: &childOrder, UpdatedAt: childUpdatedAt,
+	}
+
+	c := &mockPushClient{tickets: []*api.Ticket{parent, child}}
+
+	parentYAML := "slowmo: true\ndescription: parent\nnotes: ./notes.slowmo.md\n" +
+		"child_tickets:\n  - ./" + childShort + "/ticket.slowmo.yaml - p2 - open child\n"
+	if err := os.WriteFile(TicketYAMLPath(parentDir), []byte(parentYAML), filePerm); err != nil {
+		t.Fatal(err)
+	}
+
+	state := &State{Tickets: map[string]TicketState{
+		parentShort: {FullID: parentID},
+		childShort:  {FullID: childID, UpdatedAt: childUpdatedAt},
+	}}
+	if err := state.Save(baseDir); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := Push(t.Context(), c, TicketYAMLPath(parentDir), time.UTC, baseDir); err != nil {
+		t.Fatalf("push must succeed even when a child file cannot be written: %v", err)
 	}
 }

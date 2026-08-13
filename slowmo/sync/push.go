@@ -159,13 +159,14 @@ func doPush(ctx context.Context, c PushClient, absPath string, loc *time.Locatio
 	// carry the server's value so a push doesn't clear it.
 	updated.Order = serverTicket.Order
 
-	if _, err := c.UpdateTicket(ctx, updated); err != nil {
+	if _, err = c.UpdateTicket(ctx, updated); err != nil {
 		return fmt.Errorf("updating ticket: %w", err)
 	}
 
 	slog.InfoContext(ctx, "ticket updated", "id", shortID)
 
-	if err := pushChildChanges(ctx, c, &ft, fullID, allTickets, state, loc); err != nil {
+	changedChildIDs, err := pushChildChanges(ctx, c, &ft, fullID, allTickets, state, loc)
+	if err != nil {
 		return fmt.Errorf("updating children: %w", err)
 	}
 
@@ -173,7 +174,7 @@ func doPush(ctx context.Context, c PushClient, absPath string, loc *time.Locatio
 		return err
 	}
 
-	return refreshAfterPush(ctx, c, absPath, ticketDir, baseDir, fullID, shortID, state, loc)
+	return refreshAfterPush(ctx, c, absPath, ticketDir, baseDir, fullID, shortID, changedChildIDs, state, loc)
 }
 
 // loadLocalTicket reads and parses the local ticket.slowmo.yaml plus its notes file.
@@ -253,6 +254,7 @@ func refreshAfterPush(
 	ctx context.Context,
 	c PushClient,
 	absPath, ticketDir, baseDir, fullID, shortID string,
+	changedChildIDs []string,
 	state *State,
 	loc *time.Location,
 ) error {
@@ -296,6 +298,8 @@ func refreshAfterPush(
 	if err := writeNewChildFiles(ctx, ticketDir, refreshedTicket, children, state, loc); err != nil {
 		return err
 	}
+
+	tryRefreshChildFiles(ctx, c, ticketDir, refreshedTicket, children, changedChildIDs, refreshed, state, loc)
 
 	// A non-root push may have closed or renamed a child; regenerate the parent
 	// file so its child_tickets list reflects the change. Best-effort: a stale
@@ -409,6 +413,100 @@ func refreshParentFile(
 	return nil
 }
 
+// tryRefreshChildFiles rewrites the on-disk ticket.slowmo.yaml of each existing
+// child whose priority was changed by this push, from fresh server state. It is
+// best-effort: a failure to refresh a child file is logged but never fails the
+// parent's push, since a stale child is only the pre-existing behavior.
+func tryRefreshChildFiles(
+	ctx context.Context,
+	c PushClient,
+	ticketDir string,
+	parent *api.Ticket,
+	children []*api.Ticket,
+	changedChildIDs []string,
+	refreshed []*api.Ticket,
+	state *State,
+	loc *time.Location,
+) {
+	if len(changedChildIDs) == 0 {
+		return
+	}
+
+	changed := make(map[string]bool, len(changedChildIDs))
+	for _, id := range changedChildIDs {
+		changed[id] = true
+	}
+
+	// children may include closed tickets, but changedChildIDs is derived from
+	// open children only (dropStalePriorities/filterOpenAPI), so the guard below
+	// skips any closed child.
+	for _, child := range children {
+		if !changed[child.GetId()] {
+			continue
+		}
+
+		if err := refreshChildFile(ctx, c, ticketDir, parent, child, refreshed, state, loc); err != nil {
+			slog.WarnContext(ctx, "failed to refresh child ticket file after push",
+				"child", ShortID(child.GetId()), "error", err)
+		}
+	}
+}
+
+// refreshChildFile rewrites one child's ticket.slowmo.yaml from fresh server
+// state so a priority just changed via the parent's child_tickets list is
+// reflected in the child's own file. It is the downward mirror of
+// refreshParentFile and is best-effort: callers log failures rather than
+// failing the parent's push.
+func refreshChildFile(
+	ctx context.Context,
+	c PushClient,
+	ticketDir string,
+	parent *api.Ticket,
+	child *api.Ticket,
+	refreshed []*api.Ticket,
+	state *State,
+	loc *time.Location,
+) error {
+	childID := child.GetId()
+	childShortID := ShortID(childID)
+	childDir := filepath.Join(ticketDir, childShortID)
+	childYAML := TicketYAMLPath(childDir)
+
+	if _, err := os.Stat(childYAML); err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+
+		return fmt.Errorf("stat child ticket file: %w", err)
+	}
+
+	grandchildren := tickets.FindChildren(refreshed, childID)
+	tickets.SortByOrder(grandchildren)
+
+	childTimes, err := c.GetTimes(ctx, &api.TimeQuery{TicketIds: []string{childID}})
+	if err != nil {
+		return fmt.Errorf("re-fetching child times: %w", err)
+	}
+
+	childAmounts, err := c.GetAmounts(ctx, &api.AmountQuery{TicketIds: []string{childID}})
+	if err != nil {
+		return fmt.Errorf("re-fetching child amounts: %w", err)
+	}
+
+	data, err := MarshalFileTicket(child, grandchildren, childTimes, childAmounts, loc, parent)
+	if err != nil {
+		return fmt.Errorf("marshaling child ticket: %w", err)
+	}
+
+	if err := os.WriteFile(childYAML, data, filePerm); err != nil {
+		return fmt.Errorf("rewriting child ticket file: %w", err)
+	}
+
+	state.SetTicket(childShortID, childID, child.GetUpdatedAt())
+
+	return nil
+}
+
 // splitRefreshedTickets locates the freshly pushed ticket and collects its
 // direct children from the server's response.
 //
@@ -465,7 +563,33 @@ func writeNewChildFiles(ctx context.Context, ticketDir string, parent *api.Ticke
 	return nil
 }
 
-func pushChildChanges(ctx context.Context, c PushClient, ft *FileTicket, ticketID string, allTickets []*api.Ticket, state *State, _ *time.Location) error {
+// int64PtrEqual reports whether two nullable int64s hold the same value.
+func int64PtrEqual(a, b *int64) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+
+	return *a == *b
+}
+
+// changedPriorityChildIDs returns the full IDs of existing children whose
+// desired priority (from the parent's child_tickets entries, after stale ones
+// were dropped) differs from the server's current value. These are the children
+// whose own ticket.slowmo.yaml must be rewritten after the push.
+func changedPriorityChildIDs(priorities map[string]*int64, childByID map[string]*api.Ticket) []string {
+	var changed []string
+
+	for fullID, desired := range priorities {
+		child, ok := childByID[fullID]
+		if ok && !int64PtrEqual(desired, child.Priority) {
+			changed = append(changed, fullID)
+		}
+	}
+
+	return changed
+}
+
+func pushChildChanges(ctx context.Context, c PushClient, ft *FileTicket, ticketID string, allTickets []*api.Ticket, state *State, _ *time.Location) ([]string, error) {
 	// allChildren includes closed children so that path entries referencing a
 	// child closed since the last pull still resolve to a real description.
 	// existingChildren (open only) is what BuildOrderedItems matches against, so
@@ -489,8 +613,10 @@ func pushChildChanges(ctx context.Context, c PushClient, ft *FileTicket, ticketI
 
 	dropStalePriorities(ctx, priorities, childByID, state)
 
+	changed := changedPriorityChildIDs(priorities, childByID)
+
 	if err := tickets.ApplyOrderUpdates(ctx, c, results, childByID, priorities); err != nil {
-		return fmt.Errorf("updating child order: %w", err)
+		return nil, fmt.Errorf("updating child order: %w", err)
 	}
 
 	// Create new child tickets with computed order values.
@@ -511,13 +637,13 @@ func pushChildChanges(ctx context.Context, c PushClient, ft *FileTicket, ticketI
 		}
 
 		if _, err := c.CreateTicket(ctx, t); err != nil {
-			return fmt.Errorf("creating child ticket %q: %w", desc, err)
+			return nil, fmt.Errorf("creating child ticket %q: %w", desc, err)
 		}
 
 		slog.InfoContext(ctx, "created child ticket", "description", desc)
 	}
 
-	return nil
+	return changed, nil
 }
 
 // buildChildEntries converts child_tickets entries into the "shortID: description"
