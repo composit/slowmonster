@@ -1,7 +1,7 @@
 // Initialize SortableJS on ticket lists for drag-and-drop reordering.
 (function () {
   function initSortable() {
-    document.querySelectorAll(".ticket-list").forEach(function (list) {
+    document.querySelectorAll(".ticket-list, .priority-list").forEach(function (list) {
       if (list._sortable) return;
       list._sortable = new Sortable(list, {
         handle: ".drag-handle",

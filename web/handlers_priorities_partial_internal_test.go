@@ -278,6 +278,39 @@ func TestPrioritiesListPage_OmitsUnstartedWhenZero(t *testing.T) {
 	}
 }
 
+// TestPriorityPartial_RendersDraggableRows pins the drag contract: each row
+// exposes data-id + a drag handle, wrapped in a .priority-row-body so drag.js
+// (SortableJS) can reorder it and the vertical breadcrumb/link layout survives.
+func TestPriorityPartial_RendersDraggableRows(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandlers(t, time.Now)
+
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/priority/2", http.NoBody)
+	w := httptest.NewRecorder()
+
+	tk := tickets.Ticket{ID: uuid.New(), Description: "reorder me"}
+
+	h.render(w, r, "priority_partial.html", pageData{
+		Title:         "Priority",
+		PriorityLevel: 2,
+		PriorityRows:  []priorityRow{{Ticket: tk}},
+	})
+
+	body := w.Body.String()
+
+	for _, want := range []string{
+		`data-id="` + tk.ID.String() + `"`,
+		`class="drag-handle"`,
+		`priority-row-body`,
+		"reorder me",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("priority partial missing %q; got %q", want, body)
+		}
+	}
+}
+
 // TestUnstartedPage_SingleNavHeader ensures the full page renders the
 // header exactly once.
 func TestUnstartedPage_SingleNavHeader(t *testing.T) {
