@@ -82,7 +82,7 @@ func (h *handlers) priorityPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	rows := buildPriorityRows(matches, ancestorsByID)
-	sortPriorityRows(rows)
+	sortPriorityRowsByOrder(rows)
 
 	data := pageData{
 		Title:         "Priority",
@@ -262,6 +262,28 @@ func bucketByPriority(tix []tickets.Ticket, now time.Time) []priorityCount {
 	return out
 }
 
+// sortPriorityRowsByOrder orders rows within one priority level for display:
+// explicit order asc (nil last), then start_time asc (nil last), then id asc.
+// Unlike sortPriorityRows it honors the `order` assigned by drag-reordering:
+// SetTicketOrders writes a flat sequence across the whole level, so the values
+// are comparable within this page. Rows never reordered (nil order) fall back
+// to the same start_time/id rule sortPriorityRows uses.
+func sortPriorityRowsByOrder(rows []priorityRow) {
+	sort.SliceStable(rows, func(i, j int) bool {
+		ti, tj := rows[i].Ticket, rows[j].Ticket
+
+		if v := compareNilLastFloat(ti.Order, tj.Order); v != 0 {
+			return v < 0
+		}
+
+		if v := compareNilLast(ti.StartTime, tj.StartTime); v != 0 {
+			return v < 0
+		}
+
+		return ti.ID.String() < tj.ID.String()
+	})
+}
+
 // sortPriorityRows orders rows for display within one priority bucket:
 // start_time asc (nil last), then id asc. `order` is intentionally ignored —
 // it is per-parent and not comparable across the tree.
@@ -275,6 +297,26 @@ func sortPriorityRows(rows []priorityRow) {
 
 		return ti.ID.String() < tj.ID.String()
 	})
+}
+
+// compareNilLastFloat returns a negative, zero, or positive integer comparing
+// two optional order values. Nil sorts after a present value (so unordered
+// tickets sink below manually ordered ones in an ascending sort).
+func compareNilLastFloat(a, b *float64) int {
+	switch {
+	case a == nil && b == nil:
+		return 0
+	case a == nil:
+		return 1
+	case b == nil:
+		return -1
+	case *a < *b:
+		return -1
+	case *a > *b:
+		return 1
+	}
+
+	return 0
 }
 
 // compareNilLast returns a negative, zero, or positive integer comparing two

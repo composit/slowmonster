@@ -203,6 +203,45 @@ func TestSortPriorityRowsStartThenID(t *testing.T) {
 	}
 }
 
+func TestSortPriorityRowsByOrder(t *testing.T) {
+	t.Parallel()
+
+	id := func(b byte) uuid.UUID {
+		var u uuid.UUID
+
+		u[0] = b
+
+		return u
+	}
+
+	ord := func(f float64) *float64 { return &f }
+
+	timeAt := func(day int) *time.Time {
+		v := time.Date(2026, 5, day, 0, 0, 0, 0, time.UTC)
+
+		return &v
+	}
+
+	rows := []priorityRow{
+		{Ticket: tickets.Ticket{ID: id(5), StartTime: timeAt(1)}}, // no order: after ordered rows
+		{Ticket: tickets.Ticket{ID: id(1), Order: ord(2)}},
+		{Ticket: tickets.Ticket{ID: id(2), Order: ord(1)}},
+		{Ticket: tickets.Ticket{ID: id(4)}}, // no order, no start: last, id tiebreak
+		{Ticket: tickets.Ticket{ID: id(3)}}, // no order, no start
+	}
+
+	sortPriorityRowsByOrder(rows)
+
+	// order asc (2,1), then start_time present (5), then id asc among the rest (3,4).
+	wantOrder := []byte{2, 1, 5, 3, 4}
+
+	for i, want := range wantOrder {
+		if rows[i].Ticket.ID[0] != want {
+			t.Errorf("position %d: got id starting %d, want %d", i, rows[i].Ticket.ID[0], want)
+		}
+	}
+}
+
 func TestUnprioritizedPartial_RendersRowsWithBreadcrumbs(t *testing.T) {
 	t.Parallel()
 
