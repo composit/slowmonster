@@ -171,6 +171,10 @@ main { max-width: var(--max-width); margin: 0 auto; padding: var(--s-4) var(--s-
 .ticket-list li, .priorities-list li, .reports-list li {
   display: flex; align-items: center; gap: var(--s-3); min-height: 52px; padding: 0 var(--s-2);
 }
+.priority-list li {
+  display: flex; align-items: center; gap: var(--s-3); padding: 0 var(--s-2);
+}
+.priority-row-body { flex: 1; min-width: 0; }
 
 .ticket-list li:first-child,
 .priority-list li:first-child,
@@ -195,11 +199,11 @@ main { max-width: var(--max-width); margin: 0 auto; padding: var(--s-4) var(--s-
 /* Row links share the ticket-row look across all four lists.
    .priority-list uses a child combinator so the rule targets only the row's
    main link, not the inline anchors inside its .ancestor-path. */
-.ticket-list a, .priority-list > li > a, .priorities-list a, .reports-list a {
+.ticket-list a, .priority-list .priority-row-body > a, .priorities-list a, .reports-list a {
   display: flex; align-items: center; gap: var(--s-2); padding: var(--s-3) 0;
   text-decoration: none; color: var(--color-text); flex: 1; min-width: 0; min-height: 44px;
 }
-.ticket-list a:active, .priority-list > li > a:active, .priorities-list a:active, .reports-list a:active { background: var(--color-surface-2); }
+.ticket-list a:active, .priority-list .priority-row-body > a:active, .priorities-list a:active, .reports-list a:active { background: var(--color-surface-2); }
 
 .ticket-description {
   flex: 1;
