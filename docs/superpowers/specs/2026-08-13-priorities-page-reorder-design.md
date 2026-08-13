@@ -75,32 +75,65 @@ so no query change is needed. The nil-last comparison operates on that
 `*float64` — reuse the existing `compareNilLast` pattern (it currently handles
 `*time.Time`; add or inline an equivalent for the float pointer).
 
-### 2. Make the priority list draggable
+### 2. Initialize drag on the priority list
 
-In `web/templates/priority_page.html`, `priority_partial.html`:
+`drag.js` currently initializes SortableJS only on `.ticket-list`. Adding the
+`ticket-list` class to the priority `<ul>` would be wrong: the
+`.ticket-list li` rule (`style.css:171`) forces `display:flex; min-height` on
+every row, collapsing the priority row's breadcrumb-above-link vertical layout
+onto one line.
 
-- Change `<ul class="priority-list">` to `<ul class="priority-list ticket-list">`
-  so `drag.js` auto-initializes it.
-- On each `<li>`: add `data-id="{{.Ticket.ID}}"` and a drag handle
-  `<span class="drag-handle" aria-hidden="true">⠿</span>` as the first child,
-  matching `ticket_list_item`.
+Instead, broaden the selector so drag works on the priority list without
+importing ticket-list layout:
 
-The existing breadcrumb/ancestor markup and the ticket link stay as-is. No
-change to `unprioritized_page.html`.
+```js
+document.querySelectorAll(".ticket-list, .priority-list").forEach(...)
+```
 
-### 3. CSS
+Everything else in `drag.js` (handle, `data-id` read, POST to
+`/tickets/reorder`, CSRF header) is unchanged and already correct.
 
-Confirm `.priority-list` and `.ticket-list` coexist without visual conflict in
-`web/static/style.css` (the `<li>`s now carry a `.drag-handle`). Add or adjust
-rules only as needed so the handle aligns with the existing priority-row
-layout; avoid restyling unrelated lists.
+### 3. Make each priority row draggable
+
+In `web/templates/priority_page.html`, `priority_partial.html`, restructure the
+`<li>` to carry identity + a handle, wrapping the existing content in a body
+element so the vertical breadcrumb/link layout is preserved:
+
+```html
+<li id="ticket-{{.Ticket.ID}}" data-id="{{.Ticket.ID}}">
+  <span class="drag-handle" aria-hidden="true">⠿</span>
+  <div class="priority-row-body">
+    {{if .Ancestors}}
+    <div class="ancestor-path">...unchanged...</div>
+    {{end}}
+    <a href="/tickets/{{.Ticket.ID}}" ...>...unchanged...</a>
+  </div>
+</li>
+```
+
+No change to `unprioritized_page.html`.
+
+### 4. CSS
+
+In `web/static/style.css`:
+
+- Add `.priority-list li { display: flex; align-items: center; gap: var(--s-3); padding: 0 var(--s-2); }`
+  so the handle sits left of the row body.
+- Add `.priority-row-body { flex: 1; min-width: 0; }` so the breadcrumb/link
+  column fills the remaining width and its children keep stacking vertically.
+- The row's main link is no longer a direct child of `<li>`; update the two
+  selectors that use the `.priority-list > li > a` child combinator
+  (`style.css:198` and `:202`) to `.priority-list .priority-row-body > a`.
+
+The existing `.drag-handle` / `.drag-ghost` rules already style the handle and
+drag ghost; no new handle styling is needed.
 
 ## Data flow
 
 1. `GET /priorities/{n}` → `priorityPage` loads open tickets, filters to level
    `n`, builds rows, sorts with `sortPriorityRowsByOrder`, renders
    `priority_partial.html` (now with `data-id` + handles).
-2. `drag.js` (already loaded) initializes SortableJS on the `.ticket-list`.
+2. `drag.js` (already loaded) initializes SortableJS on the `.priority-list`.
 3. User drags a row; on drop the browser POSTs the new ID order to
    `/tickets/reorder`.
 4. `reorderTickets` → `SetTicketOrders` assigns sequential `order`, preserving
@@ -120,9 +153,9 @@ layout; avoid restyling unrelated lists.
 
 ## Testing
 
-- **Render test** (`web/*_render_internal_test.go` style): the priority page
-  renders each row with `data-id`, a `.drag-handle`, and the `ticket-list`
-  class on the `<ul>`.
+- **Render test** (`web/*_render_internal_test.go` style): the priority partial
+  renders each row with `data-id`, a `.drag-handle`, and a `.priority-row-body`
+  wrapper.
 - **Sort unit test**: `sortPriorityRowsByOrder` covers order-asc, nil-order
   last, start_time fallback for equal/nil order, and id tiebreak.
 - Existing coverage for `/tickets/reorder` and `SetTicketOrders` already
@@ -132,6 +165,8 @@ layout; avoid restyling unrelated lists.
 
 - `web/handlers_priorities.go` — add `sortPriorityRowsByOrder`; use it in
   `priorityPage`.
-- `web/templates/priority_page.html` — draggable markup.
-- `web/static/style.css` — handle alignment if needed.
-- Tests: priority-page render test + sort unit test.
+- `web/templates/priority_page.html` — draggable row markup (handle + body).
+- `web/static/drag.js` — broaden selector to `.ticket-list, .priority-list`.
+- `web/static/style.css` — `.priority-list li` flex + `.priority-row-body`;
+  update `.priority-list > li > a` selectors.
+- Tests: priority-partial render test + sort unit test.
