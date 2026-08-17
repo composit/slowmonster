@@ -74,3 +74,21 @@ deploy env:
 gen-zones:
     go run ./internal/timezones/gen/main.go
     go tool gofumpt -w internal/timezones/zones.go
+
+# Delete this worktree's Syncthing *.sync-conflict-* files (they break `go build`) and flag conflict branches
+sweep-conflicts:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mapfile -t files < <(find . -name '*sync-conflict*' -type f)
+    if (( ${#files[@]} )); then
+        printf '%s\n' "${files[@]}"
+        rm -- "${files[@]}"
+        echo "Swept ${#files[@]} conflict file(s)."
+    else
+        echo "No sync-conflict files."
+    fi
+    branches="$(git for-each-ref --format='%(refname:short)' 'refs/heads/*sync-conflict*')"
+    if [ -n "$branches" ]; then
+        echo "⚠ sync-conflict branches present — delete manually once you confirm they hold no unique commits (git log main..<branch>):"
+        echo "$branches"
+    fi
