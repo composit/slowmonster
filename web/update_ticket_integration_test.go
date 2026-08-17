@@ -175,6 +175,75 @@ func TestUpdateTicket_PreservesOrderAndCompletedAt(t *testing.T) {
 	}
 }
 
+// TestUpdateTicket_PreservesClosedAt verifies the third field the fix protects:
+// editing a closed ticket without submitting closed=true must leave closed_at
+// intact. Before the fix, updateTicket built a blank ticket and mergeTicket
+// zeroed closed_at, silently re-opening the ticket on every edit.
+func TestUpdateTicket_PreservesClosedAt(t *testing.T) {
+	ctx := context.Background()
+	connectWebTestPool(ctx, t)
+
+	userID := webDevUserID(ctx, t)
+
+	created, err := tickets.CreateTicket(ctx, userID, &tickets.Ticket{
+		Description: "regression: preserve closed_at",
+	})
+	if err != nil {
+		t.Fatalf("create ticket: %v", err)
+	}
+
+	t.Cleanup(func() {
+		_, _ = database.Pool.Exec(ctx,
+			`DELETE FROM tickets WHERE id = @id`,
+			pgx.NamedArgs{"id": created.ID})
+	})
+
+	// Set closed_at directly in the DB.
+	closedAt := time.Date(2026, 2, 20, 9, 30, 0, 0, time.UTC)
+
+	_, err = database.Pool.Exec(ctx,
+		`UPDATE tickets SET closed_at = @closed_at WHERE id = @id`,
+		pgx.NamedArgs{"closed_at": closedAt, "id": created.ID})
+	if err != nil {
+		t.Fatalf("set closed_at: %v", err)
+	}
+
+	// Confirm the value is set before the edit.
+	before, err := tickets.GetTicketByID(ctx, userID, created.ID)
+	if err != nil {
+		t.Fatalf("get ticket before edit: %v", err)
+	}
+
+	if before.ClosedAt == nil {
+		t.Fatal("precondition: closed_at must be non-nil before the edit")
+	}
+
+	// POST the edit form WITHOUT closed=true — the edit form has no closed
+	// control, so a plain save must not touch closed_at.
+	rr := postUpdateTicketForm(t, userID, created.ID,
+		"description=updated+while+closed&notes=&priority=&recurrence_count=&recurrence_unit=day")
+
+	if rr.Code != http.StatusSeeOther {
+		t.Fatalf("expected 303 redirect, got %d; body: %s", rr.Code, rr.Body.String())
+	}
+
+	// Re-fetch and assert closed_at was preserved.
+	after, err := tickets.GetTicketByID(ctx, userID, created.ID)
+	if err != nil {
+		t.Fatalf("get ticket after edit: %v", err)
+	}
+
+	if after.ClosedAt == nil {
+		t.Error("closed_at was wiped by the edit (regression: should be preserved)")
+	} else if !after.ClosedAt.Equal(closedAt) {
+		t.Errorf("closed_at = %v, want %v", after.ClosedAt, closedAt)
+	}
+
+	if after.Description != "updated while closed" {
+		t.Errorf("description = %q, want %q", after.Description, "updated while closed")
+	}
+}
+
 // TestUpdateTicket_ClearPriorityOnEdit verifies that submitting an empty
 // priority field during an edit clears a previously-set priority (Change 2).
 func TestUpdateTicket_ClearPriorityOnEdit(t *testing.T) {
