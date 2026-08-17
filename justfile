@@ -16,9 +16,19 @@ test *FLAGS:
 test-integration *FLAGS:
     go test -race -tags integrationTest {{ FLAGS }} ./...
 
-# Run linters
+# Run linters against the repo-vendored .golangci.yml (CI uses the same copy).
+# Locally, fail if that copy has drifted from your global config so the two stay
+# in sync; skip the drift check where the global config is absent (e.g. CI).
 lint:
-    go tool golangci-lint run --config ~/.config/golangci-lint/golangci-lint.yml --timeout 5m
+    #!/usr/bin/env bash
+    set -euo pipefail
+    global="$HOME/.config/golangci-lint/golangci-lint.yml"
+    if [ -f "$global" ] && ! diff -q "$global" .golangci.yml >/dev/null; then
+        echo "error: .golangci.yml has drifted from $global" >&2
+        echo "  reconcile them (e.g. cp \"$global\" .golangci.yml) and commit the update." >&2
+        exit 1
+    fi
+    go tool golangci-lint run --config .golangci.yml --timeout 5m
     go tool nilaway ./...
 
 # Generate protobuf Go code

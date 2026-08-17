@@ -18,7 +18,7 @@ This project uses `just` (see `justfile`). Common recipes:
 
 - `just test [path]` — `go test -race ./...`
 - `just test-integration` — adds `-tags integrationTest` (integration tests are gated by this build tag)
-- `just lint` — runs `golangci-lint` (config at `~/.config/golangci-lint/golangci-lint.yml`) **and** `nilaway`
+- `just lint` — runs `golangci-lint` (repo-vendored `.golangci.yml`; fails if it has drifted from your global `~/.config/golangci-lint/golangci-lint.yml`, so re-vendor with `cp` after editing the global) **and** `nilaway`. CI (`.build.yml`) lints against the same vendored file.
 - `just format` — `gofumpt` + `goimports -local git.sr.ht/~mr_mattr/slowmonster` over all `*.go` except `*.pb.go`
 - `just generate` — regenerates `api/*.pb.go` and `api/*_grpc.pb.go` from `api/*.proto`
 - `just dev` — brings up the full local stack (Postgres + keygen + migrate + server with hot-reload via `air`)

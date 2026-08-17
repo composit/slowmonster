@@ -1,0 +1,170 @@
+version: "2"
+run:
+  modules-download-mode: readonly
+  tests: true
+linters:
+  default: all
+  # these are the linters recommended by fanatics. Don't disable any of these.
+  # enable:
+  # - copyloopvar
+  # - depguard
+  # - errcheck
+  # - errorlint
+  # - goconst
+  # - gocritic
+  # - gosec
+  # - govet
+  # - ineffassign
+  # - misspell
+  # - prealloc
+  # - predeclared
+  # - revive
+  # - staticcheck
+  # - unconvert
+  # - unused
+  disable:
+    - exhaustruct
+    - godot
+    - lll
+    - noinlineerr
+    - tagalign
+    - tagliatelle
+    - varnamelen
+    - wsl # replaced by wsl_v5
+  settings:
+    depguard:
+      rules:
+        main:
+          deny:
+            # - pkg: log
+            #   desc: Use github.com/fancom-developer/furnace/log instead
+            - pkg: github.com/satori/go.uuid
+              desc: Use github.com/gofrs/uuid instead
+    errcheck:
+      check-type-assertions: true
+      check-blank: true
+      exclude-functions:
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+        - (fmt.State).Write
+    goconst:
+      min-len: 3
+      min-occurrences: 3
+    gocritic:
+      # disabled-checks:
+      #   - sloppyReassign
+      enabled-tags:
+        - diagnostic
+        - performance
+        - style
+        - opinionated
+        - experimental
+    # gosec:
+    #   excludes:
+    #     - G115
+    #     - G304
+    #     - G402
+    govet:
+      #   disable:
+      #     - composites
+      enable-all: true
+      settings:
+        printf:
+          funcs:
+            - Errorf
+            - Warnf
+            - Infof
+            - Debugf
+            - Fatalf
+            - StartRootSpanf
+            - StartSubSpanf
+            - EndWithMsgf
+            - Newf
+            - NewWithCausef
+    misspell:
+      locale: US
+    prealloc:
+      simple: true
+      range-loops: true
+      for-loops: false
+    revive:
+      rules:
+        - name: blank-imports
+          disabled: false
+        - name: context-as-argument
+          disabled: false
+        - name: context-keys-type
+          disabled: false
+        - name: dot-imports
+          disabled: false
+        - name: error-return
+          disabled: false
+        - name: error-strings
+          disabled: false
+        - name: error-naming
+          disabled: false
+        - name: exported
+          disabled: false
+        - name: if-return
+          disabled: false
+        - name: increment-decrement
+          disabled: false
+        - name: var-naming
+          disabled: false
+          arguments:
+            - [] # AllowList
+            - [] # DenyList
+            # - skip-package-name-checks: true
+        - name: var-declaration
+          disabled: false
+        - name: package-comments
+          disabled: true
+        - name: range
+          disabled: false
+        - name: receiver-naming
+          disabled: false
+        - name: time-naming
+          disabled: false
+        - name: unexported-return
+          disabled: false
+        - name: indent-error-flow
+          disabled: false
+        - name: errorf
+          disabled: false
+        - name: unused-parameter
+          arguments:
+            - allowRegex: ^_
+          disabled: false
+  exclusions:
+    generated: lax
+    # rules:
+    #   - linters:
+    #       - goconst
+    #       - unused
+    #     path: _gen\.go
+    #   - path: (.+)\.go$
+    #     text: 'fieldalignment: struct with \d+ pointer bytes could be'
+    #   - path: (.+)\.go$
+    #     text: should call os.Exit to set exit code
+    paths:
+      - third_party$
+      - builtin$
+      - examples$
+issues:
+  max-same-issues: 3
+  new: false
+formatters:
+  enable:
+    - gofmt
+    - gofumpt
+    - goimports
+  settings:
+    gofmt:
+      simplify: true
+  exclusions:
+    generated: lax
+    paths:
+      - third_party$
+      - builtin$
+      - examples$

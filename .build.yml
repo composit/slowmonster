@@ -3,6 +3,8 @@ packages:
   - go
   - aws-cli
   - jq
+  - postgresql
+  - postgresql-client
 sources:
   - https://git.sr.ht/~mr_mattr/slowmonster
 secrets:
@@ -16,6 +18,33 @@ environment:
   ARTIFACT_BUCKET: nutrits-artifacts
   AWS_DEFAULT_REGION: us-east-1
 tasks:
+  # Runs on every branch. A failure here fails the build and blocks the deploy
+  # task below, so nothing ships to prod/staging without a green test run.
+  - test: |
+      cd slowmonster
+      # --- provision a throwaway Postgres matching the dev/test defaults ---
+      # (superuser 'slowmonster', trust auth, listening on localhost:5432).
+      pgbin="$(dirname "$(find /usr -name initdb -type f 2>/dev/null | head -n1)")"
+      export PATH="$pgbin:$PATH"
+      export PGDATA="$HOME/pgdata"
+      initdb -U slowmonster -A trust -D "$PGDATA" >/dev/null
+      pg_ctl -D "$PGDATA" \
+        -o "-c listen_addresses=localhost -c unix_socket_directories=/tmp -p 5432" \
+        -l "$HOME/pg.log" -w start
+      createdb -U slowmonster -h localhost slowmonster
+      # --- schema + seed (migrate and the tests both read SLOWMOSRV_DB_*) ---
+      export SLOWMOSRV_DB_HOST=localhost SLOWMOSRV_DB_PORT=5432 \
+             SLOWMOSRV_DB_USER=slowmonster SLOWMOSRV_DB_PASSWORD=slowmonster \
+             SLOWMOSRV_DB_DBNAME=slowmonster SLOWMOSRV_DB_SSLMODE=disable
+      go run ./cmd/migrate
+      psql -U slowmonster -h localhost -d slowmonster -f dev/seed.sql
+      # --- unit + integration tests, then lint ---
+      # -race is intentionally omitted: the Go race detector is unreliable on
+      # Alpine/musl and needs a C toolchain. Developers still get it via `just test`.
+      go test ./...
+      go test -tags integrationTest ./...
+      go tool golangci-lint run --config .golangci.yml --timeout 5m
+      go tool nilaway ./...
   - deploy: |
       cd slowmonster
       # Sources are cloned over anonymous HTTPS; tag pushes need the SSH deploy key.
