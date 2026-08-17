@@ -306,6 +306,8 @@ func applyTicketFormValues(w http.ResponseWriter, r *http.Request, ticket *ticke
 		if _, scanErr := fmt.Sscanf(priStr, "%d", &pri); scanErr == nil {
 			ticket.Priority = &pri
 		}
+	} else {
+		ticket.Priority = nil
 	}
 
 	count, unit, recErr := parseRecurrence(r)
@@ -425,7 +427,13 @@ func (h *handlers) updateTicket(w http.ResponseWriter, r *http.Request) {
 
 	loc := locFromRequest(r)
 
-	ticket := &tickets.Ticket{ID: ticketID}
+	ticket, err := tickets.GetTicketByID(r.Context(), userID, ticketID)
+	if err != nil {
+		http.NotFound(w, r)
+
+		return
+	}
+
 	if applyErr := applyTicketFormValues(w, r, ticket, loc); applyErr != nil {
 		http.Error(w, applyErr.Error(), http.StatusBadRequest)
 
