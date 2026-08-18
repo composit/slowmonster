@@ -36,7 +36,8 @@ func devUserCreds() (string, string) {
 		user = "dev"
 	}
 	if pass == "" {
-		pass = "dev"
+		// The seeded dev user's password is "password" (see dev/seed.sql).
+		pass = "password"
 	}
 	return user, pass
 }
@@ -87,8 +88,10 @@ func TestOAuth_FullCodeFlow(t *testing.T) {
 		t.Fatalf("login: %v", err)
 	}
 	loginResp.Body.Close()
-	if loginResp.StatusCode != http.StatusFound && loginResp.StatusCode != http.StatusOK {
-		t.Fatalf("login status %d", loginResp.StatusCode)
+	// A successful loginSubmit sets the session cookie and 303-redirects; a 200
+	// means the login form re-rendered because the credentials were rejected.
+	if loginResp.StatusCode != http.StatusSeeOther {
+		t.Fatalf("login status %d (want 303; 200 = bad credentials re-render)", loginResp.StatusCode)
 	}
 
 	// 2. Register a public OAuth client.
