@@ -41,6 +41,24 @@ func devUserCreds() (string, string) {
 	return user, pass
 }
 
+// csrfToken reads the double-submit CSRF cookie the server sets when it renders
+// a form page (login, consent). Its value must be echoed back in the _csrf
+// field of the matching POST, or csrfMiddleware rejects the request with 403.
+func csrfToken(t *testing.T, jar http.CookieJar, base string) string {
+	t.Helper()
+	u, err := url.Parse(base)
+	if err != nil {
+		t.Fatalf("parse base url: %v", err)
+	}
+	for _, c := range jar.Cookies(u) {
+		if c.Name == "csrf_token" {
+			return c.Value
+		}
+	}
+	t.Fatalf("no csrf_token cookie was set by %s", base)
+	return ""
+}
+
 func TestOAuth_FullCodeFlow(t *testing.T) {
 	base := integrationBaseURL()
 
@@ -54,8 +72,14 @@ func TestOAuth_FullCodeFlow(t *testing.T) {
 	}
 
 	// 1. Log in as the dev user — populates the auth cookie on jar.
+	// GET /login first so the server sets the CSRF cookie we echo back below.
+	loginPage, err := hc.Get(base + "/login")
+	if err != nil {
+		t.Fatalf("GET /login: %v", err)
+	}
+	loginPage.Body.Close()
 	user, pass := devUserCreds()
-	loginForm := url.Values{"username": {user}, "password": {pass}}
+	loginForm := url.Values{"username": {user}, "password": {pass}, "_csrf": {csrfToken(t, jar, base)}}
 	loginReq, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, base+"/login", strings.NewReader(loginForm.Encode()))
 	loginReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	loginResp, err := hc.Do(loginReq)
@@ -127,6 +151,8 @@ func TestOAuth_FullCodeFlow(t *testing.T) {
 		"scope":          {"slowmo.read slowmo.write"},
 		"resource":       {"http://localhost:9999/"},
 		"decision":       {"allow"},
+		// The GET /oauth/authorize above refreshed the CSRF cookie; echo it back.
+		"_csrf": {csrfToken(t, jar, base)},
 	}
 	consentReq, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, base+"/oauth/authorize/consent", strings.NewReader(consentForm.Encode()))
 	consentReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
