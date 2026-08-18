@@ -53,7 +53,8 @@ tasks:
              SLOWMOSRV_PRIVATE_KEY_FILE="$HOME/keys/private.pem" \
              SLOWMOSRV_PUBLIC_KEY_FILE="$HOME/keys/public.pem" \
              SLOWMOSRV_COOKIES_SECURE=false SLOWMOSRV_RP_DISPLAY_NAME=slowmonster \
-             SLOWMOSRV_RP_ID=localhost SLOWMOSRV_RP_ORIGINS=http://localhost:8080
+             SLOWMOSRV_RP_ID=localhost SLOWMOSRV_RP_ORIGINS=http://localhost:8080 \
+             SLOWMOSRV_OAUTH_ISSUER=http://localhost:8080
       go build -o /tmp/slowmonster-server ./cmd/server
       /tmp/slowmonster-server >"$HOME/server.log" 2>&1 &
       for _ in $(seq 1 30); do
