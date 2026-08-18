@@ -3,6 +3,10 @@ packages:
   - go
   - aws-cli
   - jq
+  - postgresql
+  - postgresql-client
+  - openssl
+  - curl
 sources:
   - https://git.sr.ht/~mr_mattr/slowmonster
 secrets:
@@ -16,6 +20,53 @@ environment:
   ARTIFACT_BUCKET: nutrits-artifacts
   AWS_DEFAULT_REGION: us-east-1
 tasks:
+  # Runs on every branch. A failure here fails the build and blocks the deploy
+  # task below, so nothing ships to prod/staging without a green test run.
+  - test: |
+      cd slowmonster
+      # --- provision a throwaway Postgres matching the dev/test defaults ---
+      # (superuser 'slowmonster', trust auth, listening on localhost:5432).
+      pgbin="$(dirname "$(find /usr -name initdb -type f 2>/dev/null | head -n1)")"
+      export PATH="$pgbin:$PATH"
+      export PGDATA="$HOME/pgdata"
+      initdb -U slowmonster -A trust -D "$PGDATA" >/dev/null
+      pg_ctl -D "$PGDATA" \
+        -o "-c listen_addresses=localhost -c unix_socket_directories=/tmp -p 5432" \
+        -l "$HOME/pg.log" -w start
+      createdb -U slowmonster -h localhost slowmonster
+      # --- schema + seed (migrate and the tests both read SLOWMOSRV_DB_*) ---
+      export SLOWMOSRV_DB_HOST=localhost SLOWMOSRV_DB_PORT=5432 \
+             SLOWMOSRV_DB_USER=slowmonster SLOWMOSRV_DB_PASSWORD=slowmonster \
+             SLOWMOSRV_DB_DBNAME=slowmonster SLOWMOSRV_DB_SSLMODE=disable
+      go run ./cmd/migrate
+      psql -U slowmonster -h localhost -d slowmonster -f dev/seed.sql
+      # --- unit tests (no server needed) ---
+      # -race is intentionally omitted: the Go race detector is unreliable on
+      # Alpine/musl and needs a C toolchain. Developers still get it via `just test`.
+      go test ./...
+      # --- start the server so server-dependent integration tests (the OAuth
+      # flow) can reach it on :8080; the seeded dev/dev creds already match ---
+      mkdir -p "$HOME/keys"
+      openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-521 -out "$HOME/keys/private.pem"
+      openssl pkey -pubout -in "$HOME/keys/private.pem" -out "$HOME/keys/public.pem"
+      export SLOWMOSRV_GRPC_PORT=50051 SLOWMOSRV_HTTP_PORT=8080 \
+             SLOWMOSRV_PRIVATE_KEY_FILE="$HOME/keys/private.pem" \
+             SLOWMOSRV_PUBLIC_KEY_FILE="$HOME/keys/public.pem" \
+             SLOWMOSRV_COOKIES_SECURE=false SLOWMOSRV_RP_DISPLAY_NAME=slowmonster \
+             SLOWMOSRV_RP_ID=localhost SLOWMOSRV_RP_ORIGINS=http://localhost:8080 \
+             SLOWMOSRV_OAUTH_ISSUER=http://localhost:8080
+      go build -o /tmp/slowmonster-server ./cmd/server
+      /tmp/slowmonster-server >"$HOME/server.log" 2>&1 &
+      for _ in $(seq 1 30); do
+        curl -sf http://localhost:8080/healthz >/dev/null 2>&1 && break
+        sleep 1
+      done
+      curl -sf http://localhost:8080/healthz >/dev/null 2>&1 \
+        || { echo "server failed to become healthy:"; cat "$HOME/server.log"; exit 1; }
+      # --- integration tests (DB-backed + server-backed), then lint ---
+      go test -tags integrationTest ./...
+      go tool golangci-lint run --config .golangci.yml --timeout 5m
+      go tool nilaway ./...
   - deploy: |
       cd slowmonster
       # Sources are cloned over anonymous HTTPS; tag pushes need the SSH deploy key.
