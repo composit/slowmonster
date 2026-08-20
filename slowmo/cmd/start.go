@@ -54,11 +54,13 @@ func pickTicket(ctx context.Context, tc client.TicketClient, u ui.Interactor) (s
 		return "", fmt.Errorf("failed to fetch tickets: %w", err)
 	}
 
-	items := make([]picker.Item, len(apiTickets))
-	for i := range apiTickets {
+	openTickets := tickets.FilterOpen(apiTickets)
+
+	items := make([]picker.Item, len(openTickets))
+	for i := range openTickets {
 		items[i] = picker.Item{
-			ID:    apiTickets[i].GetId(),
-			Label: fmt.Sprintf("%s - %s", apiTickets[i].GetId(), apiTickets[i].GetDescription()),
+			ID:    openTickets[i].GetId(),
+			Label: fmt.Sprintf("%s - %s", openTickets[i].GetId(), openTickets[i].GetDescription()),
 		}
 	}
 

@@ -24,6 +24,7 @@ type Returner struct {
 	editQueue   [][]byte
 	readQueue   []string
 	selectQueue []selectStep
+	selectShown [][]string
 }
 
 type selectStep struct {
@@ -90,8 +91,11 @@ func (r *Returner) Wait() error {
 	return nil
 }
 
-// Select returns the stored selectStr and selectErr.
-func (r *Returner) Select(_ []string) (string, error) {
+// Select returns the stored selectStr and selectErr. It records the items it
+// was presented so tests can assert what was offered for selection.
+func (r *Returner) Select(items []string) (string, error) {
+	r.selectShown = append(r.selectShown, append([]string(nil), items...))
+
 	if len(r.selectQueue) > 0 {
 		s := r.selectQueue[0]
 		r.selectQueue = r.selectQueue[1:]
@@ -170,4 +174,9 @@ func (r *Returner) Location() *time.Location {
 // Output returns the captured output as a string.
 func (r *Returner) Output() string {
 	return r.printOut.String()
+}
+
+// SelectShown returns the items presented to each Select call, in order.
+func (r *Returner) SelectShown() [][]string {
+	return r.selectShown
 }
