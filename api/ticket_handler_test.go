@@ -432,6 +432,74 @@ func assertParentIDMatch(t *testing.T, result, expected *Ticket) {
 	}
 }
 
+func TestAToTicketQuery(t *testing.T) {
+	t.Parallel()
+
+	after := time.Date(2026, 8, 2, 12, 0, 0, 0, time.UTC)
+	before := time.Date(2026, 8, 3, 12, 0, 0, 0, time.UTC)
+
+	tests := []struct {
+		input          *TicketQuery
+		expectedAfter  *time.Time
+		expectedBefore *time.Time
+		name           string
+	}{
+		{
+			name:  "no bounds",
+			input: &TicketQuery{},
+		},
+		{
+			name:          "closed_after only",
+			input:         &TicketQuery{ClosedAfter: after.UnixNano()},
+			expectedAfter: &after,
+		},
+		{
+			name:           "closed_before only",
+			input:          &TicketQuery{ClosedBefore: before.UnixNano()},
+			expectedBefore: &before,
+		},
+		{
+			name: "both bounds",
+			input: &TicketQuery{
+				ClosedAfter:  after.UnixNano(),
+				ClosedBefore: before.UnixNano(),
+			},
+			expectedAfter:  &after,
+			expectedBefore: &before,
+		},
+		{
+			name:  "zero bounds stay unset",
+			input: &TicketQuery{ClosedAfter: 0, ClosedBefore: 0},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := aToTicketQuery(tc.input)
+
+			assertTimePtrEqual(t, "ClosedAfter", got.ClosedAfter, tc.expectedAfter)
+			assertTimePtrEqual(t, "ClosedBefore", got.ClosedBefore, tc.expectedBefore)
+		})
+	}
+}
+
+func assertTimePtrEqual(t *testing.T, field string, got, want *time.Time) {
+	t.Helper()
+
+	switch {
+	case got == nil && want == nil:
+		return
+	case got == nil:
+		t.Errorf("%s = nil, want %v", field, want)
+	case want == nil:
+		t.Errorf("%s = %v, want nil", field, got)
+	case !got.Equal(*want):
+		t.Errorf("%s = %v, want %v", field, got, want)
+	}
+}
+
 func TestGetUserIDFromContext(t *testing.T) {
 	t.Parallel()
 

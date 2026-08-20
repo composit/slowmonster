@@ -44,7 +44,7 @@ Server-rendered HTML using `html/template` and `embed.FS` for both `templates/*.
 
 ### `slowmo/` — Cobra CLI + Bubbletea TUI
 
-`slowmo/cmd/` defines all subcommands; `root.go` builds the tree (`login`, `start`, `stop`, `add`, `report`, `invoice`, `sync`, etc.) and stashes a `*App` (containing a gRPC `client.Session` and a `ui.Terminal`) on `cmd.Context()`. `slowmo/client/` is the gRPC client wrapper. `slowmo/tui/` is the Bubbletea program launched by the bare `slowmo` command. `slowmo/sync/` implements offline-edit sync — see below. Config lives at `$XDG_CONFIG_HOME/slowmo/config.yaml`; auth token at `$XDG_STATE_HOME/slowmo/token`.
+`slowmo/cmd/` defines all subcommands; `root.go` builds the tree (`login`, `start`, `stop`, `add`, `list`, `closed`, `times`, `report`, `invoice`, `sync`, etc.) and stashes a `*App` (containing a gRPC `client.Session` and a `ui.Terminal`) on `cmd.Context()`. `slowmo/client/` is the gRPC client wrapper. `slowmo/tui/` is the Bubbletea program launched by the bare `slowmo` command. `slowmo/sync/` implements offline-edit sync — see below. Config lives at `$XDG_CONFIG_HOME/slowmo/config.yaml`; auth token at `$XDG_STATE_HOME/slowmo/token`.
 
 ### `slowmo/sync/` — filesystem ticket sync
 

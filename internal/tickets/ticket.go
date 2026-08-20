@@ -69,6 +69,44 @@ func GetTicketsByUserID(ctx context.Context, id uuid.UUID) ([]Ticket, error) {
 	return tickets, nil
 }
 
+// TicketQuery defines the optional filters for listing tickets.
+type TicketQuery struct {
+	ClosedAfter  *time.Time
+	ClosedBefore *time.Time
+}
+
+// GetClosedTicketsByUserID returns the user's closed tickets whose closed_at
+// falls within [ClosedAfter, ClosedBefore), newest first. A nil bound leaves
+// that side of the range open.
+func GetClosedTicketsByUserID(ctx context.Context, userID uuid.UUID, query *TicketQuery) ([]Ticket, error) {
+	queryStr := `SELECT ` + ticketColumns + ` FROM tickets WHERE user_id = @user_id AND closed_at IS NOT NULL`
+	args := pgx.NamedArgs{"user_id": userID}
+
+	if query.ClosedAfter != nil {
+		queryStr += " AND closed_at >= @closed_after"
+		args["closed_after"] = query.ClosedAfter
+	}
+
+	if query.ClosedBefore != nil {
+		queryStr += " AND closed_at < @closed_before"
+		args["closed_before"] = query.ClosedBefore
+	}
+
+	queryStr += " ORDER BY closed_at DESC"
+
+	rows, err := database.Pool.Query(ctx, queryStr, args)
+	if err != nil {
+		return []Ticket{}, fmt.Errorf("error fetching closed tickets by user id: %w", err)
+	}
+
+	tickets, err := pgx.CollectRows(rows, pgx.RowToStructByName[Ticket])
+	if err != nil {
+		return []Ticket{}, fmt.Errorf("error collecting ticket rows: %w", err)
+	}
+
+	return tickets, nil
+}
+
 // GetTicketByID returns a single ticket by its ID, scoped to the given user.
 func GetTicketByID(ctx context.Context, userID, ticketID uuid.UUID) (*Ticket, error) {
 	rows, err := database.Pool.Query(ctx,

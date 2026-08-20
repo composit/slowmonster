@@ -124,3 +124,88 @@ func TestTimesRangeBadUntil(t *testing.T) {
 		t.Errorf("error = %v, want mention of --until", err)
 	}
 }
+
+func TestClosedRangeDefaults(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 8, 3, 12, 0, 0, 0, time.UTC)
+
+	since, until, err := closedRange("", "", now, time.UTC)
+	if err != nil {
+		t.Fatalf("closedRange() error = %v", err)
+	}
+
+	want := time.Date(2026, 8, 2, 12, 0, 0, 0, time.UTC)
+	if !since.Equal(want) {
+		t.Errorf("since = %v, want %v", since, want)
+	}
+
+	if until != nil {
+		t.Errorf("until = %v, want nil", until)
+	}
+}
+
+// TestClosedRangeDefaultAcrossDSTBoundary pins the default window to a literal
+// 24 hours rather than a calendar day: on a spring-forward date, one day back
+// in a DST zone is 23 wall-clock hours, and we want 24.
+func TestClosedRangeDefaultAcrossDSTBoundary(t *testing.T) {
+	t.Parallel()
+
+	loc, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Skipf("tzdata unavailable: %v", err)
+	}
+
+	// 2026-03-08 02:00 EST is the spring-forward transition.
+	now := time.Date(2026, 3, 8, 12, 0, 0, 0, loc)
+
+	since, _, err := closedRange("", "", now, loc)
+	if err != nil {
+		t.Fatalf("closedRange() error = %v", err)
+	}
+
+	if got := now.Sub(*since); got != 24*time.Hour {
+		t.Errorf("now - since = %v, want 24h", got)
+	}
+}
+
+func TestClosedRangeExplicitBounds(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 8, 3, 12, 0, 0, 0, time.UTC)
+
+	since, until, err := closedRange("2026-08-01", "2026-08-02T18:30:00", now, time.UTC)
+	if err != nil {
+		t.Fatalf("closedRange() error = %v", err)
+	}
+
+	wantSince := time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC)
+	if !since.Equal(wantSince) {
+		t.Errorf("since = %v, want %v", since, wantSince)
+	}
+
+	wantUntil := time.Date(2026, 8, 2, 18, 30, 0, 0, time.UTC)
+	if until == nil || !until.Equal(wantUntil) {
+		t.Errorf("until = %v, want %v", until, wantUntil)
+	}
+}
+
+func TestClosedRangeBadSince(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 8, 3, 12, 0, 0, 0, time.UTC)
+
+	if _, _, err := closedRange("nope", "", now, time.UTC); err == nil || !strings.Contains(err.Error(), "--since") {
+		t.Errorf("error = %v, want mention of --since", err)
+	}
+}
+
+func TestClosedRangeBadUntil(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 8, 3, 12, 0, 0, 0, time.UTC)
+
+	if _, _, err := closedRange("", "nope", now, time.UTC); err == nil || !strings.Contains(err.Error(), "--until") {
+		t.Errorf("error = %v, want mention of --until", err)
+	}
+}

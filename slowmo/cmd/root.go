@@ -69,6 +69,7 @@ func NewRootCmd() *cobra.Command {
 		newLogoutCmd(),
 		newSignupCmd(),
 		newListCmd(),
+		newClosedCmd(),
 		newCurrentCmd(),
 		newTimesCmd(),
 		newVersionCmd(),

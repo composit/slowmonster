@@ -33,6 +33,8 @@ message TicketQuery {
   string user_id = 1;
   string search = 2;
   int32 limit = 3;
+  int64 closed_after = 4;
+  int64 closed_before = 5;
 }
 
 message TicketPriorityOrder {

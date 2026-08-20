@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 )
@@ -28,6 +29,13 @@ type TicketClient interface {
 	ReorderTickets(ctx context.Context, orders []TicketOrder, clearIDs []string) error
 }
 
+// ClosedTicketClient reads a user's closed tickets within a time range. It is
+// kept separate from TicketClient so the many implementations of that broader
+// interface do not need a method they never call.
+type ClosedTicketClient interface {
+	GetClosedTickets(ctx context.Context, since, until *time.Time) ([]*api.Ticket, error)
+}
+
 // GetTickets calls the API to get tickets for the current user
 func (s *Session) GetTickets(ctx context.Context) ([]*api.Ticket, error) {
 	stream, err := s.tickets.GetTickets(ctx, &api.TicketQuery{})
@@ -47,6 +55,27 @@ func (s *Session) SearchTickets(ctx context.Context, query string, limit int) ([
 		Search: query,
 		Limit:  int32(limit), //nolint:gosec // limit is a small positive result count, well within int32 range
 	})
+	if err != nil {
+		return nil, fmt.Errorf("there was an error connecting to the tickets API: %w", err)
+	}
+
+	return collectStream(stream)
+}
+
+// GetClosedTickets returns the user's tickets closed within [since, until),
+// newest first. A nil bound leaves that side of the range open.
+func (s *Session) GetClosedTickets(ctx context.Context, since, until *time.Time) ([]*api.Ticket, error) {
+	q := &api.TicketQuery{}
+
+	if since != nil {
+		q.ClosedAfter = since.UnixNano()
+	}
+
+	if until != nil {
+		q.ClosedBefore = until.UnixNano()
+	}
+
+	stream, err := s.tickets.GetTickets(ctx, q)
 	if err != nil {
 		return nil, fmt.Errorf("there was an error connecting to the tickets API: %w", err)
 	}

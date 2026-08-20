@@ -20,9 +20,8 @@ var (
 	ErrWrongUserIDType = errors.New("request user id is of wrong type")
 )
 
-// GetTickets lists a user's tickets. When the query carries a non-empty search
-// string, it returns only non-closed tickets matching that full-text query,
-// ranked by relevance; otherwise it returns all of the user's tickets.
+// GetTickets lists a user's tickets, streaming whichever set the query selects
+// (see selectTickets for the filter precedence).
 func (s *Server) GetTickets(q *TicketQuery, stream TicketServ_GetTicketsServer) error {
 	ctx := stream.Context()
 
@@ -31,24 +30,9 @@ func (s *Server) GetTickets(q *TicketQuery, stream TicketServ_GetTicketsServer) 
 		return err
 	}
 
-	if search := q.GetSearch(); search != "" {
-		results, searchErr := tickets.SearchTickets(ctx, id, search, int(q.GetLimit()))
-		if searchErr != nil {
-			return fmt.Errorf("searching tickets: %w", searchErr)
-		}
-
-		for i := range results {
-			if sendErr := stream.Send(ticketToA(&results[i].Ticket)); sendErr != nil {
-				return fmt.Errorf("sending ticket: %w", sendErr)
-			}
-		}
-
-		return nil
-	}
-
-	t, err := tickets.GetTicketsByUserID(ctx, id)
+	t, err := selectTickets(ctx, id, q)
 	if err != nil {
-		return fmt.Errorf("getting tickets by user ID: %w", err)
+		return err
 	}
 
 	for i := range t {
@@ -58,6 +42,45 @@ func (s *Server) GetTickets(q *TicketQuery, stream TicketServ_GetTicketsServer) 
 	}
 
 	return nil
+}
+
+// selectTickets resolves a query to the tickets it asks for, applying filters
+// in precedence order: a closed_at bound returns only closed tickets in that
+// range, newest first; otherwise a non-empty search string returns only
+// non-closed tickets matching that full-text query, ranked by relevance;
+// otherwise all of the user's tickets.
+func selectTickets(ctx context.Context, userID uuid.UUID, q *TicketQuery) ([]tickets.Ticket, error) {
+	if q.GetClosedAfter() > 0 || q.GetClosedBefore() > 0 {
+		closed, err := tickets.GetClosedTicketsByUserID(ctx, userID, aToTicketQuery(q))
+		if err != nil {
+			return nil, fmt.Errorf("getting closed tickets: %w", err)
+		}
+
+		return closed, nil
+	}
+
+	if search := q.GetSearch(); search != "" {
+		results, err := tickets.SearchTickets(ctx, userID, search, int(q.GetLimit()))
+		if err != nil {
+			return nil, fmt.Errorf("searching tickets: %w", err)
+		}
+
+		// The highlighted snippets on SearchResult are not part of the gRPC
+		// Ticket message, so only the embedded ticket carries over.
+		matched := make([]tickets.Ticket, len(results))
+		for i := range results {
+			matched[i] = results[i].Ticket
+		}
+
+		return matched, nil
+	}
+
+	t, err := tickets.GetTicketsByUserID(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("getting tickets by user ID: %w", err)
+	}
+
+	return t, nil
 }
 
 // CreateTicket creates a new ticket.
@@ -110,6 +133,24 @@ func nanoToTimePtr(ns *int64) *time.Time {
 	t := time.Unix(0, *ns)
 
 	return &t
+}
+
+// aToTicketQuery converts the protobuf query's closed_at bounds into the
+// domain query type. A bound of 0 means "unset" and stays nil.
+func aToTicketQuery(a *TicketQuery) *tickets.TicketQuery {
+	q := &tickets.TicketQuery{}
+
+	if a.GetClosedAfter() > 0 {
+		ca := time.Unix(0, a.GetClosedAfter())
+		q.ClosedAfter = &ca
+	}
+
+	if a.GetClosedBefore() > 0 {
+		cb := time.Unix(0, a.GetClosedBefore())
+		q.ClosedBefore = &cb
+	}
+
+	return q
 }
 
 func aToTicket(a *Ticket) (*tickets.Ticket, error) {
