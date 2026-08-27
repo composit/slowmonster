@@ -81,3 +81,8 @@ func FormatRunReports(reports []ExecutedReportDTO) string { return formatRunRepo
 func StructuralSubset(all []*api.Ticket, parentID string, rootsOnly, descendants bool) ([]*api.Ticket, error) {
 	return structuralSubset(all, parentID, rootsOnly, descendants)
 }
+
+// BuildListResult exposes buildListResult for external tests.
+func BuildListResult(all []*api.Ticket, in ListTicketsInput) (*mcp.CallToolResult, ListTicketsOutput, error) {
+	return buildListResult(all, in)
+}

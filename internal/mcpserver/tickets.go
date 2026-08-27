@@ -186,6 +186,9 @@ func derefInt64(p *int64) int64 {
 // ListTicketsInput is the input for list_tickets.
 type ListTicketsInput struct {
 	Priority         *int64 `json:"priority,omitempty"          jsonschema:"if set, return only tickets whose priority exactly equals this value"`
+	ParentID         string `json:"parent_id,omitempty"         jsonschema:"if set, restrict to children of this ticket UUID (or its whole subtree when descendants=true); mutually exclusive with roots_only"`
+	RootsOnly        bool   `json:"roots_only,omitempty"        jsonschema:"restrict to top-level tickets that have no parent; mutually exclusive with parent_id"`
+	Descendants      bool   `json:"descendants,omitempty"       jsonschema:"with parent_id, return the whole transitive subtree instead of only direct children"`
 	IncludeCompleted bool   `json:"include_completed,omitempty" jsonschema:"include completed tickets"`
 	IncludeClosed    bool   `json:"include_closed,omitempty"    jsonschema:"include closed tickets"`
 }
@@ -316,7 +319,7 @@ func updateTicketInputSchema() *jsonschema.Schema {
 func registerTicketTools(s *mcp.Server, getSession getSessionFunc) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "list_tickets",
-		Description: "List tickets for the authenticated user. By default returns only open + uncompleted tickets. Pass `priority` to return only tickets at that exact priority (e.g. 1). Notes are omitted from list results to keep them small — fetch a ticket's notes with get_ticket.",
+		Description: "List tickets for the authenticated user. By default returns only open + uncompleted tickets. Pass `priority` to return only tickets at that exact priority. Scope by hierarchy with `parent_id` (direct children, or the whole subtree with `descendants: true`) or `roots_only` (top-level tickets); `parent_id` and `roots_only` are mutually exclusive. `include_closed` / `include_completed` widen visibility. Notes are omitted from list results — fetch a ticket's notes with get_ticket.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, listTicketsHandler(getSession))
 
@@ -368,6 +371,20 @@ func registerTicketTools(s *mcp.Server, getSession getSessionFunc) {
 	}, deleteTicketHandler(getSession))
 }
 
+// buildListResult applies structural selection then visibility/priority
+// filtering to the full ticket set, producing the list_tickets result. Split
+// from the handler so it is testable without a live session.
+func buildListResult(all []*api.Ticket, in ListTicketsInput) (*mcp.CallToolResult, ListTicketsOutput, error) {
+	subset, err := structuralSubset(all, in.ParentID, in.RootsOnly, in.Descendants)
+	if err != nil {
+		return nil, ListTicketsOutput{}, err
+	}
+
+	out := ListTicketsOutput{Tickets: filterTickets(subset, in.IncludeCompleted, in.IncludeClosed, in.Priority)}
+
+	return summaryResult(formatTicketList(out.Tickets)), out, nil
+}
+
 func listTicketsHandler(getSession getSessionFunc) func(context.Context, *mcp.CallToolRequest, ListTicketsInput) (*mcp.CallToolResult, ListTicketsOutput, error) {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in ListTicketsInput) (*mcp.CallToolResult, ListTicketsOutput, error) {
 		if err := requireScope(ctx, "slowmo.read"); err != nil {
@@ -384,9 +401,7 @@ func listTicketsHandler(getSession getSessionFunc) func(context.Context, *mcp.Ca
 			return nil, ListTicketsOutput{}, GRPCStatusToMCPError(err)
 		}
 
-		out := ListTicketsOutput{Tickets: filterTickets(tickets, in.IncludeCompleted, in.IncludeClosed, in.Priority)}
-
-		return summaryResult(formatTicketList(out.Tickets)), out, nil
+		return buildListResult(tickets, in)
 	}
 }
 
