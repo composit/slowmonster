@@ -19,6 +19,14 @@ secrets:
 environment:
   ARTIFACT_BUCKET: nutrits-artifacts
   AWS_DEFAULT_REGION: us-east-1
+  # Pin the Go toolchain. alpine/edge is a rolling image whose `go` package
+  # jumped to 1.27, which the pinned static-analysis tools (golangci-lint /
+  # staticcheck) don't yet support — they panic building the 1.27 stdlib IR.
+  # Go auto-downloads and uses this exact toolchain regardless of the base
+  # image's version, so CI matches the 1.26 dev container. Remove this pin
+  # once golangci-lint/staticcheck ship Go 1.27 support (build+tests already
+  # pass on 1.27; only the linters lag).
+  GOTOOLCHAIN: go1.26.1
 tasks:
   # Runs on every branch. A failure here fails the build and blocks the deploy
   # task below, so nothing ships to prod/staging without a green test run.
