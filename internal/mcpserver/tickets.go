@@ -409,6 +409,19 @@ type DeleteTicketOutput struct {
 	OK bool `json:"ok"`
 }
 
+// ---- reparent_tickets ----
+
+// ReparentTicketsInput is the input for reparent_tickets.
+type ReparentTicketsInput struct {
+	ParentID Nullable[string] `json:"parent_id,omitzero" jsonschema:"new parent UUID; null makes the tickets top-level roots"`
+	IDs      []string         `json:"ids"                jsonschema:"ticket UUIDs to move (non-empty)"`
+}
+
+// ReparentTicketsOutput is the output for reparent_tickets.
+type ReparentTicketsOutput struct {
+	Tickets []TicketListItem `json:"tickets"`
+}
+
 // updateTicketInputSchema builds the update_ticket input schema. It overrides
 // the schema for the Nullable[string] parent_id field so an explicit JSON null
 // is accepted: without the override, jsonschema-go would reflect the Nullable
@@ -427,7 +440,22 @@ func updateTicketInputSchema() *jsonschema.Schema {
 	return s
 }
 
-// registerTicketTools registers all nine ticket tools.
+// reparentTicketsInputSchema builds the reparent_tickets input schema, overriding
+// the Nullable[string] parent_id field so an explicit JSON null is accepted.
+func reparentTicketsInputSchema() *jsonschema.Schema {
+	s, err := jsonschema.For[ReparentTicketsInput](&jsonschema.ForOptions{
+		TypeSchemas: map[reflect.Type]*jsonschema.Schema{
+			reflect.TypeFor[Nullable[string]](): {Types: []string{"null", "string"}},
+		},
+	})
+	if err != nil {
+		panic(fmt.Sprintf("mcpserver: building reparent_tickets input schema: %v", err))
+	}
+
+	return s
+}
+
+// registerTicketTools registers all ten ticket tools.
 func registerTicketTools(s *mcp.Server, getSession getSessionFunc) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "list_tickets",
@@ -475,6 +503,13 @@ func registerTicketTools(s *mcp.Server, getSession getSessionFunc) {
 		Description: "Set priority and ordering for a batch of tickets, optionally clearing priorities on others.",
 		Annotations: &mcp.ToolAnnotations{IdempotentHint: true},
 	}, reorderTicketsHandler(getSession))
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "reparent_tickets",
+		Description: "Atomically move a batch of tickets under one parent. Pass `ids` (the tickets to move) and `parent_id` (the new parent UUID, or null to make them top-level roots). All-or-nothing: an unknown/unowned id or a move that would create a cycle fails the whole batch and moves nothing. Returns the moved tickets.",
+		InputSchema: reparentTicketsInputSchema(),
+		Annotations: &mcp.ToolAnnotations{IdempotentHint: true},
+	}, reparentTicketsHandler(getSession))
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "delete_ticket",
@@ -703,6 +738,48 @@ func reorderTicketsHandler(getSession getSessionFunc) func(context.Context, *mcp
 		}
 
 		return summaryResult(fmt.Sprintf("reordered %d", len(orders))), ReorderTicketsOutput{OK: true}, nil
+	}
+}
+
+// reparentResult projects the moved tickets into the reparent_tickets result.
+// Split from the handler so it is testable without a live session.
+func reparentResult(moved []*api.Ticket) (*mcp.CallToolResult, ReparentTicketsOutput) {
+	out := ReparentTicketsOutput{}
+	for _, t := range moved {
+		out.Tickets = append(out.Tickets, ticketToListItem(t))
+	}
+
+	return summaryResult(formatTicketList(out.Tickets)), out
+}
+
+func reparentTicketsHandler(getSession getSessionFunc) func(context.Context, *mcp.CallToolRequest, ReparentTicketsInput) (*mcp.CallToolResult, ReparentTicketsOutput, error) {
+	return func(ctx context.Context, _ *mcp.CallToolRequest, in ReparentTicketsInput) (*mcp.CallToolResult, ReparentTicketsOutput, error) {
+		if err := requireScope(ctx, "slowmo.write"); err != nil {
+			return nil, ReparentTicketsOutput{}, err
+		}
+
+		if len(in.IDs) == 0 {
+			return nil, ReparentTicketsOutput{}, &Error{Code: "invalid_input", Message: "ids must be non-empty"}
+		}
+
+		sess, err := getSession(ctx)
+		if err != nil {
+			return nil, ReparentTicketsOutput{}, internalErr(err)
+		}
+
+		var parent *string
+		if in.ParentID.Present && in.ParentID.Value != nil {
+			parent = in.ParentID.Value
+		}
+
+		moved, err := sess.ReparentTickets(ctx, in.IDs, parent)
+		if err != nil {
+			return nil, ReparentTicketsOutput{}, GRPCStatusToMCPError(err)
+		}
+
+		res, out := reparentResult(moved)
+
+		return res, out, nil
 	}
 }
 

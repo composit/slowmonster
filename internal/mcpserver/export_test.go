@@ -97,3 +97,11 @@ func AncestorChain(all []*api.Ticket, id string) []TicketRef { return ancestorCh
 func BuildGetResult(all []*api.Ticket, id string) (*mcp.CallToolResult, GetTicketOutput, error) {
 	return buildGetResult(all, id)
 }
+
+// ReparentTicketsInputSchema exposes reparentTicketsInputSchema for external tests.
+func ReparentTicketsInputSchema() *jsonschema.Schema { return reparentTicketsInputSchema() }
+
+// ReparentResult exposes reparentResult for external tests.
+func ReparentResult(moved []*api.Ticket) (*mcp.CallToolResult, ReparentTicketsOutput) {
+	return reparentResult(moved)
+}
