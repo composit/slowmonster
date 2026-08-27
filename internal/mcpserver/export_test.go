@@ -86,3 +86,9 @@ func StructuralSubset(all []*api.Ticket, parentID string, rootsOnly, descendants
 func BuildListResult(all []*api.Ticket, in ListTicketsInput) (*mcp.CallToolResult, ListTicketsOutput, error) {
 	return buildListResult(all, in)
 }
+
+// DirectChildren exposes directChildren for external tests.
+func DirectChildren(all []*api.Ticket, id string) []TicketRef { return directChildren(all, id) }
+
+// AncestorChain exposes ancestorChain for external tests.
+func AncestorChain(all []*api.Ticket, id string) []TicketRef { return ancestorChain(all, id) }

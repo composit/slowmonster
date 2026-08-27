@@ -82,6 +82,77 @@ type TicketListItem struct {
 	UpdatedAt   string   `json:"updated_at"`
 }
 
+// TicketRef is a compact reference to a ticket used in hierarchy context
+// (get_ticket's children and ancestors). Status is "", "closed", or "done".
+type TicketRef struct {
+	ID          string `json:"id"`
+	Description string `json:"description"`
+	Status      string `json:"status,omitempty"`
+}
+
+// ticketStatus reports the lifecycle marker for a ticket: "closed" (closed_at
+// set), "done" (completed_at set), or "" for an open ticket. Closed wins over
+// completed if both are somehow set.
+func ticketStatus(t *api.Ticket) string {
+	if t.ClosedAt != nil && t.GetClosedAt() != 0 {
+		return "closed"
+	}
+
+	if t.CompletedAt != nil && t.GetCompletedAt() != 0 {
+		return "done"
+	}
+
+	return ""
+}
+
+// directChildren returns the immediate children of id, all statuses, in the
+// order they appear in all.
+func directChildren(all []*api.Ticket, id string) []TicketRef {
+	var out []TicketRef
+
+	for _, t := range all {
+		if t.ParentId != nil && t.GetParentId() == id {
+			out = append(out, TicketRef{ID: t.GetId(), Description: t.GetDescription(), Status: ticketStatus(t)})
+		}
+	}
+
+	return out
+}
+
+// ancestorChain returns id's ancestors ordered root -> ... -> immediate parent.
+// Empty for a root ticket. The seen set is defensive against malformed cycles.
+func ancestorChain(all []*api.Ticket, id string) []TicketRef {
+	byID := make(map[string]*api.Ticket, len(all))
+	for _, t := range all {
+		byID[t.GetId()] = t
+	}
+
+	var chain []TicketRef
+
+	seen := map[string]bool{}
+	cur := byID[id]
+
+	for cur != nil && cur.ParentId != nil {
+		pid := cur.GetParentId()
+		if seen[pid] {
+			break
+		}
+
+		seen[pid] = true
+
+		p := byID[pid]
+		if p == nil {
+			break
+		}
+
+		// Prepend so the result stays root-first.
+		chain = append([]TicketRef{{ID: p.GetId(), Description: p.GetDescription(), Status: ticketStatus(p)}}, chain...)
+		cur = p
+	}
+
+	return chain
+}
+
 // ticketToListItem projects a ticket into the notes-free list shape, reusing
 // ticketToDTO for the timestamp/pointer conversions.
 func ticketToListItem(t *api.Ticket) TicketListItem {

@@ -245,6 +245,82 @@ func TestBuildListResult(t *testing.T) {
 	})
 }
 
+//nolint:cyclop // sequential status-marker assertions, not branching logic
+func TestDirectChildren(t *testing.T) {
+	t.Parallel()
+
+	all := forest()
+	// Mark child1b done so its status marker is exercised.
+	for _, tk := range all {
+		if tk.GetId() == "child1b" {
+			tk.CompletedAt = i64(99)
+		}
+	}
+
+	got := mcpserver.DirectChildren(all, "root1")
+	if len(got) != 2 {
+		t.Fatalf("want 2 direct children, got %d: %+v", len(got), got)
+	}
+
+	byID := map[string]mcpserver.TicketRef{}
+	for _, r := range got {
+		byID[r.ID] = r
+	}
+
+	if byID["child1a"].Status != "" {
+		t.Errorf("child1a status = %q, want open (empty)", byID["child1a"].Status)
+	}
+
+	if byID["child1b"].Status != "done" {
+		t.Errorf("child1b status = %q, want done", byID["child1b"].Status)
+	}
+
+	// The "closed" status marker and closed-wins-over-done priority.
+	closedFixture := forest()
+	for _, tk := range closedFixture {
+		if tk.GetId() == "grand1a1" {
+			tk.ClosedAt = i64(99)
+			tk.CompletedAt = i64(99) // both set: closed must win
+		}
+	}
+
+	kids := mcpserver.DirectChildren(closedFixture, "child1a")
+	if len(kids) != 1 {
+		t.Fatalf("want 1 child of child1a, got %d", len(kids))
+	}
+
+	if kids[0].ID != "grand1a1" || kids[0].Status != "closed" {
+		t.Errorf("grand1a1 ref = %+v, want id=grand1a1 status=closed (closed beats done)", kids[0])
+	}
+
+	// Unknown parent id yields no children.
+	if got := mcpserver.DirectChildren(forest(), "nonexistent"); len(got) != 0 {
+		t.Errorf("DirectChildren(unknown) = %+v, want empty", got)
+	}
+}
+
+func TestAncestorChain(t *testing.T) {
+	t.Parallel()
+
+	all := forest()
+
+	// grand1a1's chain is root1 -> child1a (root first, parent last).
+	got := mcpserver.AncestorChain(all, "grand1a1")
+	if len(got) != 2 {
+		t.Fatalf("want 2 ancestors, got %d: %+v", len(got), got)
+	}
+
+	if got[0].ID != "root1" || got[0].Description != "root one" ||
+		got[1].ID != "child1a" || got[1].Description != "child a" {
+		t.Fatalf("ancestor chain = %+v, want [root1/root one, child1a/child a]", got)
+	}
+
+	// A root has no ancestors.
+	if got := mcpserver.AncestorChain(all, "root1"); len(got) != 0 {
+		t.Fatalf("root ancestors = %v, want empty", got)
+	}
+}
+
 // assertMCPError fails unless err is a *mcpserver.Error with the given Code.
 func assertMCPError(t *testing.T, err error, wantCode string) {
 	t.Helper()
