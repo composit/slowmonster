@@ -92,3 +92,8 @@ func DirectChildren(all []*api.Ticket, id string) []TicketRef { return directChi
 
 // AncestorChain exposes ancestorChain for external tests.
 func AncestorChain(all []*api.Ticket, id string) []TicketRef { return ancestorChain(all, id) }
+
+// BuildGetResult exposes buildGetResult for external tests.
+func BuildGetResult(all []*api.Ticket, id string) (*mcp.CallToolResult, GetTicketOutput, error) {
+	return buildGetResult(all, id)
+}

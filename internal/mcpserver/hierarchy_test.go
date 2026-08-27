@@ -2,7 +2,10 @@ package mcpserver_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/mcpserver"
@@ -319,6 +322,78 @@ func TestAncestorChain(t *testing.T) {
 	if got := mcpserver.AncestorChain(all, "root1"); len(got) != 0 {
 		t.Fatalf("root ancestors = %v, want empty", got)
 	}
+}
+
+//nolint:cyclop,funlen // table of parallel sub-tests
+func TestBuildGetResult(t *testing.T) {
+	t.Parallel()
+
+	all := forest()
+
+	t.Run("mid-tree ticket carries children and ancestors", func(t *testing.T) {
+		t.Parallel()
+
+		fixture := forest()
+		for _, tk := range fixture {
+			if tk.GetId() == grandchildID {
+				tk.CompletedAt = i64(99)
+			}
+		}
+
+		res, out, err := mcpserver.BuildGetResult(fixture, "child1a")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+
+		if out.Ticket.ID != "child1a" {
+			t.Fatalf("ticket id = %q, want child1a", out.Ticket.ID)
+		}
+
+		if len(out.Children) != 1 || out.Children[0].ID != grandchildID {
+			t.Fatalf("children = %+v, want [grand1a1]", out.Children)
+		}
+
+		if len(out.Ancestors) != 1 || out.Ancestors[0].ID != "root1" {
+			t.Fatalf("ancestors = %+v, want [root1]", out.Ancestors)
+		}
+
+		tc, ok := res.Content[0].(*mcp.TextContent)
+		if !ok {
+			t.Fatalf("content[0] is not *mcp.TextContent")
+		}
+
+		if !strings.Contains(tc.Text, "ancestors:") || !strings.Contains(tc.Text, "children:") {
+			t.Fatalf("text missing hierarchy sections:\n%s", tc.Text)
+		}
+
+		if !strings.Contains(tc.Text, "[done]") {
+			t.Fatalf("rendered child line missing [done] status marker:\n%s", tc.Text)
+		}
+	})
+
+	t.Run("root ticket has empty ancestors", func(t *testing.T) {
+		t.Parallel()
+
+		_, out, err := mcpserver.BuildGetResult(all, "root1")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+
+		if len(out.Ancestors) != 0 {
+			t.Fatalf("root ancestors = %+v, want empty", out.Ancestors)
+		}
+
+		if len(out.Children) != 2 {
+			t.Fatalf("root children = %d, want 2", len(out.Children))
+		}
+	})
+
+	t.Run("unknown id -> not_found", func(t *testing.T) {
+		t.Parallel()
+
+		_, _, err := mcpserver.BuildGetResult(all, "nope")
+		assertMCPError(t, err, "not_found")
+	})
 }
 
 // assertMCPError fails unless err is a *mcpserver.Error with the given Code.

@@ -236,6 +236,44 @@ func formatTicketDetail(d *TicketDTO) string {
 	return strings.TrimRight(b.String(), "\n")
 }
 
+// formatTicketContext renders the ancestors and children sections appended to
+// get_ticket's text Content. Returns "" when both are empty.
+func formatTicketContext(children, ancestors []TicketRef) string {
+	if len(children) == 0 && len(ancestors) == 0 {
+		return ""
+	}
+
+	var b strings.Builder
+
+	if len(ancestors) > 0 {
+		b.WriteString("ancestors:\n")
+
+		for _, a := range ancestors {
+			writeTicketRefLine(&b, a)
+		}
+	}
+
+	if len(children) > 0 {
+		b.WriteString("children:\n")
+
+		for _, c := range children {
+			writeTicketRefLine(&b, c)
+		}
+	}
+
+	return strings.TrimRight(b.String(), "\n")
+}
+
+// writeTicketRefLine renders one indented TicketRef line, appending a [status]
+// marker only when the ticket is not open.
+func writeTicketRefLine(b *strings.Builder, r TicketRef) {
+	if r.Status != "" {
+		fmt.Fprintf(b, "  %s\t%s\t[%s]\n", r.ID, r.Description, r.Status)
+	} else {
+		fmt.Fprintf(b, "  %s\t%s\n", r.ID, r.Description)
+	}
+}
+
 func derefStringPtr(p *string) string {
 	if p == nil {
 		return ""
@@ -289,9 +327,12 @@ type GetTicketInput struct {
 	ID string `json:"id" jsonschema:"ticket UUID"`
 }
 
-// GetTicketOutput is the output for get_ticket.
+// GetTicketOutput is the output for get_ticket. Children are the ticket's direct
+// children; Ancestors is the chain root -> ... -> immediate parent.
 type GetTicketOutput struct {
-	Ticket TicketDTO `json:"ticket"`
+	Ticket    TicketDTO   `json:"ticket"`
+	Children  []TicketRef `json:"children"`
+	Ancestors []TicketRef `json:"ancestors"`
 }
 
 // ---- create_ticket ----
@@ -402,7 +443,7 @@ func registerTicketTools(s *mcp.Server, getSession getSessionFunc) {
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "get_ticket",
-		Description: "Return a single ticket by UUID.",
+		Description: "Return a single ticket by UUID, including its full notes, its direct children, and its ancestor chain (root to immediate parent).",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, getTicketHandler(getSession))
 
@@ -509,6 +550,30 @@ func findTicketsHandler(getSession getSessionFunc) func(context.Context, *mcp.Ca
 	}
 }
 
+// buildGetResult finds a ticket by id and assembles its detail plus hierarchy
+// context (children + ancestor chain) from the full ticket set. Split from the
+// handler so it is testable without a live session.
+func buildGetResult(all []*api.Ticket, id string) (*mcp.CallToolResult, GetTicketOutput, error) {
+	for _, t := range all {
+		if t.GetId() != id {
+			continue
+		}
+
+		d := ticketToDTO(t)
+		children := directChildren(all, id)
+		ancestors := ancestorChain(all, id)
+
+		text := formatTicketDetail(&d)
+		if extra := formatTicketContext(children, ancestors); extra != "" {
+			text += "\n" + extra
+		}
+
+		return summaryResult(text), GetTicketOutput{Ticket: d, Children: children, Ancestors: ancestors}, nil
+	}
+
+	return nil, GetTicketOutput{}, &Error{Code: "not_found", Message: "no ticket with id " + id}
+}
+
 func getTicketHandler(getSession getSessionFunc) func(context.Context, *mcp.CallToolRequest, GetTicketInput) (*mcp.CallToolResult, GetTicketOutput, error) {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in GetTicketInput) (*mcp.CallToolResult, GetTicketOutput, error) {
 		if err := requireScope(ctx, "slowmo.read"); err != nil {
@@ -525,15 +590,7 @@ func getTicketHandler(getSession getSessionFunc) func(context.Context, *mcp.Call
 			return nil, GetTicketOutput{}, GRPCStatusToMCPError(err)
 		}
 
-		for _, t := range all {
-			if t.GetId() == in.ID {
-				d := ticketToDTO(t)
-
-				return summaryResult(formatTicketDetail(&d)), GetTicketOutput{Ticket: d}, nil
-			}
-		}
-
-		return nil, GetTicketOutput{}, &Error{Code: "not_found", Message: "no ticket with id " + in.ID}
+		return buildGetResult(all, in.ID)
 	}
 }
 
