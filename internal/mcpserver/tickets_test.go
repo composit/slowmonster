@@ -157,6 +157,29 @@ func TestFindTicketsHandler_EmptyQueryReturnsError(t *testing.T) {
 	}
 }
 
+func TestFormatTicketList_ParentToken(t *testing.T) {
+	t.Parallel()
+
+	items := []mcpserver.TicketListItem{
+		{ID: "root-id", Description: "root", Priority: i64(1)},
+		{ID: "child-id", Description: "child", Priority: i64(2), ParentID: "root-id"},
+	}
+
+	out := mcpserver.FormatTicketList(items)
+
+	// Root line carries the 3-field form and NO parent token.
+	if !strings.Contains(out, "P1\troot-id\troot") {
+		t.Errorf("root line missing:\n%s", out)
+	}
+	if strings.Contains(out, "root-id\tparent=") {
+		t.Errorf("root line must not carry a parent token:\n%s", out)
+	}
+	// Child line ends with parent=<full parent id>, joinable to the root row.
+	if !strings.Contains(out, "P2\tchild-id\tchild\tparent=root-id") {
+		t.Errorf("child line missing parent token:\n%s", out)
+	}
+}
+
 // TestFindTicketsSchemaDescribesNonClosed asserts that the Query field's
 // jsonschema tag mentions "non-closed", documenting the behavior change from
 // the previous substring-scan (which included closed tickets) to the new

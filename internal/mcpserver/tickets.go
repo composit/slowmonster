@@ -121,7 +121,11 @@ func formatTicketList(items []TicketListItem) string {
 			prio = fmt.Sprintf("P%d", *it.Priority)
 		}
 
-		fmt.Fprintf(&b, "%s\t%s\t%s\n", prio, it.ID, it.Description)
+		if it.ParentID != "" {
+			fmt.Fprintf(&b, "%s\t%s\t%s\tparent=%s\n", prio, it.ID, it.Description, it.ParentID)
+		} else {
+			fmt.Fprintf(&b, "%s\t%s\t%s\n", prio, it.ID, it.Description)
+		}
 	}
 
 	return strings.TrimRight(b.String(), "\n")
