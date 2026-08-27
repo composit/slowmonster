@@ -171,6 +171,7 @@ func TestFormatTicketList_ParentToken(t *testing.T) {
 	if !strings.Contains(out, "P1\troot-id\troot") {
 		t.Errorf("root line missing:\n%s", out)
 	}
+
 	if strings.Contains(out, "root-id\tparent=") {
 		t.Errorf("root line must not carry a parent token:\n%s", out)
 	}

@@ -76,3 +76,8 @@ func ExecutedToDTO(e *api.ExecutedReport) ExecutedReportDTO { return executedToD
 
 // FormatRunReports exposes formatRunReports for external tests.
 func FormatRunReports(reports []ExecutedReportDTO) string { return formatRunReports(reports) }
+
+// StructuralSubset exposes structuralSubset for external tests.
+func StructuralSubset(all []*api.Ticket, parentID string, rootsOnly, descendants bool) ([]*api.Ticket, error) {
+	return structuralSubset(all, parentID, rootsOnly, descendants)
+}

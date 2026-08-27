@@ -628,6 +628,109 @@ func filterTickets(in []*api.Ticket, includeCompleted, includeClosed bool, prior
 	return out
 }
 
+// structuralSubset selects tickets by hierarchy position, before any
+// visibility/priority filtering. With neither parentID nor rootsOnly it returns
+// all tickets unchanged. It returns an *Error (invalid_input / not_found) on
+// invalid or unresolvable input so the handler can surface it directly.
+func structuralSubset(all []*api.Ticket, parentID string, rootsOnly, descendants bool) ([]*api.Ticket, error) {
+	if parentID != "" && rootsOnly {
+		return nil, &Error{Code: "invalid_input", Message: "parent_id and roots_only are mutually exclusive"}
+	}
+
+	if descendants && parentID == "" {
+		return nil, &Error{Code: "invalid_input", Message: "descendants requires parent_id"}
+	}
+
+	if rootsOnly {
+		return rootTickets(all), nil
+	}
+
+	if parentID == "" {
+		return all, nil
+	}
+
+	if !ticketExists(all, parentID) {
+		return nil, &Error{Code: "not_found", Message: "no ticket with id " + parentID}
+	}
+
+	if descendants {
+		return descendantsOf(all, parentID), nil
+	}
+
+	return childTickets(all, parentID), nil
+}
+
+// rootTickets returns the tickets with no parent.
+func rootTickets(all []*api.Ticket) []*api.Ticket {
+	out := make([]*api.Ticket, 0, len(all))
+
+	for _, t := range all {
+		if t.ParentId == nil {
+			out = append(out, t)
+		}
+	}
+
+	return out
+}
+
+// childTickets returns the direct children of parentID.
+func childTickets(all []*api.Ticket, parentID string) []*api.Ticket {
+	out := make([]*api.Ticket, 0, len(all))
+
+	for _, t := range all {
+		if t.ParentId != nil && t.GetParentId() == parentID {
+			out = append(out, t)
+		}
+	}
+
+	return out
+}
+
+// ticketExists reports whether any ticket in all has the given id.
+func ticketExists(all []*api.Ticket, id string) bool {
+	for _, t := range all {
+		if t.GetId() == id {
+			return true
+		}
+	}
+
+	return false
+}
+
+// descendantsOf returns every transitive descendant of parentID (excluding
+// parentID itself). The server guarantees an acyclic hierarchy; the seen set is
+// defensive against malformed data so a bad cycle cannot loop forever.
+func descendantsOf(all []*api.Ticket, parentID string) []*api.Ticket {
+	childrenByParent := make(map[string][]*api.Ticket)
+
+	for _, t := range all {
+		if t.ParentId != nil {
+			pid := t.GetParentId()
+			childrenByParent[pid] = append(childrenByParent[pid], t)
+		}
+	}
+
+	var out []*api.Ticket
+
+	seen := map[string]bool{parentID: true}
+	queue := append([]*api.Ticket(nil), childrenByParent[parentID]...)
+
+	for len(queue) > 0 {
+		t := queue[0]
+		queue = queue[1:]
+
+		if seen[t.GetId()] {
+			continue
+		}
+
+		seen[t.GetId()] = true
+		out = append(out, t)
+		queue = append(queue, childrenByParent[t.GetId()]...)
+	}
+
+	return out
+}
+
 func buildTicketForCreate(in *CreateTicketInput) (*api.Ticket, error) {
 	t := &api.Ticket{
 		Description:     in.Description,
