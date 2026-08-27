@@ -105,20 +105,21 @@ func (s *Server) CreateTicket(ctx context.Context, t *Ticket) (*Ticket, error) {
 	return ticketToA(newT), nil
 }
 
-// mapUpdateTicketError converts a ticket-update error into a gRPC status error
-// with an appropriate code. A cycle-inducing parent change is a client error
-// (InvalidArgument) surfaced with the sentinel's own message; all other errors
-// are wrapped with context and pass through unchanged.
-func mapUpdateTicketError(err error) error {
-	if err == nil {
+// mapTicketError maps known ticket-domain sentinels to gRPC status codes with a
+// clean message; unknown errors are wrapped with the op context. nil -> nil.
+func mapTicketError(op string, err error) error {
+	switch {
+	case err == nil:
 		return nil
-	}
-
-	if errors.Is(err, tickets.ErrCycleDetected) {
+	case errors.Is(err, tickets.ErrCycleDetected):
 		return status.Errorf(codes.InvalidArgument, "%v", err)
+	case errors.Is(err, tickets.ErrTicketNotOwned):
+		return status.Errorf(codes.NotFound, "one or more tickets were not found or not owned by you")
+	case errors.Is(err, tickets.ErrNoTickets):
+		return status.Errorf(codes.InvalidArgument, "%v", err)
+	default:
+		return fmt.Errorf("%s: %w", op, err)
 	}
-
-	return fmt.Errorf("updating ticket: %w", err)
 }
 
 // UpdateTicket updates an existing ticket.
@@ -137,7 +138,7 @@ func (s *Server) UpdateTicket(ctx context.Context, t *Ticket) (*Ticket, error) {
 
 	updT, err := tickets.UpdateTicket(ctx, userID, ticket)
 	if err != nil {
-		return &Ticket{}, mapUpdateTicketError(err)
+		return &Ticket{}, mapTicketError("updating ticket", err)
 	}
 
 	return ticketToA(updT), nil
@@ -294,6 +295,42 @@ func parseReorderItems(orders []*TicketPriorityOrder) ([]tickets.TicketReorderIt
 	}
 
 	return items, nil
+}
+
+// ReparentTickets moves a set of tickets under a new parent (or to the root).
+func (s *Server) ReparentTickets(ctx context.Context, req *ReparentTicketsRequest) (*ReparentTicketsResponse, error) {
+	userID, err := getUserIDFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	ids, err := parseUUIDs(req.GetIds())
+	if err != nil {
+		return nil, fmt.Errorf("parsing ticket ids: %w", err)
+	}
+
+	var parentID *uuid.UUID
+
+	if p := req.GetParentId(); p != "" {
+		pid, perr := uuid.Parse(p)
+		if perr != nil {
+			return nil, fmt.Errorf("parsing parent id %q: %w", p, perr)
+		}
+
+		parentID = &pid
+	}
+
+	moved, err := tickets.ReparentTickets(ctx, userID, ids, parentID)
+	if err != nil {
+		return nil, mapTicketError("reparenting tickets", err)
+	}
+
+	out := make([]*Ticket, len(moved))
+	for i := range moved {
+		out[i] = ticketToA(&moved[i])
+	}
+
+	return &ReparentTicketsResponse{Tickets: out}, nil
 }
 
 func parseUUIDs(strs []string) ([]uuid.UUID, error) {

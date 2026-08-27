@@ -3,6 +3,7 @@ package api //nolint:testpackage // tests need access to unexported conversion f
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -14,9 +15,9 @@ import (
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
 
-// errMapUpdateTicketOther is a sentinel used in TestMapUpdateTicketError to
-// verify that non-cycle errors pass through mapUpdateTicketError unchanged.
-var errMapUpdateTicketOther = errors.New("boom")
+// errMapTicketOther is a sentinel used in TestMapTicketError to
+// verify that non-sentinel errors pass through mapTicketError unchanged.
+var errMapTicketOther = errors.New("boom")
 
 func TestAToTicket(t *testing.T) { //nolint:funlen // table-driven test
 	t.Parallel()
@@ -616,32 +617,50 @@ func TestTicketHandlerEdgeCases(t *testing.T) {
 	})
 }
 
-func TestMapUpdateTicketError(t *testing.T) {
+func TestMapTicketError(t *testing.T) {
 	t.Parallel()
 
-	if got := mapUpdateTicketError(nil); got != nil {
+	if got := mapTicketError("op", nil); got != nil {
 		t.Fatalf("nil mapped to %v, want nil", got)
 	}
 
-	// A cycle error maps to InvalidArgument with the sentinel's own message.
-	got := mapUpdateTicketError(tickets.ErrCycleDetected)
+	cases := []struct {
+		err  error
+		name string
+		want codes.Code
+	}{
+		{tickets.ErrCycleDetected, "cycle", codes.InvalidArgument},
+		{tickets.ErrTicketNotOwned, "not owned", codes.NotFound},
+		{tickets.ErrNoTickets, "no tickets", codes.InvalidArgument},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 
-	st, ok := status.FromError(got)
-	if !ok {
-		t.Fatalf("cycle error not a gRPC status: %v", got)
+			got := mapTicketError("op", fmt.Errorf("wrapped: %w", tc.err))
+
+			st, ok := status.FromError(got)
+			if !ok {
+				t.Fatalf("%s: not a gRPC status: %v", tc.name, got)
+			}
+
+			if st.Code() != tc.want {
+				t.Fatalf("%s: code = %v, want %v", tc.name, st.Code(), tc.want)
+			}
+
+			if errors.Is(tc.err, tickets.ErrTicketNotOwned) && st.Message() == tickets.ErrTicketNotOwned.Error() {
+				t.Fatalf("%s: leaked internal message %q", tc.name, st.Message())
+			}
+		})
 	}
 
-	if st.Code() != codes.InvalidArgument {
-		t.Fatalf("cycle error code = %v, want InvalidArgument", st.Code())
+	got := mapTicketError("updating ticket", errMapTicketOther)
+	if !errors.Is(got, errMapTicketOther) {
+		t.Fatalf("unknown error not passed through: %v", got)
 	}
 
-	if st.Message() != tickets.ErrCycleDetected.Error() {
-		t.Fatalf("cycle message = %q, want %q (no 'updating ticket:' prefix)", st.Message(), tickets.ErrCycleDetected.Error())
-	}
-
-	// Any other error passes through unchanged.
-	if got := mapUpdateTicketError(errMapUpdateTicketOther); !errors.Is(got, errMapUpdateTicketOther) {
-		t.Fatalf("non-cycle error not passed through: %v", got)
+	if _, ok := status.FromError(got); ok {
+		t.Fatal("unknown error should not produce a gRPC status")
 	}
 }
 
