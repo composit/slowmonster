@@ -133,3 +133,19 @@ func (s *Session) ReorderTickets(ctx context.Context, orders []TicketOrder, clea
 func (s *Session) DeleteTicket(_ context.Context, _ *api.Ticket) error {
 	return ErrDeleteTicketUnimplemented
 }
+
+// ReparentTickets moves the given tickets under parentID (nil => make them
+// top-level roots) atomically, returning the moved tickets.
+func (s *Session) ReparentTickets(ctx context.Context, ids []string, parentID *string) ([]*api.Ticket, error) {
+	req := &api.ReparentTicketsRequest{Ids: ids}
+	if parentID != nil {
+		req.ParentId = parentID
+	}
+
+	resp, err := s.tickets.ReparentTickets(ctx, req)
+	if err != nil {
+		return nil, fmt.Errorf("failed to reparent tickets: %w", err)
+	}
+
+	return resp.GetTickets(), nil
+}
