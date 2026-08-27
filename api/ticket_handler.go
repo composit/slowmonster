@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/keys"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
@@ -103,6 +105,22 @@ func (s *Server) CreateTicket(ctx context.Context, t *Ticket) (*Ticket, error) {
 	return ticketToA(newT), nil
 }
 
+// mapUpdateTicketError converts a ticket-update error into a gRPC status error
+// with an appropriate code. A cycle-inducing parent change is a client error
+// (InvalidArgument) surfaced with the sentinel's own message; all other errors
+// are wrapped with context and pass through unchanged.
+func mapUpdateTicketError(err error) error {
+	if err == nil {
+		return nil
+	}
+
+	if errors.Is(err, tickets.ErrCycleDetected) {
+		return status.Errorf(codes.InvalidArgument, "%v", err)
+	}
+
+	return fmt.Errorf("updating ticket: %w", err)
+}
+
 // UpdateTicket updates an existing ticket.
 func (s *Server) UpdateTicket(ctx context.Context, t *Ticket) (*Ticket, error) {
 	userID, err := getUserIDFromContext(ctx)
@@ -119,7 +137,7 @@ func (s *Server) UpdateTicket(ctx context.Context, t *Ticket) (*Ticket, error) {
 
 	updT, err := tickets.UpdateTicket(ctx, userID, ticket)
 	if err != nil {
-		return &Ticket{}, fmt.Errorf("updating ticket: %w", err)
+		return &Ticket{}, mapUpdateTicketError(err)
 	}
 
 	return ticketToA(updT), nil

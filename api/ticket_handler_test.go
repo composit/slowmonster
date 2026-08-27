@@ -2,14 +2,21 @@ package api //nolint:testpackage // tests need access to unexported conversion f
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"git.sr.ht/~mr_mattr/slowmonster/internal/keys"
 	"git.sr.ht/~mr_mattr/slowmonster/internal/tickets"
 )
+
+// errMapUpdateTicketOther is a sentinel used in TestMapUpdateTicketError to
+// verify that non-cycle errors pass through mapUpdateTicketError unchanged.
+var errMapUpdateTicketOther = errors.New("boom")
 
 func TestAToTicket(t *testing.T) { //nolint:funlen // table-driven test
 	t.Parallel()
@@ -607,6 +614,35 @@ func TestTicketHandlerEdgeCases(t *testing.T) {
 				len(result.Description), len(ticket.GetDescription()))
 		}
 	})
+}
+
+func TestMapUpdateTicketError(t *testing.T) {
+	t.Parallel()
+
+	if got := mapUpdateTicketError(nil); got != nil {
+		t.Fatalf("nil mapped to %v, want nil", got)
+	}
+
+	// A cycle error maps to InvalidArgument with the sentinel's own message.
+	got := mapUpdateTicketError(tickets.ErrCycleDetected)
+
+	st, ok := status.FromError(got)
+	if !ok {
+		t.Fatalf("cycle error not a gRPC status: %v", got)
+	}
+
+	if st.Code() != codes.InvalidArgument {
+		t.Fatalf("cycle error code = %v, want InvalidArgument", st.Code())
+	}
+
+	if st.Message() != tickets.ErrCycleDetected.Error() {
+		t.Fatalf("cycle message = %q, want %q (no 'updating ticket:' prefix)", st.Message(), tickets.ErrCycleDetected.Error())
+	}
+
+	// Any other error passes through unchanged.
+	if got := mapUpdateTicketError(errMapUpdateTicketOther); !errors.Is(got, errMapUpdateTicketOther) {
+		t.Fatalf("non-cycle error not passed through: %v", got)
+	}
 }
 
 func int64Ptr(i int64) *int64 {
