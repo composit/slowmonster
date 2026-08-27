@@ -2,7 +2,7 @@
 
 **Date:** 2026-08-27
 **Branch:** `mcp-ticket-hierarchy`
-**Status:** Approved design, ready for implementation planning
+**Status:** Implemented on branch mcp-ticket-hierarchy
 
 ## Problem
 
