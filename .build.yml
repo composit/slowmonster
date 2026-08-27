@@ -73,8 +73,11 @@ tasks:
         || { echo "server failed to become healthy:"; cat "$HOME/server.log"; exit 1; }
       # --- integration tests (DB-backed + server-backed), then lint ---
       go test -tags integrationTest ./...
+      # nilaway is intentionally NOT run in CI: on the shared runner it gets
+      # OOM-killed (never completes, so it never actually gated anything).
+      # golangci-lint's nilerr/nilnil + govet's nilness pass cover nil bugs
+      # here; nilaway stays in local `just lint` for deep whole-program analysis.
       go tool golangci-lint run --config .golangci.yml --timeout 5m
-      go tool nilaway ./...
   - deploy: |
       cd slowmonster
       # Sources are cloned over anonymous HTTPS; tag pushes need the SSH deploy key.
