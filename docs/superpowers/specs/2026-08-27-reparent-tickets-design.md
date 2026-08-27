@@ -2,7 +2,7 @@
 
 **Date:** 2026-08-27
 **Branch:** `reparent-tickets`
-**Status:** Approved design, ready for implementation planning
+**Status:** Implemented on branch reparent-tickets
 
 ## Problem
 
