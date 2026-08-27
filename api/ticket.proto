@@ -7,6 +7,7 @@ service TicketServ {
   rpc CreateTicket(Ticket) returns (Ticket) {}
   rpc UpdateTicket(Ticket) returns (Ticket) {}
   rpc ReorderTickets(ReorderTicketsRequest) returns (ReorderTicketsResponse) {}
+  rpc ReparentTickets(ReparentTicketsRequest) returns (ReparentTicketsResponse) {}
 }
 
 message Ticket {
@@ -49,3 +50,12 @@ message ReorderTicketsRequest {
 }
 
 message ReorderTicketsResponse {}
+
+message ReparentTicketsRequest {
+  repeated string ids = 1;        // tickets to move (must be non-empty)
+  optional string parent_id = 2;  // new parent UUID; unset/empty => make roots
+}
+
+message ReparentTicketsResponse {
+  repeated Ticket tickets = 1;    // the moved tickets, post-update
+}
