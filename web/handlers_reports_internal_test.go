@@ -61,3 +61,51 @@ func TestReportDetailPage_SingleNavHeader(t *testing.T) {
 		t.Fatalf("nav header count=%d want 1; got %q", n, body)
 	}
 }
+
+// TestReportDetailPartial_LineDefinitionInPopover ensures metric, style and
+// period weeks are shown in a tap-to-open popover rather than as table columns.
+func TestReportDetailPartial_LineDefinitionInPopover(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandlers(t, time.Now)
+
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/reports/Weekly", http.NoBody)
+	w := httptest.NewRecorder()
+
+	h.render(w, r, "report_detail_partial.html", pageData{
+		Title:  "Weekly",
+		Report: &reports.Report{Name: "Weekly"},
+		Executed: &reports.Executed{
+			Name: "Weekly",
+			Entries: []reports.ExecutedEntry{{
+				TicketDescription: "Exercise",
+				Metric:            "time",
+				Style:             "average",
+				PeriodWeeks:       4,
+				Goal:              3600,
+				Value:             1800,
+			}},
+		},
+	})
+
+	body := w.Body.String()
+
+	for _, header := range []string{"<th>Metric</th>", "<th>Style</th>", "<th>Weeks</th>"} {
+		if strings.Contains(body, header) {
+			t.Errorf("report table unexpectedly contains column %q; got %q", header, body)
+		}
+	}
+
+	for _, want := range []string{
+		`popovertarget="line-info-0"`,
+		`style="anchor-name: --line-info-0"`,
+		`<dl id="line-info-0" class="line-info-pop" popover style="position-anchor: --line-info-0">`,
+		`<dt>Metric</dt><dd>time</dd>`,
+		`<dt>Style</dt><dd>average</dd>`,
+		`<dt>Weeks</dt><dd>4</dd>`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("report row missing %q; got %q", want, body)
+		}
+	}
+}

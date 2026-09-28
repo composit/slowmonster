@@ -9,9 +9,6 @@
     <thead>
       <tr>
         <th>Ticket</th>
-        <th>Metric</th>
-        <th>Style</th>
-        <th>Weeks</th>
         <th>Value</th>
         <th>Today</th>
         <th>Goal</th>
@@ -20,12 +17,17 @@
       </tr>
     </thead>
     <tbody>
-      {{range .EntriesByPercent}}
+      {{range $i, $e := .EntriesByPercent}}
       <tr>
-        <td><a href="/tickets/{{.TicketID}}" hx-get="/tickets/{{.TicketID}}" hx-target="main" hx-push-url="true">{{.TicketDescription}}</a></td>
-        <td>{{.Metric}}</td>
-        <td>{{.Style}}</td>
-        <td>{{.PeriodWeeks}}</td>
+        <td>
+          <a href="/tickets/{{.TicketID}}" hx-get="/tickets/{{.TicketID}}" hx-target="main" hx-push-url="true">{{.TicketDescription}}</a>
+          <button type="button" class="line-info" popovertarget="line-info-{{$i}}" aria-label="Line details" style="anchor-name: --line-info-{{$i}}">ⓘ</button>
+          <dl id="line-info-{{$i}}" class="line-info-pop" popover style="position-anchor: --line-info-{{$i}}">
+            <dt>Metric</dt><dd>{{.Metric}}</dd>
+            <dt>Style</dt><dd>{{.Style}}</dd>
+            <dt>Weeks</dt><dd>{{.PeriodWeeks}}</dd>
+          </dl>
+        </td>
         <td>{{formatValue .Metric .Style .Value}}</td>
         <td>{{formatToday .Metric .Today}}</td>
         <td>{{formatGoal .Metric .Goal}}</td>
