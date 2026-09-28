@@ -13,6 +13,7 @@
         <th>Style</th>
         <th>Weeks</th>
         <th>Value</th>
+        <th>Today</th>
         <th>Goal</th>
         <th>%</th>
         <th>Δ</th>
@@ -26,6 +27,7 @@
         <td>{{.Style}}</td>
         <td>{{.PeriodWeeks}}</td>
         <td>{{formatValue .Metric .Style .Value}}</td>
+        <td>{{formatToday .Metric .Today}}</td>
         <td>{{formatGoal .Metric .Goal}}</td>
         <td>{{formatPercent .Value .Goal}}</td>
         <td>{{formatDelta .Metric .Style .Value .Goal}}</td>

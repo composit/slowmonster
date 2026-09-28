@@ -78,3 +78,78 @@ func TestDeriveValue(t *testing.T) {
 		})
 	}
 }
+
+func TestStartOfDay(t *testing.T) {
+	t.Parallel()
+
+	ny := mustLoadLocation(t, "America/New_York")
+	tokyo := mustLoadLocation(t, "Asia/Tokyo")
+
+	cases := []struct {
+		now  time.Time
+		loc  *time.Location
+		want time.Time
+		name string
+	}{
+		{
+			name: "utc",
+			now:  time.Date(2026, 9, 28, 15, 4, 5, 0, time.UTC),
+			loc:  time.UTC,
+			want: time.Date(2026, 9, 28, 0, 0, 0, 0, time.UTC),
+		},
+		{
+			// 20:00 UTC is already 05:00 the next day in Tokyo (+09:00).
+			name: "positive offset crosses to next local day",
+			now:  time.Date(2026, 9, 28, 20, 0, 0, 0, time.UTC),
+			loc:  tokyo,
+			want: time.Date(2026, 9, 28, 15, 0, 0, 0, time.UTC),
+		},
+		{
+			// 02:00 UTC is still 22:00 the previous day in New York (-04:00 EDT).
+			name: "negative offset stays on previous local day",
+			now:  time.Date(2026, 9, 28, 2, 0, 0, 0, time.UTC),
+			loc:  ny,
+			want: time.Date(2026, 9, 27, 4, 0, 0, 0, time.UTC),
+		},
+		{
+			// Spring forward: midnight is still EST (-05:00), noon is EDT.
+			name: "dst spring forward",
+			now:  time.Date(2026, 3, 8, 16, 0, 0, 0, time.UTC),
+			loc:  ny,
+			want: time.Date(2026, 3, 8, 5, 0, 0, 0, time.UTC),
+		},
+		{
+			// Fall back: midnight is still EDT (-04:00), noon is EST.
+			name: "dst fall back",
+			now:  time.Date(2026, 11, 1, 17, 0, 0, 0, time.UTC),
+			loc:  ny,
+			want: time.Date(2026, 11, 1, 4, 0, 0, 0, time.UTC),
+		},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := reports.StartOfDay(c.now, c.loc)
+			if !got.Equal(c.want) {
+				t.Errorf("StartOfDay(%v, %s) = %v, want %v", c.now, c.loc, got.UTC(), c.want)
+			}
+
+			if got.Location() != c.loc {
+				t.Errorf("location: got %s want %s", got.Location(), c.loc)
+			}
+		})
+	}
+}
+
+func mustLoadLocation(t *testing.T, name string) *time.Location {
+	t.Helper()
+
+	loc, err := time.LoadLocation(name)
+	if err != nil {
+		t.Fatalf("loading %s: %v", name, err)
+	}
+
+	return loc
+}

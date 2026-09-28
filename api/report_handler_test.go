@@ -99,6 +99,7 @@ func TestExecutedToProto(t *testing.T) {
 				PeriodWeeks:       1,
 				Goal:              20,
 				Value:             12.5,
+				Today:             3,
 			},
 		},
 	}
@@ -124,6 +125,10 @@ func TestExecutedToProto(t *testing.T) {
 
 	if e.GetValue() != 12.5 {
 		t.Errorf("value: got %v want 12.5", e.GetValue())
+	}
+
+	if e.GetToday() != 3 {
+		t.Errorf("today: got %v want 3", e.GetToday())
 	}
 }
 

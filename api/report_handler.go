@@ -325,6 +325,7 @@ func executedToProto(e *reports.Executed) *ExecutedReport {
 			PeriodWeeks:       en.PeriodWeeks,
 			Goal:              en.Goal,
 			Value:             en.Value,
+			Today:             en.Today,
 		})
 	}
 

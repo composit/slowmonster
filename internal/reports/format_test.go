@@ -36,6 +36,32 @@ func TestFormatValue(t *testing.T) {
 	}
 }
 
+func TestFormatToday(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name   string
+		metric string
+		want   string
+		value  float64
+	}{
+		{"time is H:MM without per-day suffix", "time", "1:30", 5400},
+		{"amount is two-decimal without per-day suffix", "amount", "12.50", 12.5},
+		{"zero time", "time", "0:00", 0},
+		{"unknown metric returns empty", "calories", "", 99},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := reports.FormatToday(c.metric, c.value); got != c.want {
+				t.Errorf("FormatToday(%q,%v) = %q, want %q", c.metric, c.value, got, c.want)
+			}
+		})
+	}
+}
+
 func TestFormatGoal(t *testing.T) {
 	t.Parallel()
 

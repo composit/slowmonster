@@ -66,6 +66,7 @@ func TestExecutedToDTO(t *testing.T) {
 				PeriodWeeks:       1,
 				Goal:              5,
 				Value:             3.5,
+				Today:             1.5,
 			},
 		},
 	}
@@ -85,7 +86,7 @@ func TestExecutedToDTO(t *testing.T) {
 	}
 
 	l := dto.Lines[0]
-	if l.TicketDescription != "running" || l.Metric != "time" || l.Value != 3.5 || l.Goal != 5 {
+	if l.TicketDescription != "running" || l.Metric != "time" || l.Value != 3.5 || l.Today != 1.5 || l.Goal != 5 {
 		t.Errorf("line mismatch: %+v", l)
 	}
 }
@@ -102,8 +103,8 @@ func TestFormatRunReports(t *testing.T) {
 			Name:        "exercise",
 			GeneratedAt: "2026-06-26T12:00:00Z",
 			Lines: []mcpserver.ExecutedLineDTO{
-				{TicketDescription: "running", Metric: "time", Style: "total", PeriodWeeks: 1, Value: 5400, Goal: 7200},
-				{TicketDescription: "pushups", Metric: "amount", Style: "total", PeriodWeeks: 1, Value: 40, Goal: 100},
+				{TicketDescription: "running", Metric: "time", Style: "total", PeriodWeeks: 1, Value: 5400, Today: 2700, Goal: 7200},
+				{TicketDescription: "pushups", Metric: "amount", Style: "total", PeriodWeeks: 1, Value: 40, Today: 12, Goal: 100},
 			},
 		},
 	}
@@ -111,8 +112,8 @@ func TestFormatRunReports(t *testing.T) {
 	got := mcpserver.FormatRunReports(reports)
 	for _, want := range []string{
 		"ran 1 reports", "exercise (generated 2026-06-26T12:00:00Z)",
-		"running", "value 1:30", "goal 2:00",
-		"pushups", "value 40.00", "goal 100.00",
+		"running", "value 1:30\ttoday 0:45\tgoal 2:00",
+		"pushups", "value 40.00\ttoday 12.00\tgoal 100.00",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("output missing %q:\n%s", want, got)

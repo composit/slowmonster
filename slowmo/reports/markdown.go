@@ -23,8 +23,8 @@ func RenderMarkdown(r *api.ExecutedReport, loc *time.Location) []byte {
 	generated := time.Unix(0, r.GetGeneratedAt()).In(loc)
 	fmt.Fprintf(&b, "_Generated %s_\n\n", generated.Format(time.RFC3339))
 
-	fmt.Fprintln(&b, "| Ticket | Metric | Style | Weeks | Value | Goal | % | Δ |")
-	fmt.Fprintln(&b, "|--------|--------|-------|-------|-------|------|---|---|")
+	fmt.Fprintln(&b, "| Ticket | Metric | Style | Weeks | Value | Today | Goal | % | Δ |")
+	fmt.Fprintln(&b, "|--------|--------|-------|-------|-------|-------|------|---|---|")
 
 	entries := append([]*api.ExecutedEntry(nil), r.GetEntries()...)
 	sort.SliceStable(entries, func(i, j int) bool {
@@ -34,12 +34,13 @@ func RenderMarkdown(r *api.ExecutedReport, loc *time.Location) []byte {
 
 	for _, e := range entries {
 		fmt.Fprintf(
-			&b, "| %s | %s | %s | %d | %s | %s | %s | %s |\n",
+			&b, "| %s | %s | %s | %d | %s | %s | %s | %s | %s |\n",
 			ticketCell(e),
 			e.GetMetric(),
 			e.GetStyle(),
 			e.GetPeriodWeeks(),
 			internalreports.FormatValue(e.GetMetric(), e.GetStyle(), e.GetValue()),
+			internalreports.FormatToday(e.GetMetric(), e.GetToday()),
 			internalreports.FormatGoal(e.GetMetric(), e.GetGoal()),
 			internalreports.FormatPercent(e.GetValue(), e.GetGoal()),
 			internalreports.FormatDelta(e.GetMetric(), e.GetStyle(), e.GetValue(), e.GetGoal()),

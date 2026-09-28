@@ -81,6 +81,7 @@ func templateFuncs() template.FuncMap {
 		"formatGoal":    reports.FormatGoal,
 		"formatPercent": reports.FormatPercent,
 		"formatDelta":   reports.FormatDelta,
+		"formatToday":   reports.FormatToday,
 		"appVersion":    func() string { return version.Version },
 		"appBuildTime":  func() string { return formatBuildTime(version.BuildTime) },
 	}

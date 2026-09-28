@@ -147,6 +147,59 @@ func aggregateTotals(ctx context.Context, userID uuid.UUID, ticketIDs []uuid.UUI
 	return nil
 }
 
+// subtreeCTE is a recursive CTE mapping each ticket in @ticket_ids (owned by
+// @user_id) to itself and all of its descendants, as (root_id, ticket_id) rows.
+const subtreeCTE = `WITH RECURSIVE subtree AS (
+			SELECT id AS root_id, id AS ticket_id FROM tickets
+			WHERE id = ANY(@ticket_ids) AND user_id = @user_id
+			UNION ALL
+			SELECT s.root_id, t.id FROM tickets t
+			JOIN subtree s ON t.parent_id = s.ticket_id
+			WHERE t.user_id = @user_id
+		)`
+
+// clippedTotalsQuery sums ticketID's subtree activity within [@start, @end).
+// Time entries are clipped to the window (a running timer counts up to @end),
+// so an entry straddling @start contributes only its in-window portion.
+const clippedTotalsQuery = subtreeCTE + `
+		SELECT
+			(SELECT COALESCE(SUM(EXTRACT(EPOCH FROM (
+					LEAST(COALESCE(times.ended_at, @end), @end) - GREATEST(times.started_at, @start)
+				))), 0)::float8
+			FROM times
+			JOIN subtree ON times.ticket_id = subtree.ticket_id
+			WHERE times.user_id = @user_id
+				AND times.started_at < @end
+				AND COALESCE(times.ended_at, @end) > @start) AS time_total,
+			(SELECT COALESCE(SUM(amounts.amount), 0)::float8
+			FROM amounts
+			JOIN subtree ON amounts.ticket_id = subtree.ticket_id
+			WHERE amounts.user_id = @user_id
+				AND amounts.amounted_at >= @start
+				AND amounts.amounted_at < @end) AS amount_total`
+
+// GetClippedTotals returns the time (seconds) and amount totals for ticketID
+// and its descendants within [start, end). Unlike GetTotals, time entries are
+// clipped to the window rather than bucketed by started_at, and a running
+// timer counts up to end. Tickets with no activity return zeros.
+func GetClippedTotals(ctx context.Context, userID, ticketID uuid.UUID, start, end time.Time) (float64, float64, error) { //nolint:gocritic // unnamedResult: (time seconds, amount) documented above
+	args := pgx.NamedArgs{
+		"user_id":    userID,
+		"ticket_ids": []uuid.UUID{ticketID},
+		"start":      start,
+		"end":        end,
+	}
+
+	var timeSeconds, amount float64
+
+	err := database.Pool.QueryRow(ctx, clippedTotalsQuery, args).Scan(&timeSeconds, &amount)
+	if err != nil {
+		return 0, 0, fmt.Errorf("querying clipped totals: %w", err)
+	}
+
+	return timeSeconds, amount, nil
+}
+
 // buildTotalsQuery constructs the aggregation SQL for a time/amount totals report.
 // When ticketIDs is non-empty, the query rolls each selected ticket's descendants up
 // into that ticket's totals via a recursive CTE and sets args["ticket_ids"].
@@ -155,14 +208,7 @@ func buildTotalsQuery(table, dateCol, selectCols, sumExpr string, ticketIDs []uu
 	if len(ticketIDs) > 0 {
 		args["ticket_ids"] = ticketIDs
 
-		return fmt.Sprintf(`WITH RECURSIVE subtree AS (
-			SELECT id AS root_id, id AS ticket_id FROM tickets
-			WHERE id = ANY(@ticket_ids) AND user_id = @user_id
-			UNION ALL
-			SELECT s.root_id, t.id FROM tickets t
-			JOIN subtree s ON t.parent_id = s.ticket_id
-			WHERE t.user_id = @user_id
-		)
+		return fmt.Sprintf(subtreeCTE+`
 		SELECT subtree.root_id AS ticket_id,
 			tickets.description,
 			%[2]s

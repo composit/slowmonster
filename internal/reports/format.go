@@ -30,6 +30,13 @@ func FormatValue(metric, style string, value float64) string {
 	return ""
 }
 
+// FormatToday renders an entry's Today total (seconds for time metric). It is
+// always a raw total, so it uses the "total" style rules regardless of the
+// entry's own style: "H:MM" for time, "%.2f" for amount.
+func FormatToday(metric string, today float64) string {
+	return FormatValue(metric, styleTotal, today)
+}
+
 // FormatGoal renders a goal using the metric's display rules
 // (time goals are seconds, rendered as H:MM; amount goals as %.2f).
 func FormatGoal(metric string, goal float64) string {

@@ -31,6 +31,8 @@ type ReportDTO struct {
 
 // ExecutedLineDTO is one evaluated line in a run result.
 // Time-metric Goal and Value are seconds (per day when style=average).
+// Today is the raw total since local midnight in the user's timezone
+// (seconds for time metric), never averaged.
 type ExecutedLineDTO struct {
 	TicketID          string  `json:"ticket_id"`
 	TicketDescription string  `json:"ticket_description"`
@@ -39,6 +41,7 @@ type ExecutedLineDTO struct {
 	PeriodWeeks       int32   `json:"period_weeks"`
 	Goal              float64 `json:"goal"`
 	Value             float64 `json:"value"`
+	Today             float64 `json:"today"`
 }
 
 // ExecutedReportDTO is a report's run result.
@@ -70,7 +73,7 @@ func executedToDTO(e *api.ExecutedReport) ExecutedReportDTO {
 		out.Lines = append(out.Lines, ExecutedLineDTO{
 			TicketID: en.GetTicketId(), TicketDescription: en.GetTicketDescription(),
 			Metric: en.GetMetric(), Style: en.GetStyle(), PeriodWeeks: en.GetPeriodWeeks(),
-			Goal: en.GetGoal(), Value: en.GetValue(),
+			Goal: en.GetGoal(), Value: en.GetValue(), Today: en.GetToday(),
 		})
 	}
 
@@ -95,9 +98,10 @@ func formatRunReports(executed []ExecutedReportDTO) string {
 
 		for j := range r.Lines {
 			l := &r.Lines[j]
-			fmt.Fprintf(&b, "  %s\t%s\t%s\t%dw\tvalue %s\tgoal %s\n",
+			fmt.Fprintf(&b, "  %s\t%s\t%s\t%dw\tvalue %s\ttoday %s\tgoal %s\n",
 				l.TicketDescription, l.Metric, l.Style, l.PeriodWeeks,
-				reports.FormatValue(l.Metric, l.Style, l.Value), reports.FormatGoal(l.Metric, l.Goal))
+				reports.FormatValue(l.Metric, l.Style, l.Value), reports.FormatToday(l.Metric, l.Today),
+				reports.FormatGoal(l.Metric, l.Goal))
 		}
 	}
 
@@ -250,7 +254,7 @@ func registerReportTools(s *mcp.Server, getSession getSessionFunc) {
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "run_reports",
-		Description: "Execute all of the user's reports and return their evaluated values.",
+		Description: "Execute all of the user's reports and return their evaluated values. Each line's today is the raw total since local midnight in the user's timezone (seconds for time metric; never averaged).",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, runReportsHandler(getSession))
 

@@ -95,4 +95,5 @@ message ExecutedEntry {
   int32 period_weeks = 5;
   double goal = 6;   // seconds for time metric; plain quantity for amount
   double value = 7;  // same unit as goal
+  double today = 8;  // since local midnight in the user's timezone; same unit as value (raw, not averaged)
 }
