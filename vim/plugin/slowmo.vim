@@ -48,8 +48,10 @@ augroup slowmo
   " Notes files: push the parent ticket on save.
   autocmd BufWritePost */notes.slowmo.md silent !slowmo sync push --file %:p:h/ticket.slowmo.yaml
 
-  " Priorities page: apply the reorder on save.
-  autocmd BufWritePost priorities.md silent !slowmo sync push --file %:p
+  " Priorities page: apply the reorder on save. The push re-pulls, rewriting
+  " priorities.md and every open ticket file, so reload this buffer and
+  " checktime the rest so they don't keep stale priorities.
+  autocmd BufWritePost priorities.md call s:SlowmoPushAndReload() | checktime
 augroup END
 
 " --- Ticket picker -----------------------------------------------------------

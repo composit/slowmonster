@@ -62,7 +62,7 @@ The point of this package is to mirror the server's ticket tree onto disk as edi
     <childShortID>/        # nested child ticket, same structure, recursively
       ticket.slowmo.yaml
       ...
-  priorities.md            # editable reorder page for all OPEN tickets (mirrors `slowmo reorder`)
+  priorities.md            # editable reorder page for all OPEN tickets (mirrors `slowmo reorder`); saving it applies the reorder, then runs a full pull
   priorities.errors.md     # last apply error from pushing priorities.md
   reports/<name>.md        # rendered report markdown; reports/.trash/ for removed ones
   .state.json              # sync state (NOT a ticket)
@@ -75,7 +75,7 @@ The point of this package is to mirror the server's ticket tree onto disk as edi
 
 **`.state.json`** (`state.go`, `State`) maps each short ID → `{full_id, updated_at}`, plus report write-times and `last_pull`. It is the bridge between the short IDs used on disk and the full UUIDs the API needs, and its `updated_at` drives conflict detection. Its existence also signals the sync workflow is "initialized" (`IsInitialized`).
 
-**`slowmo sync push --file <path>`** (`push.go`) reads one `ticket.slowmo.yaml` (or `priorities.md`, which is handled specially), diffs it against the server, and pushes. If the server's `updated_at` has moved since the recorded pull it refuses with `ErrTicketConflict` ("run 'slowmo sync pull' first"). Push failures are written back into the file's `sync_errors` field rather than only printed.
+**`slowmo sync push --file <path>`** (`push.go`) reads one `ticket.slowmo.yaml` (or `priorities.md`, which is handled specially: it applies the reorder and then runs a full `Pull`, because the reorder bumps `updated_at` on every open ticket and would otherwise leave every local file stale and conflicting), diffs it against the server, and pushes. If the server's `updated_at` has moved since the recorded pull it refuses with `ErrTicketConflict` ("run 'slowmo sync pull' first"). Push failures are written back into the file's `sync_errors` field rather than only printed.
 
 **Auto-sync** (`cmd/autosync.go`): commands marked with `withTicketSync` (the ticket-mutating ones) trigger a full `Pull` in the root `PersistentPostRunE` after they succeed — but only if the sync dir is already initialized, so users who never opted into the filesystem workflow are untouched. Auto-sync failures are warnings, never command errors.
 

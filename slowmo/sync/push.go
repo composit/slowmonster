@@ -13,7 +13,6 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"git.sr.ht/~mr_mattr/slowmonster/api"
-	"git.sr.ht/~mr_mattr/slowmonster/slowmo/client"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 )
 
@@ -26,12 +25,9 @@ var (
 	ErrTicketMissingAfterPush = errors.New("not found after push")
 )
 
-// PushClient combines the client interfaces needed for pushing.
-type PushClient interface {
-	client.TicketClient
-	client.TimeClient
-	client.AmountClient
-}
+// PushClient is the client needed for pushing. It is the same as PullClient
+// because saving priorities.md ends with a full pull.
+type PushClient = PullClient
 
 // Push reads a ticket.slowmo.yaml file, diffs against the server, and pushes changes.
 // If dataDirOverride is non-empty it is used instead of the default XDG path.
@@ -43,6 +39,10 @@ func Push(ctx context.Context, c PushClient, yamlPath string, loc *time.Location
 
 	if filepath.Base(absPath) == PrioritiesFileName {
 		applyErr := applyPriorities(ctx, c, absPath)
+		if applyErr == nil {
+			applyErr = refreshAfterPriorities(ctx, c, loc, dataDirOverride)
+		}
+
 		writePrioritiesResult(absPath, applyErr)
 
 		return applyErr
@@ -98,6 +98,18 @@ func applyPriorities(ctx context.Context, c PushClient, path string) error {
 
 	if err := c.ReorderTickets(ctx, orders, fullClearIDs); err != nil {
 		return fmt.Errorf("reordering tickets: %w", err)
+	}
+
+	return nil
+}
+
+// refreshAfterPriorities pulls after a successful reorder. The server bumps
+// updated_at on every open ticket it reorders, so without a refresh the local
+// state and each ticket file's priority are stale and the next ticket push
+// reports a conflict. This mirrors the pull that follows `slowmo reorder`.
+func refreshAfterPriorities(ctx context.Context, c PushClient, loc *time.Location, dataDirOverride string) error {
+	if err := Pull(ctx, c, loc, dataDirOverride); err != nil {
+		return fmt.Errorf("priorities applied, but refreshing local files failed (run 'slowmo sync pull'): %w", err)
 	}
 
 	return nil

@@ -63,6 +63,34 @@ func (m *mockPushClient) ReorderTickets(_ context.Context, orders []client.Ticke
 	m.reorderedOrders = orders
 	m.clearedIDs = clearIDs
 
+	// Mirror the server: every reordered or cleared row gets its priority and
+	// order rewritten, and the set_updated_at trigger bumps updated_at.
+	byID := indexByID(m.tickets)
+
+	for _, o := range orders {
+		t := byID[o.TicketID]
+		if t == nil {
+			continue
+		}
+
+		priority := o.Priority
+		order := float64(o.Order)
+		t.Priority = &priority
+		t.Order = &order
+		t.UpdatedAt++
+	}
+
+	for _, id := range clearIDs {
+		t := byID[id]
+		if t == nil {
+			continue
+		}
+
+		t.Priority = nil
+		t.Order = nil
+		t.UpdatedAt++
+	}
+
 	return nil
 }
 
@@ -292,6 +320,92 @@ func TestApplyPrioritiesWritesErrorFileOnUnknownID(t *testing.T) {
 	if _, statErr := os.Stat(PrioritiesErrorsPath(baseDir)); !os.IsNotExist(statErr) {
 		t.Errorf("expected priorities.errors.md removed; stat err=%v", statErr)
 	}
+}
+
+// TestPushTicketAfterPrioritiesDoesNotConflict reproduces the false conflict
+// after saving priorities.md: the reorder bumps updated_at on every open ticket,
+// so unless the save refreshes local files and state, the next ticket push
+// fails with ErrTicketConflict.
+func TestPushTicketAfterPrioritiesDoesNotConflict(t *testing.T) {
+	t.Parallel()
+
+	baseDir := t.TempDir()
+
+	priorityA := int64(2)
+	priorityB := int64(1)
+
+	c := &mockPushClient{tickets: []*api.Ticket{
+		{Id: fullIDA, Description: "First", Priority: &priorityA, UpdatedAt: 1},
+		{Id: fullIDB, Description: "Second", Priority: &priorityB, UpdatedAt: 1},
+	}}
+
+	if err := Pull(t.Context(), c, time.UTC, baseDir); err != nil {
+		t.Fatalf("Pull: %v", err)
+	}
+
+	// Move First from priority 2 into priority 1.
+	page := "# Priority 1\n./aaaaaaaa/ticket.slowmo.yaml: First\n./bbbbbbbb/ticket.slowmo.yaml: Second\n"
+
+	path := PrioritiesPath(baseDir)
+	if err := os.WriteFile(path, []byte(page), 0o600); err != nil {
+		t.Fatalf("write page: %v", err)
+	}
+
+	if err := Push(t.Context(), c, path, time.UTC, baseDir); err != nil {
+		t.Fatalf("Push priorities: %v", err)
+	}
+
+	yamlPath := TicketYAMLPath(TicketDir(baseDir, "aaaaaaaa"))
+	data := assertRefreshedAfterPriorities(t, baseDir, yamlPath)
+
+	edited := strings.Replace(data, "description: First", "description: First edited", 1)
+	if writeErr := os.WriteFile(yamlPath, []byte(edited), filePerm); writeErr != nil {
+		t.Fatalf("write ticket file: %v", writeErr)
+	}
+
+	if pushErr := Push(t.Context(), c, yamlPath, time.UTC, baseDir); pushErr != nil {
+		t.Fatalf("Push ticket after priorities: %v", pushErr)
+	}
+
+	if len(c.updated) != 1 {
+		t.Fatalf("got %d ticket updates, want 1", len(c.updated))
+	}
+
+	if got := c.updated[0]; got.GetDescription() != "First edited" || got.GetPriority() != 1 {
+		t.Errorf("update: got description %q priority %d, want %q priority 1",
+			got.GetDescription(), got.GetPriority(), "First edited")
+	}
+}
+
+// assertRefreshedAfterPriorities checks that a priorities push left no error
+// file and refreshed ticket aaaaaaaa's state and file to the reordered server
+// values (updated_at 2, priority 1). It returns the refreshed file contents.
+func assertRefreshedAfterPriorities(t *testing.T, baseDir, yamlPath string) string {
+	t.Helper()
+
+	if _, err := os.Stat(PrioritiesErrorsPath(baseDir)); !os.IsNotExist(err) {
+		t.Errorf("expected no priorities.errors.md; stat err=%v", err)
+	}
+
+	state, err := LoadState(baseDir)
+	if err != nil {
+		t.Fatalf("LoadState: %v", err)
+	}
+
+	if got := state.Tickets["aaaaaaaa"].UpdatedAt; got != 2 {
+		t.Errorf("state updated_at for aaaaaaaa: got %d, want 2", got)
+	}
+
+	data, err := os.ReadFile(yamlPath) //nolint:gosec // path built from test temp dir
+	if err != nil {
+		t.Fatalf("read ticket file: %v", err)
+	}
+
+	if !strings.Contains(string(data), "priority: 1\n") {
+		t.Errorf("ticket file not refreshed with new priority:\n%s", data)
+	}
+
+	return string(data)
 }
 
 func TestPushClosedChildRefreshesParent(t *testing.T) {

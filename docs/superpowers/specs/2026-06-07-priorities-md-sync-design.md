@@ -13,7 +13,9 @@ short ID** (matching the rest of the sync tree) instead of by full UUID.
 
 Saving the file in Vim runs `slowmo sync push --file …/priorities.md`. The push
 command detects the priorities file by name and applies the **same** parse →
-`client.ReorderTickets` step that the `slowmo reorder` editor flow uses.
+`client.ReorderTickets` step that the `slowmo reorder` editor flow uses, then
+runs a full pull (as `slowmo reorder`'s auto-sync does) so local files and state
+match the server.
 
 This gives the user a persistent, editable priorities page alongside their other
 synced files, reordered simply by saving in Vim — no separate `slowmo reorder`
@@ -98,7 +100,8 @@ if filepath.Base(path) == PrioritiesFileName {
 4. Remap short IDs → full IDs via the map, then `c.ReorderTickets(orders, clearIDs)`.
 
 `PushClient` already embeds `client.TicketClient`, which provides both `GetTickets`
-and `ReorderTickets`, so no interface change is required.
+and `ReorderTickets`. (It later gained `client.ReportClient` so it also satisfies
+`PullClient` for the post-reorder pull.)
 
 Apply needs no `now`/grouping: the section headers in the saved file dictate
 priorities.
@@ -112,6 +115,9 @@ write apply errors to a sibling `priorities.errors.md` instead:
 - On `applyPriorities` failure, best-effort write the error text to
   `priorities.errors.md` next to `priorities.md`.
 - On a successful apply, remove `priorities.errors.md` if present.
+- If the apply succeeds but the follow-up pull fails, write
+  "priorities applied, but refreshing local files failed (run 'slowmo sync pull')"
+  plus the cause, so the user knows the reorder itself landed.
 
 This surfaces failures (e.g. `ErrUnknownTicketID` from an edited line referencing an
 unknown or now-closed short ID) to the Vim user, who runs the push silently.
@@ -121,12 +127,22 @@ unknown or now-closed short ID) to the Vim user, who runs the push silently.
 Add an autocmd in the existing `slowmo` augroup:
 
 ```vim
-" Priorities page: apply reorder on save.
-autocmd BufWritePost priorities.md silent !slowmo sync push --file %:p
+" Priorities page: apply reorder on save, then reload.
+autocmd BufWritePost priorities.md call s:SlowmoPushAndReload() | checktime
 ```
 
-No reload is needed — applying the reorder does not rewrite `priorities.md`. `gf`
-navigation from short IDs into ticket directories is out of scope (YAGNI).
+The push re-pulls after the reorder, which rewrites `priorities.md` (normalized
+to the server's ordering) and every open ticket file, so the buffer is reloaded
+and `checktime` lets other open ticket buffers pick up the new `priority:` and
+`child_tickets` values. `gf` navigation from short IDs into ticket directories
+is out of scope (YAGNI).
+
+**Why the pull (added later):** the server's reorder runs an `UPDATE` on every
+open ticket, and the `set_updated_at` trigger bumps each row's `updated_at`. An
+apply-only save left `.state.json` and every ticket file's `priority:` stale, so
+the next ticket push failed with `ErrTicketConflict`. Refreshing only
+`.state.json` would have silenced the conflict but let the stale `priority:`
+undo the reorder, so files and state are refreshed together via `Pull`.
 
 ## Data flow
 
@@ -143,8 +159,8 @@ user edits priorities.md in Vim, saves
               ├─ tickets.ParseReorderPage(content, validIDs) → orders, clearIDs
               ├─ remap short→full
               └─ client.ReorderTickets(orders, clearIDs)
-                    └─ on error: write priorities.errors.md
-                    └─ on success: remove priorities.errors.md
+        └─ on success: sync.Pull (rewrites ticket files, state, priorities.md)
+        └─ apply or pull error: write priorities.errors.md; otherwise remove it
 ```
 
 ## Testing
