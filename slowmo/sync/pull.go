@@ -1,7 +1,9 @@
 package sync
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -14,6 +16,11 @@ import (
 	slowmoreports "git.sr.ht/~mr_mattr/slowmonster/slowmo/reports"
 	"git.sr.ht/~mr_mattr/slowmonster/slowmo/tickets"
 )
+
+// ErrNotesConflict is recorded in a ticket's sync_errors when a pull finds
+// unpushed local notes edits that differ from the server's notes. The local
+// file is kept and the server's version is written beside it.
+var ErrNotesConflict = errors.New("local notes have unpushed edits; server version saved to notes.slowmo.server.md — merge and save")
 
 // PullClient combines the client interfaces needed for pulling.
 type PullClient interface {
@@ -78,7 +85,7 @@ func Pull(ctx context.Context, c PullClient, loc *time.Location, dataDirOverride
 		dirs:     make(map[string]bool, len(allTickets)),
 	}
 
-	if writeErr := writeAllTrees(baseDir, rootTickets, childrenByParent, timesByTicket, amountsByTicket, state, seen, loc); writeErr != nil {
+	if writeErr := writeAllTrees(ctx, baseDir, rootTickets, childrenByParent, timesByTicket, amountsByTicket, state, seen, loc); writeErr != nil {
 		return writeErr
 	}
 
@@ -91,6 +98,7 @@ func Pull(ctx context.Context, c PullClient, loc *time.Location, dataDirOverride
 
 // writeAllTrees writes each root ticket and its descendants to disk.
 func writeAllTrees(
+	ctx context.Context,
 	baseDir string,
 	rootTickets []*api.Ticket,
 	childrenByParent map[string][]*api.Ticket,
@@ -101,7 +109,7 @@ func writeAllTrees(
 	loc *time.Location,
 ) error {
 	for _, t := range rootTickets {
-		if err := writeTicketTree(baseDir, nil, t, childrenByParent, timesByTicket, amountsByTicket, state, seen, loc); err != nil {
+		if err := writeTicketTree(ctx, baseDir, nil, t, childrenByParent, timesByTicket, amountsByTicket, state, seen, loc); err != nil {
 			return err
 		}
 	}
@@ -242,6 +250,7 @@ func runAndWriteReports(ctx context.Context, c PullClient, baseDir string, state
 }
 
 func writeTicketTree(
+	ctx context.Context,
 	parentDir string,
 	parent *api.Ticket,
 	t *api.Ticket,
@@ -275,19 +284,104 @@ func writeTicketTree(
 		return fmt.Errorf("writing ticket.slowmo.yaml for %s: %w", shortID, err)
 	}
 
-	// Write notes.slowmo.md.
-	if err := os.WriteFile(NotesPath(ticketDir), []byte(t.GetNotes()), filePerm); err != nil {
-		return fmt.Errorf("writing notes.slowmo.md for %s: %w", shortID, err)
+	// Write notes.slowmo.md, unless it holds unpushed local edits.
+	conflict, notesHash, notesErr := writeNotesSafely(ctx, ticketDir, []byte(t.GetNotes()), state.Tickets[shortID].NotesHash)
+	if notesErr != nil {
+		return fmt.Errorf("writing notes for %s: %w", shortID, notesErr)
+	}
+
+	if conflict {
+		writeSyncErrors(TicketYAMLPath(ticketDir), fmt.Errorf("ticket %s: %w", shortID, ErrNotesConflict), loc)
 	}
 
 	// Update state.
-	state.SetTicket(shortID, t.GetId(), t.GetUpdatedAt())
+	state.SetTicketNotes(shortID, t.GetId(), t.GetUpdatedAt(), notesHash)
 
 	// Recurse into children.
 	for _, child := range children {
-		if err := writeTicketTree(ticketDir, t, child, childrenByParent, timesByTicket, amountsByTicket, state, seen, loc); err != nil {
+		if err := writeTicketTree(ctx, ticketDir, t, child, childrenByParent, timesByTicket, amountsByTicket, state, seen, loc); err != nil {
 			return err
 		}
+	}
+
+	return nil
+}
+
+// writeNotesSafely writes the server's notes to the ticket's notes.slowmo.md
+// without clobbering unpushed local edits. recordedHash is the hash of the
+// notes last written from the server (empty if unknown). The local file is
+// overwritten only when it is missing, already matches the server, or still
+// matches recordedHash. Otherwise the local file is kept, the server's notes
+// are written to notes.slowmo.server.md, and conflict is true. newHash is
+// always the hash of serverNotes, so an unmerged local file still counts as
+// edited on the next pull.
+//
+//nolint:nonamedreturns // named results document the (conflict, newHash) pair
+func writeNotesSafely(ctx context.Context, ticketDir string, serverNotes []byte, recordedHash string) (conflict bool, newHash string, err error) {
+	newHash = hashNotes(serverNotes)
+	notesPath := NotesPath(ticketDir)
+
+	local, exists, err := readLocalNotes(ctx, notesPath)
+	if err != nil {
+		return false, "", err
+	}
+
+	if exists && hasUnpushedNotes(local, serverNotes, recordedHash) {
+		if writeErr := os.WriteFile(NotesServerPath(ticketDir), serverNotes, filePerm); writeErr != nil {
+			return false, "", fmt.Errorf("writing notes.slowmo.server.md: %w", writeErr)
+		}
+
+		slog.WarnContext(ctx, "local notes have unpushed edits; kept local file and saved server version beside it",
+			"path", notesPath, "server_path", NotesServerPath(ticketDir))
+
+		return true, newHash, nil
+	}
+
+	if !exists || !bytes.Equal(local, serverNotes) {
+		if writeErr := os.WriteFile(notesPath, serverNotes, filePerm); writeErr != nil {
+			return false, "", fmt.Errorf("writing notes.slowmo.md: %w", writeErr)
+		}
+	}
+
+	if rmErr := removeNotesSidecar(ctx, ticketDir); rmErr != nil {
+		return false, "", rmErr
+	}
+
+	return false, newHash, nil
+}
+
+// readLocalNotes reads a notes file, reporting exists=false (and no error)
+// when it is absent.
+//
+//nolint:nonamedreturns // named results document the (content, exists) pair
+func readLocalNotes(_ context.Context, path string) (content []byte, exists bool, err error) {
+	content, err = os.ReadFile(path) //nolint:gosec // path derived from the user's local sync tree
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, false, nil
+	}
+
+	if err != nil {
+		return nil, false, fmt.Errorf("reading notes.slowmo.md: %w", err)
+	}
+
+	return content, true, nil
+}
+
+// hasUnpushedNotes reports whether existing local notes hold edits that would
+// be lost by overwriting them with serverNotes: they differ from the server
+// and either no hash was recorded or they no longer match it.
+func hasUnpushedNotes(local, serverNotes []byte, recordedHash string) bool {
+	if bytes.Equal(local, serverNotes) {
+		return false
+	}
+
+	return recordedHash == "" || hashNotes(local) != recordedHash
+}
+
+// removeNotesSidecar deletes a ticket's notes.slowmo.server.md, if present.
+func removeNotesSidecar(_ context.Context, ticketDir string) error {
+	if err := os.Remove(NotesServerPath(ticketDir)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("removing notes.slowmo.server.md: %w", err)
 	}
 
 	return nil

@@ -14,6 +14,8 @@ echo "== [vim] test_resolve.vim =="
 "$VIM" "${vim_common[@]}" -S "$here/test_resolve.vim"
 echo "== [vim] test_mappings.vim =="
 "$VIM" "${vim_common[@]}" -S "$here/test_mappings.vim"
+echo "== [vim] test_push_errors.vim =="
+"$VIM" "${vim_common[@]}" -S "$here/test_push_errors.vim"
 echo "== [vim] test_optout.vim =="
 "$VIM" "${vim_common[@]}" --cmd 'let g:slowmo_no_mappings=1' -S "$here/test_optout.vim"
 

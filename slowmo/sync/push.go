@@ -318,13 +318,29 @@ func refreshAfterPush(
 	// parent is only the pre-existing behavior, so never fail the child's push.
 	tryRefreshParentFile(ctx, c, ticketDir, parent, refreshed, state, loc)
 
-	state.SetTicket(shortID, fullID, refreshedTicket.GetUpdatedAt())
+	if err := recordPushedTicket(ctx, ticketDir, baseDir, shortID, refreshedTicket, state); err != nil {
+		return err
+	}
+
+	tryWritePrioritiesPage(ctx, baseDir, refreshed)
+
+	return nil
+}
+
+// recordPushedTicket records a pushed ticket in state and saves it. The push
+// sent the local notes file, so it is now in sync with the server: record the
+// server's notes hash and drop any conflict sidecar, since saving after a
+// notes conflict means the user has merged.
+func recordPushedTicket(ctx context.Context, ticketDir, baseDir, shortID string, refreshedTicket *api.Ticket, state *State) error {
+	state.SetTicketNotes(shortID, refreshedTicket.GetId(), refreshedTicket.GetUpdatedAt(), hashNotes([]byte(refreshedTicket.GetNotes())))
+
+	if err := removeNotesSidecar(ctx, ticketDir); err != nil {
+		return err
+	}
 
 	if err := state.Save(baseDir); err != nil {
 		return fmt.Errorf("saving state: %w", err)
 	}
-
-	tryWritePrioritiesPage(ctx, baseDir, refreshed)
 
 	return nil
 }
@@ -567,6 +583,10 @@ func writeNewChildFiles(ctx context.Context, ticketDir string, parent *api.Ticke
 			}
 
 			slog.InfoContext(ctx, "created local files for new child", "id", childShortID)
+
+			state.SetTicketNotes(childShortID, child.GetId(), child.GetUpdatedAt(), hashNotes([]byte(child.GetNotes())))
+
+			continue
 		}
 
 		state.SetTicket(childShortID, child.GetId(), child.GetUpdatedAt())

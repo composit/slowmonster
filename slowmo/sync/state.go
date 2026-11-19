@@ -1,6 +1,8 @@
 package sync
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,10 +11,14 @@ import (
 	"path/filepath"
 )
 
-// TicketState holds the mapping from a short ID to its full UUID and
-// the last-known updated_at timestamp from the server.
+// TicketState holds the mapping from a short ID to its full UUID, the
+// last-known updated_at timestamp from the server, and the hash of the notes
+// last written to notes.slowmo.md from the server. NotesHash is how a pull
+// tells unpushed local notes edits apart from a stale copy; it is empty for
+// state files written before it existed, which pull treats as "unknown".
 type TicketState struct {
 	FullID    string `json:"full_id"`
+	NotesHash string `json:"notes_hash,omitempty"`
 	UpdatedAt int64  `json:"updated_at"`
 }
 
@@ -100,12 +106,32 @@ func (s *State) Save(baseDir string) error {
 	return nil
 }
 
-// SetTicket updates the state entry for a ticket.
+// SetTicket updates the ID and updated_at for a ticket, preserving any
+// recorded notes hash. Use it where the notes file is not (re)written.
 func (s *State) SetTicket(shortID, fullID string, updatedAt int64) {
 	s.Tickets[shortID] = TicketState{
 		FullID:    fullID,
 		UpdatedAt: updatedAt,
+		NotesHash: s.Tickets[shortID].NotesHash,
 	}
+}
+
+// SetTicketNotes updates the state entry for a ticket, including the hash of
+// the server's notes (see hashNotes).
+func (s *State) SetTicketNotes(shortID, fullID string, updatedAt int64, notesHash string) {
+	s.Tickets[shortID] = TicketState{
+		FullID:    fullID,
+		UpdatedAt: updatedAt,
+		NotesHash: notesHash,
+	}
+}
+
+// hashNotes returns the hex sha256 of notes content, as stored in
+// TicketState.NotesHash.
+func hashNotes(notes []byte) string {
+	sum := sha256.Sum256(notes)
+
+	return hex.EncodeToString(sum[:])
 }
 
 // FullID looks up the full UUID for a short ID. Returns empty string if not found.

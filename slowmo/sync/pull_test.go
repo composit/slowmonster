@@ -313,3 +313,185 @@ func TestWritePrioritiesPage(t *testing.T) {
 		t.Errorf("closed ticket must not appear; got:\n%s", got)
 	}
 }
+
+//nolint:funlen // table of filesystem fixtures, one per branch of writeNotesSafely
+func TestWriteNotesSafely(t *testing.T) {
+	t.Parallel()
+
+	const (
+		server   = "server notes\n"
+		recorded = "notes from last pull\n"
+		edited   = "my unpushed edit\n"
+	)
+
+	tests := []struct {
+		local        *string // nil = no local notes file
+		wantSidecar  *string // nil = sidecar must not exist
+		name         string
+		recordedHash string
+		wantLocal    string
+		staleSidecar bool
+		wantConflict bool
+	}{
+		{
+			name:         "local missing writes server version",
+			recordedHash: hashNotes([]byte(recorded)),
+			staleSidecar: true,
+			wantLocal:    server,
+		},
+		{
+			name:         "local equals server is left and stale sidecar removed",
+			local:        new(server),
+			recordedHash: "",
+			staleSidecar: true,
+			wantLocal:    server,
+		},
+		{
+			name:         "unedited local is overwritten and stale sidecar removed",
+			local:        new(recorded),
+			recordedHash: hashNotes([]byte(recorded)),
+			staleSidecar: true,
+			wantLocal:    server,
+		},
+		{
+			name:         "unpushed local edit is kept and server saved to sidecar",
+			local:        new(edited),
+			recordedHash: hashNotes([]byte(recorded)),
+			wantConflict: true,
+			wantLocal:    edited,
+			wantSidecar:  new(server),
+		},
+		{
+			name:         "unknown recorded hash with differing local is a conflict",
+			local:        new(recorded),
+			recordedHash: "",
+			wantConflict: true,
+			wantLocal:    recorded,
+			wantSidecar:  new(server),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			dir := t.TempDir()
+
+			if tt.local != nil {
+				if err := os.WriteFile(NotesPath(dir), []byte(*tt.local), filePerm); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			if tt.staleSidecar {
+				if err := os.WriteFile(NotesServerPath(dir), []byte("stale\n"), filePerm); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			conflict, newHash, err := writeNotesSafely(t.Context(), dir, []byte(server), tt.recordedHash)
+			if err != nil {
+				t.Fatalf("writeNotesSafely: %v", err)
+			}
+
+			if conflict != tt.wantConflict {
+				t.Errorf("conflict: got %v, want %v", conflict, tt.wantConflict)
+			}
+
+			if want := hashNotes([]byte(server)); newHash != want {
+				t.Errorf("newHash: got %s, want hash of server notes %s", newHash, want)
+			}
+
+			assertFileContent(t, NotesPath(dir), &tt.wantLocal)
+			assertFileContent(t, NotesServerPath(dir), tt.wantSidecar)
+		})
+	}
+}
+
+// assertFileContent checks that path holds want, or does not exist when want is nil.
+func assertFileContent(t *testing.T, path string, want *string) {
+	t.Helper()
+
+	got, err := os.ReadFile(path) //nolint:gosec // path built from test temp dir
+	if want == nil {
+		if !os.IsNotExist(err) {
+			t.Errorf("%s: expected no file; read err=%v content=%q", filepath.Base(path), err, got)
+		}
+
+		return
+	}
+
+	if err != nil {
+		t.Fatalf("reading %s: %v", filepath.Base(path), err)
+	}
+
+	if string(got) != *want {
+		t.Errorf("%s: got %q, want %q", filepath.Base(path), got, *want)
+	}
+}
+
+// notesTicket returns ticket aaaaaaaa with the given notes and updated_at.
+func notesTicket(notes string, updatedAt int64) *api.Ticket {
+	return &api.Ticket{Id: fullIDA, Description: "notes ticket", Notes: notes, UpdatedAt: updatedAt}
+}
+
+// TestPullKeepsUnpushedNotesAcrossPulls covers the notes-loss bug: a pull after
+// an unpushed local notes edit (and a server-side change) must keep the local
+// file, save the server notes to the sidecar, and flag sync_errors — and a
+// second pull must not treat the unmerged file as clean.
+func TestPullKeepsUnpushedNotesAcrossPulls(t *testing.T) {
+	t.Parallel()
+
+	baseDir := t.TempDir()
+	c := &mockPushClient{tickets: []*api.Ticket{notesTicket("v1\n", 1)}}
+
+	if err := Pull(t.Context(), c, time.UTC, baseDir); err != nil {
+		t.Fatalf("first Pull: %v", err)
+	}
+
+	ticketDir := TicketDir(baseDir, "aaaaaaaa")
+
+	const localEdit = "v1\nmy unpushed edit\n"
+	if err := os.WriteFile(NotesPath(ticketDir), []byte(localEdit), filePerm); err != nil {
+		t.Fatal(err)
+	}
+
+	// The ticket changes on the server (e.g. via the web UI).
+	c.tickets[0] = notesTicket("v2 from server\n", 2)
+
+	for i := range 2 {
+		if err := Pull(t.Context(), c, time.UTC, baseDir); err != nil {
+			t.Fatalf("pull %d: %v", i+2, err)
+		}
+
+		assertFileContent(t, NotesPath(ticketDir), new(localEdit))
+		assertFileContent(t, NotesServerPath(ticketDir), new("v2 from server\n"))
+		assertNotesConflictRecorded(t, baseDir, ticketDir, "v2 from server\n", 2)
+	}
+}
+
+// assertNotesConflictRecorded checks that the ticket YAML carries the notes
+// conflict in sync_errors and that state recorded the server's updated_at and
+// notes hash.
+func assertNotesConflictRecorded(t *testing.T, baseDir, ticketDir, serverNotes string, updatedAt int64) {
+	t.Helper()
+
+	yamlData, err := os.ReadFile(TicketYAMLPath(ticketDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains(string(yamlData), "sync_errors:") || !strings.Contains(string(yamlData), "notes.slowmo.server.md") {
+		t.Errorf("expected notes conflict in sync_errors:\n%s", yamlData)
+	}
+
+	state, err := LoadState(baseDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	st := state.Tickets["aaaaaaaa"]
+	if st.UpdatedAt != updatedAt || st.NotesHash != hashNotes([]byte(serverNotes)) {
+		t.Errorf("state got %+v, want updated_at %d and server notes hash", st, updatedAt)
+	}
+}

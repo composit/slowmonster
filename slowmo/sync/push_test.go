@@ -1187,3 +1187,69 @@ func TestPushParentSucceedsWhenChildRefreshFails(t *testing.T) {
 		t.Fatalf("push must succeed even when a child file cannot be written: %v", err)
 	}
 }
+
+// TestPushClearsNotesSidecarAndRecordsHash checks that a successful push after
+// a notes conflict deletes notes.slowmo.server.md and records the pushed notes'
+// hash, so the next pull treats the merged file as clean.
+func TestPushClearsNotesSidecarAndRecordsHash(t *testing.T) {
+	t.Parallel()
+
+	baseDir := t.TempDir()
+	c := &mockPushClient{tickets: []*api.Ticket{notesTicket("v1\n", 1)}}
+
+	if err := Pull(t.Context(), c, time.UTC, baseDir); err != nil {
+		t.Fatalf("Pull: %v", err)
+	}
+
+	ticketDir := TicketDir(baseDir, "aaaaaaaa")
+
+	const merged = "v1\nmerged\n"
+	if err := os.WriteFile(NotesPath(ticketDir), []byte(merged), filePerm); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(NotesServerPath(ticketDir), []byte("v2\n"), filePerm); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := Push(t.Context(), c, TicketYAMLPath(ticketDir), time.UTC, baseDir); err != nil {
+		t.Fatalf("Push: %v", err)
+	}
+
+	if len(c.updated) != 1 || c.updated[0].GetNotes() != merged {
+		t.Fatalf("expected one update with merged notes, got %+v", c.updated)
+	}
+
+	assertFileContent(t, NotesServerPath(ticketDir), nil)
+
+	state, err := LoadState(baseDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got, want := state.Tickets["aaaaaaaa"].NotesHash, hashNotes([]byte(merged)); got != want {
+		t.Errorf("notes hash: got %s, want %s", got, want)
+	}
+
+	// A later pull with the merged notes on the server leaves everything clean.
+	if err := Pull(t.Context(), c, time.UTC, baseDir); err != nil {
+		t.Fatalf("Pull after push: %v", err)
+	}
+
+	assertFileContent(t, NotesPath(ticketDir), new(merged))
+	assertFileContent(t, NotesServerPath(ticketDir), nil)
+}
+
+// TestSetTicketPreservesNotesHash guards the parent/child refresh paths, which
+// rewrite only ticket.slowmo.yaml and must not forget the notes hash.
+func TestSetTicketPreservesNotesHash(t *testing.T) {
+	t.Parallel()
+
+	state := &State{Tickets: map[string]TicketState{}}
+	state.SetTicketNotes("aaaaaaaa", fullIDA, 1, "h")
+	state.SetTicket("aaaaaaaa", fullIDA, 2)
+
+	if got := state.Tickets["aaaaaaaa"]; got.UpdatedAt != 2 || got.NotesHash != "h" {
+		t.Errorf("got %+v, want updated_at 2 and notes hash preserved", got)
+	}
+}

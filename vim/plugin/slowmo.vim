@@ -8,10 +8,23 @@
 " The plugin runs a bare `slowmo`, so it honors SLOWMO_CONFIG (config file path)
 " and other SLOWMO_* overrides from the environment vim was launched in.
 "
+" Saving a ticket.slowmo.yaml, notes.slowmo.md, or priorities.md pushes it to
+" the server. A failed push (e.g. the ticket changed on the server since the
+" last pull) is reported as an error message, and also recorded under
+" sync_errors in the ticket's ticket.slowmo.yaml.
+"
+" Notes conflicts: when a pull finds unpushed edits in notes.slowmo.md that
+" differ from the server, it keeps your file and writes the server's notes
+" beside it as notes.slowmo.server.md. Opening the notes file warns while that
+" sidecar exists; :SlowmoNotesDiff shows the two side by side. Merge into
+" notes.slowmo.md and :w - a successful push deletes the sidecar.
+"
 " Commands:
-"   :SlowmoTickets   Open a fuzzy picker of open tickets (sourced from the sync
-"                    dir's priorities.md) and jump to the selected ticket.
-"                    Requires fzf-lua (Neovim) or fzf.vim.
+"   :SlowmoTickets    Open a fuzzy picker of open tickets (sourced from the sync
+"                     dir's priorities.md) and jump to the selected ticket.
+"                     Requires fzf-lua (Neovim) or fzf.vim.
+"   :SlowmoNotesDiff  From a ticket's notes.slowmo.md (or ticket.slowmo.yaml),
+"                     open notes.slowmo.server.md in a vertical diff split.
 "
 " Options:
 "   g:slowmo_picker   Which backend to use: 'auto' (default), 'fzf-lua', or
@@ -30,12 +43,85 @@ if exists('g:loaded_slowmo')
 endif
 let g:loaded_slowmo = 1
 
+" s:SlowmoPush runs `slowmo sync push` on path and returns '' on success, or
+" the error message on failure. Cobra prints "Error: ..." followed by usage
+" text, so prefer the last "Error:" line over the last line of output.
+function! s:SlowmoPush(path) abort
+  let l:out = system('slowmo sync push --file ' . shellescape(a:path))
+  if !v:shell_error
+    return ''
+  endif
+  let l:lines = filter(split(l:out, "\n"), 'v:val =~# ''\S''')
+  let l:errors = filter(copy(l:lines), 'v:val =~# ''^Error: ''')
+  if !empty(l:errors)
+    return substitute(l:errors[-1], '^Error: ', '', '')
+  endif
+  return empty(l:lines) ? 'exit status ' . v:shell_error : l:lines[-1]
+endfunction
+
+" s:SlowmoReportPushError shows a push failure from s:SlowmoPush, if any.
+function! s:SlowmoReportPushError(err) abort
+  if a:err ==# ''
+    return
+  endif
+  echohl ErrorMsg | echomsg 'slowmo: sync push failed: ' . a:err | echohl None
+endfunction
+
 function! s:SlowmoPushAndReload() abort
   let l:view = winsaveview()
-  execute 'silent !slowmo sync push --file ' . shellescape(expand('%:p'))
+  let l:err = s:SlowmoPush(expand('%:p'))
   silent! edit!
   call winrestview(l:view)
+  " Report after the reload so its redraw doesn't hide the message.
+  call s:SlowmoReportPushError(l:err)
 endfunction
+
+" s:SlowmoPushNotes pushes the ticket owning a saved notes.slowmo.md, then
+" checktimes so other buffers (the ticket YAML, rewritten with a fresh notes
+" preview or sync_errors) pick up the change.
+function! s:SlowmoPushNotes(notesPath) abort
+  let l:err = s:SlowmoPush(fnamemodify(a:notesPath, ':h') . '/ticket.slowmo.yaml')
+  checktime
+  call s:SlowmoReportPushError(l:err)
+  if l:err !=# ''
+    call s:SlowmoWarnNotesConflict(a:notesPath)
+  endif
+endfunction
+
+" s:SlowmoNotesSidecar returns the notes.slowmo.server.md path for the ticket
+" directory holding path.
+function! s:SlowmoNotesSidecar(path) abort
+  return fnamemodify(a:path, ':h') . '/notes.slowmo.server.md'
+endfunction
+
+" s:SlowmoWarnNotesConflict warns when a pull left the server's notes in a
+" sidecar beside notesPath because the local file had unpushed edits.
+function! s:SlowmoWarnNotesConflict(notesPath) abort
+  if !filereadable(s:SlowmoNotesSidecar(a:notesPath))
+    return
+  endif
+  echohl WarningMsg
+  echomsg 'slowmo: server notes differ from your unpushed edits (saved to notes.slowmo.server.md); :SlowmoNotesDiff to merge, then :w'
+  echohl None
+endfunction
+
+" s:SlowmoNotesDiff diffs the current ticket's notes.slowmo.md against the
+" server's version in notes.slowmo.server.md, leaving the cursor in the notes
+" window so :w pushes the merge.
+function! s:SlowmoNotesDiff() abort
+  let l:sidecar = s:SlowmoNotesSidecar(expand('%:p'))
+  if !filereadable(l:sidecar)
+    echohl WarningMsg | echomsg 'slowmo: no notes.slowmo.server.md next to this file' | echohl None
+    return
+  endif
+  if expand('%:t') !=# 'notes.slowmo.md'
+    execute 'edit' fnameescape(fnamemodify(l:sidecar, ':h') . '/notes.slowmo.md')
+  endif
+  execute 'vert diffsplit' fnameescape(l:sidecar)
+  wincmd p
+endfunction
+
+command! SlowmoNotesDiff call s:SlowmoNotesDiff()
 
 augroup slowmo
   autocmd!
@@ -45,8 +131,10 @@ augroup slowmo
   autocmd BufRead,BufNewFile *.slowmo.yaml setlocal path+=.
   autocmd BufWritePost */ticket.slowmo.yaml call s:SlowmoPushAndReload()
 
-  " Notes files: push the parent ticket on save.
-  autocmd BufWritePost */notes.slowmo.md silent !slowmo sync push --file %:p:h/ticket.slowmo.yaml
+  " Notes files: push the parent ticket on save; warn about an unmerged
+  " server version left by a pull.
+  autocmd BufWritePost */notes.slowmo.md call s:SlowmoPushNotes(expand('<afile>:p'))
+  autocmd BufEnter */notes.slowmo.md call s:SlowmoWarnNotesConflict(expand('<afile>:p'))
 
   " Priorities page: apply the reorder on save. The push re-pulls, rewriting
   " priorities.md and every open ticket file, so reload this buffer and

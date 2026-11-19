@@ -106,6 +106,13 @@ func NotesPath(ticketDir string) string {
 	return filepath.Join(ticketDir, "notes.slowmo.md")
 }
 
+// NotesServerPath returns the path to notes.slowmo.server.md within a ticket
+// directory. A pull writes the server's notes there, instead of over
+// notes.slowmo.md, when the local notes have unpushed edits.
+func NotesServerPath(ticketDir string) string {
+	return filepath.Join(ticketDir, "notes.slowmo.server.md")
+}
+
 // ReportsDir returns the directory holding generated report Markdown files.
 // It sits at <baseDir>/reports/, parallel to the tickets tree.
 func ReportsDir(baseDir string) string {
